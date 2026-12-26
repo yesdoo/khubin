@@ -89,6 +89,41 @@ def _num(tok: str) -> int:
     return round(float(tok.strip("<([])>,;")))
 
 
+# Words of an English sentence, which stand in no name and in no short answer.
+_JOINS = {"the", "an", "this", "that", "these", "it", "its", "your", "then", "first", "now", "next", "and", "but", "so", "to", "with", "in", "on", "at", "up", "for", "from", "by",
+          "if", "when", "because", "again", "here", "is", "are", "was", "has"}
+_TALK = re.compile(r"""right(?:,|\s+(?:now|away|after|before|here|there|side|below|above|next|under|beside)\b) | double[\s-]*check | middle\s+of\b | move\s+(?:on|ahead|forward|along)\b
+    | hold\s+on\b | key\s+(?:points?|things?|is)\b | look\s+(?:at|for|like)\b | text\s+(?:in|is|on|says|of|field|box)\b | box\s+(?:is|has|says|now)\b | arrow\s+(?:is|points)\b""", re.X)
+
+
+def _is_talk(s: str, verb: str, rest: str, bare: list[str]) -> bool:
+    """A sentence that only begins like an action: "done with the first field, now the second" would end the request as finished. Only lines without
+    quotes come here, and in doubt they are actions. "click the Save button" is none of these but an error, on purpose: passed over as talk, what comes
+    after it would be carried out all the same."""
+    if _TALK.match(s):
+        return True
+    words = [w.strip(",;.") for w in bare]
+    joins = rest.isascii() and not _JOINS.isdisjoint(words)
+    if verb in ("clear", "mute"):
+        return joins
+    if verb not in ("open", "url", "focus", "say", "ask", "done", "fail") or s[len(s) - len(rest):] != rest or re.match(r"\w+:", s):
+        return False
+    if rest.startswith((",", ";")):
+        return True
+    if verb == "url":
+        return len(bare) > 1 and not re.search(r"[.:/]", bare[0])
+    if verb in ("open", "focus") and not rest[:1].islower():        # Call of Duty, The plan for May - Writer; but not "Settings and look at it"
+        return joins and " - " not in rest and words[-1][:1].islower()
+    return joins and rest[:1].islower() and not rest.endswith("?") or verb == "open" and rest.isascii() and len(bare) > 5
+
+
+def _side_by_side(rest: str) -> bool:
+    """The first two numbers outside quotes are a place. In "3 times on the 2 icons" they are none."""
+    bare = [t for t in _QUOTED.sub(" ", rest).split() if any(c.isalnum() for c in t)]
+    at = [i for i, t in enumerate(bare) if _NUM.match(t)][:2]
+    return all(t.lower() in ("x", "y", "x:", "y:", "and") for t in bare[at[0] + 1:at[1]]) if len(at) == 2 else True
+
+
 def parse_line(line: str) -> Action | None:
     """One line -> Action, None for an empty line or a remark. Raises BadLine for a broken action."""
     raw = line.strip()
@@ -125,8 +160,11 @@ def parse_line(line: str) -> Action | None:
     nums = [_num(t) for t in bare if _NUM.match(t)]
     words = [t.strip(",;").lower() for t in bare if not _NUM.match(t)]
 
+    if not quoted and not serious and len(nums) < 2 and _is_talk(s, verb, rest, bare):
+        return None
+
     def need(k: int, what: str) -> None:
-        if len(nums) < k:
+        if len(nums) < k or k == 2 and not _side_by_side(rest):
             raise BadLine(f"{verb} needs {what}")
 
     if verb in ("click", "double", "triple", "right", "middle", "move"):
@@ -221,7 +259,7 @@ def _open_quote(s: str) -> bool:
     return len(re.findall(r'(?<!\\)"', s)) % 2 == 1
 
 
-def _is_action(line: str) -> bool:
+def is_action(line: str) -> bool:
     try:
         return not _open_quote(line) and parse_line(line) is not None
     except BadLine:
@@ -258,7 +296,7 @@ class LineReader:
     def _line(self, line: str) -> Iterator[str]:
         if self._held is not None:
             joined = self._held + "\n" + line
-            if _is_action(line):
+            if is_action(line):
                 held, self._held = self._held, None
                 yield held
                 yield line

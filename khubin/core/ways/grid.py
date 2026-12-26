@@ -9,7 +9,7 @@ import re
 from contextlib import aclosing
 from typing import AsyncIterator, Callable, Sequence
 
-from ..actions import VERBS
+from ..actions import VERBS, is_action
 from ..prompt import WANTS
 
 # How many numbers follow a word of the action language: at least two, at most these. They always come in pairs, across and down.
@@ -176,7 +176,7 @@ class Places:
             # "right now we are ten", which begins like one but has no place.
             action = not _open_quote(line) and (m := _WORD.match(line)) and m[1] in VERBS
             text = self._convert(line, ended=True) if action else line
-            action = action and (m[1] not in PLACES or text != line)
+            action = action and (text != line if m[1] in PLACES else is_action(line))
             self._held = not action and not _open_quote(line)
         else:
             text = self._left if self._through else self._convert(self._left, ended=True)
