@@ -289,7 +289,7 @@ def takeover():
             d.core.call("stream", on=True, fps=30)
             time.sleep(1)
         for what in ("move", "key 11", "wheel"):
-            stopped, told, went_on, missed = [], [], 0, 0
+            stopped, told, went_on, missed, early = [], [], 0, [], 0
             for i in range(12):
                 gen = d.core.new_gen()
                 d.window.tell("front")
@@ -308,14 +308,17 @@ def takeover():
                 ours = [t for t, pid, _ in tap.seen if pid == driver]
                 before = [t for t in ours if at - 0.2 < t < at]
                 after = [t for t in ours if t >= at]
-                if not before or not took or refused != "person":
-                    missed += 1
+                if not took or refused != "person":
+                    missed.append((round(at, 3), took, refused, len(before), len(after)))
+                    continue
+                if not before:                  # it had not begun to write yet
+                    early += 1
                     continue
                 stopped.append((max(after) - at) if after else 0.0)
                 told.append(took[0] - at)
                 went_on += len(after)
             s = spread(stopped)
-            say(f"takeover by {what}, {load}", not missed and s["worst_ms"] < 100, missed=missed, until_the_last_key=s, until_the_core_knows=spread(told), keys_after=went_on)
+            say(f"takeover by {what}, {load}", not missed and s.get("worst_ms", 999) < 100, missed=missed, before_it_wrote=early, until_the_last_key=s, until_the_core_knows=spread(told), keys_after=went_on)
         say("the clocks agree", 0 <= min(tap.late) < 0.01, least_ms=round(1000 * min(tap.late), 2), test_hears_after=spread(tap.late))
         if load == "busy":
             d.core.call("stream", on=False)

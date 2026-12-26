@@ -24,7 +24,7 @@ def sql(line: str) -> str:
 def switch(what: str, on: bool, who: list[tuple[str, int]]) -> None:
     for service in SERVICES[what]:
         for client, kind in who:
-            sql(f"DELETE FROM access WHERE service='{service}' AND client='{client}';")
+            print(sql(f"DELETE FROM access WHERE service='{service}' AND client='{client}';"), end="")
             if on:
                 print(sql(f"INSERT INTO access(service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) "
                           f"VALUES('{service}','{client}',{kind},2,4,1,'UNUSED',0);"), end="")
