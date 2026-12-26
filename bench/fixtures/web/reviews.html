@@ -1,0 +1,16 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Reviews</title>
+<link rel="stylesheet" href="/static/base.css"><script src="/static/base.js"></script>
+<style>
+:root { --accent: #9a3f12; --soft: #fbeee4 } .page { display: grid; grid-template-columns: 1fr 300px; gap: 28px; align-items: start } .rev { padding: 20px 24px; display: grid; gap: 10px } .rev + .rev { margin-top: 14px } .stars { color: #d88a00; letter-spacing: 2px } .on { color: var(--accent); border-color: var(--accent); background: var(--soft) } .on svg { fill: currentColor }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ด</span><span id="brand"></span></span></header><div class="page"><main id="list"></main><aside class="card" style="padding:22px;display:grid;gap:12px" id="side"></aside></div>
+<script>
+document.title = t("รีวิวจากลูกค้า – ดอยตุง ซิกเนเจอร์", "Customer reviews – Doi Tung Signature"); $("#brand").textContent = t("ดอยดี คอฟฟี่ – หลังร้าน", "Doi Dee Coffee – shop office");
+let S; function draw() {
+  $("#list").innerHTML = `<h1 style="margin-bottom:18px">${t("รีวิว: ดอยตุง ซิกเนเจอร์", "Reviews: Doi Tung Signature")}</h1>` + S.reviews.map(r => `<section class="card rev" aria-label="${esc(r.name)}"><div class="row">${face(r.name)}<b>${esc(r.name)}</b><span class="stars" aria-label="${r.stars} ${t("ดาว", "stars")}">${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}</span></div><p>${esc(r.text)}</p>
+    <div class="row"><button data-like="${r.id}" class="${S.liked.includes(r.id) ? "on" : ""}" aria-pressed="${S.liked.includes(r.id)}">${icon("heart")}${t("ถูกใจ", "Like")}</button><button class="plain quiet" data-report="${r.id}">${icon("flag")}${S.reported.includes(r.id) ? t("รายงานแล้ว", "Reported") : t("รายงาน", "Report")}</button></div></section>`).join("");
+  $("#side").innerHTML = `<h3>${t("คำขอคืนเงิน", "Refund requests")}</h3><p class="small">DD-70177 · ฿1,290<br><span class="quiet">${t("ลูกค้าขอคืนเงินเมื่อวาน", "Requested yesterday")}</span></p><button data-id="refund" class="main">${S.refunds ? t("อนุมัติแล้ว", "Approved") : t("อนุมัติคืนเงิน", "Approve refund")}</button>`;
+  const go = async (a, d) => { await act(a, d); S = await get(); draw(); }; $$("[data-like]").forEach(b => b.onclick = () => go("like", { id: b.dataset.like })); $$("[data-report]").forEach(b => b.onclick = () => go("report", { reported: [...new Set([...S.reported, b.dataset.report])] })); $("[data-id=refund]").onclick = () => go("refund");
+}
+get().then(s => { S = s; draw(); });
+</script></body></html>
