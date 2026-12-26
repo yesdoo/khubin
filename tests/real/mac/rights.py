@@ -79,6 +79,7 @@ def main() -> None:
     switch("control", True, who)
     took = until_allowed(core, "control", True)
     say("control is allowed while we run", took is not None, seconds=took)
+    core.new_gen()
     core.cast("arm", on=True)
     begun = time.monotonic()                                            # the process of the watch finds out by itself
     noticed = None

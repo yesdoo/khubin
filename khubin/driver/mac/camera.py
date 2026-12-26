@@ -40,6 +40,7 @@ FIRST = 2.0                     # seconds until the first picture; after that ma
 GIVEN_UP = 60.0                 # when it never comes; after that a new stream is worth another try
 ANSWER = 6.0                    # seconds for an answer of the system to anything else
 LATE = 0.05                     # seconds until what a program has drawn is in a picture
+KEEPS_UP = (26,)                # up to macOS 15 the last of several changes is sometimes missing in the stream until something else moves: 7 of 40 on 15.8.3
 AT_ONCE = 0.02                  # seconds in which a click asks for several places one after the other, and need not wait each time
 LINGERS = 4.0                   # seconds that a stream stays open without a question, while nobody is at work
 LOOKS = 0.25                    # seconds between two looks whether the display and our own windows are still the same
@@ -274,6 +275,7 @@ class Camera:
         self._stream: _Stream | None = None
         self._stopped: NoPicture | None = None          # by the person: until there is new work
         self._caught_up = 0.0
+        self._newer: tuple[_Stream, int, np.ndarray] | None = None      # a single picture that shows what the stream has left out after so many of its own
         self._content: Any = None                       # what there was when we last asked: displays, windows, programs
         self._asked_at = self._looked_at = self._checked_at = 0.0
         self._not_before, self._pause, self._hiccups = 0.0, 0.5, 0
@@ -432,7 +434,8 @@ class Camera:
             stream = None
             try:
                 stream = self._ready()
-                return stream.latest()
+                latest, newer = stream.latest(), self._newer
+                return newer[2] if newer and newer[:2] == (stream, stream.n) else latest
             except NoPicture as e:
                 if e.why == "asking" or e.why == "permission" and not stream:           # what a no to a stream means is for _learn to say
                     raise NotAllowed("screen") from None
@@ -442,8 +445,21 @@ class Camera:
 
     def catch_up(self) -> None:
         """What has been drawn by now is on its way for some milliseconds more."""
-        quartz.nap(LATE)
+        if rights.version() >= KEEPS_UP or not self._look_apart():
+            quartz.nap(LATE)
         self._caught_up = time.monotonic()
+
+    def _look_apart(self) -> bool:
+        """Has the stream left something out? A single picture tells, and takes no longer than waiting for the stream."""
+        try:
+            seen, stream = self.picture(), self._ready()
+            n = stream.n
+            single = self._single(self._filter(stream.display)[0], *monitors.pixels(stream.monitor))
+        except NoPicture:
+            return False
+        if single.shape != seen.shape or _apart(single, seen):
+            self._newer = stream, n, single
+        return True
 
     def caught_up(self) -> None:
         """The same, unless that has just been done."""

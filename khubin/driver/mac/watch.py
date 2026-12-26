@@ -26,7 +26,7 @@ import Quartz as Q
 
 from ..keys import Combo
 from ..person import TWICE
-from . import carbon, quartz, rights
+from . import carbon, quartz, rights, windows
 from .hotkey import HotKeys, keys_of, of_the_system
 from .keymap import ESCAPE, MODIFIER_CODES, MODIFIERS, STATES, TYPING, Layout
 from .mainloop import on_main
@@ -114,6 +114,7 @@ class Watch:
         # Whoever is late with a sign of life counts as deaf, so macOS must not slow this process down.
         awake = AppKit.NSProcessInfo.processInfo().beginActivityWithOptions_reason_(AppKit.NSActivityUserInitiatedAllowingIdleSystemSleep, "Khubin listens for you")
         self._kept += [front, keyboard, awake]
+        windows.keep_looking(lambda: not self._resting)
         AppKit.NSTimer.scheduledTimerWithTimeInterval_repeats_block_(LOOK_AFTER, True, self._tick)
         self._turned()
 
@@ -180,6 +181,7 @@ class Watch:
         self._counted = now
 
     def _turned(self) -> None:
+        windows.look()
         self._person.turned_to(self._person.screen.active())
 
     # ---- our shortcut

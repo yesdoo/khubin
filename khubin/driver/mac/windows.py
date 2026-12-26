@@ -47,14 +47,32 @@ _asking = threading.Lock()
 def on_screen() -> list[Shown]:
     """All that is drawn at this moment, topmost first: also menus, the Dock, the menu bar and our own windows, but nothing that is minimised,
     hidden or on another Space."""
+    at, found = _last
+    return found if time.monotonic() - at < AS_IT_IS else look()
+
+
+def look() -> list[Shown]:
     global _last
-    with _asking:
-        if time.monotonic() - _last[0] > AS_IT_IS:
-            options = Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements
-            with objc.autorelease_pool():       # this is asked many times a second by threads that never end
-                found = [_shown(w) for w in Q.CGWindowListCopyWindowInfo(options, Q.kCGNullWindowID) or ()]
-            _last = time.monotonic(), found
-        return _last[1]
+    options = Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements
+    with _asking, objc.autorelease_pool():      # this is asked many times a second by threads that never end
+        found = [_shown(w) for w in Q.CGWindowListCopyWindowInfo(options, Q.kCGNullWindowID) or ()]
+        _last = time.monotonic(), found
+    return found
+
+
+def keep_looking(wanted: Callable[[], bool]) -> None:
+    """For a process in which nobody may wait for the list: it takes 2 ms, but 100 when the computer has much to do. From now on another thread asks for it
+    all the time, and everybody else gets what that one knows."""
+    global AS_IT_IS
+    AS_IT_IS = 1.0
+
+    def run() -> None:
+        while True:
+            if wanted():
+                look()
+                active()                        # so that it is known whose the processes are
+            time.sleep(0.05)
+    threading.Thread(target=run, name="windows", daemon=True).start()
 
 
 def anywhere(number: int) -> Shown | None:

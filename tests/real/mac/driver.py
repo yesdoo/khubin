@@ -8,6 +8,7 @@ import json
 import multiprocessing
 import os
 import platform
+import socketserver
 import subprocess
 import sys
 import threading
@@ -547,9 +548,9 @@ def _open(command: list[str]) -> None:
 
 @check
 def browsers():
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Page)
+    server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _Page)           # not HTTPServer: that looks for our name in the network, and macOS asks about it
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    page = f"http://127.0.0.1:{server.server_port}/"
+    page = f"http://127.0.0.1:{server.server_address[1]}/"
     chrome = ["--args", "--no-first-run", "--no-default-browser-check", "--user-data-dir=/tmp/chrome-test", page]
     text = SAMPLE.replace("\t", " ")
     for name, command in {"Google Chrome": ["open", "-a", "Google Chrome", *chrome], "Safari": ["open", "-a", "Safari", page]}.items():
@@ -563,7 +564,7 @@ def browsers():
         time.sleep(2)
         for speed, times in (("normal", 1), ("fast", 1), ("fast", 10)):
             for keys_ in ("cmd+a", "backspace"):
-                d.core.act("key", text=keys_)
+                d.core.refusal(lambda: d.core.act("key", text=keys_))
             begun = time.monotonic()
             refused = d.core.refusal(lambda: d.core.act("type", text=text * times, speed=speed))
             took = time.monotonic() - begun
@@ -571,7 +572,7 @@ def browsers():
             got = _Page.got
             say(f"{name}, {speed}, {len(text) * times} characters", got == text * times, refused=refused, seconds=round(took, 2), arrived=len(got), active=r["active"], got=got[:120])
             _Page.got = ""
-        d.core.act("key", text="cmd+q")
+        d.core.refusal(lambda: d.core.act("key", text="cmd+q"))
         time.sleep(1.5)
 
 
