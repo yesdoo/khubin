@@ -32,8 +32,7 @@ async def eyes():
 
 
 def font(text, px, bold=False, file=None):
-    script = "thai" if re.search("[ก-๛]", text) else "latin"
-    return ImageFont.truetype(file or str(FONTS / f"plex-{script}-{600 if bold else 400}.woff2"), px)
+    return ImageFont.truetype(file or str(FONTS / f"IBMPlexSansThai-{'SemiBold' if bold else 'Regular'}.woff2"), px)
 
 
 def write(draw, x, y, text, color, px, anchor="l", **kw):

@@ -34,7 +34,7 @@ class Drawn:
     def text(self, x, y, text, color="#1b1f27", px=28, bold=False):
         """One line, its middle at the height y. Returns where it ends."""
         for part in re.findall("[ก-๛]+|[^ก-๛]+", text):
-            f = ImageFont.truetype(str(FONTS / f"plex-{'thai' if '฀' < part[0] < '๿' else 'latin'}-{600 if bold else 400}.woff2"), px)
+            f = ImageFont.truetype(str(FONTS / f"IBMPlexSansThai-{'SemiBold' if bold else 'Regular'}.woff2"), px)
             self.d.text((x, y + .33 * px), part, color, f, "ls")
             x += f.getlength(part)
         return x
@@ -143,7 +143,7 @@ def test_the_number_of_a_quotation_begins_with_letters():
     np, text = pytest.importorskip("numpy"), "QT-B2-6912-030"
     from khubin.core.eyes_nets import Read
     from khubin.core.eyes_text import checked
-    img, face = Image.new("L", (460, 60), 255), ImageFont.truetype(str(FONTS / "plex-latin-400.woff2"), 40)
+    img, face = Image.new("L", (460, 60), 255), ImageFont.truetype(str(FONTS / "IBMPlexSansThai-Regular.woff2"), 40)
     ImageDraw.Draw(img).text((10, 44), text, 0, face, "ls")
     places = np.array([10 + (face.getlength(text[:i]) + face.getlength(text[:i + 1])) / 2 for i in range(len(text))])
     assert checked("0T-B2-6912-030", ["0T-B2-6912-030"], Read(text, .9, places), np.asarray(img)) == text

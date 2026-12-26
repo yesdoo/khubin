@@ -73,7 +73,7 @@ function tip(element, text) {
   element.setAttribute("aria-label", text);
 }
 
-/** The pages measure their texts, so they wait for the font: both halves (Latin and Thai) in both weights. */
+/** The pages measure their texts, so they wait for the font, in both weights. */
 const fonts = Promise.all([400, 600].map((weight) => document.fonts.load(`${weight} 15px Khubin`, "aก")))
   .catch((e) => T.send("problem", { text: `the font: ${e}` }));
 

@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 from khubin.driver.pictures import Shot
 from khubin.driver.same import FLIGHT, LINES, NEAR, NUDGE, Patch, differs, has_something, covered, moved_on, where_now
 
-UBUNTU, OURS = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"), Path(__file__).parents[1] / "khubin/ui/web/fonts/plex-latin-400.woff2"
+UBUNTU, OURS = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"), Path(__file__).parents[1] / "khubin/ui/web/fonts/IBMPlexSansThai-Regular.woff2"
 FONT = ImageFont.truetype(str(UBUNTU if UBUNTU.exists() else OURS), 28)                 # 14 css px at twice the size
 REACH = LINES[-1][0]
 WHITE, BLACK, GREY, BLUE = (255, 255, 255), (32, 33, 36), (232, 234, 237), (26, 95, 180)
