@@ -18,7 +18,6 @@ from khubin.wire import WireError
 from .core import Driver
 from .desk import Helper, Report, lone_pid, run, until
 
-GREEN, MAGENTA = (0, 255, 0), (255, 0, 255)
 THAI = "The quick brown fox. สวัสดีครับ วันนี้อากาศดีมาก ก็เลยอยากไปกินน้ำแข็งไสที่ร้านเดิม — 25 °C, 100 % 😀👍🏽 aaaabbbb 1122 (( \"quotes\" 'and' `ticks`"
 LONG = THAI + "\nบรรทัดที่สอง: second line\n" + "ทดสอบ abc 123 " * 12
 
@@ -114,19 +113,19 @@ def ours(r: Report) -> None:
             took.append(round((time.monotonic() - begun) * 1000))
             if i in (0, 7):
                 (r.folder / f"ours{i}.jpg").write_bytes(p.data)
-                r(f"look {i}: no bar, the ring is there", p.share(GREEN) < 0.0005 and p.share(MAGENTA) > 0.005, {"green": p.share(GREEN), "magenta": p.share(MAGENTA)})
+                r(f"look {i}: no bar, the ring is there", (c := p.both())["bar"] < 0.0005 and c["ring"] > 0.005, c)
         r.note("a look with both on the screen, ms", took)
         z = d.answer(d.begin("zoom", frame=p.r["frame"], rect=[300, 0, 420, 550]))
         from .core import Picture
         small = Picture({**p.r, **z[0]}, z[1])
-        r("zoom: nothing of ours", small.share(GREEN) < 0.0005 and small.share(MAGENTA) < 0.0005, {"green": small.share(GREEN), "magenta": small.share(MAGENTA)})
+        r("zoom: nothing of ours", max(small.both().values()) < 0.0005, small.both())
         d.call("stream", on=True, fps=10, max=[1920, 1080], q=80)
         r("the phone gets a picture", until(lambda: d.frames, 5))
         time.sleep(0.5)
         if d.frames:
             (r.folder / "phone.jpg").write_bytes(d.frames[0])
             seen = Picture(p.r, d.frames[0])
-            r("the phone sees bar and drawings", seen.share(GREEN) > 0.005 and seen.share(MAGENTA) > 0.005, {"green": seen.share(GREEN), "magenta": seen.share(MAGENTA)})
+            r("the phone sees bar and drawings", min(seen.both().values()) > 0.005, seen.both())
         d.call("stream", on=False)
         # a button that lies below the bar
         r("windows: ours are not told", all("Test." not in x["title"] for x in p.r["windows"]), [x["title"] for x in p.r["windows"]])
@@ -172,7 +171,8 @@ def mouse(r: Report) -> None:
             time.sleep(0.7)
             w.said.clear()
             d.act(verb, d.look().r["frame"], **area)
-            r(verb, until(lambda: [m for m in w.said if m.get("event") == ("<Double-Button-1>" if verb == "double" else "<ButtonPress>") and m["button"] == button]), w.said[-3:])
+            event = "<Double-Button-1>" if verb == "double" else "<ButtonPress>"
+            r(verb, until(lambda: [m for m in w.said if m.get("event") == event and m["button"] == button]), w.said[-3:])
         exact = [m for m in w.said if m.get("event") == "<ButtonPress>"][-1]
         r("the click hits its place", _near((exact["x"], exact["y"]), middle(parts["area"])), exact)
         w.said.clear()
@@ -376,9 +376,10 @@ class Page(http.server.BaseHTTPRequestHandler):
     text = ""
 
     def do_GET(self) -> None:
-        self._say(b"""<!doctype html><meta charset=utf-8><title>Typing here</title><textarea autofocus style="position:fixed;inset:0;width:100%;height:100%;font:16px sans-serif"
-            spellcheck=false></textarea><script>const t=document.querySelector("textarea");t.oninput=()=>{window.v=t.value};let s;setInterval(()=>{if(s!==t.value){s=t.value;
-            fetch("/",{method:"POST",body:s})}},60);setInterval(()=>t.focus(),300)</script>""")
+        self._say(b"""<!doctype html><meta charset=utf-8><title>Typing here</title>
+            <textarea autofocus style="position:fixed;inset:0;width:100%;height:100%;font:16px sans-serif" spellcheck=false></textarea>
+            <script>const t = document.querySelector("textarea"); let s; setInterval(() => t.focus(), 300);
+            setInterval(() => { if (s !== t.value) { s = t.value; fetch("/", {method: "POST", body: s}) } }, 60)</script>""")
 
     def do_POST(self) -> None:
         type(self).text = self.rfile.read(int(self.headers["Content-Length"])).decode()
@@ -405,7 +406,8 @@ def _browser(r: Report, name: str, places: list[str], *options: str) -> None:
     before, profile = set(windows.clients()), tempfile.mkdtemp()
     Path(profile, "user.js").write_text("".join(f'user_pref("{k}", false);\n' for k in (            # Firefox: no pages of its own before ours
         "browser.aboutwelcome.enabled", "browser.preonboarding.enabled", "datareporting.policy.dataSubmissionEnabled", "browser.shell.checkDefaultBrowser")))
-    p = subprocess.Popen([program, *(o.format(profile) for o in options), f"http://127.0.0.1:{server.server_port}/"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen([program, *(o.format(profile) for o in options), f"http://127.0.0.1:{server.server_port}/"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     with driver(r) as d:
         d.call("hello")
         window = until(lambda: next((h for h in windows.clients() if h not in before and "Typing here" in windows.title_of(h)), 0), 60)
@@ -453,7 +455,8 @@ def console(r: Report) -> None:
     p = subprocess.Popen([sys.executable, "-X", "utf8", "-c", code], creationflags=0x10)
     with driver(r) as d:
         d.call("hello")
-        window = until(lambda: next((h for h in windows.clients() if h not in before and windows.class_of(h) in ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS")), 0), 25)
+        kinds = ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS")
+        window = until(lambda: next((h for h in windows.clients() if h not in before and windows.class_of(h) in kinds), 0), 25)
         r("its window", window, windows.class_of(window))
         in_front(d, window)
         time.sleep(1.5)
@@ -493,7 +496,8 @@ def programs(r: Report) -> None:
         w = next(h for h in windows.clients())
         d.act("key", text="super")
         time.sleep(1.5)
-        r("a window can be brought forward while Start is open", windows.class_of(windows.front()) == "Windows.UI.Core.CoreWindow" and forward.activate(w), windows.class_of(windows.front()))
+        r("Start is open", windows.class_of(windows.front()) == "Windows.UI.Core.CoreWindow", windows.class_of(windows.front()))
+        r("a window can be brought forward all the same", forward.activate(w), windows.class_of(windows.front()))
         time.sleep(1)
         d.act("key", text="super")
         time.sleep(1.5)
@@ -506,8 +510,8 @@ def programs(r: Report) -> None:
 def monitors(r: Report) -> None:
     """Another resolution while the driver runs, and back."""
     class Mode(C.Structure):
-        _fields_ = [("head", C.c_ubyte * 64), ("version", C.c_uint16 * 4), ("dmFields", C.c_uint32), ("place", C.c_int32 * 4), ("rest", C.c_int16 * 5), ("form", C.c_uint16 * 32),
-                    ("log", C.c_uint16), ("bits", C.c_uint32), ("w", C.c_uint32), ("h", C.c_uint32), ("flags", C.c_uint32), ("hz", C.c_uint32), ("more", C.c_uint32 * 8)]
+        _fields_ = [("head", C.c_ubyte * 64), ("version", C.c_uint16 * 4), ("dmFields", C.c_uint32), ("place", C.c_int32 * 4), ("rest", C.c_int16 * 5),
+                    ("form", C.c_uint16 * 32), ("log", C.c_uint16), ("bits", C.c_uint32), ("w", C.c_uint32), ("h", C.c_uint32), ("more", C.c_uint32 * 10)]
     assert C.sizeof(Mode) == 220
 
     def change(w: int, h: int) -> int:
@@ -537,7 +541,8 @@ def nobody_watches(r: Report) -> None:
         in_front(d, w.said[0]["window"])
         d.new()
         d.act("type", text="before ")
-        told = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | ? { $_.Name -match '^python' -and $_.CommandLine -match 'win.lookout' } | % { $_.ProcessId }"], capture_output=True, text=True).stdout.split()
+        ask = "Get-CimInstance Win32_Process | ? { $_.Name -match '^python' -and $_.CommandLine -match 'win.lookout' } | % { $_.ProcessId }"
+        told = subprocess.run(["powershell", "-NoProfile", "-Command", ask], capture_output=True, text=True).stdout.split()
         r("one watches", len(told) == 1, told)
         for pid in told:
             subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True)
@@ -546,8 +551,10 @@ def nobody_watches(r: Report) -> None:
         r("another one comes", until(lambda: not refused(lambda: d.act("type", text="after")), 12))
 
 
-CHECKS = {"hello": (hello, 60), "ours": (ours, 90), "mouse": (mouse, 120), "person": (person, 90), "notepad": (notepad, 100), "after_pasting": (after_pasting, 120), "tk": (tk, 90), "edge": (edge, 150), "chrome": (chrome, 150),
-          "firefox": (firefox, 150), "console": (console, 90), "programs": (programs, 90), "monitors": (monitors, 60), "nobody_watches": (nobody_watches, 60)}
+CHECKS = {
+    "hello": (hello, 60), "ours": (ours, 90), "mouse": (mouse, 120), "person": (person, 90), "notepad": (notepad, 100), "after_pasting": (after_pasting, 120),
+    "tk": (tk, 90), "edge": (edge, 150), "chrome": (chrome, 150), "firefox": (firefox, 150), "console": (console, 90), "programs": (programs, 90),
+    "monitors": (monitors, 60), "nobody_watches": (nobody_watches, 60)}
 
 if __name__ == "__main__":
     raise SystemExit(run("tests.real.win.driver", CHECKS))

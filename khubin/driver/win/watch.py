@@ -136,7 +136,8 @@ class Watch(threading.Thread):
         if not self._window:
             raise OSError(f"no window (error {error()})")
         self._listen(True)
-        self._hooks = [user32.SetWinEventHook(e, e, None, self._event_proc, 0, 0, WINEVENT_OUTOFCONTEXT) for e in (EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_FOREGROUND)]
+        self._hooks = [user32.SetWinEventHook(e, e, None, self._event_proc, 0, 0, WINEVENT_OUTOFCONTEXT)
+                       for e in (EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_FOREGROUND)]
         self._person.turned_to(windows.active())
         self._awake_at = time.monotonic()
 

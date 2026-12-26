@@ -13,6 +13,7 @@ import time
 from collections import deque
 from typing import Any, Callable
 
+from khubin.driver.system import inside
 from khubin.driver.win import api, strokes
 from khubin.driver.win.capture.layouts import MonitorInfo
 
@@ -189,7 +190,8 @@ class Windows:
 
     def window(self, x: int, y: int, w: int, h: int, pid: int = OTHERS, **more: Any) -> int:
         hwnd = self.new()
-        self.windows = {hwnd: {"rect": (x, y, w, h), "pid": pid, "small": False, "question": 0, "kind": "Program", "title": "A window", "style": 0xCF0000, "ex": 0, **more}, **self.windows}
+        usual = {"small": False, "question": 0, "kind": "Program", "title": "A window", "style": 0xCF0000, "ex": 0}
+        self.windows = {hwnd: {"rect": (x, y, w, h), "pid": pid, **usual, **more}, **self.windows}
         return hwnd
 
     def part(self, hwnd: int, pid: int) -> int:
@@ -232,7 +234,7 @@ class Windows:
             r.header.dwType, r.header.hDevice = 1, device
             r.keyboard.VKey, r.keyboard.Flags, r.keyboard.ExtraInformation = strokes.sided(vk), 0 if pressed else 1, extra
             (self.down.add if pressed else self.down.discard)(vk)
-            mods = sum({v for v in (1 * bool(self.down & {0xA4, 0xA5}), 2 * bool(self.down & {0xA2, 0xA3}), 4 * bool(self.down & {0xA0, 0xA1}), 8 * bool(self.down & {0x5B, 0x5C}))})
+            mods = sum(bit for bit, either in ((1, {0xA4, 0xA5}), (2, {0xA2, 0xA3}), (4, {0xA0, 0xA1}), (8, {0x5B, 0x5C})) if self.down & either)
             if pressed and (mods, vk) in self.hotkeys:
                 window, number = self.hotkeys[mods, vk]
                 self.messages.append((window, api.WM_HOTKEY, number, 0))
@@ -470,7 +472,8 @@ class Windows:
     # ---------------------------------------------------------------- user32: windows
 
     def _at(self, x: int, y: int) -> int:
-        return next((w.get("part", h) for h, w in self.windows.items() if not w["small"] and not w.get("hidden") and not w["ex"] & 0x20 and w["rect"][0] <= x < w["rect"][0] + w["rect"][2] and w["rect"][1] <= y < w["rect"][1] + w["rect"][3]), 0)
+        there = (h for h, w in self.windows.items() if not w["small"] and not w.get("hidden") and not w["ex"] & 0x20 and inside(w["rect"], x, y))
+        return next((self.windows[h].get("part", h) for h in there), 0)
 
     def GetForegroundWindow(self) -> int:
         return self.front

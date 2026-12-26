@@ -37,7 +37,8 @@ def test_a_hand_on_the_mouse(d):
     assert d.after() == [("person", "button")]
 
 
-@pytest.mark.parametrize("what, kind", [(dict(flags=api.RI_LEFT_DOWN), "button"), (dict(flags=api.RI_WHEEL, data=-120), "scroll"), (dict(flags=api.RI_HWHEEL, data=120), "scroll"),
+@pytest.mark.parametrize("what, kind", [(dict(flags=api.RI_LEFT_DOWN), "button"), (dict(flags=api.RI_WHEEL, data=-120), "scroll"),
+                                        (dict(flags=api.RI_HWHEEL, data=120), "scroll"),
                                         (dict(flags=api.RI_LEFT_DOWN, device=None, extra=0xFF515780), "button"), (dict(dx=30, device=None), "move")])
 def test_buttons_wheel_touch_and_a_touchpad(d, what, kind):
     """A touchpad has no device either, and is the person all the same."""

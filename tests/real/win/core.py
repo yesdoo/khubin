@@ -27,6 +27,10 @@ class Picture:
         """How much of it has this colour."""
         return float((np.abs(self.pixels - colour).max(axis=2) < 60).mean())
 
+    def both(self) -> dict[str, float]:
+        """How much of our bar and of our drawings is in it, by their colours in ui.py."""
+        return {"bar": self.share((0, 255, 0)), "ring": self.share((255, 0, 255))}
+
     def at(self, x: float, y: float) -> tuple[int, int]:
         """A place of the desktop in this picture."""
         w, k = self.r["where"], self.r["k"]
@@ -110,7 +114,8 @@ class Driver:
         return Picture(*self.answer(n))
 
     def act(self, verb: str, frame: int | None = None, speed: str = "normal", aimed: bool = False, **a: Any) -> dict:
-        return self.call("act", gen=self.gen, frame=frame, speed=speed, aimed=aimed, a={"verb": verb, "x": None, "y": None, "x2": None, "y2": None, "n": 1, "text": "", "direction": "", "mods": [], **a})
+        whole = {"verb": verb, "x": None, "y": None, "x2": None, "y2": None, "n": 1, "text": "", "direction": "", "mods": [], **a}
+        return self.call("act", gen=self.gen, frame=frame, speed=speed, aimed=aimed, a=whole)
 
     def settle(self, after: str = "click", final: bool = False) -> dict:
         return self.call("settle", gen=self.gen, after=after, final=final)

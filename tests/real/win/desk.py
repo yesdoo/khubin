@@ -24,7 +24,8 @@ class Helper:
     """A module of this folder as a process. It says one line of JSON for each thing that happens; it hears lines too."""
 
     def __init__(self, module: str, *args: str) -> None:
-        self.process = subprocess.Popen([sys.executable, "-m", module, *args], env=ENV, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+        self.process = subprocess.Popen([sys.executable, "-m", module, *args], env=ENV, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        text=True, encoding="utf-8")
         self.said: list[dict] = []
         self._news = threading.Condition()
         threading.Thread(target=self._read, daemon=True).start()
@@ -66,7 +67,8 @@ class Report:
 
     def __call__(self, what: str, good: bool, more: Any = "") -> None:
         self.failed += not good
-        self.lines.append({"check": self.name, "what": what, "good": bool(good), "more": more if isinstance(more, (int, float, str, list, dict, type(None))) else repr(more)})
+        plain = more if isinstance(more, (int, float, str, list, dict, type(None))) else repr(more)
+        self.lines.append({"check": self.name, "what": what, "good": bool(good), "more": plain})
         print(f"{'ok  ' if good else 'FAIL'}  {self.name}: {what}   {more}", flush=True)
 
     def note(self, what: str, more: Any) -> None:
@@ -144,7 +146,7 @@ def start_as_people_do(command: list[str]) -> int:
     must(advapi, "SaferComputeTokenFromLevel", [P, P, P, D, P], level, ours, C.byref(token), 0, None)
     must(advapi, "ConvertStringSidToSidW", [C.c_wchar_p, P], "S-1-16-8192", C.byref(medium))
     must(advapi, "SetTokenInformation", [P, C.c_int, P, D], token, 25, C.byref(Level(medium.value, 0x20)), 16 + 12)
-    must(advapi, "CreateProcessAsUserW", [P, P, C.c_wchar_p, P, P, C.c_int, D, P, C.c_wchar_p, P, P], token, None, subprocess.list2cmdline(command), None, None, 0, 0x08000000,
-         None, None, C.byref(Startup(size=C.sizeof(Startup))), C.byref(begun))
+    must(advapi, "CreateProcessAsUserW", [P, P, C.c_wchar_p, P, P, C.c_int, D, P, C.c_wchar_p, P, P],
+         token, None, subprocess.list2cmdline(command), None, None, 0, 0x08000000, None, None, C.byref(Startup(size=C.sizeof(Startup))), C.byref(begun))
     kernel.CloseHandle(P(begun.thread))
     return begun.pid

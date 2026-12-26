@@ -219,7 +219,8 @@ def test_the_curtain_opens_by_itself(d, monkeypatch):
     """Whatever happens to the driver, the bar does not stay invisible to others."""
     bar, sheet = d.w.window(0, 0, 10, 10), d.w.window(0, 0, 10, 10)
     now, timers = {bar: 0, sheet: 0}, set()
-    for name, f in {"GetWindowDisplayAffinity": lambda w, p: bool(setattr(p._obj, "value", now[w])) or 1, "SetWindowDisplayAffinity": lambda w, a: now.update({w: a}) or 1,
+    for name, f in {"GetWindowDisplayAffinity": lambda w, p: bool(setattr(p._obj, "value", now[w])) or 1,
+                    "SetWindowDisplayAffinity": lambda w, a: now.update({w: a}) or 1,
                     "SetTimer": lambda w, n, ms, f: timers.add(ms) or 1, "KillTimer": lambda w, n: timers.clear() or 1}.items():
         monkeypatch.setitem(vars(curtain.user32), name, f)
     c = curtain.Curtain(lambda kind: [bar] if kind == curtain.BAR else [sheet])
@@ -255,7 +256,8 @@ def test_which_windows_a_person_would_call_so(d, monkeypatch):
 def test_who_has_the_keyboard(d):
     main = d.w.window(100, 100, 400, 300)
     for front, active in ((main, main), (d.w.window(0, 0, 50, 50, kind="ComboLBox", title="", style=0x80000000, owner=main), main),
-                          (d.w.window(0, 0, 600, 600, kind="Windows.UI.Core.CoreWindow", title="Start"), 0), (d.w.window(0, 0, 9, 9, kind="Shell_TrayWnd"), 0), (0, 0)):
+                          (d.w.window(0, 0, 600, 600, kind="Windows.UI.Core.CoreWindow", title="Start"), 0),
+                          (d.w.window(0, 0, 9, 9, kind="Shell_TrayWnd"), 0), (0, 0)):
         d.w.front = front
         assert d.screen.active() == active and d.screen.gets_keys({front}) and not d.screen.gets_keys({1})
     d.w.front = d.w.window(0, 0, 600, 600, kind="XamlExplorerHostIslandWindow", title="Task View")

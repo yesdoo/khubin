@@ -188,6 +188,11 @@ def test_notepad_that_has_only_just_started(d, monkeypatch):
     real, there = boxes.caret, time.monotonic() + 0.3
     monkeypatch.setattr(boxes, "caret", lambda box: real(box) if time.monotonic() > there else None)
     assert in_box(d, "RichEditD2DPT", fake.Box(change=lambda c: "%"), LINES) == LINES and d.keys() == ["+Control_L", "+v", "-v", "-Control_L"]
+    notepad = d.program(kind="Notepad")
+    site = d.w.window(0, 0, 9, 9, kind="Windows.UI.Input.InputSite.WindowClass")
+    assert boxes.waking(notepad, notepad) and boxes.waking(notepad, site) and not boxes.waking(site, site)
+    d.w.windows[d.w.part(notepad, fake.OTHERS)]["kind"] = "RichEditD2DPT"
+    assert not boxes.waking(notepad, site)                      # the line for searching has the keyboard
 
 
 @pytest.mark.parametrize("rich", [True, False])

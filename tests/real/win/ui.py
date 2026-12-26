@@ -48,7 +48,9 @@ def main() -> None:
     procedure, instance = WNDPROC(message), kernel32.GetModuleHandleW(None)
 
     def window(name: str, colour: int, styles: int, place: tuple, region: tuple) -> int:
-        user32.RegisterClassExW(C.byref(WNDCLASSEXW(cbSize=C.sizeof(WNDCLASSEXW), lpfnWndProc=procedure, hInstance=instance, lpszClassName=name, hbrBackground=gdi.CreateSolidBrush(colour))))
+        kind = WNDCLASSEXW(cbSize=C.sizeof(WNDCLASSEXW), lpfnWndProc=procedure, hInstance=instance, lpszClassName=name,
+                           hbrBackground=gdi.CreateSolidBrush(colour))
+        user32.RegisterClassExW(C.byref(kind))
         w = user32.CreateWindowExW(TOPMOST | TOOL | NO_ACTIVATE | styles, name, name, 0x80000000, *place, None, None, instance, None)
         u.SetWindowRgn(w, gdi.CreateRectRgn(region[0], region[1], region[0] + region[2], region[1] + region[3]), 1)
         return w

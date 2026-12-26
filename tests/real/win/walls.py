@@ -83,8 +83,8 @@ def rights(r: Report) -> None:
             time.sleep(1)
             user32.ShowWindowAsync(w, 4)                # it is there again, but no longer in front
             until(over.exists, 60)
-        r("nothing has reached the window above us", not [m for m in high.said if "pressed" in m or m.get("key") not in (None, "Control_L", "Alt_L", "Shift_L", "F11", "Shift_R")],
-          [m for m in high.said if "pressed" in m or "key" in m][:8])
+        got = [m for m in high.said if "pressed" in m or "key" in m]
+        r("nothing has reached the window above us", all(m.get("key") in ("Control_L", "Alt_L", "Shift_L", "F11") for m in got), got[:8])
 
 
 def low(r: Report) -> None:
@@ -114,7 +114,8 @@ def low(r: Report) -> None:
         still = windows.active() == high
         sender().send(moved(*middle(parts["Send"])), mouse(MOUSEEVENTF_LEFTDOWN), mouse(MOUSEEVENTF_LEFTUP))
         time.sleep(0.7)
-        r.note("a click that is sent all the same reaches an ordinary window", {"it was in front": still, "came": [m for m in w.said if "pressed" in m], "front": windows.title_of(windows.front())})
+        came = [m for m in w.said if "pressed" in m]
+        r("a click that is sent all the same does not reach an ordinary window", still and not came, {"it was in front": still, "came": came})
         r("our shortcut is heard there", d.heard("hotkey", 12) is not None)
         r.note("a program can be brought forward from there", forward.activate(ordinary))
         until(lambda: windows.active() != high, 20)
@@ -123,8 +124,11 @@ def low(r: Report) -> None:
         r("the other one lies behind it", windows.active() == ordinary and windows.is_shown(high))
         d.new()
         p = d.look()
-        r("a click on an ordinary one", not (code := refused(lambda: d.act("click", p.r["frame"], **at("Save")))) and until(lambda: [m for m in w.said if m.get("pressed") == "Save"]), code)
-        r("and still none on the other", refused(lambda: d.act("click", p.r["frame"], x=p.at(100, 120)[0], y=p.at(100, 120)[1])) == "out_of_reach")
+        code = refused(lambda: d.act("click", p.r["frame"], **at("Save")))
+        r("a click on an ordinary one", not code and until(lambda: [m for m in w.said if m.get("pressed") == "Save"]), code)
+        x, y, wide, tall = windows.visible_rect(high)
+        spot = next((s for s in ((x + i, y + j) for j in range(40, tall, 40) for i in range(20, wide, 40)) if windows.top_at(*s) == high), None)
+        r("and still none on the other", spot and refused(lambda: d.act("click", p.r["frame"], **dict(zip("xy", p.at(*spot))))) == "out_of_reach", spot)
 
 
 # ------------------------------------------------------------------ Windows asks for a permission

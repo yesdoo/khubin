@@ -31,11 +31,13 @@ MOST = 1_000_000                # units of 16 bits; a longer document is not rea
 
 
 def waking(window: int, box: int) -> bool:
-    """Notepad of Windows 11 shows itself some time before its text box is there or answers."""
+    """Notepad of Windows 11 shows itself some time before its text box is there, has the keyboard and answers."""
     kind = class_of(box)
     if kind == NOTEPAD:
         return caret(box) is None
-    return kind.startswith("Windows.UI.Input.InputSite") and class_of(window) == "Notepad" and not any(class_of(h) == NOTEPAD for h in parts_of(window))
+    if class_of(window) != "Notepad":
+        return False
+    return box == window or kind.startswith("Windows.UI.Input.InputSite") and not any(class_of(h) == NOTEPAD for h in parts_of(window))
 
 
 class Caret(NamedTuple):
