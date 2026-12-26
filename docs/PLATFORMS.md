@@ -367,4 +367,6 @@ windows are closed. The rest of the prompt is the same.
   looks neither there nor in the working folder: the folder with `khubin` in it has to stand in its `python314._pth`.
 - `tests/real/` drives the real desktop of a throw-away machine (GitHub's runners): never start it on a computer that somebody uses. It refuses to run
   unless `KHUBIN_REAL_DESKTOP=yes` is set.
+  On a Mac, `python -m tests.real.mac_ui` uses the bar, the drawings and the settings with a real mouse and keyboard over another program, and `python -m tests.real.mac_core` opens
+  the core as an app. GitHub's machines with macOS 27 show no web page in any picture, so there WebKit paints the pages into files (`mac_ui_face.py`).
 - `bench/` stays Linux: virtual desktops with real programs and the real AI. `KHUBIN_BRAIN=/path/to/brain.py` gives the Khubin there a brain of one's own.

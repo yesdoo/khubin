@@ -155,14 +155,21 @@ def script(*lines) -> str:
     return (r.stdout + r.stderr).strip()
 
 
-def usage(pid) -> dict:
-    out = {}
-    for line in subprocess.run(["ps", "-A", "-o", "pid=,%cpu=,rss=,comm="], capture_output=True, text=True).stdout.splitlines():
-        number, cpu, rss, name = line.split(None, 3)
-        short = name.rsplit("/", 1)[-1]
-        if int(number) == pid or "com.apple.WebKit" in short or short == "WindowServer":
-            out[f"{short} {number}"] = {"cpu": float(cpu), "mb": round(int(rss) / 1024)}
-    return out
+async def usage(pid, seconds=0) -> dict:
+    """Of our process, its pages and the window server: memory, and the share of one processor in the next seconds."""
+    def look() -> dict:
+        out = {}
+        for line in subprocess.run(["ps", "-A", "-o", "pid=,time=,rss=,comm="], capture_output=True, text=True).stdout.splitlines():
+            number, used, rss, name = line.split(None, 3)
+            short = name.rsplit("/", 1)[-1]
+            if int(number) == pid or "com.apple.WebKit" in short or short == "WindowServer":
+                minutes, rest = used.rsplit(":", 1)
+                out[f"{short} {number}"] = int(minutes.split(":")[-1]) * 60 + float(rest), round(int(rss) / 1024)
+        return out
+    before = look()
+    await asyncio.sleep(seconds)
+    after = look()
+    return {k: {"cpu": f"{(used - before[k][0]) / seconds:.1%}", "mb": mb} for k, (used, mb) in after.items() if k in before}
 
 
 # ---------------------------------------------------------------- the two programs
@@ -700,8 +707,7 @@ def second_display(wide: int, high: int):
 def two_pixels_for_a_point(display: int, wide: int) -> None:
     from Quartz import (CGDisplayCopyAllDisplayModes, CGDisplayModeGetPixelWidth, CGDisplayModeGetWidth, CGDisplaySetDisplayMode,
                         kCGDisplayShowDuplicateLowResolutionModes)
-    modes = CGDisplayCopyAllDisplayModes(display, {kCGDisplayShowDuplicateLowResolutionModes: True})
-    print("modes:", [(CGDisplayModeGetWidth(m), CGDisplayModeGetPixelWidth(m)) for m in modes], file=sys.stderr)
+    modes = CGDisplayCopyAllDisplayModes(display, {kCGDisplayShowDuplicateLowResolutionModes: True}) or []
     if mode := next((m for m in modes if CGDisplayModeGetPixelWidth(m) == 2 * CGDisplayModeGetWidth(m) == 2 * wide), None):
         CGDisplaySetDisplayMode(display, mode, None)
 
@@ -816,7 +822,7 @@ async def the_arrowhead(b):
     await b.bar()
     report("animations", None, reduce_motion=bool(NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion()))
     b.ui.cast("state", state="acting", text="Working", sub="1")
-    look = []
+    look, costs = [], asyncio.create_task(usage(b.ui.proc.pid, 3))
     for i in range(240):
         px, py = 300 + 300 * ((i // 30) % 2), 300 + (i % 30) * 10
         if i % 30 == 0:
@@ -825,7 +831,7 @@ async def the_arrowhead(b):
         if i in (75, 89):
             look.append(picture(f"arrowhead-{i}"))
         await asyncio.sleep(0.016)
-    moving = usage(b.ui.proc.pid)
+    moving = await costs
     b.ui.cast("state", state="idle", text="", sub="")
     await asyncio.sleep(1)
     report("the_arrowhead", not on_screen(b.ids["overlay"]), look=look, arrowhead_flying=moving)
@@ -939,14 +945,15 @@ async def a_page_that_dies(b):
 
 @check
 async def what_it_costs(b):
-    await b.bar()
-    b.ui.cast("hide")
-    await asyncio.sleep(12)
-    hidden = usage(b.ui.proc.pid)
+    """At rest nothing. The window server has other customers, so what it takes without us is asked at the end, see main."""
     await b.bar()
     await move(*b.beside())
-    await asyncio.sleep(12)
-    report("what_it_costs", None, hidden=hidden, at_rest=usage(b.ui.proc.pid), note="%cpu of ps is an average of the last minute at most; one core = 100")
+    b.ui.cast("hide")
+    await asyncio.sleep(3)
+    hidden = await usage(b.ui.proc.pid, 8)
+    await b.bar()
+    await asyncio.sleep(3)
+    report("what_it_costs", None, hidden=hidden, at_rest=await usage(b.ui.proc.pid, 8))
 
 
 @check
@@ -980,6 +987,8 @@ async def main() -> int:
             report("the_face_is_alive", False, after=f.__name__)
             await b.greet()
     await b.ui.stop()
+    if not ONLY:
+        report("without_us", None, usage=await usage(0, 8))
     b.other.stdin.close()
     report("all", not FAILED, failed=FAILED[:])
     return bool(FAILED)
