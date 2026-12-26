@@ -22,11 +22,17 @@ navigator.mediaDevices.getUserMedia = async () => {
   return window.stream;
 };
 const Real = AudioContext;
-window.AudioContext = class extends Real { constructor(o) { super({ ...o, ...(window.rate ? { sampleRate: window.rate } : {}) }); window.context = this; } };
+window.AudioContext = class extends Real { constructor(o) { super({ ...o, ...(window.rate ? { sampleRate: window.rate } : {}) }); window.context = this; }
+  createMediaStreamSource(stream) { return window.exact ? window.exact(this) : super.createMediaStreamSource(stream); } };
 """
-
-
 LOW, HIGH = 1013, 11300             # Hz. A packet holds 20.26 waves of the low one, so that a lost packet can be seen
+
+# The same two tones, made by the clock that the page listens with. Chrome's own way from the microphone to the page drops moments when a computer is so
+# busy that its audio thread has to wait: seen here with ten programs on two processors, 1 to 34 breaks in 12 s, while the track itself had none. What
+# comes after that is ours, and there not a single sample may be missing, however busy the computer is.
+EXACT = f"""window.exact = (context) => {{ const both = new GainNode(context, {{ gain: 0.25 }});
+  for (const frequency of [{LOW}, {HIGH}]) {{ const o = new OscillatorNode(context, {{ frequency }}); o.connect(both); o.start(); }}
+  return both; }};"""
 
 
 @pytest.fixture
@@ -61,16 +67,14 @@ def level(sound: np.ndarray, hz: int) -> float:
 
 
 def is_whole(sound: np.ndarray) -> bool:
-    """The low tone swings evenly from beginning to end: no packet is missing, doubled or in the wrong place. Chrome itself
-    drops a moment when it opens the microphone, and now and then on a busy computer; that is not what we look for."""
+    """The low tone swings evenly from beginning to end: no packet is missing, doubled or in the wrong place."""
     turned = (sound * np.exp(-2j * np.pi * LOW * np.arange(len(sound)) / 16000))[:len(sound) // 320 * 320].reshape(-1, 320).mean(1)
-    jumps = np.abs(np.angle(turned[1:] * np.conj(turned[:-1]))) > 0.1
-    return jumps[25:].sum() <= 2
+    return not (np.abs(np.angle(turned[1:] * np.conj(turned[:-1])))[1:] > 0.1).any()
 
 
 @pytest.mark.parametrize("rate", [48000, 44100, 16000])
 async def test_the_sound_arrives_complete_and_without_false_tones(tone, rate):
-    async with talking(tone, f"window.rate = {rate};") as (hub, r, t):
+    async with talking(tone, f"{EXACT} window.rate = {rate};") as (hub, r, t):
         await t.page.click("#talk")
         await t.shows("#talk", "Tap when finished")
         await until(lambda: len(hub.sound) > 2 * 16000 * 3, 8)
@@ -86,7 +90,7 @@ async def test_on_a_weak_signal_the_voice_arrives_later_but_whole_and_stop_overt
     """64 kbit/s: half of what the voice needs, so that it goes on in half its size."""
     port, small = free_port(), []
     monkeypatch.setitem(page.SOUND, b"\3", (HALF, lambda packets: small.append(packets) or unpack_half(packets)))
-    async with weak_line(port, 64) as front, talking(tone, port=port, origin=f"http://localhost:{front}") as (hub, r, t):
+    async with weak_line(port, 64) as front, talking(tone, EXACT, port=port, origin=f"http://localhost:{front}") as (hub, r, t):
         await t.page.click("#talk")
         await until(lambda: hub.mic, 8)
         await asyncio.sleep(3)

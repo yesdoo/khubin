@@ -2,6 +2,7 @@
 where they run."""
 import asyncio
 import contextlib
+import ctypes
 import io
 import json
 import os
@@ -483,19 +484,34 @@ def test_too_old(monkeypatch):
     assert win.trouble() == ""
 
 
+def lets_in(pipe: str) -> str:
+    """Whose this pipe is and who may open it, in the words of Windows: O:<owner>D:P(A;;FA;;;<who may do everything>)."""
+    import _winapi
+    a, k, descriptor, words = ctypes.WinDLL("advapi32"), ctypes.WinDLL("kernel32"), ctypes.c_void_p(), ctypes.c_void_p()
+    handle = _winapi.CreateFile(pipe, _winapi.GENERIC_READ, 0, 0, _winapi.OPEN_EXISTING, 0, 0)
+    try:
+        assert a.GetSecurityInfo(ctypes.c_void_p(handle), 6, 1 | 4, None, None, None, None, ctypes.byref(descriptor)) == 0     # of a kernel object: owner and list
+        assert a.ConvertSecurityDescriptorToStringSecurityDescriptorW(descriptor, 1, 1 | 4, ctypes.byref(words), None)
+        return ctypes.wstring_at(words.value)
+    finally:
+        _winapi.CloseHandle(handle)
+        k.LocalFree(descriptor), k.LocalFree(words)
+
+
 @on_windows
 async def test_nobody_else_on_this_computer_can_open_our_pipe(home):
     """A pipe that is made without saying whose it is can be read by everybody, and that is how asyncio makes them."""
+    import _winapi
+    plain = _winapi.CreateNamedPipe(win.pipe() + "-plain", _winapi.PIPE_ACCESS_DUPLEX, 0, 1, 512, 512, 0, 0)
     server = await host.serve(None, MAX_LINE)
     try:
-        shown = await asyncio.to_thread(subprocess.run, ["powershell", "-NoProfile", "-Command", f"""
-            $c = New-Object IO.Pipes.NamedPipeClientStream('.', '{win.pipe()[9:]}', [IO.Pipes.PipeDirection]::InOut); $c.Connect(3000)
-            $a = $c.GetAccessControl(); $a.GetOwner([Security.Principal.SecurityIdentifier]).Value
-            $a.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object {{ $_.IdentityReference.Value }}"""],
-            capture_output=True, text=True, timeout=120)
-        assert shown.stdout.split() == [win_pipe.me()] * 2, shown
+        assert ";;;WD)" in lets_in(win.pipe() + "-plain"), "this is how the world would stand there"
+        owner, who = re.fullmatch(r"O:(\S+?)D:P\(A;;FA;;;(\S+?)\)", lets_in(win.pipe())).groups()
+        assert owner == who and who in (win_pipe.me(), "LA"), "LA: how Windows abbreviates its first administrator, whom GitHub's machines use"
+        assert win_pipe.me().endswith("-500") == (who == "LA")
     finally:
         server.close()
+        _winapi.CloseHandle(plain)
 
 
 @on_windows
