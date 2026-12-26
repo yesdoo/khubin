@@ -76,7 +76,7 @@ class AI:
         if self._wrong:
             trouble = WORDS["wrong_address"].title
         elif said and said[1].code not in ("", "model"):
-            trouble = (*(" ".join(filter(None, (self._words(said[1].says, i), self._words(said[1].fix, i)))) for i in (0, 1)),)
+            trouble = self._on_a_page(ways.ways()[said[0]], said[1])
         elif self.broken:
             trouble = self.broken
         return {"ai": self.works(), "ai_name": who, "local": ai["way"] == "local", "connected": tuple(k for k, there in self._connected.items() if there),
@@ -86,8 +86,12 @@ class AI:
                 "offers": tuple((o["address"], o["name"], m) for o in self._offers.get("local", []) for m in o["models"])}
 
     @staticmethod
-    def _words(both: Both | str, i: int) -> str:
-        return both if isinstance(both, str) else both[i]
+    def _on_a_page(w: Way, t: Taken) -> Both:
+        """The ways speak to somebody who reads it in the bar, and send them to the settings. Here they are where it can be put right."""
+        fix = t.fix if isinstance(t.fix, tuple) else (t.fix, t.fix)
+        if "Settings" in fix[1] and " > " not in fix[1]:
+            fix = WORDS["copy_again"].title if w.takes == "key" else ("", "")
+        return tuple(s.join(filter(None, (t.says[i], fix[i]))) for i, s in enumerate((" ", ". ")))        # type: ignore[return-value]
 
     # ---------------------------------------------------------------- what the window is told
 
@@ -151,6 +155,7 @@ class AI:
             self._wrong = not any([paste(str(p.get("address", ""))) for w in ways.ways().values() if (paste := getattr(w, "paste", None))])
             self.tell()
         elif what == "choose" and way:
+            self._said = None
             self._set(way=way.id)
         elif what == "disconnect" and way:
             self._give_up()

@@ -860,7 +860,9 @@ async def check_key(line: Line, profile: str | ApiProfile = "standard") -> KeyCh
 
 
 def key_in(text: str) -> str:
-    """What people paste: with blanks around it, in quotes, or the whole line of a manual."""
+    """What people paste: with blanks around it, in quotes, broken in the middle by a chat, or the whole line of a manual."""
+    if re.fullmatch(r"sk-ant-[A-Za-z0-9_\-]+", whole := "".join(text.split()).strip("\"'")):
+        return whole
     m = re.search(r"sk-ant-[A-Za-z0-9_\-]+", text)
     return m[0] if m else text.strip().strip("\"'")
 

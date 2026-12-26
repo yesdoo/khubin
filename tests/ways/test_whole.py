@@ -114,7 +114,7 @@ class Services:
         return {"key": fake_claude.GOOD_KEY}, lambda: json.dumps([a.body for a in c.asked])
 
     async def openai(self):
-        s = await self.enter(fake_openai.StandIn(["ok", PIXELS, DONE]))
+        s = self.stand = await self.enter(fake_openai.StandIn(["ok", PIXELS, DONE]))
         here = replace(openai_protocol.OPENAI, base=s.address)
         self.m.setattr(openai_protocol, "OPENAI", here)
         self.m.setattr(openai_key.OpenAIKey, "service_used", here)

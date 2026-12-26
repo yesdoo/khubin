@@ -222,6 +222,7 @@ WORDS: dict[str, Words] = {
         main=("send", ("เปิดหน้าแจ้งปัญหา", "Open the page")), other=("close", ("ปิด", "Close"))),
     # ---- single sentences and names
     "paste": Words(("วางคีย์ที่นี่", "Paste the key here")),
+    "copy_again": Words(("คัดลอกคีย์ทั้งหมดมาวางใหม่", "Copy all of the key once more and paste it here")),
     "connect": Words(("เชื่อมต่อ", "Connect")),
     "agree": Words(("ยอมรับและเชื่อมต่อ", "Agree and connect")),
     "privacy": Words(("ข้อมูลไปไหนบ้าง", "What leaves your computer")),

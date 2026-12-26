@@ -79,7 +79,7 @@ function speechRow(s) {
   const hint = s.state === "failed" ? (why.startsWith("speech_") ? t("speech_failed") : why) : t("speech_sub", s.mb);
   const go = el("button.word.small", { type: "button", on: { click: () => T.send("speech", { fetch: !coming }) } }, el("span", { text: t(coming ? "speech_later" : "speech_fetch") }));
   return [group(el("div.row", {}, el("div.name", {}, el("div.label", { text: t("speech") }), el("div.hint", { lines: hint })), el("div.how", {}, go),
-    coming ? loading({ text: t("speech_coming"), share: s.state === "fetching" ? s.share : null }) : null))];
+    s.state === "fetching" ? loading({ text: t("speech_coming"), share: s.share }) : null))];
 }
 
 function safetySection() {
