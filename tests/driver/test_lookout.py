@@ -77,8 +77,9 @@ def test_the_hands_stop_although_the_driver_computes(t, desk, page):
         over.set()
         for b in busy:
             b.join()
-    # On Windows we ourselves come too late: this clock runs beside the three threads. What counts there is measured in tests/real, on the real driver.
-    assert sorted(took)[2] < (0.25 if sys.platform != "win32" else 1), took
+    # On Windows and on GitHub's Macs, which have three slow processors, we ourselves come too late: this clock runs beside the three threads. What counts there
+    # is measured in tests/real, on the real driver.
+    assert sorted(took)[2] < (0.25 if sys.platform.startswith("linux") else 1), took
 
 
 def test_our_own_hands_are_not_the_person(t, desk, page):

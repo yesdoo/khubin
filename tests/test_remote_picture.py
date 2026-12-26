@@ -6,7 +6,7 @@ import time
 import pytest
 
 from tests.remote_pages.browser import MAC, PHONE, PHONE_FLAT, browser, tab
-from tests.remote_pages.kit import at_rest, FakeHub, page_server, picture, until
+from tests.remote_pages.kit import at_rest, calm, FakeHub, page_server, picture, until
 
 
 async def double_tap(t, x, y):
@@ -24,6 +24,7 @@ VIEW = "(() => { const m = new DOMMatrix(getComputedStyle(document.getElementByI
 
 async def view(t):
     await asyncio.sleep(0.45)                   # until it has begun to glide, and mostly stopped
+    await calm(t.page)
     return await at_rest(lambda: t.page.evaluate(VIEW))
 
 
@@ -64,6 +65,25 @@ async def test_pinch_pan_and_double_tap():
         assert (await view(t))[0] > 2 * fit, "and the next one enlarges"
         await fingers(t, ((150, 170), (190, 170)), ((250, 170), (210, 170)), steps=4)
         assert await t.page.evaluate("visualViewport.scale") == 1, "the page itself is never enlarged"
+
+
+async def test_a_finger_that_rests_before_it_is_lifted_does_not_throw_the_picture():
+    """The page is busy, and hears of the last movement and of the lifting at the same moment. By the clock of the glass there were 0.2 s in between."""
+    async with page_server() as r, browser("chrome") as b, tab(b, r, PHONE) as t:
+        await t.pair()
+        r.frame(picture(1), (1920, 1080))
+        await t.gone("#cover p")
+        await double_tap(t, 195, 170)
+        _, x, y = await view(t)
+        c, began = await t.page.context.new_cdp_session(t.page), time.time()
+        async def touch(what, at, *place):
+            await c.send("Input.dispatchTouchEvent", {"type": what, "timestamp": began + at, "touchPoints": [{"x": px, "y": py} for px, py in place]})
+        await touch("touchStart", 0, (200, 170))
+        for n in range(1, 4):
+            await touch("touchMove", 0.016 * n, (200 - 20 * n, 170))
+        await t.page.evaluate("setTimeout(() => { const until = performance.now() + 400; while (performance.now() < until); }, 0)")
+        await asyncio.gather(touch("touchMove", 0.064, (120, 170)), touch("touchEnd", 0.264))
+        assert (await view(t))[1:] == [pytest.approx(x - 80, abs=1), pytest.approx(y, abs=1)]
 
 
 async def test_mouse_wheel_and_buttons_on_a_mac():

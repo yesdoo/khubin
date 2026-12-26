@@ -9,7 +9,7 @@ import pytest
 from khubin.remote import access
 from khubin.remote.server import WEB
 from tests.remote_pages.browser import PHONE, SIZES, browser, tab
-from tests.remote_pages.kit import at_rest, FakeHub, page_server, picture, until
+from tests.remote_pages.kit import at_rest, calm, FakeHub, page_server, picture, until
 
 MEASURE = r"""() => {
   const wrong = [], $ = (s) => document.querySelector(s);
@@ -81,6 +81,7 @@ WEBSITE = "https://very-long-name-of-a-website.example.com/" + "a" * 90
 
 async def measured(t, what, found):
     await asyncio.sleep(0.45)                       # until everything has come to rest, and what is still fading is measured once more
+    await calm(t.page)
     found += [f"{what}: {w}" for w in await at_rest(lambda: t.page.evaluate(MEASURE))]
 
 

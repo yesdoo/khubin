@@ -131,7 +131,8 @@ def test_no_variable_leads_it_to_foreign_code(khubin, tmp_path, name):
     for file in (site / "x.pth", tmp_path / "sitecustomize.py", site / "sitecustomize.py"):
         file.write_text("import os; os._exit(66)\n")
     value = str(tmp_path / "bin/python") if name in ("PYTHONEXECUTABLE", "__PYVENV_LAUNCHER__") else str(tmp_path)
-    done = subprocess.run([khubin], capture_output=True, text=True, env={name: value, "OPENSSL_CONF": "/x", "OPENSSL_MODULES": "/x"}, cwd=tmp_path)
+    # With a word: without one macOS itself is to open the app, see launcher.c.
+    done = subprocess.run([khubin, "status"], capture_output=True, text=True, env={name: value, "OPENSSL_CONF": "/x", "OPENSSL_MODULES": "/x"}, cwd=tmp_path)
     assert done.returncode == 0, done.stderr
     assert done.stdout.splitlines()[0] == str(khubin) and done.stdout.splitlines()[2] == "[]"
 

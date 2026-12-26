@@ -231,6 +231,15 @@ async def paired(remote: Remote, **headers: str) -> Phone:
     return phone
 
 
+async def calm(page) -> None:
+    """Until nothing glides any more. The browser knows: on a busy computer a picture may stand still for long, also before it has begun to move."""
+    await page.evaluate("""async () => {
+      const until = performance.now() + 5000, going = () => document.getAnimations().filter((a) => a.playState === "running" && a.effect.getComputedTiming().endTime < Infinity);
+      for (let on = going(); on.length && performance.now() < until; on = going())
+        await Promise.race([Promise.allSettled(on.map((a) => a.finished)), new Promise((go) => setTimeout(go, 1000))]);
+    }""")
+
+
 async def at_rest(where, seconds=5):
     """What `where` finds as soon as it finds the same twice in a row: a page glides, and on a busy computer it takes its time."""
     before, end = object(), time.monotonic() + seconds

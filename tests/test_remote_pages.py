@@ -9,7 +9,7 @@ from threading import Thread
 import pytest
 
 from tests.remote_pages.browser import LIFE, MAC, PHONE, browser, tab
-from tests.remote_pages.kit import at_rest, FakeHub, page_server, picture, until
+from tests.remote_pages.kit import at_rest, calm, FakeHub, page_server, picture, until
 
 BOTH = pytest.mark.parametrize("name", ["chrome", "webkit"])
 
@@ -97,12 +97,23 @@ async def test_approve_is_dead_for_the_first_moment_and_then_reaches_the_server_
     hub = FakeHub()
     async with page_server(hub) as r, browser(name) as b, tab(b, r) as t:
         await t.pair()
+        # From inside the page: before a slow computer has found the button, the 0.7 s are over.
+        await t.page.evaluate("""() => { window.tapped = new Promise((done) => new MutationObserver((_, eyes) => {
+          const yes = [...document.querySelectorAll("#card .choices button")].at(-1);
+          if (!yes) return;
+          eyes.disconnect();
+          yes.click();
+          const tap = new MouseEvent("click", { bubbles: true }), until = performance.now() + 900;
+          while (performance.now() < until);        // the page is busy, and hears of that tap only now
+          yes.dispatchEvent(tap);
+          done(true);
+        }).observe(document.body, { childList: true, subtree: true })) }""")
         question(r, hub)
         await t.shows("#card h2", "Delete it?")
         yes = t.page.locator("#card .choices button").last
-        await yes.click()
+        assert await t.page.evaluate("window.tapped")
         await asyncio.sleep(0.2)
-        assert hub.all("answer") == [], "a tap in the first 0.7 s must not count"
+        assert hub.all("answer") == [], "a tap in the first 0.7 s must not count, not even when the page was too busy to hear of it at once"
         await asyncio.sleep(0.6)
         await yes.click()
         await until(lambda: hub.all("answer"))
@@ -366,6 +377,7 @@ async def test_pause_problem_and_guide_have_their_button_in_the_same_place():
             go = t.page.locator("#card .accent")
             assert (await go.inner_text()).strip() == button
             await asyncio.sleep(0.3)
+            await calm(t.page)
             places.append((await at_rest(go.bounding_box))["y"])
             await go.click()
             await until(lambda: hub.all("resume"))
