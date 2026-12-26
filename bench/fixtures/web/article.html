@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Article</title>
+<link rel="stylesheet" href="/static/base.css"><script src="/static/base.js"></script>
+<style>
+:root { --accent: #8a4b2a; --bg: #fdfbf7 } .bar { position: sticky; top: 0; z-index: 5 } .cols { display: grid; grid-template-columns: 1fr minmax(0, 700px) 1fr; gap: 50px; padding: 40px 30px 120px } article p { font-size: 17.5px; line-height: 1.9; margin-top: 18px } article h2 { font-size: 24px; margin-top: 46px } article h1 { font-size: 36px }
+#talk { position: sticky; top: 100px; height: 560px; overflow-y: auto; width: 320px; padding: 18px } #talk div { padding: 12px 0; border-bottom: 1px solid var(--line) } .toc { position: sticky; top: 100px; justify-self: end; width: 230px; display: grid; gap: 9px; align-content: start; font-size: 14px }
+.art { height: 260px; border-radius: 14px; margin-top: 26px; background: linear-gradient(180deg, #f6c98b, #d98f5c 45%, #51704f 46%, #2d4a35) }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ก</span><span id="brand"></span></span></header><div class="cols"><nav class="toc" id="toc"></nav><article id="art"></article><aside class="card" id="talk" data-pane="comments" tabindex="0"></aside></div>
+<script>
+$("#brand").textContent = t("นิตยสารกลิ่นกาแฟ", "Coffee Scent Magazine"); const WHO = ["ต้น", "ฝน", "Marcus", "มิ้นท์", "ลุงดำ", "Kenji", "อ้อม", "Ploy"], SAY = ["อ่านแล้วอยากขึ้นดอยเลย", "Great read, thank you!", "ที่บ้านปลูกอยู่ที่ปางขอนครับ มาเที่ยวได้", "เรื่องน้ำนี่จริงมาก เปลี่ยนน้ำแล้วรสเปลี่ยนเลย", "อยากให้เขียนเรื่องโรบัสต้าบ้าง", "Where can I buy the honey process one?"];
+get().then(S => { document.title = `${S.parts[0][0]} – ${t("นิตยสารกลิ่นกาแฟ", "Coffee Scent Magazine")}`;
+  $("#art").innerHTML = S.parts.map(([h, ps], i) => (i ? `<h2 id="s${i}">${esc(h)}</h2>` : `<h1 id="s0">${esc(h)}</h1><p class="quiet" style="font-size:15px">${t("เรื่องและภาพ: กองบรรณาธิการ · อ่าน 9 นาที", "Words and pictures: the editors · 9 min read")}</p>`) + ps.map(p => `<p>${esc(p)}</p>`).join("") + (i % 3 === 0 ? `<div class="art" role="img" aria-label="${t("ภาพดอยยามเช้า", "Hills in the morning")}"></div>` : "")).join("");
+  $("#toc").innerHTML = `<b>${t("ในเรื่องนี้", "In this story")}</b>` + S.parts.map(([h], i) => `<a href="#s${i}">${esc(h)}</a>`).join("");
+  $("#talk").innerHTML = `<b>${t("ความเห็น 40", "40 comments")}</b>` + Array.from({ length: 40 }, (_, i) => `<div><div class="row">${face(WHO[i % 8], 26)}<b class="small">${WHO[i % 8]}</b></div><span class="small">${SAY[(i * 5) % 6]}</span></div>`).join("");
+  // "#at=1500" opens the page somewhere in the middle. The browser goes back to the top once more while its window is being placed.
+  if (location.hash.startsWith("#at=")) { let n = 0; const id = setInterval(() => { scrollTo(0, +location.hash.slice(4)); if (++n > 9) clearInterval(id); }, 120); } });
+</script></body></html>

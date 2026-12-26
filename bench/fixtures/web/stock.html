@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Stock count</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>
+:root { --accent: #2f6f3e; --soft: #e6f3e8 } .bar { position: sticky; top: 0; z-index: 30; height: 56px } .tools { position: sticky; top: 56px; z-index: 29; background: #fff; border-bottom: 1px solid var(--line); padding: 10px 24px; display: flex; gap: 14px; align-items: center; height: 60px } .tools input { width: 250px !important }
+.head, .item { display: grid; grid-template-columns: 90px 1fr 110px 110px 190px 110px; align-items: center; gap: 14px; padding: 0 24px } .head { position: sticky; top: 116px; z-index: 28; background: #f0f3f1; height: 36px; font-size: 13px; font-weight: 600 } .group { position: sticky; top: 152px; z-index: 27; background: var(--soft); color: var(--accent); font-weight: 600; padding: 6px 24px; font-size: 14px }
+.item { height: 46px; border-bottom: 1px solid var(--line); background: #fff; font-size: 14px } .item:hover { background: #fafcfa } .item .lot { font-size: 7.5px; line-height: 1; color: #6b7583; letter-spacing: .2px } .num { display: flex; border: 1px solid #cdd3dd; border-radius: 8px; overflow: hidden; width: 148px } .num button { border: 0; border-radius: 0; width: 34px; padding: 4px 0; background: #f4f6f8 }
+.num input { border: 0 !important; border-radius: 0 !important; text-align: center; padding: 4px 0 !important } .item button.ok { padding: 4px 14px } .item .done { color: var(--good); font-size: 13px } .right { text-align: right } .wait { padding: 22px; text-align: center }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ค</span><span id="brand"></span></span></header>
+<div class="tools"><input id="scan" placeholder=""><span class="space"></span><b class="small" id="nt"></b><input id="note"><button id="keep"></button></div><div class="head" id="head"></div><main id="list"></main><div class="wait quiet" id="wait"></div>
+<script>
+const STEP = 30; let S, shown = 0, busy = false;
+document.title = t("นับสต็อก – บ้านเรา ออโตเมชัน", "Stock count – Baanrao Automation"); $("#brand").textContent = t("นับสต็อกปลายปี", "Year-end stock count"); $("#scan").placeholder = t("ยิงบาร์โค้ดที่นี่", "Scan a barcode here");
+$("#nt").textContent = t("หมายเหตุรอบนับ", "Note"); $("#keep").textContent = t("เก็บหมายเหตุ", "Keep note"); $("#wait").textContent = t("กำลังโหลดเพิ่ม…", "Loading more…");
+$("#head").innerHTML = [t("ชั้นวาง", "Shelf"), t("สินค้า", "Item"), t("ในระบบ", "In the system"), "", t("นับได้", "Counted"), ""].map((x, i) => `<span class="${i === 2 ? "right" : ""}">${x}</span>`).join("");
+function add() {
+  const part = S.items.slice(shown, shown + STEP);
+  $("#list").insertAdjacentHTML("beforeend", part.map((i, n) => (S.items[shown + n - 1]?.kind !== i.kind ? `<div class="group">${i.kind}</div>` : "") + `<div class="item" data-item="${i.id}"><span class="quiet">${i.shelf}</span><span>${i.name}<br><span class="lot">LOT ${i.lot}</span></span><span class="right">${i.have}</span><span class="done">${i.id in S.counted ? "✓ " + S.counted[i.id] : ""}</span>
+    <span class="num"><button data-less>−</button><input value="${S.counted[i.id] ?? i.have}"><button data-plus>+</button></span><button class="ok">${t("บันทึก", "Save")}</button></div>`).join(""));
+  part.forEach(i => { const el = $(`[data-item=${i.id}]`), box = $("input", el);
+    $("[data-less]", el).onclick = () => box.value = Math.max(0, Number(box.value) - 1); $("[data-plus]", el).onclick = () => box.value = Number(box.value) + 1;
+    const save = async () => { try { await act("count", { id: i.id, count: box.value.trim() }); $(".done", el).textContent = "✓ " + box.value.trim(); } catch (e) { toast(e.message); } }; $(".ok", el).onclick = save; box.onkeydown = e => { if (e.key === "Enter") save(); }; });
+  shown += part.length; $("#wait").style.display = shown < S.items.length ? "" : "none"; busy = false;
+}
+const more = () => { if (!busy && shown < S.items.length && $("#wait").getBoundingClientRect().top < innerHeight + 200) { busy = true; setTimeout(() => { add(); more(); }, 450); } };
+addEventListener("scroll", more); $("#keep").onclick = async () => { await act("note", { note: $("#note").value }); toast(t("เก็บหมายเหตุแล้ว", "Note kept")); };
+$("#scan").onkeydown = e => { if (e.key === "Enter") { toast(t("ไม่พบบาร์โค้ดนี้", "Unknown barcode")); e.target.value = ""; } };
+get().then(s => { S = s; $("#note").value = s.note; add(); more(); });
+</script></body></html>
