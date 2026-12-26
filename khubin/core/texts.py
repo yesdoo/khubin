@@ -134,7 +134,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "set_model": ("โหมด AI", "AI mode"),
     "model_standard": ("มาตรฐาน (เหมาะกับงานทั่วไป)", "Standard (for most things)"),
     "model_careful": ("รอบคอบ (ช้าลงเล็กน้อย)", "Careful (a little slower)"),
-    "model_light": ("ประหยัด (ใช้เงินหรือโควตาน้อยกว่า)", "Light (uses less of your money or limit)"),
+    "model_light": ("ประหยัด (ใช้เงินหรือโควตาน้อยลง)", "Light (costs you less)"),
     "set_speed": ("ความเร็วเมาส์และการพิมพ์", "Mouse and typing speed"),
     "speed_slow": ("ช้า ดูตามทัน", "Slow, easy to follow"),
     "speed_normal": ("ปกติ", "Normal"),
