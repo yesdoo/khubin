@@ -156,7 +156,7 @@ def drag_in() -> None:
     mouse(1, left + 170, y, 0.3)
     for i in range(1, 41):
         mouse(6, left + 170 + i * 8, y)
-    time.sleep(1)
+    time.sleep(0.2)                                                             # after a longer rest the folder springs open below the mouse
     mouse(2, left + 490, y)
 
 
