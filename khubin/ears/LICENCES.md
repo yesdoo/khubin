@@ -1,6 +1,6 @@
 # What the ears are made of
 
-Neither model is part of this folder. `tools/fetch_ears_model.py` downloads them from their makers, in exactly the
+Neither model is part of this folder. Khubin (`khubin/core/models.py`) fetches them from their makers, in exactly the
 versions named here, and checks them.
 
 ## Speech recognition: Pruksa v3.0

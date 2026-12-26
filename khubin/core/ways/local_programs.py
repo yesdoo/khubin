@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import hashlib
 import ipaddress
 import json
 import logging
@@ -41,54 +40,23 @@ from urllib.parse import quote, urlsplit
 import aiohttp
 
 from ...host import tied
-from .net import trusted, way_out
+from ..fetch import AGENT, MB, FetchError, File, OnProgress, Progress, Teller, download
 
 log = logging.getLogger("khubin")
 
-AGENT = {"User-Agent": "local-model-setup"}         # says nothing about the person or the computer
 KNOCK = aiohttp.ClientTimeout(total=2.5, sock_connect=0.4)
-MB = 1_000_000
 
 
-class LocalError(Exception):
-    """Something the person has to know about.
+LocalError = FetchError
+"""Something the person has to know about. Besides the codes of FetchError:
 
-    code: no_build      there is no ready-made program for this kind of computer
-          no_room       the disk is too full; .args[1] is what is missing, in bytes
-          no_memory     the model does not fit into the memory of the graphics card or the computer
-          network       a file could not be fetched
-          damaged       a file is not what it should be, twice in a row
-          blocked       the system does not let the program start (Smart App Control, a virus scanner, missing rights)
-          crashed       the program ended by itself; the text is the last it said
-          slow          it did not get ready in time
-          refused       the running program (Ollama ...) said no; the text is its own
-    """
-
-    def __init__(self, code: str, message: str = "", missing: int = 0):
-        super().__init__(message or code, missing)
-        self.code, self.missing = code, missing
-
-    def __str__(self) -> str:
-        return str(self.args[0])
-
-
-@dataclass(frozen=True)
-class Progress:
-    what: str                       # the file or the model that is on its way
-    done: int                       # bytes
-    total: int                      # 0: not known yet
-    per_second: float = 0.0
-
-    @property
-    def share(self) -> float:
-        return self.done / self.total if self.total else 0.0
-
-    @property
-    def seconds_left(self) -> float | None:
-        return (self.total - self.done) / self.per_second if self.total and self.per_second > 1 else None
-
-
-OnProgress = Callable[[Progress], None] | None
+    no_build      there is no ready-made program for this kind of computer
+    no_memory     the model does not fit into the memory of the graphics card or the computer
+    blocked       the system does not let the program start (Smart App Control, a virus scanner, missing rights)
+    crashed       the program ended by itself; the text is the last it said
+    slow          it did not get ready in time
+    refused       the running program (Ollama ...) said no; the text is its own
+"""
 
 
 # ------------------------------------------------------------------ what is running already
@@ -291,7 +259,7 @@ async def pull(r: Runtime, model: str, on_progress: OnProgress = None, *, token:
     Ollama:     qwen3.5:4b, or hf.co/<who>/<what>:Q4_K_M
     LM Studio:  qwen/qwen3.5-4b, or https://huggingface.co/<who>/<what>
     llama.cpp:  <who>/<what>:Q4_K_M"""
-    tell = _Teller(model, on_progress)
+    tell = Teller(model, on_progress)
     wait = aiohttp.ClientTimeout(total=None, sock_connect=5, sock_read=600)
     async with aiohttp.ClientSession(timeout=wait, headers={**AGENT, **({"Authorization": f"Bearer {token}"} if token else {})}, trust_env=False) as s:
         try:
@@ -306,30 +274,7 @@ async def pull(r: Runtime, model: str, on_progress: OnProgress = None, *, token:
     raise LocalError("refused", f"{r.title} cannot fetch models")
 
 
-class _Teller:
-    """Passes progress on, at most five times a second, with the speed of the last ten seconds."""
-
-    def __init__(self, what: str, to: OnProgress):
-        self.what, self.to = what, to
-        self._last, self._marks = 0.0, deque([(time.monotonic(), 0)], maxlen=60)
-        self._begun = False
-
-    def __call__(self, done: int, total: int, last: bool = False) -> None:
-        now = time.monotonic()
-        if not self._begun:                         # what was there already has not come at any speed
-            self._begun = True
-            self._marks = deque([(now, done)], maxlen=60)
-        if not self.to or not last and now - self._last < 0.2:
-            return
-        self._last = now
-        while len(self._marks) > 2 and now - self._marks[0][0] > 10:
-            self._marks.popleft()
-        t0, d0 = self._marks[0]
-        self._marks.append((now, done))
-        self.to(Progress(self.what, done, total, max(0.0, (done - d0) / (now - t0)) if now - t0 > 0.05 else 0.0))
-
-
-async def _pull_ollama(s: aiohttp.ClientSession, base: str, model: str, tell: _Teller) -> str:
+async def _pull_ollama(s: aiohttp.ClientSession, base: str, model: str, tell: Teller) -> str:
     parts: dict[str, tuple[int, int]] = {}
     async with s.post(base + "/api/pull", json={"model": model, "stream": True}) as r:
         if r.status >= 400:
@@ -350,7 +295,7 @@ async def _pull_ollama(s: aiohttp.ClientSession, base: str, model: str, tell: _T
     raise LocalError("network", "Ollama broke off")
 
 
-async def _pull_lmstudio(s: aiohttp.ClientSession, base: str, model: str, tell: _Teller, every: float = 0.5) -> str:
+async def _pull_lmstudio(s: aiohttp.ClientSession, base: str, model: str, tell: Teller, every: float = 0.5) -> str:
     link, _, quant = model.partition("@")
     if m := re.match(r"(https://huggingface\.co/[^:]+):(\w+)$", link):
         link, quant = m[1], m[2]
@@ -371,7 +316,7 @@ async def _pull_lmstudio(s: aiohttp.ClientSession, base: str, model: str, tell: 
     return model
 
 
-async def _pull_llamacpp(s: aiohttp.ClientSession, base: str, model: str, tell: _Teller) -> str:
+async def _pull_llamacpp(s: aiohttp.ClientSession, base: str, model: str, tell: Teller) -> str:
     async with s.get(base + "/models/sse") as events:                       # first listen, then ask: nothing may be missed
         async with s.post(base + "/models", json={"model": model, "sidecars": ["mmproj"]}) as r:
             await _answer(r)
@@ -410,14 +355,6 @@ async def _answer(r: aiohttp.ClientResponse) -> dict:
 
 
 # ------------------------------------------------------------------ our own: the files
-
-
-@dataclass(frozen=True)
-class File:
-    name: str                       # in our folder
-    url: str
-    size: int
-    sha256: str
 
 
 @dataclass(frozen=True)
@@ -486,101 +423,6 @@ def build_for(system: str, machine: str) -> Build:
         return BUILDS[system, machine]
     except KeyError:
         raise LocalError("no_build", f"{system} {machine}") from None
-
-
-TRIES = 6                           # in a row without a single new byte
-SPARE = 300 * MB                    # so much of the disk stays free
-
-
-async def download(f: File, folder: Path, on_progress: OnProgress = None, *, session: aiohttp.ClientSession | None = None,
-                   nap: float = 1.0) -> Path:
-    """Fetch one file, or what is missing of it. The checksum decides whether it is right."""
-    path, part = folder / f.name, folder / (f.name + ".part")
-    await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
-    if await asyncio.to_thread(is_right, path, f):
-        return path
-    tell, idle, afresh = _Teller(f.name, on_progress), 0, False
-    timeout = aiohttp.ClientTimeout(total=None, sock_connect=20, sock_read=40)
-    own = session or aiohttp.ClientSession(timeout=timeout, headers=AGENT, connector=aiohttp.TCPConnector(ssl=trusted()), proxy=way_out(f.url))
-    try:
-        while True:
-            have = part.stat().st_size if part.exists() else 0
-            if f.size and (missing := f.size - have + SPARE - shutil.disk_usage(folder).free) > 0:
-                raise LocalError("no_room", f"{f.name} needs {f.size / 1e9:.1f} GB", missing)
-            why = ""
-            if not f.size or have < f.size:
-                try:
-                    await _more(own, f, part, have, tell)
-                except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
-                    if isinstance(e, OSError) and e.errno == 28:
-                        raise LocalError("no_room", f"{f.name}: the disk is full", f.size - have) from e
-                    if isinstance(e, aiohttp.ClientResponseError) and e.status in (401, 403, 404, 410):
-                        raise LocalError("network", f"{f.name}: the server refuses it ({e.status})") from e
-                    why = repr(e)
-            now = part.stat().st_size if part.exists() else 0
-            if now and not why and (not f.size or now >= f.size):
-                if await asyncio.to_thread(_sum, part) == f.sha256:
-                    os.replace(part, path)
-                    await asyncio.to_thread(_remember, path, f)
-                    tell(now, now, last=True)
-                    return path
-                part.unlink()
-                if afresh:
-                    raise LocalError("damaged", f.name)
-                afresh, idle = True, 0              # once more from the beginning: an old piece may have been broken
-                continue
-            idle = 0 if now > have else idle + 1
-            if idle >= TRIES:
-                raise LocalError("network", f"{f.name}: {why}")
-            await asyncio.sleep(min(15, nap * 2 ** idle))
-    finally:
-        if own is not session:
-            await own.close()
-
-
-async def _more(s: aiohttp.ClientSession, f: File, part: Path, have: int, tell: _Teller) -> None:
-    async with s.get(f.url, headers={"Range": f"bytes={have}-"} if have else {}) as r:
-        if r.status == 416:                         # there is nothing behind what we have
-            return
-        r.raise_for_status()
-        goes_on = have and r.status == 206 and r.headers.get("Content-Range", "").startswith(f"bytes {have}-")
-        have = have if goes_on else 0
-        total = f.size or have + (r.content_length or 0)
-        with part.open("ab" if goes_on else "wb") as out:
-            async for piece in r.content.iter_chunked(1 << 20):
-                await asyncio.to_thread(out.write, piece)
-                have += len(piece)
-                tell(have, total)
-                if f.size and have > f.size:
-                    raise LocalError("damaged", f"{f.name}: the server sends another file than expected")
-
-
-def _sum(path: Path) -> str:
-    with path.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
-
-
-def _remember(path: Path, f: File) -> None:
-    """To read several gigabytes again at every start would take seconds: note that this very file has been checked."""
-    s = path.stat()
-    path.with_name(path.name + ".checked").write_text(json.dumps([f.sha256, s.st_size, s.st_mtime_ns]))
-
-
-def is_right(path: Path, f: File) -> bool:
-    try:
-        s = path.stat()
-    except OSError:
-        return False
-    if f.size and s.st_size != f.size:
-        return False
-    with contextlib.suppress(OSError, ValueError):
-        if json.loads(path.with_name(path.name + ".checked").read_text()) == [f.sha256, s.st_size, s.st_mtime_ns]:
-            return True
-    if _sum(path) != f.sha256:
-        return False
-    with contextlib.suppress(OSError):
-        _remember(path, f)
-    return True
 
 
 def unpack(archive: Path, folder: Path) -> Path:

@@ -11,6 +11,7 @@ from khubin.core.brain import BrainError, load
 from khubin.core.mind import Mind
 from khubin.core.prompt import system_prompt
 from khubin.core.settings import Settings
+from khubin.core import fetch
 from khubin.core.ways import local, local_brain, local_programs
 from khubin.core.ways.local_programs import TAG, Choice, File, LocalError
 from tests.ways.fake_local import Stand, ollama
@@ -46,7 +47,7 @@ async def own(home, monkeypatch):
     (folder / TAG / "mode").write_text("fine")
     for f in model.files:
         (folder / "models/small" / f.name).write_text("x")
-        local_programs._remember(folder / "models/small" / f.name, f)
+        fetch.remember(folder / "models/small" / f.name, f)
     settings = Settings()
     settings.set("ai", {"way": "local", "of": {}, "agreed": []})
     ways.follow(settings)
@@ -137,7 +138,7 @@ async def test_a_program_that_runs_already(home, monkeypatch):
 
 def test_every_trouble_has_words():
     import re
-    codes = set(re.findall(r'LocalError\("(\w+)"', open(local_programs.__file__, encoding="utf-8").read())) | {"no_memory", "crashed"}
+    codes = set(re.findall(r'(?:Local|Fetch)Error\("(\w+)"', "".join(open(m.__file__, encoding="utf-8").read() for m in (local_programs, fetch)))) | {"no_memory", "crashed"}
     for code in codes:
         e = local._as_brain(LocalError(code, "x"))
         assert all(e.says) and e.final

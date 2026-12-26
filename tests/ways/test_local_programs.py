@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from khubin.core import fetch
 from khubin.core.ways import local_programs as local
 from khubin.core.ways.local_programs import Build, Choice, File, LocalError, Own, Progress, Runtime, build_for, download, find, look, pull, unpack
 from tests.ways.fake_local import Files, Stand, llamacpp_one, llamacpp_router, lmstudio, lmstudio_old, ollama, plain
@@ -321,14 +322,14 @@ def test_cancelling_keeps_what_has_come(tmp_path):
 def test_a_checked_file_is_not_read_again_but_a_changed_one_is(tmp_path, monkeypatch):
     f = File("m", "", len(BIG), sha(BIG))
     (tmp_path / "m").write_bytes(BIG)
-    assert local.is_right(tmp_path / "m", f)
-    monkeypatch.setattr(local, "_sum", lambda p: pytest.fail("read again"))
-    assert local.is_right(tmp_path / "m", f)
+    assert fetch.is_right(tmp_path / "m", f)
+    monkeypatch.setattr(fetch, "checksum", lambda p: pytest.fail("read again"))
+    assert fetch.is_right(tmp_path / "m", f)
     monkeypatch.undo()
     (tmp_path / "m").write_bytes(b"?" * len(BIG))
     os.utime(tmp_path / "m", (1, 1))                        # the clock of Windows has ticks of 15 ms
-    assert not local.is_right(tmp_path / "m", f)
-    assert not local.is_right(tmp_path / "nowhere", f)
+    assert not fetch.is_right(tmp_path / "m", f)
+    assert not fetch.is_right(tmp_path / "nowhere", f)
 
 
 # ---------------------------------------------------------------- the program
