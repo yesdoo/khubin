@@ -1,0 +1,28 @@
+name: names of buttons, programs
+on: { push: { branches: [try-win-names-dossier] } }
+permissions: { contents: read }
+jobs:
+  look:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025, windows-2022] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - name: a clean desktop
+        shell: pwsh
+        run: |
+          New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Force | Out-Null
+          Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' DisablePrivacyExperience 1 -Type DWord
+          foreach ($round in 1..3) { Get-Process | Where-Object { $_.ProcessName -match '^(WWAHost|CloudExperienceHost.*|UserOOBEBroker|.*OOBE.*)$' } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2 }
+          Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+          exit 0
+      - run: python first_run.py first_run.json windows programs default_programs conditions which_view start_and_keyboard asked_by_name classic_and_explorer menus terminals a_program_that_hangs browsers where_commands_are_written
+        shell: cmd
+        working-directory: probe
+        timeout-minutes: 24
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "first-run-${{ matrix.os }}", path: probe/first_run.json }
