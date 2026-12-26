@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ctypes as C
+import math
 from typing import Any, Container
 
 from ..system import Rect, inside
@@ -92,6 +93,20 @@ def path_of(pid: int) -> str:
     try:
         room, buffer = DWORD(2048), C.create_unicode_buffer(2048)
         return buffer.value if kernel32.QueryFullProcessImageNameW(process, 0, buffer, C.byref(room)) else ""
+    finally:
+        kernel32.CloseHandle(process)
+
+
+def age_of(pid: int) -> float:
+    """Seconds since it was started; very old when we may not know."""
+    process, born, now = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid), C.c_uint64(), C.c_uint64()
+    if not process:
+        return math.inf
+    try:
+        if not kernel32.GetProcessTimes(process, *map(C.byref, (born, C.c_uint64(), C.c_uint64(), C.c_uint64()))):
+            return math.inf
+        kernel32.GetSystemTimeAsFileTime(C.byref(now))
+        return (now.value - born.value) / 1e7
     finally:
         kernel32.CloseHandle(process)
 

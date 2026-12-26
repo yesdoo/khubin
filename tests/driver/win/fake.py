@@ -164,6 +164,7 @@ class Windows:
             self.monitors = {0x111: (0, 0, 1920, 1080, 96)}         # handle: x, y, w, h, dpi
             self.files: dict[int, str] = {}
             self.regions: dict[int, Any] = {}
+            self.age = 60.0                         # seconds since all programs were started
             self.allowed: list[int] = []
             self.program: Program | None = None     # what has the keyboard, if somebody wants to know what arrives there
             self.owner: dict[int, int] = {}
@@ -725,6 +726,13 @@ class Windows:
             self.error = DENIED
             return 0
         return 0x5000 + pid if pid in self.levels else 0
+
+    def GetProcessTimes(self, process: int, *p: Any) -> int:
+        p[0][0] = 10**10 - round(self.age * 1e7)
+        return 1
+
+    def GetSystemTimeAsFileTime(self, p: Any) -> None:
+        p[0] = 10**10
 
     def OpenProcessToken(self, process: int, access: int, p: Any) -> int:
         p[0] = 0x9000 + (ME if process == C.c_uint64(-1).value else process - 0x5000)

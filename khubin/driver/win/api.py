@@ -272,6 +272,8 @@ TABLE: dict[str, dict[str, tuple[Any, ...]]] = {        # library: function: (gi
         "GetCurrentProcess": (HANDLE,),
         "OpenProcess": (HANDLE, DWORD, BOOL, DWORD),
         "CloseHandle": (BOOL, HANDLE),
+        "GetProcessTimes": (BOOL, HANDLE, P(C.c_uint64), P(C.c_uint64), P(C.c_uint64), P(C.c_uint64)),
+        "GetSystemTimeAsFileTime": (None, P(C.c_uint64)),
         "QueryFullProcessImageNameW": (BOOL, HANDLE, DWORD, PTR, P(DWORD)),
         "GetTickCount": (DWORD,),
         "GetModuleHandleW": (HANDLE, TEXT),

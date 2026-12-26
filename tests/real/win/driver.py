@@ -347,6 +347,7 @@ def after_pasting(r: Report) -> None:
             window = until(lambda: next((h for h in windows.clients() if h not in before and "Notepad" in windows.class_of(h)), 0), 40)
             r("in front", in_front(d, window))
             time.sleep((0.2, 1, 3, 6)[i])
+            in_front(d, window)                         # on windows-11-arm a terminal comes up by itself some time after the start
             box, seen = windows.focus(), []
             d.act("type", text=LONG)
             (r.folder / f"after_pasting{i}.jpg").write_bytes(d.look().data)

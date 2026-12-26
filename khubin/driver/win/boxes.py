@@ -21,6 +21,7 @@ from .windows import class_of, parts_of
 FAR = re.compile(r"(mstsc|msrdc|virtualbox(vm)?|vpxclient|vmware(-vmx|-authd|-unity-helper|-view)?|vmplayer|vmrc|dwrcc|kaseyaliveconnect|"
                  r"msrdcw|vmconnect|anydesk|teamviewer|rustdesk|parsecd)(\.exe)?$", re.I)
 NOTEPAD = "RichEditD2DPT"       # the part of Notepad of Windows 11 that has the keyboard
+INPUT_SITE = "Windows.UI.Input.InputSite"
 BOX = re.compile(r"(^|\.)T?(rich)?edit", re.I)          # Edit, RICHEDIT50W, RichEditD2DPT, WindowsForms10.EDIT.app.0..., TEdit
 # Whole windows in which text has arrived without a mistake at every speed on real machines: Chrome, Edge and what is built on them, Firefox, Windows
 # Terminal and the old console. tests/real/win/driver.py is the place to try others.
@@ -30,6 +31,11 @@ READING = 1000                  # ms for the whole text
 MOST = 1_000_000                # units of 16 bits; a longer document is not read
 
 
+def is_new_kind(box: int) -> bool:
+    """A program that gets its keys in the new way of Windows 11 (WinUI), behind the back of its windows."""
+    return class_of(box).startswith((NOTEPAD, INPUT_SITE))
+
+
 def waking(window: int, box: int) -> bool:
     """Notepad of Windows 11 shows itself some time before its text box is there, has the keyboard and answers."""
     kind = class_of(box)
@@ -37,7 +43,7 @@ def waking(window: int, box: int) -> bool:
         return caret(box) is None
     if class_of(window) != "Notepad":
         return False
-    return box == window or kind.startswith("Windows.UI.Input.InputSite") and not any(class_of(h) == NOTEPAD for h in parts_of(window))
+    return box == window or kind.startswith(INPUT_SITE) and not any(class_of(h) == NOTEPAD for h in parts_of(window))
 
 
 class Caret(NamedTuple):

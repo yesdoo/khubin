@@ -167,7 +167,6 @@ LINES = "Dear all,\n\tสวัสดีครับ — 25 °C 😀👍🏽\nTh
 
 
 def test_notepad_gets_it_over_the_clipboard(d, monkeypatch):
-    monkeypatch.setattr(clipboard, "READ_BY_THEN", 5)
     began = time.monotonic()
     assert in_box(d, "RichEditD2DPT", fake.Box("a\rb😀", change=lambda c: "%"), LINES) == "a\nb😀" + LINES
     assert d.keys() == ["+Control_L", "+v", "-v", "-Control_L"] and time.monotonic() - began < 1            # it is seen to have come: nobody waits
@@ -175,7 +174,7 @@ def test_notepad_gets_it_over_the_clipboard(d, monkeypatch):
 
 @pytest.mark.parametrize("why", ["somebody has the clipboard", "ctrl+v does nothing"])
 def test_notepad_without_a_clipboard(d, why, monkeypatch):
-    monkeypatch.setattr(clipboard, "READ_BY_THEN", 0.05)
+    monkeypatch.setattr(keyboard_, "PASTES", 0.05)
     monkeypatch.setattr(clipboard, "PAUSE", 0.001)
     d.w.clip_open = why.startswith("somebody")
     assert in_box(d, "RichEditD2DPT", fake.Box(change=lambda c: "%", pastes=False), LINES) == LINES
@@ -184,7 +183,6 @@ def test_notepad_without_a_clipboard(d, why, monkeypatch):
 
 def test_notepad_that_has_only_just_started(d, monkeypatch):
     """Its text box does not answer yet, and a moment before it is not even there. What was sent then has got mixed up with the keys after it."""
-    monkeypatch.setattr(clipboard, "READ_BY_THEN", 5)
     real, there = boxes.caret, time.monotonic() + 0.3
     monkeypatch.setattr(boxes, "caret", lambda box: real(box) if time.monotonic() > there else None)
     assert in_box(d, "RichEditD2DPT", fake.Box(change=lambda c: "%"), LINES) == LINES and d.keys() == ["+Control_L", "+v", "-v", "-Control_L"]
@@ -203,7 +201,7 @@ def test_an_old_text_box_is_looked_at(d, rich):
 
 def test_wrong_text_is_written_over_once(d, monkeypatch):
     monkeypatch.setattr(keyboard_, "SETTLE", 0.05)
-    monkeypatch.setattr(clipboard, "READ_BY_THEN", 0.05)
+    monkeypatch.setattr(keyboard_, "PASTES", 0.05)
     assert in_box(d, "Edit", fake.Box("before ", False, lambda c: "%"), "ภาษาไทย 😀") == "before ภาษาไทย 😀"
     box = fake.Box("before ", False, lambda c: "%")
     with pytest.raises(Refused) as e:                               # Enter may have sent it: not a second time
@@ -247,6 +245,20 @@ def test_combinations(d):
     with pytest.raises(Refused):
         combo(d, "brightnessup")
     assert d.after() == []
+
+
+def test_ctrl_is_held_until_a_new_program_has_seen_it(d, monkeypatch):
+    """The first text in a Notepad that had just started, then ctrl+a: half a second later it asked whether Ctrl was down."""
+    took = {}
+    for age in (1.0, 60.0):
+        d.program(kind="RichEditD2DPT")
+        d.w.program, d.w.age, began = fake.Program(False), age, time.monotonic()
+        d.w.program.box = fake.Box("abc")
+        threading.Timer(0.25, lambda box=d.w.program.box: setattr(box, "marked", (0, 3))).start()
+        combo(d, "ctrl+a")
+        took[age] = time.monotonic() - began
+        time.sleep(0.25)
+    assert 0.25 <= took[1.0] < 0.4 and took[60.0] < 0.15
 
 
 def test_every_name_has_a_key_or_is_known_to_have_none():
@@ -371,19 +383,18 @@ def test_bringing_a_window_forward(d):
 
 
 def test_the_clipboard_is_given_back(d, monkeypatch):
-    monkeypatch.setattr(clipboard, "READ_BY_THEN", 0.01)
     before = [(13, "ของเดิม\0".encode("utf-16-le")), (8, b"DIB" * 100), (0xC123, b"<html>")]
     d.w.clip = [*before, (1, b"old"), (2, b""), (17, b"x")]
-    with clipboard.lent("ข้อความ\n2"):
+    with clipboard.lent("ข้อความ\n2", bool, 0.01):
         seen = dict(d.w.clip)[13].decode("utf-16-le")
         assert d.w.formats[clipboard.SECRET] in dict(d.w.clip)
     assert seen == "ข้อความ\r\n2\0" and [c for c in d.w.clip if c[0] in (13, 8, 0xC123)] == before
-    with clipboard.lent("a"):
+    with clipboard.lent("a", bool, 0.01):
         d.w.clip, d.w.sequence = [(13, b"b\0\0\0")], d.w.sequence + 1         # the person copies something meanwhile
     assert d.w.clip == [(13, b"b\0\0\0")]
     d.w.clip = [(14, b"")]                                      # a drawing of the system
     with pytest.raises(clipboard.Unwilling):
-        with clipboard.lent("a"):
+        with clipboard.lent("a", bool, 0.01):
             raise AssertionError
     assert d.w.clip == [(14, b"")]
 
