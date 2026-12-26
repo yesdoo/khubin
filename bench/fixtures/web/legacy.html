@@ -1,0 +1,28 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Accounts</title>
+<link rel="stylesheet" href="/static/base.css"><script src="/static/base.js"></script>
+<style>
+/* An accounting program of the year 2004, as many firms still run it: frames, tiny letters, a tree with plus signs, and the browser's own questions. */
+html { font: 11px/1.45 "Tahoma", "Noto Sans Thai", "Noto Sans", sans-serif; background: #d6dfe9 } body { margin: 0 } .top { height: 34px; background: linear-gradient(#1c4a7d, #2f6cab); color: #fff; display: flex; align-items: center; padding: 0 10px; font-weight: 700; font-size: 13px }
+.frames { display: grid; grid-template-columns: 190px 1fr; height: calc(100vh - 34px) } iframe { border: 1px solid #8ca3bd; width: 100%; height: 100% } .tree { padding: 8px; background: #fff; min-height: 100vh } .tree div { padding: 1px 0; white-space: nowrap } .tree i { font-style: normal; display: inline-block; width: 9px; height: 9px; border: 1px solid #7d8ea3; line-height: 7px; text-align: center; margin-right: 4px; font-size: 9px; cursor: pointer; background: #fff }
+.tree a { color: #14315c } .tree .in { padding-left: 14px } .work { padding: 8px } .work h3 { font-size: 12px; margin: 0 0 6px; color: #14315c } table { border-collapse: collapse; background: #fff; width: 100%; max-width: 900px } th { background: #b9cbe0; font-size: 11px } th, td { border: 1px solid #a9bbd0; padding: 1px 5px; text-align: left; height: 17px } tr:nth-child(even) td { background: #eef3f9 }
+button { font-size: 11px; padding: 1px 9px; border-radius: 0; border: 1px solid #6f8299; background: linear-gradient(#fff, #d9e2ec) } input[type=radio] { width: 11px; height: 11px } td.n { text-align: right }
+</style></head><body>
+<script>
+const PART = new URLSearchParams(location.search).get("part"), say = t("ระบบบัญชี เวอร์ชัน 4.2", "Accounts 4.2");
+const TREE = [["ข้อมูลหลัก", [["ผังบัญชี", "chart"], ["เจ้าหนี้", "creditors"]]], ["รายวัน", [["จ่าย", [["ใบสำคัญจ่าย", "payments"], ["เช็คจ่าย", "cheques"]]], ["รับ", [["ใบสำคัญรับ", "receipts"], ["เช็ครับ", "cheques-in"]]]]], ["รายงาน", [["งบทดลอง", "trial"], ["แยกประเภท", "ledger"]]]];
+if (!PART) { document.title = say; document.body.innerHTML = `<div class="top">${say} · บ้านเรา ออโตเมชัน</div><div class="frames"><iframe src="/legacy/?part=menu" name="menu"></iframe><iframe src="/legacy/?part=home" name="work"></iframe></div>`; }
+else if (PART === "menu") {
+  const open = new Set(), node = ([name, more], path) => Array.isArray(more) ? `<div><i data-n="${path}">${open.has(path) ? "−" : "+"}</i>${name}${open.has(path) ? `<div class="in">${more.map((m, k) => node(m, path + "." + k)).join("")}</div>` : ""}</div>` : `<div style="padding-left:13px"><a href="/legacy/?part=${more}" target="work">${name}</a></div>`;
+  const draw = () => { document.body.innerHTML = `<div class="tree">${TREE.map((n, k) => node(n, String(k))).join("")}</div>`; $$("[data-n]").forEach(b => b.onclick = () => { const p = b.dataset.n; open.has(p) ? open.delete(p) : open.add(p); draw(); }); }; draw();
+} else if (["payments", "receipts"].includes(PART)) {
+  const kind = PART === "payments" ? ["ใบสำคัญจ่าย", "PV"] : ["ใบสำคัญรับ", "RV"]; let S, at = null;
+  const draw = () => { document.body.innerHTML = `<div class="work"><h3>${kind[0]} · งวด 12/2569</h3><p style="margin-bottom:6px"><button id="void">ยกเลิกเอกสาร</button> <button id="post">ผ่านรายการ</button> <button id="print">พิมพ์</button></p><table><tr><th style="width:22px"></th><th>เลขที่</th><th>วันที่</th><th>รายการ</th><th>จำนวนเงิน</th><th>สถานะ</th><th>หมายเหตุ</th></tr>
+      ${S.vouchers.filter(v => v.id.startsWith(kind[1])).map(v => `<tr><td><input type="radio" name="v" value="${v.id}" ${v.id === at ? "checked" : ""}></td><td>${v.id}</td><td>${v.date}</td><td>${v.what}</td><td class="n">${v.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td><td>${{ open: "รอผ่าน", posted: "ผ่านแล้ว", void: "ยกเลิก" }[v.state]}</td><td>${esc(v.why)}</td></tr>`).join("")}</table></div>`;
+    $$("[name=v]").forEach(r => r.onchange = () => at = r.value); $("#print").onclick = () => alert("ไม่พบเครื่องพิมพ์");
+    const need = () => { if (!at) alert("กรุณาเลือกเอกสารก่อน"); return at; };
+    $("#void").onclick = async () => { if (!need() || !confirm(`ต้องการยกเลิก ${at} ใช่หรือไม่?`)) return; const why = prompt("ระบุเหตุผลที่ยกเลิก", ""); if (!why?.trim()) return alert("ต้องระบุเหตุผล เอกสารยังไม่ถูกยกเลิก"); await act("void", { id: at, why }); S = await get(); draw(); alert(`ยกเลิก ${at} แล้ว`); };
+    $("#post").onclick = async () => { if (!need() || !confirm(`ผ่านรายการ ${at} แล้วจะแก้ไขไม่ได้อีก ทำต่อหรือไม่?`)) return; await act("post", { id: at }); S = await get(); draw(); }; };
+  get().then(s => { S = s; draw(); });
+} else document.body.innerHTML = `<div class="work"><h3>${PART === "home" ? "เลือกเมนูทางซ้าย" : "ไม่มีข้อมูลในงวดนี้"}</h3></div>`;
+</script></body></html>

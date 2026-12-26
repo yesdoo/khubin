@@ -1,0 +1,66 @@
+name: try mac ui
+on:
+  push:
+    branches: [try-mac-ui]
+permissions:
+  contents: read
+jobs:
+  face:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    defaults:
+      run: { shell: bash }
+    env:
+      KHUBIN_REAL_DESKTOP: "yes"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.14" }
+      - run: pip install pyobjc-core==13.1 pyobjc-framework-Cocoa==13.1 pyobjc-framework-WebKit==13.1 pyobjc-framework-Quartz==13.1 pyobjc-framework-ServiceManagement==13.1 pillow numpy pytest pytest-asyncio
+      - name: host
+        timeout-minutes: 1
+        run: |
+          python -X faulthandler -c "
+          from khubin import host
+          import time
+          print('trouble', repr(host.trouble())); time.sleep(0.5); print('age', host.our_age()); print('login', host.login_is_on())
+          try: host.login_switch(True)
+          except ValueError as e: print('switch', e)
+          import asyncio
+          async def main():
+              t = time.perf_counter(); print('check_in', host.check_in(asyncio.get_running_loop(), lambda: print('again'), lambda: print('leave')), round((time.perf_counter() - t) * 1000), 'ms')
+          asyncio.run(main())"
+      - name: with movement
+        if: matrix.os != 'xcode-27'
+        run: defaults write com.apple.universalaccess reduceMotion -bool false; defaults read com.apple.universalaccess reduceMotion
+      - name: the contract
+        timeout-minutes: 4
+        run: |
+          defaults read com.apple.universalaccess reduceMotion || true
+          python -X faulthandler -m tests.ui.real 2>contract.err | tee contract.jsonl; tail -50 contract.err
+      - name: everything
+        if: always()
+        timeout-minutes: 9
+        run: python -X faulthandler -m tests.real.mac_ui pictures 2>face.err | tee result.jsonl
+      - name: without the shape
+        if: always() && matrix.os == 'macos-26'
+        timeout-minutes: 3
+        run: KHUBIN_SHAPE=never python -X faulthandler -m tests.real.mac_ui pictures/no-shape the_shape_lets_clicks_through a_jumping_click_is_not_lost buttons_leave_the_keyboard_alone dragging the_glass 2>noshape.err | tee noshape.jsonl; tail -20 noshape.err
+      - name: the core as an app
+        if: always()
+        timeout-minutes: 3
+        run: python -X faulthandler -m tests.real.mac_core pictures 2>core.err | tee core.jsonl; tail -20 core.err
+      - if: always()
+        run: tail -200 face.err
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-ui-${{ matrix.os }}
+          path: |
+            pictures
+            *.jsonl
+            *.err
