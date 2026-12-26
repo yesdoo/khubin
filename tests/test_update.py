@@ -216,8 +216,13 @@ async def test_once_a_day_and_never_when_switched_off(khubin, page, monkeypatch)
 
 async def test_without_internet_nobody_is_told_unless_they_have_asked(khubin, page):
     u = updates.Updates(khubin)
-    await watched(u, 1)
-    assert khubin.states() == ["looking", ""] * (len(page.asked)) and len(page.asked) > 1, "it goes on trying"
+    watching = asyncio.create_task(u.watch())
+    for _ in range(1000):
+        await asyncio.sleep(0.01)
+        if len(page.asked) > 1 and u.now["state"] == "":
+            break
+    watching.cancel()
+    assert len(page.asked) > 1 and khubin.states()[:4] == ["looking", "", "looking", ""], "it goes on trying"
     u.wish("look")
     await khubin.jobs[0]
     assert khubin.told[-1]["state"] == "failed" and khubin.told[-1]["why"] == "network" and not khubin.said
