@@ -141,7 +141,7 @@ export class Stage {
     this.#fingers.set(e.pointerId, p);
     this.#speed = { x: 0, y: 0, at: performance.now() };
     if (this.#fingers.size > 1) this.#tap = null;
-    else if (this.#tap && performance.now() - this.#tap.at < 320 && Math.hypot(p.x - this.#tap.x, p.y - this.#tap.y) < 40) this.#tap = { ...p, second: true };
+    else if (this.#tap && e.timeStamp - this.#tap.at < 320 && Math.hypot(p.x - this.#tap.x, p.y - this.#tap.y) < 40) this.#tap = { ...p, second: true };
     else this.#tap = { ...p, first: true };
   }
 
@@ -180,7 +180,7 @@ export class Stage {
       else this.fit();
       this.#tap = null;
     } else if (this.#tap) {
-      this.#tap.at = performance.now();
+      this.#tap.at = e.timeStamp;                               // when the finger did it, not when a busy page heard of it
       this.#on.touched();
     } else if (performance.now() - this.#speed.at < 60) {
       this.#coast(performance.now());

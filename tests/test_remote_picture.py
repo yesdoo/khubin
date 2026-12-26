@@ -1,11 +1,23 @@
 """Looking around in the picture with fingers and mouse, and how it gets onto the screen."""
 import asyncio
 import math
+import time
 
 import pytest
 
 from tests.remote_pages.browser import MAC, PHONE, PHONE_FLAT, browser, tab
 from tests.remote_pages.kit import at_rest, FakeHub, page_server, picture, until
+
+
+async def double_tap(t, x, y):
+    """Two taps 90 ms apart by the clock of the glass; the page is busy in between and hears of the second one only half a second later."""
+    c = await t.page.context.new_cdp_session(t.page)
+    began = time.time()
+    await t.page.evaluate("""() => addEventListener("pointerup", () => { const until = performance.now() + 500; while (performance.now() < until); }, { once: true })""")
+    for at, what in ((0, "touchStart"), (0.05, "touchEnd"), (0.14, "touchStart"), (0.19, "touchEnd")):
+        await c.send("Input.dispatchTouchEvent", {"type": what, "touchPoints": [{"x": x, "y": y}] if what == "touchStart" else [], "timestamp": began + at})
+    await c.detach()
+
 
 VIEW = "(() => { const m = new DOMMatrix(getComputedStyle(document.getElementById('film')).transform); return [m.a, m.e, m.f] })()"
 
@@ -46,11 +58,9 @@ async def test_pinch_pan_and_double_tap():
         for _ in range(3):
             await fingers(t, ((100, 170), (380, 280)), steps=4)
         assert (await view(t))[1:] == [0, 0], "never past the edge"
-        for _ in range(2):
-            await t.page.touchscreen.tap(195, 170)
+        await double_tap(t, 195, 170)
         assert math.isclose((await view(t))[0], fit, rel_tol=0.01), "a double tap shows everything again"
-        for _ in range(2):
-            await t.page.touchscreen.tap(300, 200)
+        await double_tap(t, 300, 200)
         assert (await view(t))[0] > 2 * fit, "and the next one enlarges"
         await fingers(t, ((150, 170), (190, 170)), ((250, 170), (210, 170)), steps=4)
         assert await t.page.evaluate("visualViewport.scale") == 1, "the page itself is never enlarged"
