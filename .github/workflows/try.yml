@@ -1,0 +1,21 @@
+on: {push: {branches: [try-newcomer]}}
+jobs:
+  edge:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          $env:PYTHONUTF8=1; pip install -q brotli; python edge.py; exit 0
+  win:
+    runs-on: windows-11-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        timeout-minutes: 36
+        run: |
+          $env:PYTHONUTF8=1; python chx.py
+          try { Install-Language th-TH | Out-String } catch { "no language: $_" }
+          "AFTER"; python chx.py; exit 0
