@@ -70,6 +70,18 @@ def test_programs_have_the_names_that_the_finder_shows(mac, tmp_path):
     app(tmp_path / "Broken.app", "")
     app(tmp_path / "1Password.app", "com.1password.1password")
     found = {p["id"]: p["name"] for p in mac.programs.programs(["th-TH", "en-TH"], [str(tmp_path)])}
-    assert {k: v for k, v in found.items() if k != "com.apple.finder"} == {
-        "com.apple.calculator": "เครื่องคิดเลข", "com.apple.Terminal": "เทอร์มินัล", "com.1password.1password": "1Password"}
+    assert {k: v for k, v in found.items() if k != "Finder"} == {"Calculator": "เครื่องคิดเลข", "Terminal": "เทอร์มินัล", "1Password": "1Password"}
     assert {p["name"] for p in mac.programs.programs(["en-US", "th-TH"], [str(tmp_path)])} >= {"Calculator", "Terminal"}, "the first language counts"
+
+
+def test_a_program_that_was_chosen_from_the_list_is_kept_out_of(mac, tmp_path, home):
+    """The list gave "com.agilebits.onepassword7", and the driver calls its windows "1Password 7": Khubin clicked in there as if nobody had forbidden it."""
+    from khubin.core.hands import Hands
+    from khubin.core.settings import Settings
+    from khubin.driver.mac.apps_files import read
+    app(tmp_path / "Tresor.app", "com.example.vault", {"th": {"CFBundleName": "ตู้เซฟ"}})
+    chosen = next(p for p in mac.programs.programs(["th"], [str(tmp_path)]) if p["name"] == "ตู้เซฟ")
+    settings = Settings()
+    settings.set("blocked_apps", [chosen["id"]])
+    calls_it = read(str(tmp_path / "Tresor.app")).name          # the same as whose.program, which needs a Mac
+    assert Hands(types.SimpleNamespace(settings=settings)).blocked(calls_it)

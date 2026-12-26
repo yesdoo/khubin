@@ -481,8 +481,10 @@ async def test_programs_to_stay_out_of(settings):
         await settings.js(f"it.write(document.querySelector('.adder input'), {json.dumps(text)}), it.key(document.querySelector('.adder input'), 'Enter')")
         assert await settings.js(problem) == wrong
     assert len(settings.got("set")) == 2 and settings.got("set")[-1]["value"][-1] == "ธนาคาร"
+    await settings.js("it.write(document.querySelector('.adder input'), 'chrome'), it.key(document.querySelector('.adder input'), 'Enter')")
+    assert (await settings.heard("set", count=3))["value"][-1] == "google-chrome", "also when they write the whole name themselves"
     await settings.js("it.press(t('remove_x', 'Bitwarden'))")
-    assert "Bitwarden" not in (await settings.heard("set", count=3))["value"]
+    assert "Bitwarden" not in (await settings.heard("set", count=4))["value"]
 
 
 async def test_microphones(settings):
