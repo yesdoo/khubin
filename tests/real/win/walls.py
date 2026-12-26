@@ -71,6 +71,8 @@ def rights(r: Report) -> None:
     if reach.our_level() < 0x3000:
         r.note("not tried", "this has to be started as administrator")
         return
+    for h in windows.clients():
+        user32.ShowWindowAsync(h, 6)                    # nothing lies over the windows of this check
     with helper("window", "As administrator", "500x300+40+40") as high, helper("person") as person:
         w = high.said[0]["window"]
         with with_ordinary_rights(r, "low") as over:
@@ -81,9 +83,7 @@ def rights(r: Report) -> None:
             time.sleep(4)
             user32.ShowWindowAsync(w, 6)                # and does what the card says: minimises it
             time.sleep(1)
-            user32.ShowWindowAsync(w, 4)                # it is there again, on top, but without the keyboard
-            time.sleep(1)
-            C.windll.user32.SetWindowPos(C.c_void_p(w), None, 0, 0, 0, 0, 0x13)
+            user32.ShowWindowAsync(w, 4)                # it is there again, but without the keyboard
             until(over.exists, 60)
         got = [m for m in high.said if "pressed" in m or "key" in m]
         r("nothing has reached the window above us", all(m.get("key") in ("Control_L", "Alt_L", "Shift_L", "F11") for m in got), got[:8])
@@ -167,6 +167,7 @@ def uac(r: Report) -> None:
         d.new()
         p = d.look()
         r("a picture again", p.pixels.std() > 5)
+        r.note("the keyboard is in", [windows.class_of(windows.front()), windows.class_of(windows.focus())])
         code = refused(lambda: d.act("type", text=" after"))
         r("and it goes on", not code and until(lambda: w.said[-1].get("text", "").endswith("x after"), 3), [code, w.said[-1]])
 
