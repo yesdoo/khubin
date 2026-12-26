@@ -1,0 +1,13 @@
+# What Khubin needs on Ubuntu besides the system itself, which provides GTK, WebKit, AT-SPI, D-Bus and Pillow. The exact versions of everything,
+# with checksums, are in packaging/linux/requirements.txt: after a change here, run packaging/linux/lock.sh.
+numpy==2.5.5
+# the page for phone and Mac, and the signature of updates
+aiohttp==3.14.5
+cryptography==51.0.1
+# the certificates that Ubuntu trusts, also those of a company
+truststore==0.10.5
+# the AI: whom to trust is for the system to say; questions with pictures are packed to half their size
+truststore==0.10.5
+backports.zstd==1.9.0; python_version < "3.14"
+# hearing speech and reading buttons
+onnxruntime==1.32.0
