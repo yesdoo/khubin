@@ -443,6 +443,8 @@ in the settings of the system: see `host.login_is_on`.
 
 See `core/actions.py` and the prompt in `core/prompt.py`. A reply is only action lines. The AI is asked to put every
 step it can predict in one reply and to end with `look` when it needs to see the result, or `done "..."`.
+A sentence that only begins like an action ("done with the first field, now the second") is a remark. "click the Save button" is
+an error on purpose: passed over as talk, the lines after it would still be carried out.
 
 ## Style
 
