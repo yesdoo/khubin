@@ -122,10 +122,11 @@ class App:
                 print(self.tr("no_start"), file=sys.stderr)
                 await asyncio.to_thread(host.notify, self.tr("no_start"))
                 return 2
-            for work in (self._tick(), self._watch_brain(), self._warm(), self.updates.watch()):
+            for work in (self._tick(), self._watch_brain(), self._warm()):
                 self.later(work)
             if self.settings["remote"]["on"]:
                 self.later(self.remote_switch(True))
+            self.later(self.updates.watch())
             await quitting
         finally:
             for job in (quitting, *self._chores):

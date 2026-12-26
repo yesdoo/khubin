@@ -257,9 +257,11 @@ class App:
     def _tell_panel_everything(self) -> None:
         self.panel.send("words", **self._all_words())
         self._tell_panel_settings()
-        for name in ("usage", "remote", "update"):
+        for name in ("usage", "remote"):
             if name in self.last:
                 self.panel.send(name, **self.last[name])
+        if "update" in self.last:
+            self.panel.send("update", **self.last["update"])
 
     # ---------------------------------------------------------------- from the pages
 
