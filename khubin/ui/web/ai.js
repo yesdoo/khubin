@@ -12,7 +12,6 @@ function money(change, explain) {
     if (document.activeElement !== field) field.value = value ? String(value) : "";
   };
   const take = () => {
-    if (field.gone) return;                                     // another one has taken its place, with the same text
     const typed = field.value.trim().replace(/^\$/, "").replace(",", "."), usd = typed === "" ? 0 : Number(typed);
     const good = Number.isFinite(usd) && usd >= 0 && usd <= 10000;
     explain(good ? "" : t("ai_budget_wrong"));
@@ -24,9 +23,9 @@ function money(change, explain) {
 }
 
 function aiSection() {
-  const top = el("div"), below = el("div"), said = el("p.hint.good");
+  const top = el("div"), rest = el("div"), below = el("div"), said = el("p.hint.good");
   const tell = (what, p = {}) => T.send("ai", { do: what, ...p }), press = (what, value = "") => T.send("ai", { press: what, value });
-  let drawn = "", leaving = "", wide = false, card = null, spent = null, budget = null;
+  let drawn = [], leaving = "", wide = false, card = null, spent = null, budget = null;
 
   const small = (words, does, look = "") => el(`button.word.small${look}`, { type: "button", on: { click: does } }, el("span", { text: words }));
   const leave = (w) => small(t(leaving === w.id ? "ai_leave_sure" : "ai_leave"), () => {
@@ -37,7 +36,7 @@ function aiSection() {
   const name = (w, hint) => el("div.name", {}, el("div.label", { text: w.name }), hint ? el("div.hint", { lines: hint }) : null);
 
   function upper(a) {
-    const used = a.ways.find((w) => w.id === a.chosen), others = a.ways.filter((w) => w.connected && w !== used);
+    const used = a.ways.find((w) => w.id === a.chosen);
     spent = budget = null;
     const parts = [];
     if (a.own) parts.push(el("p.lead", { lines: t("ai_own") }));
@@ -55,17 +54,13 @@ function aiSection() {
       }
       parts.push(group(...rows));
     } else if (!a.own) parts.push(el("p.lead", { lines: t("ai_none") }));
-    if (others.length) {
-      parts.push(el("h2", { text: t("ai_others") }), group(...others.map((w) => el("div.row", {}, name(w, w.model || w.costs),
-        el("div.how.two", {}, small(t("ai_use"), () => tell("choose", { way: w.id })), leave(w))))));
-    }
-    const field = document.activeElement, typed = top.contains(field) && field.matches("input") ? field.value : null;
-    if (typed !== null) field.gone = true;
     top.replaceChildren(...parts);
-    if (typed !== null && budget) {                             // news must not take away what somebody is writing
-      $("input", top).value = typed;
-      $("input", top).focus();
-    }
+  }
+
+  function others(a) {
+    const all = a.ways.filter((w) => w.connected && w.id !== a.chosen);
+    rest.replaceChildren(...(all.length ? [el("h2", { text: t("ai_others") }), group(...all.map((w) => el("div.row", {}, name(w, w.model || w.costs),
+      el("div.how.two", {}, small(t("ai_use"), () => tell("choose", { way: w.id })), leave(w)))))] : []));
   }
 
   /** Connecting: open as long as there is no AI, or something is going on; else behind a button. */
@@ -98,10 +93,12 @@ function aiSection() {
     if (good && said.textContent !== good) wide = false;        // it has just been connected
     said.textContent = good;
     said.hidden = !good;
-    const state = JSON.stringify([a.chosen, a.own, a.ways.map((w) => [w.id, w.connected, w.model])]);
-    if (again || state !== drawn) upper(a);
-    drawn = state;
     const used = a.ways.find((w) => w.id === a.chosen);
+    // each only when it has changed itself: news about another way must not take the field away in which they write
+    const state = [[a.chosen, a.own, used?.model], a.ways.map((w) => [w.id, w.connected, w.model])].map((x) => JSON.stringify(x));
+    if (again || state[0] !== drawn[0]) upper(a);
+    if (again || state.join() !== drawn.join()) others(a);
+    drawn = state;
     if (spent && used.spent) {
       spent.textContent = dollars(used.spent.month);
       spent.sub.textContent = t("ai_spent_sub", dollars(used.spent.today)) + (used.spent.guessed ? " " + t("ai_spent_guessed") : "");
@@ -112,5 +109,5 @@ function aiSection() {
   }
 
   tell("look");
-  return { parts: [top, said, below], show: () => show() };
+  return { parts: [top, rest, said, below], show: () => show() };
 }

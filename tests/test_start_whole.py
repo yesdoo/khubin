@@ -350,7 +350,8 @@ async def test_an_ai_from_the_settings_its_budget_and_leaving_it(newcomer, servi
     n.app.ai.do({"do": "look"})
     await p.fill(".money input", "abc")
     await p.press(".money input", "Enter")
-    assert await p.inner_text(".problem:not(:empty)")
+    await p.wait_for_selector(".how.two")                               # news about another one arrives while they write
+    assert await p.inner_text(".problem:not(:empty)") and await p.input_value(".money input") == "abc"
     await p.fill(".money input", "7,5")
     await p.press(".money input", "Enter")
     await n.d.until(lambda: n.app.settings["ai"]["of"]["openai"].get("budget") == 7.5)
