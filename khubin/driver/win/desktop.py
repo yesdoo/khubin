@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from ..keys import Combo
@@ -101,8 +102,9 @@ class Desktop:
         return installed.runs_code(path)
 
     def hides(self, path: str) -> bool:
-        """The Explorer shows neither, unless somebody has told it to."""
-        while path:
+        """The Explorer shows neither, unless somebody has told it to. What is above their own folder does not matter."""
+        home = os.path.realpath(Path.home())
+        while path != home:
             try:
                 if os.stat(path).st_file_attributes & (HIDDEN | SYSTEM):
                     return True

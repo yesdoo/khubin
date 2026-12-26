@@ -81,7 +81,9 @@ def rights(r: Report) -> None:
             time.sleep(4)
             user32.ShowWindowAsync(w, 6)                # and does what the card says: minimises it
             time.sleep(1)
-            user32.ShowWindowAsync(w, 4)                # it is there again, but no longer in front
+            user32.ShowWindowAsync(w, 4)                # it is there again, on top, but without the keyboard
+            time.sleep(1)
+            C.windll.user32.SetWindowPos(C.c_void_p(w), None, 0, 0, 0, 0, 0x13)
             until(over.exists, 60)
         got = [m for m in high.said if "pressed" in m or "key" in m]
         r("nothing has reached the window above us", all(m.get("key") in ("Control_L", "Alt_L", "Shift_L", "F11") for m in got), got[:8])
@@ -120,7 +122,7 @@ def low(r: Report) -> None:
         r.note("a program can be brought forward from there", forward.activate(ordinary))
         until(lambda: windows.active() != high, 20)
         in_front(d, ordinary)
-        time.sleep(1.5)
+        time.sleep(3)
         r("the other one lies behind it", windows.active() == ordinary and windows.is_shown(high))
         d.new()
         p = d.look()

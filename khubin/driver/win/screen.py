@@ -18,7 +18,7 @@ from ..system import Monitor, Pointer, Rect, Window
 from . import forward, programs, reach, windows
 from .api import POINT, user32
 from .capture.eye import Eye, eye
-from .capture.mirror import Locked, Lost, Mirror
+from .capture.mirror import Mirror
 from .capture.monitors import Display, describe, display_at, displays
 from .curtain import BAR, DRAWINGS, Cord, cord_of
 
@@ -85,15 +85,12 @@ class Screen(Unseen):
     def _look_at(self, fresh: bool = False) -> Eye:
         """Bring the eye up to date that this Screen looks through."""
         handle = self._display().handle
-        try:
-            e = eye(handle)
-            e.ours = tuple(w for w in (*_our_ui.bars, _our_ui.overlay) if w) if _our_ui else ()
+        e = eye(handle)
+        e.ours = tuple(w for w in (*_our_ui.bars, _our_ui.overlay) if w) if _our_ui else ()
+        e.update(fresh)
+        if self._with_us and e.clean:
+            e = eye(handle, everything=True)
             e.update(fresh)
-            if self._with_us and e.clean:
-                e = eye(handle, everything=True)
-                e.update(fresh)
-        except (Lost, Locked) as why:
-            raise OSError(str(why)) from why
         self.sees_us = not e.clean or self._with_us
         return e
 

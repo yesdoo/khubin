@@ -8,7 +8,7 @@ import numpy as np
 from .gpu import Rect
 
 
-class Lost(Exception):
+class Lost(OSError):
     """This way of taking pictures has broken off or does not work just now: another resolution, a monitor unplugged, the graphics driver started
     anew, four other programs that do the same. Begin again, now or a little later."""
 
@@ -17,7 +17,7 @@ class Refused(Exception):
     """This way is not to be had here at all, and that will not change: this Windows does not have it."""
 
 
-class Locked(Exception):
+class Locked(OSError):
     """The lock screen or the question for the administrator is up. Nobody gets a picture until it has gone."""
 
 
