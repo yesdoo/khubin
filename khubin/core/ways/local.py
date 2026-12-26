@@ -70,6 +70,15 @@ class LocalModel(LocalBrain):
             await WAY.own.ended(1.0)
         return not self.healthy
 
+    async def _revive(self) -> bool:
+        if self.where is not None or not await self._ended():
+            return False
+        self.place = await WAY.run()                    # not left to Mind, which waits 12 s for a second conversation: loading may take longer
+        old, self._http = self._http, self._line()
+        if old:
+            await old.close()
+        return True
+
     @classmethod
     def check(cls) -> list[Check]:
         if cls.where is None:

@@ -10,7 +10,7 @@ Pillow==13.0.0
 # the certificates that the Mac trusts, also those of a company
 truststore==0.10.5
 # questions with pictures are packed to half their size; Python itself can do it from 3.14 on
-backports.zstd==1.9.0
+backports.zstd==1.9.0; python_version < "3.14"
 # windows, pages, keys and the clipboard
 pyobjc-framework-Cocoa==13.1
 pyobjc-framework-WebKit==13.1

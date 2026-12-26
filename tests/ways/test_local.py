@@ -107,6 +107,7 @@ async def test_the_line_breaks_before_we_hear_of_the_end(own, ends):
         with pytest.raises(BrainError):
             await said(m, "REQUEST (typed): crash")
     assert await said(m) == 'click 728 410 "Save"\nlook\n' and own.endpoint is not first
+    assert ends != "at rest" or not m.switches, "the second conversation has only 12 s to begin, and a large model takes longer to load"
     await m.close()
 
 
