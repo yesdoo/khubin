@@ -485,6 +485,10 @@ class Account:
             await self._renew()
         return self.kept["access"]
 
+    def young(self, token: str) -> bool:
+        """Is it the newest, and too early to renew it?"""
+        return self.kept.get("access") == token and time.time() < self.kept["renew"]
+
     def stay(self) -> None:
         if self._watching is None or self._watching.done():
             self._watching = asyncio.create_task(self._stay(), name="chatgpt-stay")
@@ -834,6 +838,7 @@ PROFILES = {
 CHECK = 60          # seconds that the question may take which tries a new sign-in
 WARM_UP = "This is a connection check, not a request. Reply with exactly: done"
 LET_GO = 0.5        # seconds; an answer that was broken off may end by itself, which keeps the line
+DOUBT = 0.5         # seconds before a young sign-in that was refused is shown once more
 HANDSHAKE = 8       # seconds; some that stand in between take the wish for a WebSocket and never answer it
 KEPT_PICTURES = 3   # how many are sent once more when a new line has to be told the whole conversation
 LOST = {"line_lost", "previous_response_not_found", "websocket_connection_limit_reached"}
@@ -863,6 +868,7 @@ class ChatGPTBrain:
         self._told = ""                             # the answer up to which the line knows the conversation
         self._turn: _Turn | None = None
         self._newest = 0                            # counts questions and stops: a question that still waits goes only if nothing came after it
+        self._doubted = ""                          # a young sign-in that was refused without a reason, and gets one more chance
         self._cache_key = True                      # OpenAI goes by session-id; this says the same, for the day when it does not
         self._warming: asyncio.Task | None = None
         self._ending: asyncio.Task | None = None
@@ -963,7 +969,7 @@ class ChatGPTBrain:
         answer = Answer()
         try:
             await self._exchange(turn, item, answer)
-            self._told = answer.id if self._line else ""
+            self._told, self._doubted = answer.id if self._line else "", ""
             self.usage.tokens, self.last = answer.read + answer.written, answer
         except asyncio.CancelledError:
             self._hang_up()                                     # that ends the answer at OpenAI too
@@ -1001,7 +1007,12 @@ class ChatGPTBrain:
         elif e.code == "signed_out":
             used = self._line.token if self._line else token    # a line goes on with the token it was opened with
             self._hang_up()
-            await self.account.token(refused=used)              # raises when they really have to sign in again
+            if not e.reason and used != self._doubted and self.account.young(used):
+                # At the door of a WebSocket a 401 brings no word along. Before we send anybody to sign in again OpenAI has to say it twice.
+                self._doubted = used
+                await asyncio.sleep(DOUBT)
+            else:
+                await self.account.token(refused=used)          # raises when they really have to sign in again
         elif self.effort == "none" and ("effort" in words or e.about.startswith("reasoning")):
             self.account.without.add((self.model, "none"))
             self.effort = "low"

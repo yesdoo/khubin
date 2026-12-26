@@ -839,6 +839,8 @@ async def test_anything_in_any_order(world, monkeypatch, seed):
             case 2:
                 older(a, 3600)
             case 3:
+                if a._renewing:                         # one that expires on its way to us has never been a good one
+                    await asyncio.wait([a._renewing])
                 o.expire()
                 older(a, 3500)
             case 4:
@@ -1045,6 +1047,22 @@ async def test_a_young_token_is_turned_down_after_a_change_of_the_plan(world):
     assert e.value.code == "signed_out" and a.signed_in and len(world.openai.granted) == 1
     await a.sign_in()
     assert await heard(b, "go") == "done\n"
+
+
+async def test_a_401_without_a_word_signs_nobody_out_by_accident(world, monkeypatch):
+    monkeypatch.setattr(chatgpt, "DOUBT", 0.01)
+    a = await world.signed_in()
+    b = await brain_of(world, a)
+    world.openai.sockets = [401]
+    assert await heard(b, "go") == "done\n" and len(world.openai.granted) == 1 and world.openai.lines == 1
+    b._hang_up()
+    world.openai.sockets = [401]                                # another day
+    assert await heard(b, "go") == "done\n" and len(world.openai.granted) == 1
+    b._hang_up()
+    world.openai.sockets = 401
+    with pytest.raises(BrainError) as e:                        # but whom they have thrown out in ChatGPT hears of it
+        await heard(b, "go")
+    assert e.value.code == "signed_out" and a.signed_in and len(world.openai.granted) == 1
 
 
 @pytest.mark.parametrize("kept", [{"access": "x"}, {"access": "x", "refresh": "y", "client": 7, "ends": "soon", "renew": None}, {"access": 5}])
