@@ -1,0 +1,18 @@
+name: windows, names of buttons, programs
+on: { push: { branches: [try-win-uia] } }
+permissions: { contents: read }
+jobs:
+  look:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: python first_run.py first_run.json --electron
+        working-directory: research/win
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "first-run-${{ matrix.os }}", path: research/win/first_run.json }
