@@ -236,6 +236,9 @@ GETS = _rx(r"^(?:get|free|รับ|ฟรี)$")
 # Switches that guard the computer, or let others in. Which way they go is for nobody to guess.
 SAFETY_SWITCH = _rx(r"\b(?:real-?time|tamper|cloud-delivered|ransomware|reputation-based|exploit) protection\b", r"\bcontrolled folder access\b", r"\bfirewall\b", r"\bfilevault\b", r"\bbitlocker\b",
                     r"\bsmart ?(?:screen|app control)\b", r"\bremote (?:login|desktop|management|apple events)\b", r"\b(?:screen|file) sharing\b", r"\bdeveloper mode\b", r"ไฟร์วอลล์|การป้องกัน|เดสก์ท็อประยะไกล|แชร์หน้าจอ|การแชร์ไฟล์|โหมดนักพัฒนา")
+# These show the text of a file that would run elsewhere. And "Run" in their bar of menus only opens a menu.
+CODE_EDITORS = re.compile(r"\bcode\b|\bcursor\b|visual studio|jetbrains|pycharm|intellij|webstorm|sublime|notepad|\bzed\b|\bxcode\b|\bnova\b|\bvim\b|emacs", re.I)
+RUN_MENU = _rx(r"^(?:run|เรียกใช้|รัน)$")
 # Programs that are there to run what is written in them, with a button or a key and not with Enter. And the console of a web page.
 SCRIPT_EDITORS = re.compile(r"\bpowershell ise\b|^(?:script editor|automator|shortcuts)$", re.I)
 CONSOLES = re.compile(r"\bconsole prompt\b|^devtools\b|^developer tools\b|\bweb console\b|เครื่องมือสำหรับนักพัฒนา", re.I)

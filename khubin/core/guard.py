@@ -21,8 +21,8 @@ from ..driver.terminals import SHELLS
 from .actions import Action
 from .commands import harmless as harmless_command
 from .commands import is_program, runs_in
-from .words import (ACCEPTS_TERMS, AND_MORE, ASKS_BEFORE_PASTING, BROWSERS, CARD_FIELD, CHATS, CONSOLES, DOCUMENTS, GETS, JUST_NO, JUST_YES, MAILS, NOT_A_PASSWORD,
-                    OPENS_A_DOWNLOAD, PART_OF_A_DOCUMENT, PASSWORD_FIELD, SAFETY_SWITCH, SCRIPT_EDITORS, STORES, SEARCH_FIELD, SENDS_WHEN_WRITTEN, TAKES_BACK, TERMINALS, TICKS, WAY_BACK, WRITES_TO_PEOPLE, asks_to_save, clean, figures, kind_of_label,
+from .words import (ACCEPTS_TERMS, AND_MORE, ASKS_BEFORE_PASTING, BROWSERS, CARD_FIELD, CHATS, CODE_EDITORS, CONSOLES, DOCUMENTS, GETS, JUST_NO, JUST_YES, MAILS, NOT_A_PASSWORD,
+                    OPENS_A_DOWNLOAD, PART_OF_A_DOCUMENT, PASSWORD_FIELD, RUN_MENU, SAFETY_SWITCH, SCRIPT_EDITORS, STORES, SEARCH_FIELD, SENDS_WHEN_WRITTEN, TAKES_BACK, TERMINALS, TICKS, WAY_BACK, WRITES_TO_PEOPLE, asks_to_save, clean, figures, kind_of_label,
                     kind_of_question, looks_like_card, on_button, only_by_its_verb, question_in, short, tells_somebody, title_of, what_matters)
 
 # The most serious first. Only "send" may go ahead by itself after a countdown, so it comes last.
@@ -311,7 +311,7 @@ class Guard:
         called = _names(a, spot)
         names = [n for n in called if spot.role not in PICKED or not FILE_NAME.fullmatch(clean(n))]
         shown = next((n for n in called if sum(map(str.isalnum, n)) > 1), called[0] if called else "")      # one letter is what a reader sees in an icon
-        if (file := self._runs_if_opened(spot.role, spot.file, *called)) and (a.verb == "double" or BROWSERS.search(spot.app) and spot.role != "link"):
+        if (file := self._runs_if_opened(spot.role, spot.file, *called)) and (a.verb == "double" and not CODE_EDITORS.search(spot.app) or BROWSERS.search(spot.app) and spot.role != "link"):
             return self._worst([("account", file, "")])
         if spot.role in TOGGLES and (n := next((n for n in called if SAFETY_SWITCH.search(n)), "")):
             return self._worst([("account", n, "")], a.label, spot, a)
@@ -322,6 +322,7 @@ class Guard:
         # Only the name that a tick box gives itself is harmless. A page can lay such a box over its button "Pay".
         found = [(kind, n, "") for n in names if (kind := kind_of_label(n))
                  and (kind == "account" or spot.role not in TOGGLES or AT_ONCE.search(n) or spot.name and not same_words(n, spot.name))
+                 and (a.serious or spot.role not in ("menu", "tab") or not RUN_MENU.search(clean(n)))
                  and (self.fields or a.serious or not OPENS_A_BOX.search(clean(n)))
                  and not (kind == "delete" and DOCUMENTS.search(spot.app) and PART_OF_A_DOCUMENT.search(clean(n)))]       # Ctrl+Z brings it back
         if self.opens_a_download(a, spot) and (file := next((w for w in spot.near.split() if is_program(self.keys.shell, w)), "")):

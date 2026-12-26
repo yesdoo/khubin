@@ -49,6 +49,7 @@ def test_a_file_that_is_a_program_is_not_opened_unasked(system, steps, file):
     (win, [("key enter", in_list("งบ.xlsx", file="งบ.xlsx"))]), (win, [('click 5 5 "Open file"', thing("Open file", "link", "Microsoft Edge", near="a.pdf Open file"))]),
     (mac, [("key enter", in_list("x.command", "Finder"))]),                                                                                    # there it changes the name
     (linux, [('double 5 5 "build.sh"', thing("build.sh", app="org.gnome.Nautilus"))]),                                                         # there its text is shown
+    (win, [('double 5 5 "main.py"', thing("main.py", "tree item", "Visual Studio Code"))]), (win, [('click 5 5 "Run"', thing("Run", "menu", "Visual Studio Code"))]),
     (win, [('double 5 5 "example.com"', thing("example.com", "cell", "Excel"))]),
 ])
 def test_other_files_are(system, steps):
