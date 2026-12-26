@@ -47,9 +47,10 @@ PASTES = 5.0                    # seconds for a text over the clipboard. Too ear
 MOVES = 1.0                     # seconds for the caret. One that has not moved by then does not tell us anything
 SETTLE = 0.3                    # seconds until a text box must show what it has been given
 TAP = 0.030                     # a combination stays down so long. Pressed and let go in one piece, Explorer ignores Alt+Left
-# And with a modifier until the program has seen it. Newer ones ask whether Ctrl is held only when they get round to the letter. Notepad did so after 0.1 to
-# 0.7 seconds the first time, although it answered messages meanwhile, and wrote an "a". What shows that it has is the caret or another window, if anything.
-TAKES, FIRST = 1.5, 4           # seconds: how long we wait for that at most, and how often in one text box; later it is quick
+# And with a modifier until the program has seen it. Newer ones ask whether Ctrl is held only when they get round to the letter. Notepad does so after 0.02
+# to 0.7 seconds, although it answers messages meanwhile, and has written an "a". What shows that it has is the caret or another window, if anything.
+TAKES, BLINDLY = 1.5, 0.3       # seconds: how long we wait for that at most, and when there is no caret or this combination does nothing to it
+TIRED, RESTS = 0.2, 0.3         # a program that was so long busy with a text over the clipboard gets a moment. It has lost the next key without it
 PLAIN = 0.004                   # and a single key
 IN_THE_WAY = 0.012              # after we have let go of somebody's modifier, before the first key: programs take the state with the message
 MASK = Stroke(0xE8, 0)          # a key that means nothing. Win or Alt that goes up without another key in between opens the menu
@@ -63,7 +64,7 @@ class Keyboard:
         self._stop, self._modifier_at = stop, modifier_at
         self._down: list[Stroke] = []           # keys we hold at this moment, or could not let go of
         self._holding = 0
-        self._met: dict[int, int] = {}          # text boxes of the new kind, and how often they have got a combination
+        self._idle: set[Combo] = set()          # combinations that have moved no caret, such as Ctrl+S
 
     # ---- text
 
@@ -100,7 +101,7 @@ class Keyboard:
                     check()
                 at = focus() or window
                 before = boxes.caret(at) if tells else None
-                (self._key if ch in KEYS else one)(ch)
+                (self._key if ch in KEYS and way != "paste" else one)(ch)
                 if not before:
                     time.sleep(LEAST)
                 self._fetched(at, generation)
@@ -121,8 +122,9 @@ class Keyboard:
 
     @staticmethod
     def _post(box: int, ch: str) -> None:
-        """The message that a key becomes in the end, put into the queue of the text box itself. No keyboard has any part in it."""
-        for unit in units(ch):
+        """The message that a key becomes in the end, put into the queue of the text box itself. No keyboard has any part in it, not for a line end either:
+        a real key would overtake the letters before it."""
+        for unit in units("\r" if ch == "\n" else ch):
             if not user32.PostMessageW(box, WM_CHAR, unit, 1):
                 raise Refused("error", f"the text box takes no message (error {error()})")
 
@@ -133,6 +135,7 @@ class Keyboard:
         def arrived() -> bool:
             now = boxes.caret(box)
             return now is not None and now != since and boxes.written(box, since, text)[0] is True
+        begun = time.monotonic()
         try:
             with clipboard.lent(text, arrived, PASTES):
                 self.press(Combo(("Control_L",), "v"), generation)
@@ -140,12 +143,14 @@ class Keyboard:
         except clipboard.Unwilling as e:
             print(f"driver: no text over the clipboard: {e}", file=sys.stderr, flush=True)
             return False
-        if boxes.caret(box) == since:
+        if boxes.caret(box) in (since, None):
             # It may still come: whoever typed it now would have it twice.
             raise Refused("garbled", "the program has not taken the text from the clipboard: look whether it stands there now")
         right, there = boxes.written(box, since, text)
         if right is False:
             raise garbled(text, there)
+        if time.monotonic() - begun > TIRED:
+            self._stop.wait(RESTS, generation)
         return True
 
     def _look_again(self, text: str, box: int, since: boxes.Caret, generation: int) -> None:
@@ -201,7 +206,7 @@ class Keyboard:
 
     def _has_moved(self, box: int, before: boxes.Caret, generation: int) -> bool:
         since = time.monotonic()
-        while boxes.caret(box) == before:
+        while boxes.caret(box) in (before, None):
             if time.monotonic() - since > MOVES:
                 return False
             time.sleep(0.001)                   # not stop.wait: that is rounded up to the next tick of 15.6 ms on some of them
@@ -212,15 +217,18 @@ class Keyboard:
 
     def press(self, combo: Combo, generation: int, check: Callable[[], None] | None = None) -> None:
         box, window, held = focus(), front(), bool(combo.mods) and "Super_L" not in combo.mods
-        slow = held and boxes.is_new_kind(box) and self._met.get(box, 0) < FIRST
-        before = boxes.caret(box) if slow else None
+        before = boxes.caret(box) if held and boxes.is_new_kind(box) else None
         with self.hold(combo, generation, check=check):
             time.sleep(TAP if combo.mods else PLAIN)            # not to be interrupted: it must become a whole keystroke
             if held:
                 self._fetched(box or window, generation, TAKES)
-            if slow:
-                self._met[box], since = self._met.get(box, 0) + 1, time.monotonic()
-                while boxes.caret(box) == before and front() == window and time.monotonic() - since < TAKES:
+            if held and boxes.is_new_kind(box):
+                since, patience = time.monotonic(), TAKES if before and combo not in self._idle else BLINDLY
+                while boxes.caret(box) in (before, None) and front() == window:         # None: it is too busy to answer
+                    if time.monotonic() - since > patience:
+                        if before and before.stop:                              # in an empty box ctrl+a moves nothing either
+                            self._idle.add(combo)
+                        break
                     self._stop.wait(PLAIN, generation)
 
     @contextmanager

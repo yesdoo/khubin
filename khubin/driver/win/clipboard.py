@@ -18,7 +18,7 @@ from .api import CF_UNICODETEXT, GMEM_MOVEABLE, HWND_MESSAGE, MSG, PM_NOREMOVE, 
 
 TRIES, PAUSE = 20, 0.01         # another program may have it open at this moment
 MOST = 32 * 1024 * 1024         # bytes; more takes too long
-SLOW = 0.3                      # seconds. A program that has only promised its content makes it when we ask
+SLOW = 1.5                      # seconds. A program that has only promised its content makes it when we ask
 SECRET = "ExcludeClipboardContentFromMonitorProcessing"         # keeps it out of the history (Win+V) and off the person's other devices
 MADE_BY_WINDOWS = {1, 7, 16, 17}        # CF_TEXT, CF_OEMTEXT, CF_LOCALE, CF_DIBV5: come back by themselves with CF_UNICODETEXT and CF_DIB
 NO_BYTES = {2, 3, 9, 14, 0x80, 0x82, 0x83, 0x8E}        # CF_BITMAP, CF_METAFILEPICT, CF_PALETTE, CF_ENHMETAFILE, CF_OWNERDISPLAY, CF_DSP...

@@ -278,9 +278,8 @@ def _box(window: int) -> Callable[[], str]:
     """What stands in the text box of Windows that has the keyboard there."""
     from khubin.driver.win import windows
     from khubin.driver.win.api import ULONG_PTR, user32
-    box = windows.focus() or window
-
     def read() -> str:
+        box = windows.focus() or window
         text, got = C.create_unicode_buffer(100_000), ULONG_PTR()
         user32.SendMessageTimeoutW(box, 0x0D, 100_000, C.addressof(text), 2, 3000, C.byref(got))
         return text.value.replace("\r\n", "\n").replace("\r", "\n")

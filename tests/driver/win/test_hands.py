@@ -254,18 +254,33 @@ def test_combinations(d):
     assert d.after() == []
 
 
+def test_a_program_that_is_too_busy_to_answer_has_not_done_it_yet(d, monkeypatch):
+    """While the first text goes into a new Notepad, it says nothing for up to a second. That was taken for a caret that had moved."""
+    d.program(kind="RichEditD2DPT")
+    d.w.program = fake.Program(False)
+    box = d.w.program.box = fake.Box("abc")
+    real, quiet = boxes.caret, time.monotonic() + 0.2
+    monkeypatch.setattr(boxes, "caret", lambda h: None if 0.02 < quiet - time.monotonic() < 0.17 else real(h))
+    threading.Timer(0.3, lambda: setattr(box, "marked", (0, 3))).start()
+    combo(d, "ctrl+a")
+    assert box.marked == (0, 3)
+
+
 def test_ctrl_is_held_until_a_new_program_has_seen_it(d):
     """The first text in a new Notepad, then ctrl+a: half a second later it asked whether Ctrl was down."""
     d.program(kind="RichEditD2DPT")
     d.w.program = fake.Program(False)
     box = d.w.program.box = fake.Box("abc")
-    for i in range(keyboard_.FIRST + 1):
-        box.marked, began = (i, i), time.monotonic()
+
+    def took(text: str) -> float:
+        began = time.monotonic()
+        combo(d, text)
+        return time.monotonic() - began
+    for i in range(3):
+        box.marked = (i, i)
         threading.Timer(0.25, lambda: setattr(box, "marked", (0, 3))).start()
-        combo(d, "ctrl+a")
-        took = time.monotonic() - began
-        time.sleep(max(0, 0.3 - took))
-        assert 0.25 <= took < 0.4 or i == keyboard_.FIRST and took < 0.15
+        assert 0.25 <= took("ctrl+a") < 0.4
+    assert took("ctrl+s") > 1.5 and took("ctrl+s") < 0.5        # it does nothing to the caret: nobody waits so long for that again
 
 
 def test_every_name_has_a_key_or_is_known_to_have_none():
