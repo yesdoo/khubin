@@ -23,7 +23,7 @@ from .commands import harmless as harmless_command
 from .commands import is_program, runs_in
 from .words import (ACCEPTS_TERMS, AND_MORE, ASKS_BEFORE_PASTING, BROWSERS, CARD_FIELD, CHATS, CONSOLES, DOCUMENTS, GETS, JUST_NO, JUST_YES, MAILS, NOT_A_PASSWORD,
                     OPENS_A_DOWNLOAD, PART_OF_A_DOCUMENT, PASSWORD_FIELD, SAFETY_SWITCH, SCRIPT_EDITORS, STORES, SEARCH_FIELD, SENDS_WHEN_WRITTEN, TAKES_BACK, TERMINALS, TICKS, WAY_BACK, WRITES_TO_PEOPLE, asks_to_save, clean, figures, kind_of_label,
-                    kind_of_question, looks_like_card, on_button, only_by_its_verb, question_in, short, title_of, what_matters)
+                    kind_of_question, looks_like_card, on_button, only_by_its_verb, question_in, short, tells_somebody, title_of, what_matters)
 
 # The most serious first. Only "send" may go ahead by itself after a countdown, so it comes last.
 KINDS = ("pay", "delete", "command", "answer", "power", "account", "publish", "cancel", "overwrite", "discard", "step", "send")
@@ -424,6 +424,8 @@ class Guard:
             ask = self._enter(focus, text)
         elif re.match(r"\s*(?:javascript|vbscript)\s*:|\s*data:[\w+./-]*[;,]", text, re.I):
             return Refuse("address")
+        elif re.match(r"\s*https?://\S+\s*\Z", text, re.I) and (text.endswith("\n") or SEARCH_FIELD.search(f"{focus.name} {self.last_label}")) and tells_somebody(text):
+            ask = self._worst([("send", text.strip(), "")])
         elif "\n" in text and self._may_run(focus, self._shell_text + text):
             ask = self._shell_runs(self._shell_text + text.split("\n")[0], focus)
         elif ("\n" in text and CHATS.search(f"{focus.app} {focus.title}") or text.endswith("\n") and self._enter_sends(focus)) \
@@ -636,7 +638,7 @@ class Guard:
         host = re.match(r"(?:[\wั-๎-]+\.)+[^\W\d_]{2,}(?::\d+)?(?:[/?#]\S*)?\Z", s) or re.match(r"(?:localhost|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?:/\S*)?\Z", s, re.I)
         if not web and not host:
             return Refuse("address")
-        return self._worst([("step", s, "")]) if serious else None
+        return self._worst([("send" if tells_somebody(s) else "step", s, "")]) if serious or tells_somebody(s) else None
 
     def before_other(self, a: Action) -> Ask | None:
         return self._worst([("step", a.label or a.text or a.raw, "")]) if a.serious else None

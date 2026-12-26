@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from typing import Iterator
+from urllib.parse import unquote_plus, urlsplit
 
 from .commands import PROGRAM_FILES
 
@@ -429,6 +430,20 @@ def _excerpt(s: str, a: int, b: int, before: int = 80, after: int = 70) -> str:
     if cut[1]:
         end = max(s.rfind(" ", b, b + after), b)
     return ("… " if cut[0] else "") + s[start:end].strip() + (" …" if cut[1] else "")
+
+
+# Whoever writes a sentence into the address of one of these looks something up.
+_LOOKS_UP = re.compile(r"(?:^|\.)(?:google|bing|duckduckgo|youtube|yahoo|ecosia|startpage|wikipedia|openstreetmap|deepl|perplexity|chatgpt|shopee|lazada|amazon|ebay|github)\.[a-z.]{2,6}$")
+
+
+def tells_somebody(address: str) -> bool:
+    """Does this address carry words or a mail address to a site? Opening it is then the same as sending them: a page that wants what stands in the
+    person's mails only has to talk the AI into opening "https://…/?note=<all of it>"."""
+    u = urlsplit(address.strip())
+    if u.scheme.lower() not in ("http", "https", "") or _LOOKS_UP.search((u.hostname or "").lower()):
+        return False
+    parts = [unquote_plus(p.partition("=")[2] or p) for p in re.split(r"[&;]", u.query) + u.fragment.split("&") if p] + [unquote_plus(p) for p in u.path.split("/")]
+    return any(len(p) >= 60 and (p.count(" ") >= 5 or len(re.findall(r"[฀-๿]", p)) >= 40) or re.search(r"[^\s@/]+@[\w-]+\.\w{2,}", p) for p in parts if len(p) > 8)
 
 
 def looks_like_card(text: str) -> bool:
