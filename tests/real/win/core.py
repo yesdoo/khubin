@@ -15,7 +15,7 @@ from PIL import Image
 
 from khubin.wire import Conn, WireError
 
-from .desk import ENV, ROOT, Helper
+from .desk import ENV, NO_WINDOW, ROOT, Helper
 
 
 class Picture:
@@ -41,7 +41,7 @@ class Driver:
     def __init__(self, log: Path, command: list[str] | None = None) -> None:
         self.log = open(log, "wb")
         self.process = subprocess.Popen(command or [sys.executable, "-X", "faulthandler", "-m", "khubin.driver"], env=ENV, cwd=ROOT, stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE, stderr=self.log)
+                                        stdout=subprocess.PIPE, stderr=self.log, creationflags=NO_WINDOW)
         self._begin(self.process.stdout, self.process.stdin)
 
     def _begin(self, from_it: Any, to_it: Any) -> None:

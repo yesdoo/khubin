@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[3]
+NO_WINDOW = 0x08000000                  # as the core starts its helpers: else each of them opens a black window when we have none ourselves
 ENV = {**os.environ, "PYTHONPATH": str(ROOT), "PYTHONUTF8": "1"}
 
 
@@ -25,7 +26,7 @@ class Helper:
 
     def __init__(self, module: str, *args: str) -> None:
         self.process = subprocess.Popen([sys.executable, "-m", module, *args], env=ENV, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        text=True, encoding="utf-8")
+                                        text=True, encoding="utf-8", creationflags=NO_WINDOW)
         self.said: list[dict] = []
         self._news = threading.Condition()
         threading.Thread(target=self._read, daemon=True).start()
