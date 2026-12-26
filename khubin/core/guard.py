@@ -655,7 +655,7 @@ class Guard:
     def _runs_if_opened(self, role: str, *names: str) -> str:
         """The first of these names that is one of a file that runs. On a Mac the name of a row goes on: "x.command Today 4 KB"."""
         for name in names:
-            words = name.split() if role == "row" else []
+            words = name.split() if role in ("row", "tree item") else []
             for s in (name, *(" ".join(words[:i]) for i in range(1, len(words)))):
                 if is_program(self.keys.shell, s):
                     return s

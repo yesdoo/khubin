@@ -289,7 +289,9 @@ def on_what_return_presses() -> None:
     press("escape")
     press("n", COMMAND)
     time.sleep(2)
-    write("Dear Somchai")
+    for key in "snot":
+        press(key)
+    time.sleep(1)
     f = a.focused(200)
     holds("while one writes there is none", not f.get("default") and f.get("editable"), f)
     press("w", COMMAND)

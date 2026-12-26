@@ -35,6 +35,7 @@ def in_list(name, app="File Explorer", **more):
     (mac, [('double 5 5 "x.command"', thing("x.command", app="Finder"))], "x.command"),
     (mac, [("key cmd+o", in_list("Update.pkg", "Finder"))], "Update.pkg"),
     (mac, [("key cmd+down", in_list("Update.pkg", "Finder"))], "Update.pkg"),
+    (mac, [("key cmd+o", Focus("Finder", "Downloads", role="tree item", name="My tool.command Today at 10:33 PM 1 byte"))], "My tool.command"),        # as a real Finder says it
     (mac, [("key cmd+space", DESK), ('type "/Users/me/Downloads/x.command\\n"', DESK)], "/Users/me/Downloads/x.command"),
     (linux, [('double 5 5 "Tool.AppImage"', thing("Tool.AppImage", app="org.gnome.Nautilus"))], "Tool.AppImage"),
 ])
