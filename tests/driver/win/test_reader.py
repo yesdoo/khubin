@@ -14,7 +14,6 @@ from khubin.driver.a11y_roles import R, S
 from khubin.driver.win import names_com as com, names_tree, names_uia as uia, names_windows, programs_list, reader
 from khubin.driver.win.names_uia import T
 
-from tests.pace import SLOW
 from . import fake_windows as fw
 from .fake_windows import Automation, Control, Fake
 
@@ -27,7 +26,6 @@ def desktop(monkeypatch):
     d = types.SimpleNamespace(cls={WINDOW: "Notepad", POPUP: "#32768", OURS: "Khubin"}, rect={WINDOW: (0, 0, 1000, 800), POPUP: (300, 100, 200, 300)}, popups=[], above=[],
                               top=WINDOW, front=WINDOW, sent=[], count=0)
     monkeypatch.setattr(com, "OS", fw.OS)
-    monkeypatch.setattr(reader, "Hands", lambda: hands.append(names_tree.Hands()) or hands[-1])
     monkeypatch.setattr(names_windows, "class_of", lambda h: d.cls.get(h, ""))
     monkeypatch.setattr(names_windows, "visible_rect", lambda h: d.rect.get(h))
     monkeypatch.setattr(names_windows, "popups", lambda h, skip=(): d.popups)
@@ -44,14 +42,15 @@ def desktop(monkeypatch):
     for module in (reader, names_tree):
         monkeypatch.setattr(module, "user32", user32)
     monkeypatch.setattr(reader, "_is_ours", lambda h: False)
-    hands: list[names_tree.Hands] = []
+    pools, usual = [], names_tree.ThreadPoolExecutor
+    monkeypatch.setattr(names_tree, "ThreadPoolExecutor", lambda *a: pools.append(usual(*a)) or pools[-1])
     names_tree.Reader.tired.clear()
     names_tree.Reader.anchors.clear()
     fw.failures.clear()
     Control.trips = 0
     yield d
-    for h in hands:                     # some still ask a window that takes its time. On Windows they would give our strings to the real SysFreeString, and that ends Python
-        h._pool.shutdown()
+    for p in pools:                                         # one that is still busy would hand our strings to the real Windows afterwards, and that ends the process
+        p.shutdown()
     gc.collect()
     assert not fw.failures
 
@@ -192,7 +191,7 @@ def test_the_time_is_kept_when_a_program_is_slow():
     kids = [Control(T.PANE, "", (0, 0, 900, 700), [Control(T.BUTTON, f"b{i}", (10 * i, 10, 9, 9))], slow=0.05) for i in range(40)]
     begun = time.monotonic()
     found, _ = snapshot(Control(T.WINDOW, "", (0, 0, 1000, 800), kids), seconds=0.13)
-    assert time.monotonic() - begun < 0.2 * SLOW
+    assert time.monotonic() - begun < 0.2
     assert 0 < len(found) < 40                              # what it has got by then
 
 
@@ -239,7 +238,7 @@ def test_a_page_that_tires_its_browser_is_not_searched_again(desktop):
     document.does["FindAllBuildCache"] = lambda scope, c, r: time.sleep(0.3) or document._found(scope)
     begun = time.monotonic()
     found, worker = snapshot(root, seconds=0.14)
-    assert time.monotonic() - begun < 0.2 * SLOW and [e["name"] for e in found] == ["Address"], "what the browser itself has is there in time"
+    assert time.monotonic() - begun < 0.2 and [e["name"] for e in found] == ["Address"], "what the browser itself has is there in time"
     time.sleep(0.4)
     document.does["FindAllBuildCache"] = lambda *a: fw.failures.append("somebody searched it")
     assert [e["name"] for e in worker.snapshot(soon(), WINDOW, 60, [])] == ["Address", "Buy"], "found by pointing at it"
@@ -367,7 +366,7 @@ def test_a_program_that_hangs_costs_no_more_than_the_time(desktop):
     root = Control(T.WINDOW, "", (0, 0, 1000, 800))
     Automation(root).does["ElementFromHandleBuildCache"] = lambda h, r: time.sleep(0.6) or root
     worker, begun = reader.Worker(), time.monotonic()
-    assert worker.snapshot(soon(0.13), WINDOW, 60, []) == [] and time.monotonic() - begun < 0.2 * SLOW
+    assert worker.snapshot(soon(0.13), WINDOW, 60, []) == [] and time.monotonic() - begun < 0.2
 
 
 def test_our_own_program_is_not_read_ahead(monkeypatch):
