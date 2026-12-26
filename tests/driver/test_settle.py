@@ -164,6 +164,21 @@ def test_one_that_comes_without_the_keyboard_is_given_it(rig):
     assert rig.desk.win(rig.desk.keys_at).title == "New"
 
 
+def test_a_window_that_has_the_keyboard_before_it_is_on_the_screen(rig, monkeypatch):
+    """The Explorer of Windows: it is active, and in no list of windows that can be seen."""
+    there, real = [], {n: getattr(rig.screen, n) for n in ("clients", "is_shown")}
+
+    def start():
+        w = rig.desk.open("New")
+        rig.desk.wins.remove(w)                                         # nothing of it is on the screen
+        monkeypatch.setattr(rig.screen, "active", lambda: w.id)
+        monkeypatch.setattr(rig.screen, "is_shown", lambda h: real["is_shown"](h) if h != w.id or there else False)
+        rig.desk.later(1.0, lambda: (rig.desk.wins.insert(0, w), there.append(w)))
+        rig.s.due = "window"
+    r, t = rig.after(start, "open")
+    assert r["settled"] and there and t > 1.2
+
+
 def test_what_lies_behind_a_new_window_is_not_taken_for_it(rig, monkeypatch):
     """The Explorer of Windows 11 has its window half a second before it can be seen, and in its place one sees the browser behind it."""
     monkeypatch.setattr(rig.screen, "shows", lambda *_: True)           # Windows cannot tell

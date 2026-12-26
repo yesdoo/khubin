@@ -374,8 +374,8 @@ class Settler:
         the others. Then it is brought forward: the person asked for this program, and the next words are meant for it."""
         front, known = self.windows
         at = self._screen.active()
-        if at and at != front and at not in self._own.windows:
-            return True
+        if at and at != front and at not in self._own.windows and self._screen.is_shown(at):
+            return True                                 # shown: the Explorer has the keyboard up to 2 s before its window comes to the screen
         new = [w for w in self._screen.clients() if w not in known and w not in self._own.windows and not self._screen.is_splash(w)]
         if not new:
             self._came_at = 0.0
