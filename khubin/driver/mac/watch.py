@@ -112,7 +112,8 @@ class Watch:
                 keyboard, b"came:", carbon.constant(name), None, AppKit.NSNotificationSuspensionBehaviorDeliverImmediately)
         ctypes.CDLL(None).pthread_set_qos_class_self_np(QUICK, 0)       # before everything else that wants a processor
         # Whoever is late with a sign of life counts as deaf, so macOS must not slow this process down.
-        awake = AppKit.NSProcessInfo.processInfo().beginActivityWithOptions_reason_(AppKit.NSActivityUserInitiatedAllowingIdleSystemSleep, "Khubin listens for you")
+        awake = AppKit.NSProcessInfo.processInfo().beginActivityWithOptions_reason_(
+            AppKit.NSActivityUserInitiatedAllowingIdleSystemSleep, "Khubin listens for you")
         self._kept += [front, keyboard, awake]
         windows.keep_looking(lambda: not self._resting)
         AppKit.NSTimer.scheduledTimerWithTimeInterval_repeats_block_(LOOK_AFTER, True, self._tick)
@@ -234,7 +235,8 @@ class Watch:
             person.moved(way * person.screen.where().density)
         elif kind == Q.kCGEventScrollWheel:
             # Not a page that rolls on by itself after a push, which may take seconds, and not fingers that only rest there.
-            if not field(event, Q.kCGScrollWheelEventMomentumPhase) and any(field(event, axis) for axis in TURNED) and not (pid and now - self._scrolled < SAME):
+            turned = not field(event, Q.kCGScrollWheelEventMomentumPhase) and any(field(event, axis) for axis in TURNED)
+            if turned and not (pid and now - self._scrolled < SAME):
                 person.wheel()
         elif kind in KEYS:
             self._key(kind, event)

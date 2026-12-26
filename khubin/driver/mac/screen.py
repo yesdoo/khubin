@@ -110,7 +110,8 @@ class Screen(Unseen):
 
     def _window(self, s: Shown) -> Window:
         p = whose.program(s.pid)
-        return Window(s.number, s.title or windows.of_whole(s, windows.of_programs()).title, p.name, s.pid, self._px(s.rect), tuple(n for n in (p.id, p.folder) if n))
+        title = s.title or windows.of_whole(s, windows.of_programs()).title
+        return Window(s.number, title, p.name, s.pid, self._px(s.rect), tuple(n for n in (p.id, p.folder) if n))
 
     def clients(self) -> list[int]:
         return [s.number for s in windows.of_programs()]

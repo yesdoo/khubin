@@ -80,7 +80,8 @@ def anywhere(number: int) -> Shown | None:
     if s := next((s for s in on_screen() if s.number == number), None):
         return s
     with objc.autorelease_pool():
-        return next((_shown(w) for w in Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionAll, Q.kCGNullWindowID) or () if int(w["kCGWindowNumber"]) == number), None)
+        all_ = Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionAll, Q.kCGNullWindowID) or ()
+        return next((_shown(w) for w in all_ if int(w["kCGWindowNumber"]) == number), None)
 
 
 def inside(r: Rect, x: float, y: float) -> bool:

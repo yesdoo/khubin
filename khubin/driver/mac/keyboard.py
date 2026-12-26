@@ -29,7 +29,8 @@ if TYPE_CHECKING:
 MOST = 16                       # UTF-16 units in one stroke. Older systems cut off what comes after the 20th, without a word
 GAP = 0.008                     # between the strokes of a shortcut; closer together some programs miss that a key went up
 REPEAT_AFTER, REPEAT = 0.4, 0.033       # a key that is held: only real keyboards repeat by themselves
-KEYS_ONLY = frozenset({"com.apple.ScreenSharing", "com.apple.ScreenContinuity", "com.apple.iphonesimulator", "com.microsoft.rdc.macos", "com.parallels.desktop.console",
+KEYS_ONLY = frozenset({"com.apple.ScreenSharing", "com.apple.ScreenContinuity", "com.apple.iphonesimulator", "com.microsoft.rdc.macos",
+                       "com.parallels.desktop.console",
                        "com.vmware.fusion", "com.utmapp.UTM", "org.virtualbox.app.VirtualBoxVM", "com.philandro.anydesk", "com.teamviewer.TeamViewer",
                        "com.carriez.rustdesk", "com.citrix.receiver.icaviewer.mac", "com.p5sys.jump.mac.viewer"})
 

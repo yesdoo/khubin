@@ -91,7 +91,8 @@ def layouts() -> list[str]:
     if not (all_ := hi.TISCreateInputSourceList(None, False)):
         return []
     try:
-        ids = [hi.TISGetInputSourceProperty(core.CFArrayGetValueAtIndex(all_, i), C.c_void_p.in_dll(hi, "kTISPropertyInputSourceID")) for i in range(core.CFArrayGetCount(all_))]
+        id_ = C.c_void_p.in_dll(hi, "kTISPropertyInputSourceID")
+        ids = [hi.TISGetInputSourceProperty(core.CFArrayGetValueAtIndex(all_, i), id_) for i in range(core.CFArrayGetCount(all_))]
         names = [str(objc.objc_object(c_void_p=i)) for i in ids if i]
         return [n.rsplit(".", 1)[-1] for n in names if ".keylayout." in n or ".inputmethod." in n]
     finally:

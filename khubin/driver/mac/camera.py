@@ -52,7 +52,8 @@ WHY = {-3801: "permission", -3817: "stopped"}           # SCStreamErrorUserDecli
 
 
 class NoPicture(OSError):
-    """why: permission; asking (macOS asks the person at this moment); stopped (by the person, in the menu bar: only new work opens it again); asleep; late; closed;
+    """why: permission; asking (macOS asks the person at this moment); stopped (by the person, in the menu bar: only new work opens it again);
+    asleep; late; closed;
     failed."""
 
     def __init__(self, why: str, message: str = ""):
@@ -381,7 +382,8 @@ class Camera:
         """All that is on this display except our own programs with all their windows, also those that they open later. but: this window of ours is
         to be seen all the same."""
         if fresh or self._content is None:
-            content, error = _ask(SCK.SCShareableContent.getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler_, False, False, answers=2)
+            everything = SCK.SCShareableContent.getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler_
+            content, error = _ask(everything, False, False, answers=2)
             if error is not None:
                 raise _trouble(error)
             if content is None or not content.displays():
@@ -391,7 +393,8 @@ class Camera:
         ours = {} if self._with_us else {a.processID(): a for a in self._content.applications()}
         without = whose.siblings(ours)
         # Real arrays of the system: what PyObjC makes of a Python list cannot be sent to another process by the strict rules of today.
-        programs, windows_ = NSArray.arrayWithArray_([ours[p] for p in without]), NSArray.arrayWithArray_([w for w in self._content.windows() if w.windowID() == but])
+        programs = NSArray.arrayWithArray_([ours[p] for p in without])
+        windows_ = NSArray.arrayWithArray_([w for w in self._content.windows() if w.windowID() == but])
         return SCK.SCContentFilter.alloc().initWithDisplay_excludingApplications_exceptingWindows_(d, programs, windows_), frozenset(without)
 
     def _single(self, shown: Any, w: int, h: int) -> np.ndarray:

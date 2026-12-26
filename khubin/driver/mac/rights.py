@@ -82,7 +82,7 @@ def _ask_anew(n: int) -> None:
 
 def _helper(*words: str) -> subprocess.Popen:
     env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(PROJECT), *filter(None, [os.environ.get("PYTHONPATH")])])}
-    return subprocess.Popen([sys.executable, "-m", __name__ if __name__ != "__main__" else __spec__.name, *words], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+    return subprocess.Popen([sys.executable, "-m", __name__, *words], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
 
 
 def _fresh() -> dict[str, bool] | None:
