@@ -7,7 +7,6 @@ import asyncio
 import contextlib
 import json
 import os
-import shutil
 import sys
 import threading
 import time
@@ -17,6 +16,7 @@ from urllib.parse import urlsplit
 
 from khubin.ui import page as pages
 from khubin.wire import Child, Conn
+from tests.chrome import ways
 
 PROJECT = Path(__file__).resolve().parents[2]
 SITE = "http://ui.test"                     # where Chrome believes that the pages come from: it knows no scheme of ours
@@ -89,12 +89,10 @@ async def chrome() -> AsyncIterator[Any]:
     """A Chrome that nobody sees, with its scrollbars: the ones in a view of Windows take their room too."""
     import pytest
     playwright = pytest.importorskip("playwright.async_api", reason="Playwright for Python is not installed")
-    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-    ways = [{"executable_path": found}] if (found := shutil.which("google-chrome")) else [{"channel": "chrome"}, {}]        # {}: the one of Playwright
     async with playwright.async_playwright() as p:
-        for way in ways:
+        for way in ways():
             with contextlib.suppress(playwright.Error):
-                browser = await p.chromium.launch(**way, env=env, ignore_default_args=["--hide-scrollbars"])
+                browser = await p.chromium.launch(**way, ignore_default_args=["--hide-scrollbars"])
                 break
         else:
             pytest.skip("Chrome does not start here")

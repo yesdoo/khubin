@@ -200,7 +200,8 @@ class FakeClaude:
                     raise ConnectionResetError
                 await asyncio.sleep(min(0.002, seconds))
 
-        def cut() -> None:
+        async def cut() -> None:
+            await asyncio.sleep(0.05)                       # Windows throws away what has arrived but was not read yet
             r.transport.abort()
             raise ConnectionResetError
 
@@ -210,7 +211,7 @@ class FakeClaude:
                 await send("content_block_start", index=n, content_block={"type": "thinking", "thinking": "", "signature": ""})
                 await send("content_block_delta", index=n, delta={"type": "thinking_delta", "thinking": ""})
                 if a.drop == -1:
-                    cut()
+                    await cut()
                 await send("content_block_delta", index=n, delta={"type": "signature_delta", "signature": _signature(q.body, len(q.body["messages"]))})
                 await send("content_block_stop", index=n)
                 n += 1
@@ -219,7 +220,7 @@ class FakeClaude:
             words = [a.text[i:i + a.pieces] for i in range(0, len(a.text), a.pieces)]
             for k, w in enumerate([*words, None]):
                 if a.drop == k:
-                    cut()
+                    await cut()
                 if a.error and a.after == k:
                     await send("error", error=a.error["error"])
                     return out
@@ -237,7 +238,7 @@ class FakeClaude:
             await send("message_delta", delta={"stop_reason": a.stop, "stop_sequence": None} | ({"stop_details": a.details} if a.details else {}),
                        usage={"output_tokens": _tokens(a.text) + _tokens(a.thought) + 3})
             if a.drop == len(words) + 1:
-                cut()                                       # the very last event is missing
+                await cut()                                       # the very last event is missing
             await send("message_stop")
         except (ConnectionResetError, asyncio.CancelledError):
             q.hung_up_at = q.hung_up_at or time.monotonic()

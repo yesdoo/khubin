@@ -3,6 +3,7 @@ import asyncio
 import inspect
 import json
 import socket
+import sys
 import time
 from contextlib import aclosing
 from datetime import date
@@ -262,7 +263,7 @@ async def test_without_a_network_the_person_hears_of_it_soon(monkeypatch):
     b, began = ApiBrain(SYSTEM, line=line), time.monotonic()
     with pytest.raises(BrainError) as e:
         await read(b)
-    assert (e.value.code, e.value.reason) == ("network", "offline") and time.monotonic() - began < 2
+    assert (e.value.code, e.value.reason) == ("network", "offline") and time.monotonic() - began < (2 if sys.platform != "win32" else 15), "Windows tries an address like this one three times"
     other, began = ApiBrain(SYSTEM, line=line), time.monotonic()
     with pytest.raises(BrainError):
         await read(other)                               # Mind asks the spare now: it need not find out for itself
