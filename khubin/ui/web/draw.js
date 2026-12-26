@@ -14,6 +14,7 @@ const drawn = [];                       // {box, parts, button}
 // ---------------------------------------------------------------- telling Python
 
 let spots = "", empty = true;
+let marks = 0;                          // how many drawings have been ordered so far, as Python counts them
 
 function report() {
   const now = !removable ? [] : drawn.map(({ button }) => {
@@ -27,7 +28,7 @@ function report() {
   const nothing = !drawn.length && !marker.classList.contains("on") && !notes.children.length;
   if (nothing !== empty) {
     empty = nothing;
-    T.send("empty", { on: empty });
+    T.send("empty", { on: empty, marks });
   }
 }
 
@@ -178,7 +179,8 @@ function vanish(parts) {
   report();
 }
 
-T.on("mark", ({ ops, mouse }) => {
+T.on("mark", ({ ops, mouse, n }) => {
+  marks = n;
   const arrow = mouse ? [{ x: mouse.x - 2, y: mouse.y - 2, w: 20, h: 26 }] : [];       // a note under the pointer cannot be read
   for (const op of ops) add(op, arrow);
   report();

@@ -64,6 +64,7 @@ class Glass:
         self._size: dict[str, int] = {}
         self._moving, self._removable = False, True
         self._blank = True                  # nothing is drawn at the moment
+        self._marks = 0                     # how often something was drawn
         self._later: Timer | None = None    # puts the window on the screen
         self._spots: list[dict] = []        # the small x's, the only places where this window takes the mouse
         self._aside = False                 # not even there: the clicks of the AI go through it
@@ -104,7 +105,8 @@ class Glass:
                 self.host.hide()            # GNOME draws menus and this window in the order in which they came, whatever is raised
             self._show()                    # later: a ring around a line of a menu would be hidden behind the menu
             mouse = self._kit.pointer()
-            self.page.send("mark", ops=good, mouse={"x": mouse.x, "y": mouse.y})
+            self._marks += 1
+            self.page.send("mark", ops=good, mouse={"x": mouse.x, "y": mouse.y}, n=self._marks)
         return len(ops) - len(good)
 
     def unmark(self) -> None:
@@ -152,13 +154,15 @@ class Glass:
         if name == "spots":
             self._take_input(p["rects"])
         elif name == "empty":
+            if p["on"] and p.get("marks", self._marks) != self._marks:
+                return                      # the arrowhead has gone, and a drawing is on its way: the bar must not come back below the person's mouse
             self._blank = p["on"]
             self._show_or_hide()
             if self._blank:
                 self._on_blank()
 
     def _tell_everything(self) -> None:
-        self._blank = True
+        self._blank, self._marks = True, 0
         self._take_input([])
         self.page.send("words", **self._words)
         self.page.send("colours", **self._colours)

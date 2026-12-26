@@ -643,7 +643,7 @@ async def test_drawings_come_and_go(glass):
     glass.send("mark", ops=[{"op": "circle", "x": 300, "y": 300, "r": 40, "label": EVIL}, {"op": "arrow", "x": 100, "y": 100, "x2": 200, "y2": 200, "label": ""},
                             {"op": "box", "x": 400, "y": 100, "w": 100, "h": 50, "label": "กล่อง"}, {"op": "draw", "path": "M10 10 L50 50", "scale": 1.3, "label": ""},
                             {"op": "text", "x": 50, "y": 500, "label": "ข้อความ"}])
-    assert await glass.heard("empty") == {"on": False}
+    assert (await glass.heard("empty"))["on"] is False
     assert await glass.js("[document.querySelectorAll('#ink g').length, document.querySelectorAll('.note:not(#tag)').length, document.querySelectorAll('img').length]") == [4, 3, 0]
     assert len(glass.got("spots")[-1]["rects"]) == 5
     await glass.js("document.querySelector('.off-button').click()")
@@ -654,7 +654,7 @@ async def test_drawings_come_and_go(glass):
     glass.send("unmark")
     await glass.until("!$('#ink').children.length && !document.querySelectorAll('.off-button').length")
     glass.send("mode", moving=False, removable=True)
-    assert await glass.heard("empty", count=2) == {"on": True}
+    assert (await glass.heard("empty", count=2))["on"] is True
 
 
 async def test_a_small_x_can_be_pressed_by_somebody_who_tells_the_page(glass):
