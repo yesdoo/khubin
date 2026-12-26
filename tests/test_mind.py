@@ -75,9 +75,9 @@ async def test_who_may_stay_silent_for_long_leaves_nobody_without_a_word():
     await m.start()
     assert await collect(m) == "mine\n" and slow == [1] and m.switches == 0
     a.first_delay = 0.0
-    assert await collect(m) == "quick\n"
-    await asyncio.sleep(0.1)
-    assert slow == [1]
+    a.answers, a.per_line = ["quick\nand long\n"], 0.03
+    assert await collect(m) == "quick\nand long\n"
+    assert slow == [1], "it has begun in time"
     await m.close()
 
 

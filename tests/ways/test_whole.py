@@ -227,6 +227,7 @@ async def test_the_way_is_changed_between_two_requests_without_a_restart(person,
         assert (await person.asks())["result"] == "done"
         assert len([a for a in person.driver.acts if a["verb"] == "click"]) == before + 1 and person.app.model_name() == {
             "openai": "gpt-6.1-terra none fast", "chatgpt": "gpt-6.1-terra none priority (ChatGPT)", "local": "qwen3.5:4b (ollama)"}[way]
+    assert chatgpt.WAY._account is None, "nobody keeps a line open, or a model in the memory, for an AI that is not in use"
     person.app.ai.do({"do": "choose", "way": "chatgpt"})        # it is still connected
     await person.settles()
     assert (await person.asks())["result"] == "done" and person.app.settings["ai"]["way"] == "chatgpt"
