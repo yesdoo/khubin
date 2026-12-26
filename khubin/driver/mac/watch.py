@@ -30,7 +30,7 @@ from ..keys import Combo
 from ..person import TWICE
 from ..system import Pointer
 from . import carbon, quartz, rights, windows
-from .hotkey import HotKeys, keys_of, of_the_system
+from .hotkey import HotKeys, keys_of
 from .keymap import ESCAPE, MODIFIER_CODES, MODIFIERS, STATES, TYPING, Layout
 from .mainloop import on_main
 from .quartz import DOWN, MOVES, REAL
@@ -123,7 +123,7 @@ class Watch:
         self._scrolled = -math.inf                      # when our own scrolling came by
         self._hot: HotKeys | None = None
         self._combo: Combo | None = None
-        self._shortcut: tuple[int, tuple[int, int]] | None = None               # its number, and key code and flags
+        self._shortcut: tuple[int, int] | None = None   # key code and flags
         self._escape, self._esc_at = 0, -math.inf       # the number of Esc while that is a shortcut, and when it was pressed last
         self._counted = self._unheard = 0               # keys of real devices, and those of them that nobody has told us about
         self._kept: list[Any] = []
@@ -144,7 +144,10 @@ class Watch:
         return tap is not None and bool(Q.CGEventTapIsEnabled(tap[0]))
 
     def set_hotkey(self, combo: Combo) -> str:
-        return on_main(lambda: self._set_hotkey(combo), 4)
+        """The ui has asked macOS for it and hears it (ui/mac/shortcut.py), and says so when it is taken. Here it only has to be known, because these keys
+        are no sign that the person has taken over."""
+        on_main(lambda: self._set_hotkey(combo), 4)
+        return ""
 
     # ---- on the main thread
 
@@ -239,20 +242,9 @@ class Watch:
         if self._combo:                                 # its letter may be on another key now
             self._set_hotkey(self._combo)
 
-    def _set_hotkey(self, combo: Combo) -> str:
+    def _set_hotkey(self, combo: Combo) -> None:
         found = keys_of(combo, self._layout)
-        if found is None:
-            return "bad"
-        code, mods, flags = found
-        if not self._shortcut or self._shortcut[1] != (code, flags):            # a second time it would be taken, by ourselves
-            number = 0 if (code, mods) in of_the_system() else self._hot.add(code, mods, lambda pressed: self._person.shortcut() if pressed else None)
-            if not number:
-                return "taken"
-            if self._shortcut:
-                self._hot.remove(self._shortcut[0])
-            self._shortcut = number, (code, flags)
-        self._combo = combo
-        return ""
+        self._combo, self._shortcut = combo, (found[0], found[2]) if found else None
 
     # ---- one event
 
@@ -297,5 +289,5 @@ class Watch:
             if code in MODIFIER_CODES and code in FLAG_OF:
                 sides = flags & 0x207F                  # which of the two; a remote desktop does not always say
                 self._person.key(code, bool(flags & FLAG_OF[code]) and (not sides or bool(sides & SIDE_OF[code])), "modifier")
-        elif not (self._shortcut and self._shortcut[1] == (code, flags & REAL)):                # macOS itself tells about ours
+        elif self._shortcut != (code, flags & REAL):    # the ui tells about ours
             self._person.key(code, kind == Q.kCGEventKeyDown, "escape" if code == ESCAPE and not flags & REAL else "")

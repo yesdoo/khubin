@@ -112,7 +112,8 @@ decides. From the hand on the mouse to the stopped AI it may take 100 ms at most
   mark on each event). In there `Screen` is only asked about windows and the pointer.
 - `Watch.sees()` says whether the person would be noticed. If not, no step is taken: `blind`. On a Mac Esc twice stops the AI also while macOS does not let
   us listen, and while a password field hides the keyboard: then Esc is a shortcut of ours, as long as the AI is at work.
-- macOS 27.3 shows a mark in the menu bar for as long as somebody listens. So the service says when nobody uses us (`rest`); the shortcut has to go on.
+- macOS 27.3 shows a mark in the menu bar for as long as somebody listens. So the service says when nobody uses us (`rest`); the shortcut has to go on, and does, because
+  on a Mac it is not the driver that hears it (see "The ui").
   What was typed meanwhile nobody knows, and then the core must not take a command line for ours (`person.gaps`).
 
 **The main thread** belongs to the system: `System.run(work)` gets what the driver does as a function. macOS tells about keyboards and programs only in the main
@@ -239,6 +240,12 @@ are ours. When it goes, the program that was in front before has to be there aga
 **Keys**: `COMMAND`, `FREE` and `HOLD` are for the advice about shortcuts, `NAMES` for the keys that the pages draw and speak of ("Hold Cmd or
 Ctrl together with it"). `taken()` lists what the system uses itself; on a Mac that is Cmd+Space, on Windows Super+L.
 
+**The shortcut that opens the bar has one owner on every system.** On Linux it is the driver, which hears every key anyway (`Watch.set_hotkey`). On a Mac it is the ui
+(`Kit.hotkey`, by RegisterEventHotKey): macOS tells only a program with windows, wants no permission for that, and so the shortcut works on the first day and while a password
+field hides the keyboard from everybody else. The ui learns it from the settings, registers it, and tells the core `hotkey {}`; when it is taken it says so itself. The driver of such a system is told
+the shortcut too, as everywhere, but only so that it does not take these keys for the person's hand on the keyboard: its `set_hotkey` answers "", it never calls `person.shortcut()`, and
+while nobody uses us (`rest`) it may be deaf. Were both to tell of it, the bar would open and close in the same moment. While a new shortcut is being chosen, `Keys.start` lets go of the old one.
+
 **An icon** in the menu bar (macOS) or the notification area (Windows) opens the bar and the settings and ends Khubin. GNOME has none. Nobody can
 rely on it: both systems may hide it. Through the same function comes what the system itself wants of us: to come up when they start Khubin
 once more, or to leave.
@@ -259,6 +266,7 @@ New messages, in the way of DESIGN.md:
   because `active` and `gets_keys` in its contract mean our windows too. The core has to pass it on there; on Linux nobody needs it.
 - from the ui: `wanted {}`: they want the bar, from our icon or by starting Khubin once more. The core opens it as with the shortcut (`show`),
   because the AI and the ears have to wake up too.
+- from the ui: `hotkey {}`: the shortcut was pressed, on a system where it belongs to the ui.
 - from the ui: `ready` has `others:[id, ...]` too, see above.
 
 **On Windows** (`ui/win`) the pages are shown by WebView2, a part of Windows, through `ctypes` alone. What is special there:
@@ -312,7 +320,7 @@ the defaults that differ (shortcut, programs that stay closed), and the words by
 contract: every name with its meaning. `NAMES` in it is the `__all__` of each module, so one that lacks something cannot be loaded.
 
     linux.py    everything for Linux. secret_service.py is the keyring, over D-Bus
-    mac.py      folders, words, keys and what can be tried elsewhere are there. The rest raises NotImplementedError and says what has to happen
+    mac.py      everything for macOS. mac_app.py is what macOS expects of a program that it has started, see below
     win.py      everything for Windows. win_pipe.py is the channel, win_processes.py helpers and leaving, win_secrets.py the Credential Manager,
                 win_api.py how functions of Windows are declared
     unix.py     what Linux and macOS share: socket, signals, groups of processes
@@ -347,6 +355,11 @@ the person's own choice is, the bar says so.
 **Helpers on Windows** go into a job object of whoever has started them, first thing (`host.prepare`), so they end with it, also when it crashes. What they start themselves is not in it:
 nobody has to say anything special when they open a program for the person, and that program stays when Khubin leaves. `kill_tree` ends a helper, our own programs below it
 and its browser, and nothing else.
+
+**Opened once more, and the end of the session.** macOS talks to the process that it has started, and that is the core: it wants to hear that we are open, says so when somebody
+opens Khubin a second time (it starts nothing then), and asks to go when the person logs out. A process that does not listen is "not responding". So the core calls
+`host.check_in(loop, again, leave)` once at its start. `mac_app.py` makes an application without a window of it, which looks for messages four times in a second beside asyncio. The answer says
+whether the login has started us: macOS opens the app then like a double click does, without "background" on the command line. The ui is an application too, with the same class.
 
 The keychain of a Mac recognises a program without a certificate from Apple only by the hash of one build: after every update it would ask for the
 password of the Mac. So the key is in a file there, as long as we have none.
@@ -394,4 +407,6 @@ windows are closed. The rest of the prompt is the same.
 - `tests/real/` drives the real desktop of a throw-away machine (GitHub's runners): never start it on a computer that somebody uses. It refuses to run
   unless `KHUBIN_REAL_DESKTOP=yes` is set. `python -m tests.real.mac.driver` takes the whole driver of a Mac through everything the core asks for, and
   `python -m tests.real.mac.rights` one that macOS has not allowed anything yet.
+  On a Mac, `python -m tests.real.mac_ui` uses the bar, the drawings and the settings with a real mouse and keyboard over another program, and `python -m tests.real.mac_core` opens
+  the core as an app. GitHub's machines with macOS 27 show no web page in any picture, so there WebKit paints the pages into files (`mac_ui_face.py`).
 - `bench/` stays Linux: virtual desktops with real programs and the real AI. `KHUBIN_BRAIN=/path/to/brain.py` gives the Khubin there a brain of one's own.

@@ -328,3 +328,10 @@ def secret_delete(name: str) -> None:
         KeyFile(config_dir()).delete(name)
     else:
         win_secrets.delete(name)
+
+
+# ------------------------------------------------------------------ telling the system that we are there
+
+
+def check_in(loop: Any, again: Callable[[], None], leave: Callable[[], None]) -> bool:
+    return False                                        # it wants to hear nothing, and says "background" on the command line when the login starts us

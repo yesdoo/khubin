@@ -147,3 +147,6 @@ class Kit:
 
     def icon(self, words: dict[str, str], act: Callable[[str], None]) -> None:
         """GNOME shows no such icons without an extension."""
+
+    def hotkey(self, text: str, pressed: Callable[[], None]) -> str:
+        return ""                           # the driver hears it

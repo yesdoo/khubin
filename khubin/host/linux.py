@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Callable, TypeVar
+from typing import Any, Callable, TypeVar
 
 from . import NAMES as __all__  # noqa: F401  (what the contract asks for, and nothing else)
 from . import moved, unix
@@ -268,3 +268,10 @@ def secret_delete(name: str) -> None:
         KeyFile(config_dir()).delete(name)
     else:
         KeyFile(config_dir()).put(name, "")
+
+
+# ------------------------------------------------------------------ telling the system that we are there
+
+
+def check_in(loop: Any, again: Callable[[], None], leave: Callable[[], None]) -> bool:
+    return False                                        # it wants to hear nothing, and says "background" on the command line when the login starts us

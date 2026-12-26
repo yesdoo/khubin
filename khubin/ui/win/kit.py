@@ -215,6 +215,9 @@ class Kit(Window):
         self._tray.words, self._tray.act = words, act
         self._tray.show()
 
+    def hotkey(self, text: str, pressed: Callable[[], None]) -> str:
+        return ""                           # the driver hears it
+
     def curtain(self, bar: int, drawings: int) -> None:
         """Some Windows cannot leave our windows out of the driver's pictures. There the driver asks us to do it, through a window of its own in here."""
         try:

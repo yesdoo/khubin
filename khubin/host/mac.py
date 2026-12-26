@@ -8,13 +8,17 @@ import platform
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
-from typing import Callable, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, TypeVar
 
 from . import NAMES as __all__  # noqa: F401  (what the contract asks for, and nothing else)
 from . import moved, unix
 from .keyfile import KeyFile
 from .unix import kill_tree, on_end, spawn  # noqa: F401  (they belong to the contract too)
+
+if TYPE_CHECKING:
+    import asyncio
 
 log = logging.getLogger("khubin")
 T = TypeVar("T")
@@ -110,15 +114,33 @@ def trouble() -> str:
     release = platform.mac_ver()[0].split(".")[0]
     if release.isdigit() and int(release) < OLDEST:
         return "too_old"
-    raise NotImplementedError("no_screen when nobody is logged in at the screen: CGSessionCopyCurrentDictionary() is None")
+    graphics = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+    graphics.CGSessionCopyCurrentDictionary.restype, graphics.CFRelease.argtypes = ctypes.c_void_p, (ctypes.c_void_p,)
+    if not (session := graphics.CGSessionCopyCurrentDictionary()):
+        return "no_screen"                              # through ssh, or nobody is logged in at the screen
+    graphics.CFRelease(session)
+    return ""
 
 
 def our_age() -> float:
-    raise NotImplementedError("seconds since this process was started, or the app that started it: sysctl KERN_PROC_PID, kp_proc.p_starttime")
+    """The launcher of the app becomes this process, so there is nobody else to ask."""
+    what, info, size = (ctypes.c_int * 4)(1, 14, 1, os.getpid()), (ctypes.c_long * 128)(), ctypes.c_size_t(1024)     # CTL_KERN, KERN_PROC, KERN_PROC_PID
+    if ctypes.CDLL(None).sysctl(what, 4, info, ctypes.byref(size), None, ctypes.c_size_t(0)):
+        return 0.0
+    return round(time.time() - info[0] - (info[1] & 0xFFFFFFFF) / 1e6, 2)           # it begins with p_starttime: seconds and microseconds
 
 
 def desktop_is_gone() -> bool:
     return False                                        # macOS ends whatever belongs to the session together with it
+
+
+def check_in(loop: asyncio.AbstractEventLoop, again: Callable[[], None], leave: Callable[[], None]) -> bool:
+    try:
+        from . import mac_app
+    except ImportError as e:                            # Khubin runs without this, but the Finder will call it dead
+        log.warning("macOS cannot talk to us: %s", e)
+        return False
+    return mac_app.check_in(loop, again, leave)
 
 
 def raised(make: Callable[[], T]) -> T:
@@ -193,16 +215,38 @@ def tailscale() -> tuple[str, str]:
 # ------------------------------------------------------------------ starting with the login
 
 
+# macOS keeps this setting itself, and the person can change it in System Settings > General > Login Items. So it is asked each time.
+ENABLED, ASKS = 1, 2                                    # SMAppServiceStatus
+
+
+def _is_app() -> bool:
+    """A Python that runs our source has a bundle too, its own, and that must not start with every login."""
+    return Path(sys.executable).name == "Khubin" and ".app/Contents/MacOS/" in sys.executable
+
+
+def _login() -> Any:
+    from ServiceManagement import SMAppService
+    return SMAppService.mainAppService()
+
+
 def login_is_on() -> bool:
-    if moved("config"):
-        return False
-    raise NotImplementedError("SMAppService.mainAppService().status() is enabled")
+    return not moved("config") and _is_app() and _login().status() == ENABLED
 
 
 def login_switch(on: bool) -> None:
     if moved("config"):
         raise ValueError("not below KHUBIN_HOME")
-    raise NotImplementedError("SMAppService.mainAppService(): register or unregister. ValueError when this is no app")
+    if not _is_app():
+        raise ValueError("there is no installed Khubin that could be started")
+    if not on:
+        done, why = _login().unregisterAndReturnError_(None) if _login().status() in (ENABLED, ASKS) else (True, None)
+    else:
+        done, why = _login().registerAndReturnError_(None)
+        if _login().status() == ASKS:                   # the person has switched it off there once, so only they can switch it on again
+            type(_login()).openSystemSettingsLoginItems()
+            raise ValueError("macOS wants the person to allow it, in the list that has just opened")
+    if not done and login_is_on() is not on:            # it also complains when it was so already
+        raise ValueError(f"macOS refuses: {why}")
 
 
 # ------------------------------------------------------------------ secrets

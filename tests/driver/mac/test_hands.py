@@ -253,7 +253,6 @@ class HotKeys:
 @pytest.fixture
 def watch(m, s, monkeypatch):
     monkeypatch.setattr(m.watch.rights, "allowed", lambda: {"screen": True, "control": s.control})
-    monkeypatch.setattr(m.watch, "of_the_system", lambda: {(0x31, m.carbon.CMD)})
     m.screen.Screen().use(Monitor(0, 0, 0, 1000, 800, 2.0, 2.0))
     w = m.watch.Watch(Heard(), Own(), lambda: None)
     w._hot, w._layout = HotKeys(), m.keymap.Layout(lambda: THAI)
@@ -313,16 +312,11 @@ def test_somebody_on_a_remote_desktop(rig, s, watch):
 
 
 def test_our_shortcut(s, watch):
-    assert watch.set_hotkey(parse("cmd+space", "super")[0]) == "taken" and watch.set_hotkey(parse("alt+j", "super")[0]) == "bad"
     for _ in range(2):
         assert watch.set_hotkey(parse("ctrl+cmd+j", "super")[0]) == ""
-    (code, _, came), = watch._hot.mine.values()
-    assert code == 0x26
+    assert not watch._hot.mine, "the ui has it; a second one would be refused, and then the bar would say that it is taken"
     s.person_key(0x26, CMD | CTRL)
-    assert told(watch) == [], "macOS tells about it"
-    came(True)
-    came(False)
-    assert told(watch) == [("shortcut",)]
+    assert told(watch) == [], "the ui tells about it"
     s.person_key(0x26, CMD)
     assert len(told(watch)) == 2
 

@@ -650,3 +650,39 @@ def test_our_age_counts_from_the_moment_we_were_started():
     begun = time.time()
     before = float(subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout)
     assert 0 <= before + 0.02 < time.time() - begun     # what Python itself needed until our first line
+
+
+async def test_the_shortcut_may_come_from_the_ui(running):
+    """On a Mac. While a new one is chosen it opens nothing, wherever it comes from."""
+    running._on_ui("recording", {"on": True}, None)
+    running._on_ui("hotkey", {}, None)
+    assert not running.visible
+    running._on_ui("recording", {"on": False}, None)
+    running._on_ui("hotkey", {}, None)
+    assert running.visible
+    running._on_ui("hotkey", {}, None)
+    assert not running.visible
+
+
+@pytest.mark.parametrize("by_login", [True, False])
+async def test_who_logs_in_does_not_get_the_bar_and_who_opens_it_does(home, monkeypatch, by_login):
+    """macOS opens us both ways without a word on the command line, and later tells us when somebody opens Khubin once more."""
+    told = []
+    monkeypatch.setattr(host, "check_in", lambda loop, again, leave: told.append((again, leave)) or by_login)
+    for name, value in (("STUB_LOG", str(home / "log")), ("PYTHONPATH", os.getcwd())):
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(host, "desktop_is_gone", lambda: False)
+    monkeypatch.setattr(A, "Eyes", NoEyes)
+    monkeypatch.setattr(A.brain, "load", lambda: ScriptedBrain)
+    monkeypatch.setattr(A.App, "helper_command", lambda self, name: [sys.executable, "tests/stub_helper.py", name])
+    app = A.App()
+    app.mind = app.session.mind = Mind(lambda: ScriptedBrain([]))
+    task = asyncio.create_task(app.run(show=True))
+    await asyncio.wait_for(app.ready.wait(), 10)
+    await asyncio.sleep(0.2)
+    assert app.visible is not by_login
+    (again, leave), = told
+    again()
+    assert app.visible
+    leave()
+    assert await asyncio.wait_for(task, 10) == 0

@@ -110,6 +110,8 @@ class App:
         quitting = asyncio.create_task(self.quitting.wait())
         try:
             starting = asyncio.gather(self._start("driver"), self._start("ui"), self._start("ears"), self._start_eyes())
+            if host.check_in(asyncio.get_running_loop(), self.show, self.quitting.set):
+                self._greet = False
             await asyncio.wait({starting, quitting}, return_when=asyncio.FIRST_COMPLETED)
             if not starting.done():                     # one of them does not come up, and nobody waits for it any more
                 starting.cancel()
@@ -303,8 +305,7 @@ class App:
         elif event == "esc2":
             s.stop()
         elif event == "hotkey":
-            if not self._recording:
-                self.toggle()
+            self._hotkey()
         elif event == "person_click":
             s.person_click(p["x"], p["y"])
         elif event == "changed":
@@ -317,6 +318,11 @@ class App:
                 self.remote.frame(data, tuple(p["size"]))
         elif event == "trouble":
             log.warning("driver: %s %s", p.get("code"), p.get("msg"))
+
+    def _hotkey(self) -> None:
+        """Our shortcut was pressed. The driver hears it, or the ui: one of them, see docs/PLATFORMS.md."""
+        if not self._recording:
+            self.toggle()
 
     def _on_ears(self, event: str, p: dict, data: bytes | None) -> None:
         s = self.session
@@ -357,6 +363,8 @@ class App:
             if self._greet:
                 self._greet = False
                 self.show(age=host.our_age())
+        elif event == "hotkey":                         # on a Mac only a program with windows can have one
+            self._hotkey()
         elif event == "aside_done":
             self.driver.cast("aside_done", n=p.get("n"))
         elif event == "keyboard":                       # not every system lets the driver see that the person writes into our bar

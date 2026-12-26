@@ -70,6 +70,9 @@ class Kit(Protocol):
     # Asked for again when the language changes. Nothing where there is no such place. What the system itself wants of us comes the same way:
     # act("open") when they start Khubin once more, act("quit") when we are to leave
     def icon(self, words: dict[str, str], act: Callable[[str], None]) -> None: ...
+    # The shortcut that opens the bar, where it belongs to the ui: on a Mac only a program with windows hears of one. "", or why it is not ours: "taken" by
+    # another program, "bad"; then the one before stays. Where the driver hears it (Watch.set_hotkey) this is always "", and nothing is ever pressed
+    def hotkey(self, text: str, pressed: Callable[[], None]) -> str: ...
 
 
 class View(Protocol):

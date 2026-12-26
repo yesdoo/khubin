@@ -359,15 +359,13 @@ def esc_and_shortcut():
     d.hand.ask("esc2")
     say("Esc twice", d.core.until("esc2", since) is not None, events=[(e, p) for t, e, p in d.core.events if t >= since and e != "aside"])
     wrong = [d.core.refusal(lambda: d.core.call("hotkey", open=k)) for k in ("cmd+space", "alt+j", "ctrl+cmd+j", "ctrl+cmd+j")]
-    say("setting the shortcut", wrong == ["taken", "bad", "", ""], answers=wrong)
+    say("the shortcut is left to the ui", not any(wrong), answers=wrong)
     fresh()
     since = time.monotonic()
     d.core.cast("arm", on=True)
-    at = float(d.hand.ask(f"key 38 {CMD | CTRL}"))
-    came = d.core.until("hotkey", since)
-    got = [e for e in d.window.got(since) if e["event"] == "key_down"]
-    say("our shortcut", came is not None and not got and not d.core.of("takeover", since), ms=came and round(1000 * (came[0] - at)), reached_the_window=got,
-        takeover=d.core.of("takeover", since))
+    d.hand.ask(f"key 38 {CMD | CTRL}")
+    time.sleep(0.5)
+    say("our shortcut is no takeover", not d.core.of("hotkey", since) and not d.core.of("takeover", since), takeover=d.core.of("takeover", since))
     d.core.cast("arm", on=False)
     d.window.tell("text")
     before = d.core.call("focused")

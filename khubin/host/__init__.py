@@ -26,6 +26,9 @@ Starting:
     our_age()           -> float: seconds since somebody started this program
     desktop_is_gone()   -> bool: the person has logged out
     on_end(loop, f)     call f when the system wants us to leave: Ctrl+C, logout, shutdown. Always in the thread of the loop, whoever brings the news
+    check_in(loop, again, leave) -> bool: tell the system that we are open. For macOS, which talks to the process that it has started: it starts nothing when
+                        somebody opens Khubin once more, but says so (again), and asks to go at the end of the session (leave). True when the login has
+                        started us and nobody said so on the command line: then the bar stays away. Once, in the main thread, by the core
     raised(make)        -> what make() returns. This thread and those that it starts meanwhile are served before ordinary programs, as far as the system lets us
     give_back_memory()  hand what we have freed back to the system, not only to ourselves
     fast_processors()   -> int: how many there are for long calculations: no second threads of the same processor, and not the slow ones of a Mac
@@ -62,7 +65,7 @@ from pathlib import Path
 
 NAMES = """config_dir state_dir cache_dir models_dir runtime_dir NAME DEFAULTS TEXTS PROMPT COMMAND KEYS SHELL prepare trouble our_age desktop_is_gone on_end
     raised give_back_memory fast_processors spawn kill_tree python serve connect notify open_page open_folder tailscale login_is_on login_switch secret_get secret_put
-    secret_delete SECRET_PLACE""".split()
+    secret_delete SECRET_PLACE check_in""".split()
 
 # What stands in KEYS. For the plain commands (core/quick.py) and the prompt: the word for COMMAND, and one combination each.
 WAYS = ("command", "top", "bottom", "back", "forward", "reload", "full_screen")

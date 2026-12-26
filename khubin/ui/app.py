@@ -29,6 +29,7 @@ class App:
         self.values: dict[str, Any] = {}    # the settings, as far as the core has told us
         self.options: dict[str, Any] = {}
         self.last: dict[str, dict] = {}     # the newest message of each kind, for a page that comes later
+        self.hotkey = ""                    # the shortcut that we have last asked the system for
         self.opened = False                 # the person wants to see the bar
         self.opening = 0                    # how often it was opened, to tell an old "gone" of the page from a new one
         self.bar = Bar(kit, system, self.from_bar, self._tell_bar_everything, self._on_place, self._on_keyboard)
@@ -155,8 +156,7 @@ class App:
         self.values = dict(p["values"])
         self.options = p.get("options") or self.options
         self._speak(self.values.get("language", self.language))
-        self.panel.own = self.values.get("hotkey", "")
-        self.bar.page.send("hotkey", text=self.panel.own)
+        self._hotkey(self.values.get("hotkey", ""))
         self.bar.put(self.values.get("position", "center"))
         if p.get("open"):
             self.panel.open(self._say("settings"))
@@ -304,8 +304,17 @@ class App:
         if key == "position":
             self.bar.put(value)
         elif key == "hotkey":
-            self.panel.own = value
-            self.bar.page.send("hotkey", text=value)
+            self._hotkey(value)
+
+    def _hotkey(self, text: str) -> None:
+        self.panel.own = text
+        self.bar.page.send("hotkey", text=text)
+        if not text or text == self.hotkey:
+            return                          # the core says all settings again whenever one of them has changed
+        self.hotkey = text
+        if why := self.kit.hotkey(text, lambda: self.conn.event("hotkey")):
+            log(f"shortcut {text}: {why}")
+            self.on_say({"text": self._say("hotkey_taken")})
 
     def _on_keyboard(self, on: bool) -> None:
         """Whoever watches the person's keys has to know which of them are for the bar, and on a Mac nobody can see that from outside."""
