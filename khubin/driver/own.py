@@ -64,8 +64,9 @@ class Own:
 
     def bring_forward(self, screen: Screen, x: int, y: int) -> None:
         """Before a click through one of ours: the window below comes to the front, as it would with the click. GNOME keeps a click on
-        any other window until it has done that, and only then lets it go on. By that time ours would be in its place again."""
-        if screen.top_at(x, y) not in self.windows:
+        any other window until it has done that, and only then lets it go on. By that time ours would be in its place again. On a Mac
+        before every click."""
+        if screen.top_at(x, y) not in self.windows and not screen.first_click_is_lost:
             return
         top = screen.top_at(x, y, self.windows)
         below = next((w for w in screen.clients() if top in (w, screen.frame(w))), 0)
@@ -80,7 +81,7 @@ class Own:
 
 class Unseen:
     """For the Screen of a system that leaves our own windows out of its pictures by itself: there is nothing to take out."""
-    sees_us = False
+    sees_us = first_click_is_lost = False
 
     def without(self, own: Own, picture: np.ndarray, scale: float) -> list[Rect]:
         return []
