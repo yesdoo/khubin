@@ -157,6 +157,10 @@ def _webview2() -> int:
     return newest
 
 
+def away() -> bool:
+    return False                                        # there is an installer
+
+
 def our_age() -> float:
     return win_processes.age()
 

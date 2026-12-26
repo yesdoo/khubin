@@ -122,6 +122,12 @@ def trouble() -> str:
     return ""
 
 
+def away() -> bool:
+    """macOS runs an app that has been downloaded and not moved from a folder with a random name ("translocation"), on a volume that cannot be
+    written to. The window of the disk image is one too."""
+    return Path(sys.executable).name == "Khubin" and bool(os.statvfs(sys.executable).f_flag & os.ST_RDONLY)
+
+
 def our_age() -> float:
     """The launcher of the app becomes this process, so there is nobody else to ask."""
     what, info, size = (ctypes.c_int * 4)(1, 14, 1, os.getpid()), (ctypes.c_long * 128)(), ctypes.c_size_t(1024)     # CTL_KERN, KERN_PROC, KERN_PROC_PID
@@ -166,7 +172,9 @@ def fast_processors() -> int:
 
 
 def python() -> str:
-    return sys.executable                               # to check in the finished app: there it may be the app itself
+    """In the app this is the app itself, Khubin.app/Contents/MacOS/Khubin (packaging/mac/launcher.c). So every helper is the program that the
+    person has allowed. It runs nothing but `-m khubin.…`: no -c, no script, no multiprocessing."""
+    return sys.executable
 
 
 # ------------------------------------------------------------------ the channel
