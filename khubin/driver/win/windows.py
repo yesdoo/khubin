@@ -131,7 +131,10 @@ def is_program(h: int) -> bool:
     cls = class_of(h)
     if not cls or cls in DESKTOP or cls.startswith(OPENED):
         return False
-    return bar and not owned and (r := visible_rect(h)) is not None and r[2] > LARGE[0] and r[3] > LARGE[1] or bool(title_of(h))
+    if title_of(h):
+        return True
+    r = visible_rect(h) if (bar or cls.startswith("Chrome_WidgetWin")) and not owned else None
+    return r is not None and r[2] > LARGE[0] and r[3] > LARGE[1]
 
 
 def is_splash(h: int) -> bool:
