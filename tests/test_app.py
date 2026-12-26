@@ -774,3 +774,7 @@ async def test_what_was_said_to_the_window_of_the_start_is_no_request(running):
     assert "voice" in w.first.past, "it was heard"
     await asyncio.sleep(0.1)
     assert not running.session.busy and not running.session.log, running.session.log
+    w.first.past.remove("voice")
+    A.RemoteHub(running).listen(True)                   # somebody with a phone does not see that window, which was left open
+    running._on_ears("final", {"text": "hello can you hear me"}, None)
+    await until(lambda: running.session.log)

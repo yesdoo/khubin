@@ -372,15 +372,15 @@ class App:
             self.toggle()
 
     def _on_ears(self, event: str, p: dict, data: bytes | None) -> None:
-        s = self.session
-        if event == "final" and self.welcome.heard(p.get("text", "")):
+        s, here = self.session, self.mic_source == "mic"        # who speaks into a phone does not see the window of the start
+        if event == "final" and here and self.welcome.heard(p.get("text", "")):
             self.ui.cast("transcript", text=p.get("text", ""), final=True)
         elif event == "level":
             self.ui.cast("level", v=p.get("v", 0))
         elif event == "speech_start":
             s.speech("start")
         elif event in ("partial", "pause", "final"):
-            if event == "pause" and self.welcome.listens:           # those words are for the window: nothing may begin with them
+            if event == "pause" and here and self.welcome.listens:           # those words are for the window: nothing may begin with them
                 event = "partial"
             s.speech(event, p.get("text", ""), cut=bool(p.get("cut")))
         elif event == "trouble":
