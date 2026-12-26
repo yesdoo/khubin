@@ -298,7 +298,8 @@ def on_what_return_presses() -> None:
     time.sleep(2)
     f = a.focused(200)
     look(a, windows_of("com.apple.TextEdit")[0], "save or not")
-    holds("the question whether to keep it", f.get("default") and verdict(f) is None, (f, verdict(f)))
+    # Another process draws this window, and it does not tell its button (26.7.3). Return would save, so nobody has to be asked.
+    holds("the question whether to keep it", f.get("name") == "Save As" and verdict(f) is None, (f, verdict(f)))
     press("escape")
     (Path.home() / ".Trash/khubin.txt").write_text("x")
     opened("com.apple.finder", Path.home().as_uri())
