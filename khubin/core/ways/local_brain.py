@@ -565,10 +565,18 @@ class LocalBrain:
         except BrainError as e:
             a.pieces.put_nowait(e)
         except (aiohttp.ClientConnectorError, ConnectionRefusedError) as e:
+            if await self._ended():
+                a.pieces.put_nowait(BrainError("network", f"it has ended: {e}", says=SLOW_NOW))
+                return
             self._dead = BrainError("network", f"nothing answers at {self.place.base}: {e}", says=NOT_THERE[0], fix=NOT_THERE[1], final=True)
             a.pieces.put_nowait(self._dead)
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as e:
+            await self._ended()
             a.pieces.put_nowait(BrainError("network", repr(e), says=SLOW_NOW))
+
+    async def _ended(self) -> bool:
+        """The line has broken: has a program ended that a new conversation would start again?"""
+        return False
 
     async def _read(self, a: _Answer, url: str, body: dict[str, Any]) -> None:
         assert self._http

@@ -224,15 +224,43 @@ PRICES = {
     "gpt-5.6-luna": (0.20, 0.02, 0.25, 1.20),
     "gpt-5.4-mini": (0.75, 0.075, 0.75, 4.50),
 }
+REGIONAL = 1.1                  # eu.api.openai.com and the like
+# The same for services that say nothing of money in their answers: (service, how the name of the model begins). 27 December 2026,
+# https://console.groq.com/docs/models and https://docs.mistral.ai/inference/pricing. xAI and OpenRouter name the price of every answer.
+ELSEWHERE = {
+    ("Groq", "qwen/qwen3.8-27b"): (0.80, 0.40, 0.80, 4.0),
+    ("Mistral", "mistral-large"): (0.70, 0.07, 0.70, 2.10),
+    ("Mistral", "mistral-small"): (0.15, 0.15, 0.15, 0.60),
+    ("Mistral", "mistral-5-flash"): (0.21, 0.025, 0.21, 0.60), ("Mistral", "mistral-5-0-flash"): (0.21, 0.025, 0.21, 0.60),
+    ("Mistral", "mistral-5-nano"): (0.105, 0.0125, 0.105, 0.30), ("Mistral", "mistral-5-0-nano"): (0.105, 0.0125, 0.105, 0.30),
+    ("Mistral", "ministral"): (0.20, 0.20, 0.20, 0.20),
+}
+UNKNOWN = (2.0, 2.0, 2.0, 10.0)     # when nobody names a price and there is a budget to be kept: what a large model costs, rather too much than too little
 TIERS = {"": 1.0, "default": 1.0, "fast": 2.0, "priority": 2.0, "ultrafast": 3.0}    # ultrafast: 6 from 1 March 2027
 
 
 def price(model: str, read: int, cached: int, stored: int, wrote: int, tier: str = "") -> float | None:
     """Dollars for one answer, or None when we do not know what this model costs."""
     p = PRICES.get(model)
-    if p is None or tier not in TIERS:
+    return None if p is None or tier not in TIERS else TIERS[tier] * _sum(p, read, cached, stored, wrote)
+
+
+def _sum(p: tuple[float, ...], read: int, cached: int, stored: int, wrote: int) -> float:
+    return ((read - cached - stored) * p[0] + cached * p[1] + stored * p[2] + wrote * p[3]) / 1e6
+
+
+def named_price(u: Mapping[str, Any]) -> float | None:
+    """What an answer has cost, when the service says so."""
+    if isinstance(ticks := u.get("cost_in_usd_ticks"), (int, float)):           # xAI
+        return ticks / 1e10
+    cost = u.get("cost")
+    if isinstance(cost, dict):                                                  # Perplexity
+        cost = cost.get("total_cost")
+    if not isinstance(cost, (int, float)):
         return None
-    return TIERS[tier] * ((read - cached - stored) * p[0] + cached * p[1] + stored * p[2] + wrote * p[3]) / 1e6
+    if u.get("is_byok"):                                                        # OpenRouter with a key of another company: that one sends a bill too
+        cost += (u.get("cost_details") or {}).get("upstream_inference_cost") or 0
+    return cost
 
 
 def roughly(text: str) -> int:
@@ -302,10 +330,13 @@ def explain(status: int, body: str, headers: Mapping[str, str] = {}, key: str = 
         return ServiceError("refused", say, "policy", param=param)
     if status == 413 or found(r"context.length|context window|maximum context|too many tokens|prompt is too long|request too large"):
         return ServiceError("too_long", say, "size", param=param)
-    many = found(r"in_flight")                  # OpenRouter: only too much at the same moment
-    if not many and found(r"spend_limit|usage_limit|spending limit|key_limit|_budget|budget exhausted|limit exceeded for (this|your) key"):
+    if headers.get("x-ratelimit-limit-req-minute") == "0" or found(r"no_api_budget|api.budget.exhausted"):      # Mistral, as long as nobody has paid
+        return ServiceError("limit", say, "credit")
+    # Only too much at the same moment (OpenRouter), or too fast: there OpenAI and Groq speak of billing too, where more speed can be bought.
+    many = found(r"in_flight") or found(r"rate.?limit.?(reached|exceeded)|\brate_limited\b|slow_down") and not found(r"insufficient.quota")
+    if not many and found(r"spend_limit|usage_limit|spending limit|key_limit|_budget|budget exhausted|limit exceeded for (this|your) key|\bkey limit exceeded"):
         return ServiceError("limit", say, "budget", resets_at=int(time.time() + wait) if wait else None)
-    if not many and (status == 402 or found(r"credit.?balance|insufficient.(quota|credit|balance|funds)|(out of|available|more|add) credits|billing")):
+    if not many and (status == 402 or found(r"credit.?balance|insufficient.(quota|credit|balance|funds)|(out of|available|more|add|any) credits|billing")):
         return ServiceError("limit", say, "credit")
     if many or status == 429 or found(r"rate.?limit|slow_down|too many requests"):
         # The person hears "very busy, try again in a moment", and that is what it is: for them there is no quota that has run out.
@@ -326,10 +357,10 @@ def explain(status: int, body: str, headers: Mapping[str, str] = {}, key: str = 
              r"not a multimodal model|at most 0 image|content must be a string"):
         return ServiceError("unknown", say, "pictures", param=param)
     if found(r"model_not_found|invalid.model|not a valid model|unknown model|no endpoints found|no models loaded",
-             r"model.{0,80}(does not exist|not found|not exist|is not available)"):
+             r"model.{0,80}(does not exist|not found|not exist|is not available|decommissioned)"):
         return ServiceError("unknown", say, "model", param=param)
     if status >= 500 or status == 408 or found(r"overloaded|server_error|unavailable|at capacity|timed? ?out|disconnected"):
-        return ServiceError("overloaded", say, "server", wait=wait if wait is not None else 0.4)
+        return ServiceError("overloaded", say, "server", wait=wait if wait is not None else None if headers.get("x-should-retry") == "false" else 0.4)
     if status == 403:
         return ServiceError("bad_key", say, "key")
     if status == 404 or 300 <= status < 400:
@@ -470,6 +501,7 @@ class _Learned:
     efforts: set[str] = field(default_factory=set)          # amounts of thinking
     most: int = 99                                          # pictures in one question
     longest: int = 1_000_000                                # tokens of one answer, because the credit is not enough for more
+    rate: float | None = None                               # what it really costs, as a part of UNKNOWN; None: nobody has said
 
 
 _learned: dict[tuple[str, str], _Learned] = {}
@@ -959,7 +991,7 @@ class OpenAIBrain:
         wrote = u.get("output_tokens") or u.get("completion_tokens") or 0
         thought = (u.get("output_tokens_details") or u.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0
         self.usage.tokens = read + wrote - thought
-        self._add(read, more.get("cached_tokens") or 0, more.get("cache_write_tokens") or 0, wrote, u.get("cost"), tier)
+        self._add(read, more.get("cached_tokens") or 0, more.get("cache_write_tokens") or 0, wrote, named_price(u), tier)
 
     def _guess(self, t: _Turn) -> None:
         """What an answer has cost that was broken off: rather too much than too little."""
@@ -973,8 +1005,18 @@ class OpenAIBrain:
     def _add(self, read: int, cached: int, stored: int, wrote: int, dollars: float | None, tier: str) -> None:
         u = self.usage
         u.read, u.cached, u.stored, u.wrote = u.read + read, u.cached + cached, u.stored + stored, u.wrote + wrote
-        if dollars is None and self.service.base == OPENAI.base:
+        known, full = self._known(), _sum(UNKNOWN, read, cached, stored, wrote)
+        if dollars is not None:
+            known.rate = dollars / full if full else known.rate
+        elif self.service.speaks == OPENAI.speaks:
             dollars = price(self.model, read, cached, stored, wrote, tier)
+            dollars = dollars * REGIONAL if dollars and self.service.base != OPENAI.base else dollars
+        elif p := next((p for (name, begins), p in ELSEWHERE.items() if name == self.service.name and self.model.startswith(begins)), None):
+            dollars = _sum(p, read, cached, stored, wrote)
+        elif known.rate is not None:            # broken off, but it has named the price of others
+            dollars = known.rate * full
+        elif self.purse and self.purse.budget and self.service.needs_key:
+            dollars, self.purse.guessed = full, True
         u.last = dollars
         if dollars is not None:
             u.dollars = (u.dollars or 0) + dollars

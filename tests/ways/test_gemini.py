@@ -212,12 +212,13 @@ async def test_the_line_is_open_before_the_question_and_again_after_a_stop(g):
            [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "FREE_TIER_VERIFICATION_REQUIRED"}]), "bad_key", "verify"),
     (error(403, "PERMISSION_DENIED", "Your project has been denied access."), "bad_key", "no_access"),
     (error(400, "FAILED_PRECONDITION", "User location is not supported for the API use."), "refused", "region"),
-    (error(400, "FAILED_PRECONDITION", "Gemini API free tier is not available in your country. Please enable billing on your project in Google AI Studio."), "refused", "region"),
+    (error(400, "FAILED_PRECONDITION", "Gemini API free tier is not available in your country. Please enable billing on your project in Google AI Studio."), "limit", "paid_only"),
     (error(402, "RESOURCE_EXHAUSTED", "Your Prepay credit balance is depleted."), "limit", "no_credit"),
     (error(400, "INVALID_ARGUMENT", "The input token count (1200000) exceeds the maximum number of tokens allowed (1048576)."), "too_long", "too_long"),
     (error(400, "INVALID_ARGUMENT", "Invalid JSON payload received."), "unknown", "asked_wrong"),
     (quota(False, 5, "41s"), "limit", "per_minute"),
     (error(429, "RESOURCE_EXHAUSTED", "You have exceeded the spend-based rate limit."), "limit", "spending"),
+    (error(429, "RESOURCE_EXHAUSTED", "Your project has exceeded its monthly spending cap. Please go to AI Studio at https://ai.studio/spend to manage your project spend cap."), "limit", "spend_cap"),
     (Answer(status=502, body="<html><title>Bad Gateway</title></html>"), "overloaded", "busy"),
     (Answer([{"promptFeedback": {"blockReason": "PROHIBITED_CONTENT"}}], finish="STOP"), "refused", "blocked"),
     (Answer([], finish="SAFETY"), "refused", "blocked"),
@@ -243,6 +244,7 @@ async def test_a_limit_says_until_when(g):
     assert e.value.code == "limit" and e.value.reason == "per_day" and e.value.quota == 20 and b.free is True
     assert abs(e.value.resets_at - time.time() - 26099) < 3
     assert explain(429, quota(True, 20, None).body, now=1766750000).resets_at == pacific_midnight(1766750000)
+    assert explain(429, quota(True, 20, "34s").body, now=1766750000).resets_at == pacific_midnight(1766750000), "in half a minute the day is not over"
     await b.close()
 
 

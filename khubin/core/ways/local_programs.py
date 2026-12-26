@@ -639,6 +639,12 @@ class Own:
     def running(self) -> bool:
         return self._p is not None and self._p.process.returncode is None
 
+    async def ended(self, seconds: float) -> None:
+        """Wait so long for its end, when it is about to come."""
+        if self._p:
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(self._p.process.wait(), seconds)
+
     async def stop(self) -> None:
         p, self._p, self.endpoint, self._stopping = self._p, None, None, True
         if p:

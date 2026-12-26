@@ -31,7 +31,7 @@ from .grid import Grid, Places
 from .keys import on_a_desk  # noqa: F401  (the bench asks the file of a brain for it)
 from .net import tidy, trusted, way_out
 from .purse import Purse
-from .way import ASKING, GONE, GOOD, NOT_SAVED, Consent, Step, Taken, Tell, Way, refused
+from .way import ASKING, GONE, GOOD, NOT_SAVED, Consent, Step, Taken, Tell, Way, of_another, refused
 
 # v1 is the stable one: a program that people install and forget must not break when Google tries something out in v1beta. Google's own
 # libraries have used it since November 2026, and it knows every field we send.
@@ -101,6 +101,7 @@ WORDS: dict[str, tuple[Both, Both | None]] = {
     "per_day": (("โควตาฟรีวันนี้หมดแล้ว", "Today's free requests are used up"), None),
     "per_minute": (("ถามถี่เกินไป รอสักครู่แล้วลองใหม่", "Too many requests at once. Try again in a moment"), None),
     "spending": (("ใช้เงินกับ Google เร็วเกินที่บัญชีนี้ทำได้ รอสักครู่แล้วลองใหม่", "That was more money in a few minutes than this account may spend. Try again in a moment"), None),
+    "spend_cap": (("ถึงวงเงินที่ตั้งไว้กับ Google แล้ว", "The spend cap at Google is reached"), ("เพิ่มได้ที่ aistudio.google.com/spend", "Raise it at aistudio.google.com/spend")),
     "model_gone": (("Google ไม่มีโมเดลนี้แล้ว", "Google does not have this model any more"), ("เลือกโหมด AI อื่น หรืออัปเดตคู่บิน", "Choose another AI mode, or update Khubin")),
     "busy": (("ตอนนี้ Gemini ไม่ว่าง รอสักครู่แล้วลองใหม่", "Gemini is busy. Try again in a moment"), None),
     "internal": (("Google ขัดข้องชั่วคราว ลองใหม่อีกครั้ง", "Google has a problem right now. Try again"), None),
@@ -122,7 +123,7 @@ class GeminiError(BrainError):
     """reason: more exact than the code, for a sentence that helps.
 
     no_key, key_invalid, key_new (wrong, or made less than a minute ago), key_blocked, no_access, verify (Google wants to see a phone), region,
-    no_credit, billing (trouble with the payment), own_budget, per_day, per_minute, spending, paid_only (this model is not there for keys without
+    no_credit, billing (trouble with the payment), own_budget, per_day, per_minute, spending, spend_cap, paid_only (this model is not there for keys without
     payment), model_gone, busy, internal, line, certificate, broke_off, blocked, cut, odd_answer, asked_wrong, too_long
     """
 
@@ -161,6 +162,8 @@ def explain(status: int, body: object, now: float | None = None) -> GeminiError:
         return problem("key_new", "", say)    # says "API key not valid" to a wrong one and to one that needs another minute
     if "api_key_invalid" in low or "api key not valid" in low or "api key expired" in low:
         return problem("key_invalid", "", say)
+    if "free tier is not available in your country" in low:
+        return problem("paid_only", "limit", say)
     if "location is not supported" in low or "not available in your country" in low:
         return problem("region", "refused", say)
     if status == 402 or "credit" in low and "deplet" in low:
@@ -174,6 +177,8 @@ def explain(status: int, body: object, now: float | None = None) -> GeminiError:
     if status == 404:
         return problem("model_gone", "", say)
     if status == 429:
+        if "spending cap" in low or "spend cap" in low:
+            return problem("spend_cap", "limit", say)
         quotas = [v for d in details for v in d.get("violations") or [] if isinstance(v, dict)]
         ids = " ".join(str(v.get("quotaId") or "") for v in quotas)
         wait = next((_seconds(d["retryDelay"]) for d in details if d.get("retryDelay")), None)
@@ -182,6 +187,8 @@ def explain(status: int, body: object, now: float | None = None) -> GeminiError:
         if not quotas and wait is None and "resource has been exhausted" in low:
             return problem("busy", "overloaded", say)   # it names no limit because none was reached: Google has no room. Paid keys meet it too
         daily = "perday" in ids.lower() or "per day" in low or (wait or 0) > 3600
+        if daily and (wait or 0) <= 3600:
+            wait = None                                 # "retry in 34 s" stands there too, but the day is counted until midnight
         e = problem("per_day" if daily else "spending" if "spend" in low else "per_minute", "limit", say,
                     now + wait if wait is not None else pacific_midnight(now) if daily else now + 60)
         e.free = "freetier" in ids.lower() or "free_tier" in low
@@ -837,6 +844,8 @@ class Gemini(Way):
 
     async def connect(self, given: Mapping[str, str], tell: Tell) -> Taken:
         key, trouble = tidy(given.get("key", "")), None
+        if wrong := of_another(key, self.name[1]):
+            return wrong
         tell(Step(ASKING))
         try:
             await check_key(key, base=GeminiKey.base)

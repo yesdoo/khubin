@@ -84,7 +84,7 @@ MORE: dict[str, tuple[str, str]] = {
     "ai_model": ("รุ่น {0}", "Model {0}"),
     "ai_spent": ("ใช้ไปในเดือนนี้", "Spent this month"),
     "ai_spent_sub": ("วันนี้ {0} เป็นตัวเลขประมาณ ยอดจริงดูได้ที่ผู้ให้บริการ", "Today {0}. An estimate; the exact sum is on the pages of the service"),
-    "ai_spent_guessed": ("บางส่วนไม่รู้ราคา ยอดจริงจึงสูงกว่านี้", "The price of some of it is not known, so the real sum is higher"),
+    "ai_spent_guessed": ("บางส่วนไม่รู้ราคา ยอดจริงอาจต่างจากนี้", "The price of some of it is not known, so the real sum may be different"),
     "ai_budget": ("งบต่อเดือน", "Budget for a month"),
     "ai_budget_sub": ("ครบแล้วคู่บินจะหยุดถาม AI เว้นว่างไว้ถ้าไม่จำกัด", "Khubin stops asking the AI when it is used up. Leave it empty for no limit"),
     "ai_budget_none": ("ไม่จำกัด", "No limit"),
