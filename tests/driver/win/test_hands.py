@@ -78,11 +78,16 @@ def test_text(d, speed):
 
 def test_text_stops_at_once(d):
     d.program(kind="Chrome_WidgetWin_1")
-    threading.Timer(0.1, lambda: d.w.person_mouse(300, 0)).start()
-    t = time.monotonic()
+    then = []
+
+    def hand() -> None:
+        d.w.person_mouse(300, 0)
+        then.append(len(d.typed()))
+    threading.Timer(0.1, hand).start()
     with pytest.raises(Refused) as e:
         d.keyboard.type("x" * 5000, "normal", d.g, d.w.front, nowhere)
-    assert e.value.code == "person" and time.monotonic() - t < 0.2 and 0 < len(d.typed()) < 400
+    # Counted in characters and not in time: a thread that has to wait for a processor is late, but then it does not type either.
+    assert e.value.code == "person" and 0 < then[0] <= len(d.typed()) <= then[0] + 4
 
 
 def test_text_does_not_go_elsewhere(d):
