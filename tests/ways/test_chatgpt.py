@@ -824,7 +824,7 @@ async def test_anything_in_any_order(world, monkeypatch, seed):
     for what, seconds in (("KNOCK", 0.1), ("DEAD", 0.15), ("STUCK", 0.4)):
         monkeypatch.setattr(chatgpt._Line, what, seconds)
     monkeypatch.setattr(chatgpt, "LET_GO", 0.05)
-    world.openai.soonest, world.openai.pace = 0, 0.001
+    world.openai.soonest, world.openai.pace, world.openai.slow = 0, 0.001, 0.02
     a = await world.signed_in()
     b = await brain_of(world, a, warm_up=rng.random() < 0.5)
     o, asked, n = world.openai, [], 0
@@ -839,6 +839,8 @@ async def test_anything_in_any_order(world, monkeypatch, seed):
             case 2:
                 older(a, 3600)
             case 3:
+                if a._renewing and not a._renewing.done():      # a token that is on its way would be refused before it is a second old, and OpenAI does not do that
+                    await asyncio.wait([a._renewing])
                 o.expire()
                 older(a, 3500)
             case 4:

@@ -22,7 +22,10 @@ ANSWERS = '''
     def do_POST(self):
         q = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         assert self.headers["Authorization"] == "Bearer " + os.environ["LLAMA_API_KEY"]
-        if "crash" in str(q["messages"][-1]): os._exit(3)
+        if "crash" in str(q["messages"][-1]):       # a large program takes a moment to go: its lines are closed before the system tells of its end
+            try: self.server.socket.shutdown(2)
+            except OSError: pass
+            self.server.socket.close(); self.connection.shutdown(2); time.sleep(0.2); os._exit(3)
         call = {{"index": 0, "function": {{"name": "computer_use", "arguments": json.dumps({{"action": "left_click", "coordinate": [500, 500]}})}}}}
         body = ("data: " + json.dumps({{"choices": [{{"delta": {{"content": 'Click "Save".', "tool_calls": [call]}}}}]}}) + "\\n\\ndata: [DONE]\\n\\n").encode()
         self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)

@@ -64,6 +64,10 @@ class LocalModel(LocalBrain):
     def healthy(self) -> bool:
         return super().healthy and (self.where is not None or WAY.runs_at(self.place))      # else Mind makes a new one, and that starts it again
 
+    async def _broken(self) -> None:
+        if self.where is None:                      # when it has crashed, its line breaks a moment before we hear of it, and the next question would still go to it
+            await WAY.own.ended(1.0)
+
     @classmethod
     def check(cls) -> list[Check]:
         if cls.where is None:
