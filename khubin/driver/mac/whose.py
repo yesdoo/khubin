@@ -37,13 +37,18 @@ def path(pid: int) -> str:
 
 
 def program(pid: int) -> Whose:
-    return _program(pid, int(time.monotonic() // 60))
+    return _program(_path(pid, int(time.monotonic() // 60)))
 
 
 @lru_cache(512)
-def _program(pid: int, minute: int) -> Whose:
+def _path(pid: int, minute: int) -> str:
     """minute: numbers of processes are used again some day."""
-    file = path(pid)
+    return path(pid)
+
+
+@lru_cache(512)
+def _program(file: str) -> Whose:
+    """Remembered for good: the person who has just moved the mouse must not wait for a file to be read."""
     inside = re.match(r"(.*?\.app)(?:/|$)", file, re.I)                 # the outermost: Chrome's helpers are programs inside of Chrome
     if inside:
         for place in ("Contents/Info.plist", "WrappedBundle/Info.plist"):               # the second: programs made for the iPhone
@@ -62,7 +67,7 @@ def drawn_for(pid: int) -> int:
 
 @lru_cache(512)
 def _drawn_for(pid: int, minute: int) -> int:
-    if PANELS not in path(pid):
+    if PANELS not in _path(pid, minute):
         return pid
     try:
         found = _system.responsibility_get_pid_responsible_for_pid(pid)                 # not documented
