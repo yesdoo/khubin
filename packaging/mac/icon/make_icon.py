@@ -27,7 +27,8 @@ WHOLE = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width=
          '<rect x="100" y="100" width="824" height="824" rx="185.4" fill="' + INK + '"/>'
          '<rect x="103" y="103" width="818" height="818" rx="182.4" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="6"/>'
          '<g transform="translate(100 100) scale(7.35714) translate(-8 -8)">' + PLACE.format(AI + PERSON) + '</g></svg>')
-SIZES = {"icp4": 16, "ic11": 32, "icp5": 32, "ic12": 64, "ic07": 128, "ic13": 256, "ic08": 256, "ic14": 512, "ic09": 512, "ic10": 1024}
+# Not icp4 and icp5, 16 and 32 for old displays: macOS 27 shows a PNG in these as coloured noise. Without them it makes the larger ones smaller.
+SIZES = {"ic11": 32, "ic12": 64, "ic07": 128, "ic13": 256, "ic08": 256, "ic14": 512, "ic09": 512, "ic10": 1024}
 
 
 def layers() -> None:

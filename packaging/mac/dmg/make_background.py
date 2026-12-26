@@ -20,12 +20,12 @@ from fontTools.ttLib import TTFont
 
 HERE = Path(__file__).resolve().parent
 WIDTH = 660                                 # points; make_dmg.py places the icons at 170 and 490, 150 from the top
-HEIGHTS = {"plain": 340, "first": 500}
+HEIGHTS = {"plain": 380, "first": 540}      # some more than the window shows
 INK, QUIET, ORANGE = "#12151C", "#4B5464", "#C2540A"
 
 STEPS = (       # Thai, English
-    ("เปิด Khubin จาก Applications หนึ่งครั้ง macOS จะยังไม่ให้เปิด กด “เสร็จสิ้น”",
-     "Open Khubin from Applications once. macOS stops it: click “Done”."),
+    ("เปิด Khubin จาก Applications หนึ่งครั้ง macOS จะยังไม่ให้เปิด กด “เสร็จสิ้น” อย่ากดปุ่มถังขยะ",
+     "Open Khubin from Applications once. macOS stops it: click “Done”, not “Move to Trash”."),
     ("ไปที่ การตั้งค่าระบบ › ความเป็นส่วนตัวและความปลอดภัย แล้วเลื่อนลงล่างสุด",
      "Go to System Settings › Privacy & Security and scroll to the end."),
     ("กด “ยืนยันจะเปิด” แล้วใส่รหัสผ่านของเครื่อง ทำแค่ครั้งแรกครั้งเดียว",

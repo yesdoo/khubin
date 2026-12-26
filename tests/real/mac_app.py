@@ -8,6 +8,7 @@ signs the app anew with certificates that it makes and throws away. Pictures, an
 "Open Anyway" there; what that click leaves behind is written by hand, and it stands beside it."""
 from __future__ import annotations
 
+import ctypes
 import json
 import os
 import plistlib
@@ -113,9 +114,12 @@ def image(file: Path) -> None:
     picture("1-image", 8)
     shutil.rmtree(APP, ignore_errors=True)
     t = time.monotonic()
-    said = run("osascript", "-e", 'tell application "Finder" to duplicate item "Khubin.app" of disk "Khubin" to folder "Applications" of startup disk', seconds=120, must=False)
+    drag_in()
+    while not is_whole(APP) and time.monotonic() - t < 60:
+        time.sleep(1)
+    picture("1-dragged", 1)
+    holds("dragged to Applications with the mouse, and the Finder copies it", APP.exists())
     if not APP.exists():
-        print(f"  the Finder did not copy it ({said}); ditto does")
         run("ditto", disk / "Khubin.app", APP)
     print(f"  copied into Applications in {time.monotonic() - t:.1f} s, "
           f"{sum(f.lstat().st_size for f in APP.rglob('*') if f.is_file()) / 1e6:.0f} MB there; mark: {run('xattr', '-p', 'com.apple.quarantine', APP, must=False)}")
@@ -127,6 +131,35 @@ def image(file: Path) -> None:
     run("hdiutil", "detach", "-force", disk, must=False)
 
 
+def drag_in() -> None:
+    """With the mouse, from one icon in the window to the other. make_dmg.py says where they are."""
+    said = run("osascript", "-e", 'tell application "Finder" to get bounds of window "Khubin"', must=False)
+    print(f"  the window: {said}")
+    left, top = (int(n) for n in re.findall(r"-?\d+", said)[:2])
+    graphics = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+
+    class Point(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+    graphics.CGEventCreateMouseEvent.restype = ctypes.c_void_p
+    graphics.CGEventCreateMouseEvent.argtypes = (ctypes.c_void_p, ctypes.c_uint32, Point, ctypes.c_uint32)
+    graphics.CGEventSetIntegerValueField.argtypes = (ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int64)
+    graphics.CGEventPost.argtypes = (ctypes.c_uint32, ctypes.c_void_p)
+
+    def mouse(kind: int, x: float, y: float, wait: float = 0.03) -> None:
+        event = graphics.CGEventCreateMouseEvent(None, kind, Point(x, y), 0)
+        graphics.CGEventSetIntegerValueField(event, 0, 7001)                    # macOS 27 wants the same number for the whole drag
+        graphics.CGEventPost(0, event)
+        time.sleep(wait)
+    y = top + 166
+    mouse(5, left + 170, y, 0.3)                                                # moved, down, dragged, up
+    mouse(1, left + 170, y, 0.3)
+    for i in range(1, 41):
+        mouse(6, left + 170 + i * 8, y)
+    time.sleep(1)
+    mouse(2, left + 490, y)
+
+
 def first_open() -> None:
     step("The first opening of what has been downloaded: macOS asks")
     mark(APP, DOWNLOADED | MOVED)
@@ -134,13 +167,26 @@ def first_open() -> None:
     found = ask(APP, "2-first-open", 12)
     picture("2-first-open", 0)
     print("  it started without a question" if found else "  it waits for the person, see the picture")
-    said = run("log", "show", "--start", since, "--info", "--debug", "--style", "compact", "--predicate", 'process == "syspolicyd" OR process == "CoreServicesUIAgent"',
+    said = run("sudo", "log", "show", "--start", since, "--info", "--debug", "--style", "compact", "--predicate", 'process == "syspolicyd" OR process == "CoreServicesUIAgent"',
                seconds=120, must=False)
     kinds = [line[-260:] for line in said.splitlines() if re.search(r"prompt|NotDeveloperID|damaged|rPathCmd|loadCmd|disallow", line, re.I)]
     (out / "2-gatekeeper.txt").write_text("\n".join(kinds))
     print("  " + "\n  ".join(kinds[-6:]))
     run("killall", "CoreServicesUIAgent", must=False)
+    in_thai()
     unmark(APP)
+
+
+def in_thai() -> None:
+    """The same in the words that our instructions quote."""
+    run("defaults", "write", "-g", "AppleLanguages", "-array", "th-TH", "en-US")
+    subprocess.Popen(["open", "-n", APP], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    picture("2-first-open-thai", 8)
+    run("killall", "CoreServicesUIAgent", must=False)
+    subprocess.Popen(["open", "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    picture("2-settings-thai", 10)
+    run("killall", "System Settings", must=False)
+    run("defaults", "delete", "-g", "AppleLanguages", must=False)
 
 
 # ---------------------------------------------------------------- what is in it
@@ -180,8 +226,8 @@ def attack() -> None:
         (evil / name).write_text("import os; os._exit(66)")
     for words in (["-m", "timeit"], ["-m", "khubin/../x"]):
         holds(f"refuses {words}", "nothing but its own parts" in run(program, *words, must=False))
-    for name, value in (("PYTHONEXECUTABLE", evil / "bin/python"), ("__PYVENV_LAUNCHER__", evil / "bin/python"), ("PYTHONPATH", evil), ("PYTHONHOME", evil),
-                        ("DYLD_INSERT_LIBRARIES", evil / "x.dylib")):
+    # Not DYLD_INSERT_LIBRARIES: the hardened runtime keeps it out, but not on a Mac without System Integrity Protection, as these are.
+    for name, value in (("PYTHONEXECUTABLE", evil / "bin/python"), ("__PYVENV_LAUNCHER__", evil / "bin/python"), ("PYTHONPATH", evil), ("PYTHONHOME", evil)):
         said = run(program, "--version", must=False, env={**os.environ, name: str(value)})
         holds(f"{name} leads nowhere", said.startswith("Khubin "), said)
 
@@ -251,8 +297,11 @@ def replace(new: Path) -> None:
 def user_db() -> str | None:
     if int(run("sw_vers", "-productVersion").split(".")[0]) < 27:
         return str(Path.home() / "Library/Application Support/com.apple.TCC/TCC.db")
-    found = run("sudo", "find", "/private/var/containers/Data/ProtectedSystem", "-path", "*/Data/Library/Application Support/com.apple.TCC/TCC.db", must=False)
-    return next((f for f in found.splitlines() if f.endswith("TCC.db")), None)
+    found = run("sudo", "find", "/private/var/containers/Data/ProtectedSystem", "-mindepth", "6", "-maxdepth", "6", "-path",
+                "*/Data/Library/Application Support/com.apple.TCC/TCC.db", must=False).splitlines()
+    in_use = {line[1:] for line in run("sudo", "lsof", "-c", "tccd", "-Fn", must=False).splitlines()}
+    print(f"  {len(found)} lists of permissions, in use: {[f for f in found if f in in_use]}")
+    return next((f for f in found if f in in_use), next(iter(found), None))
 
 
 def allow(app: Path) -> None:
@@ -271,6 +320,8 @@ def allow(app: Path) -> None:
                 f"indirect_object_identifier,indirect_object_code_identity,flags,last_modified,pid,pid_version,boot_uuid,last_reminded) VALUES {rows}; COMMIT;")
         else:
             print("  no list for the microphone found")
+        if services == ["Microphone"] and db:
+            print("  there now:", run("sudo", "sqlite3", db, "SELECT service, client, auth_value FROM access WHERE client LIKE '%khubin%'", must=False))
     run("sudo", "killall", "tccd", must=False)
     time.sleep(2)
     print(f"  allowed for: {rule}")

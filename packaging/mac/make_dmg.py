@@ -34,7 +34,7 @@ def main() -> None:
         "symlinks": {"Applications": "/Applications"},
         "icon": str(HERE / "icon/Khubin.icns"),                                         # of the opened image on the desktop
         "background": str(HERE / "dmg" / ("plain.png" if plain else "first.png")),    # it finds the @2x beside it by itself
-        "window_rect": ((200, 160), (660, 340 if plain else 500)),
+        "window_rect": ((200, 160), (660, 366 if plain else 526)),
         "icon_locations": {a.app.name: (170, 150), "Applications": (490, 150)},
         # Not "hide_extensions" for the app: that writes Finder information on it, and `codesign --verify --strict` then calls the
         # signature of every copy invalid ("resource fork, Finder information, or similar detritus not allowed").

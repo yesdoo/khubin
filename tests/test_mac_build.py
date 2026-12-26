@@ -1,14 +1,22 @@
 """What build.py does with program files, and what the launcher lets nobody do. Runs on Linux, where the launcher compiles as well."""
 from __future__ import annotations
 
+import ast
 import importlib.util
+import os
+import re
 import shutil
 import struct
 import subprocess
+import sys
 import sysconfig
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+
+from khubin.host import mac
+from khubin.host.mac_check import PACKAGES
 
 MAC = Path(__file__).parents[1] / "packaging/mac"
 spec = importlib.util.spec_from_file_location("mac_build", MAC / "build.py")
@@ -131,3 +139,41 @@ def test_no_variable_leads_it_to_foreign_code(khubin, tmp_path, name):
 @pytest.mark.parametrize("module", ["timeit", "code", "khubinx", "khubin/../x", "khubin.x;y", ""])
 def test_it_runs_nothing_but_ours(khubin, module):
     assert subprocess.run([khubin, "-m", module], capture_output=True).returncode == 64
+
+
+# ---------------------------------------------------------------- what is in the app
+
+
+# Come with a package under another name, or are asked for only where they are.
+MORE = {"Foundation", "CoreFoundation", "HIServices", "CoreText", "CoreAudio", "PIL", "cffi", "av", "claude_agent_sdk"}
+
+
+def test_all_that_the_program_imports_on_a_mac_is_in_the_app():
+    ours, missing = MAC.parents[1] / "khubin", set()
+    for file in ours.rglob("*.py"):
+        name = file.relative_to(ours).as_posix()
+        if re.search(r"/(linux|win)/|^(ears|host)/(linux|win|secret_service)\.py$", name):
+            continue
+        for node in ast.walk(ast.parse(file.read_text("utf-8"))):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and not node.level else []
+            missing |= {f"{name}: {n}" for n in names if n.split(".")[0] not in {*sys.stdlib_module_names, *MORE, "khubin", *(p.split(".")[0] for p in PACKAGES)}}
+    assert not missing, "put it into packaging/mac/requirements.in and into PACKAGES"
+
+
+def test_the_files_of_the_packages_are_the_ones_of_the_day_they_were_chosen():
+    wanted = re.findall(r"^([\w-]+==[\w.]+)", (MAC / "requirements.in").read_text(), re.M)
+    locked = re.findall(r"^([\w-]+==[\w.]+) \\\n    --hash=sha256:", (MAC / "requirements.txt").read_text(), re.M)
+    assert wanted and {w.lower() for w in wanted} <= set(locked)
+    assert not [x for x in locked if x.startswith(("av==", "claude-agent-sdk=="))]
+
+
+# ---------------------------------------------------------------- where the app lies
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no statvfs")
+@pytest.mark.parametrize("program,read_only,away", [("/private/var/x/AppTranslocation/y/d/Khubin.app/Contents/MacOS/Khubin", True, True),
+                                                    ("/Applications/Khubin.app/Contents/MacOS/Khubin", False, False), ("/usr/bin/python3", True, False)])
+def test_it_notices_a_place_where_nothing_lasts(monkeypatch, program, read_only, away):
+    monkeypatch.setattr(sys, "executable", program)
+    monkeypatch.setattr(os, "statvfs", lambda path: SimpleNamespace(f_flag=os.ST_RDONLY if read_only and path == program else 0))
+    assert mac.away() is away
