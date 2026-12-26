@@ -34,7 +34,7 @@ class P:
     BOUNDS, PROCESS, TYPE, TYPE_NAME, NAME = 30001, 30002, 30003, 30004, 30005
     HAS_FOCUS, FOCUSABLE, ENABLED, AUTOMATION_ID, CLASS, HELP = 30008, 30009, 30010, 30011, 30012, 30013
     LABELED_BY, PASSWORD, HWND, OFFSCREEN, FRAMEWORK, HAS_INVOKE, HAS_SELECTION = 30018, 30019, 30020, 30022, 30024, 30031, 30036
-    VALUE, READ_ONLY, RANGE_VALUE, VIEW_SIZE, ROWS, COLUMNS = 30045, 30046, 30047, 30056, 30062, 30063
+    VALUE, READ_ONLY, RANGE_VALUE, ROWS, COLUMNS = 30045, 30046, 30047, 30062, 30063
     EXPANDED, SELECTED, TOGGLED, ARIA_ROLE = 30070, 30079, 30086, 30101
 
 
@@ -102,6 +102,8 @@ class TreeWalker(IUnknown):
     IID = "4042c624-389c-4afc-a630-9df854a541fc"
     __slots__ = ()
     GetParentElementBuildCache = method(9, PTR, PTR, gives=lambda: Element)
+    GetFirstChildElementBuildCache = method(10, PTR, PTR, gives=lambda: Element)
+    GetLastChildElementBuildCache = method(11, PTR, PTR, gives=lambda: Element)
     GetNextSiblingElementBuildCache = method(12, PTR, PTR, gives=lambda: Element)
     GetPreviousSiblingElementBuildCache = method(13, PTR, PTR, gives=lambda: Element)
 
@@ -181,7 +183,7 @@ class Client:
         some = self.uia.CreateOrConditionFromNativeArray((PTR * len(kinds))(*[k.ptr for k in kinds]), len(kinds))
         self.usable = self.uia.CreateAndCondition(some, self.uia.CreatePropertyCondition(P.OFFSCREEN, C.byref(variant(False))))
         self.walker = self.uia.get_ControlViewWalker()
-        self.all, self.value, self.length = self.request(ALL), self.request((P.VALUE, P.RANGE_VALUE)), self.request((P.VIEW_SIZE,))
+        self.all, self.value = self.request(ALL), self.request((P.VALUE, P.RANGE_VALUE))
 
     def request(self, properties: Iterable[int], scope: int = ELEMENT) -> CacheRequest:
         r = self.uia.CreateCacheRequest()
@@ -205,6 +207,10 @@ class Client:
 
     def parent(self, e: Element) -> Element | None:
         return self.walker.GetParentElementBuildCache(e, self.all)
+
+    def ends(self, e: Element) -> tuple[Element | None, Element | None]:
+        """Its first and its last child."""
+        return self.walker.GetFirstChildElementBuildCache(e, self.all), self.walker.GetLastChildElementBuildCache(e, self.all)
 
     def next(self, e: Element) -> Element | None:
         return self.walker.GetNextSiblingElementBuildCache(e, self.all)

@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from typing import Iterable
 
-from ..a11y_items import Box, Item, called, tidy
+from ..a11y_items import Box, Item, called
 from ..a11y_roles import DIALOGS, FIELDS, POPUPS, R, useful
-from .names_tree import Node
+from .names_tree import Node, words
 
 
 def node_item(n: Node) -> Item | None:
@@ -45,7 +45,7 @@ def name(items: list[Item], nodes: list[Node]) -> None:
         if not i.name:
             inside = [n.name for n in labels if any(a is i.node for a in n.above())][:3]
             beside = _beside(i, free) if not inside else None
-            i.name = tidy(" ".join(dict.fromkeys(inside)) or (beside.name if beside else ""))
+            i.name = words(" ".join(dict.fromkeys(inside)) or (beside.name if beside else ""))
         i.name = called(i.role, i.name)
 
 

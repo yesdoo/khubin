@@ -6,6 +6,7 @@ every process has to call that before anything else.
 from __future__ import annotations
 
 import ctypes as C
+import time
 from typing import Container
 
 from ..system import Rect, inside
@@ -16,6 +17,7 @@ ROOT, OWNER, STYLE, EX_STYLE = 2, 4, -16, -20
 LARGE = 120, 60         # px: a window without a title has to be larger than this to be one of a program
 CAPTION, TOOL, APP, NO_ACTIVATE, CLICK_THROUGH = 0x00C00000, 0x80, 0x40000, 0x08000000, 0x20
 VISIBLE_BOUNDS, CLOAKED = 9, 14                     # of DwmGetWindowAttribute
+DEAF_AFTER, DEAF_FOR = 50, 0.5    # milliseconds, seconds
 IF_NOT_HUNG = 0x0002 | 0x0001                       # SMTO_ABORTIFHUNG | SMTO_BLOCK
 
 # The desktop itself: its icons, the taskbar, Start, search, the notifications, Alt+Tab. A store program has a frame of the class
@@ -110,8 +112,20 @@ def is_program(h: int) -> bool:
     return bool(title_of(h)) or (bar or cls.startswith("Chrome_WidgetWin")) and not owned and (r := visible_rect(h)) is not None and r[2] > LARGE[0] and r[3] > LARGE[1]
 
 
+_deaf: dict[int, float] = {}        # window -> until when its program is not asked again
+
+
 def hangs(h: int) -> bool:
-    return bool(user32.IsHungAppWindow(h))
+    """Does its program answer nobody? Windows says so only after 5 s. Until then a question through UI Automation would wait for it, on Windows 11
+    even one to other programs. So this asks for nothing at all, and waits no longer than a busy program may take."""
+    now = time.monotonic()
+    if user32.IsHungAppWindow(h) or now < _deaf.get(h, 0.0):
+        return True
+    if user32.SendMessageTimeoutW(h, 0, 0, 0, IF_NOT_HUNG, DEAF_AFTER, None):       # WM_NULL
+        _deaf.pop(h, None)
+        return False
+    _deaf[h] = now + DEAF_FOR
+    return True
 
 
 def scale_of(h: int) -> float:

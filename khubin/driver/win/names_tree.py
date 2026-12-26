@@ -16,7 +16,7 @@ import ctypes as C
 import time
 import unicodedata
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from typing import Any, Callable, Iterable, Iterator
 
 from ..a11y_items import HIDDEN, NAME, Box, Item, overlap, tidy
@@ -24,14 +24,16 @@ from ..a11y_roles import CHILDLESS, FIELDS, ITEMS, PRESSABLE, R, S
 from ..system import inside
 from . import names_com, names_windows
 from .names_api import ULONG_PTR, user32
-from .names_com import ComError
 from .names_uia import Client, Detail, Element, P, T, detail
 
 MOST_NODES = 1500
 HUGE = 300              # more lines or cells than this are not listed; what can be seen is found by pointing at it
 LONG_LIST = 14          # the lines of a longer list are listed, but not what is in them
 HANDS = 8               # questions under way at a time. A program answers one after the other, but the way there and back is shared
-LONG_PAGE = 10          # so many times as high as what can be seen of it: a page that is not searched
+LONG_PAGE, LONG_PART = 10, 2    # so many times as high as what can be seen of it: a page, or a part of one, that nobody goes through
+# Where a long page is pointed at, one after the other: a dialog in the middle, a line of text at the left, the corner in which some keep a button to chat.
+# What is around that is found from there. A point costs up to 15 ms, a step to what is beside it less than 1.
+SPOTS, ENOUGH = ((0.5, 0.5), (0.06, 0.5), (0.85, 0.92), (0.3, 0.25), (0.06, 0.12), (0.5, 0.08), (0.75, 0.3)), 3
 TIRING, PEACE = 0.1, 120.0      # seconds: a page whose search took so long is not searched again for a while: nobody waits for more
 BROWSER = ("Chrome_WidgetWin", "MozillaWindowClass", "MozillaDialogClass")
 WEB = ("Chrome", "Gecko")       # what browsers, Electron programs and WebView2 call their framework
@@ -69,7 +71,7 @@ class Top:
 
 class Node:
     """The fields that a11y_items.py asks for."""
-    __slots__ = ("ref", "up", "kids", "top", "type", "role", "st", "name", "box", "clip", "cells", "web", "found", "long")
+    __slots__ = ("ref", "up", "kids", "top", "type", "role", "st", "name", "box", "clip", "cells", "web", "found")
 
     def __init__(self, ref: Element, up: "Node | None", top: Top):
         self.ref, self.up, self.top = ref, up, top
@@ -87,7 +89,6 @@ class Node:
         if self.role == R.MENU and up and not (up.up and up.up.type == T.TITLE_BAR) or self.role in ITEMS and ref.value(P.HAS_SELECTION):
             self.st |= S.SELECTABLE
         self.web = bool(up and up.web)      # part of a web page
-        self.long = False                   # a page that nobody searches
         self.found = False                  # there is nothing more to be asked about what is in it
         self.cells = max(1, ref.value(P.ROWS) or 0) * max(1, ref.value(P.COLUMNS) or 0) if self.role in LISTS else 0
         whole = top.rect if up is None else up.clip
@@ -109,13 +110,14 @@ class Hands:
 
     def __init__(self) -> None:
         self._pool = ThreadPoolExecutor(HANDS, "hand", names_com.begin)
+        self.do = self._pool.submit
 
     def map(self, ask: Callable[[Any], Any], things: Iterable[Any], until: float) -> list[Any]:
         """The answer about each; LATE where it has not come by then."""
         def one(thing: Any) -> Any:
             return ask(thing) if time.monotonic() < until else LATE
 
-        asked = [self._pool.submit(one, t) for t in things]
+        asked = [self.do(one, t) for t in things]
         wait(asked, max(0.0, until - time.monotonic()))
         return [f.result() if f.done() else LATE for f in asked]
 
@@ -127,28 +129,36 @@ class Reader:
 
     def __init__(self, client: Client, hands: Hands, tops: list[Top], until: float, point: tuple[int, int] | None = None):
         self.client, self.hands, self.tops, self.until, self.point = client, hands, tops, until, point
-        self.nodes: list[Node] = []         # parents before children
-        self.pages: list[Node] = []         # web pages
-        self.asked = 0
+        self.nodes: list[Node] = []         # parents before children, the windows in the order of `tops`
 
     def late(self) -> bool:
         return time.monotonic() > self.until
 
     def read(self) -> "Reader":
-        level = [n for n in self.hands.map(self._root, self.tops, self.until) if isinstance(n, Node)]
-        self.nodes += level
-        while level and not self.late() and len(self.nodes) < MOST_NODES:
-            many = {r for r, count in Counter(n.role for n in level if n.role in ITEMS and not n.web).items() if count > LONG_LIST}
-            open_ = [n for n in level if self._goes_on(n) and (n.web or n.role not in many or self.point)]
-            level = [k for kids in self.hands.map(self._below, open_, self.until) if kids is not LATE for k in kids]
-            self.nodes += level             # also when time is up now: what has been brought is brought
-        self.pages = [n for n in self.nodes if n.type == T.DOCUMENT and n.web]
+        """Every part goes on by itself, so that a page that takes its time does not hold up the buttons beside it."""
+        roots = [n for n in self.hands.map(self._root, self.tops, self.until) if isinstance(n, Node)]
+        asked, count = {self.hands.do(self._below, n): n for n in roots}, len(roots)
+        while asked and not self.late() and count < MOST_NODES:
+            for f in wait(asked, max(0.0, self.until - time.monotonic()), FIRST_COMPLETED).done:
+                n = asked.pop(f)
+                n.kids = f.result()
+                count += len(n.kids)
+                lines = Counter(k.role for k in n.kids if k.role in ITEMS)
+                asked |= {self.hands.do(self._below, k): k for k in n.kids if self._goes_on(k) and (k.web or lines[k.role] <= LONG_LIST or self.point)}
+        for f, n in asked.items():
+            f.cancel()
+            if f.done() and not f.cancelled():
+                n.kids = f.result()         # what has been brought is brought
+        todo = roots[::-1]
+        while todo:
+            self.nodes.append(n := todo.pop())
+            todo += n.kids[::-1]
         return self
 
     def _root(self, top: Top) -> Node | None:
         try:
             return Node(self.client.window(top.hwnd), None, top)
-        except ComError:
+        except OSError:
             return None                     # closed in this moment, or a program that hangs
 
     def _goes_on(self, n: Node) -> bool:
@@ -163,30 +173,30 @@ class Reader:
 
     def _below(self, n: Node) -> list[Node]:
         """What is in this one, as far as it can be seen. Runs in one of the hands."""
-        self.asked += 1
+        if self.late():
+            return []
         try:
             if n.type == T.DOCUMENT:
                 n.web = n.web or of_the_web(n.ref.get_CachedFrameworkId(), n.top.cls)
                 if not n.web:
                     return []               # a letter or a PDF: nobody needs to look into these, and nobody knows how long they are
                 if not self.point:
-                    n.long = self._is_long(n) or time.monotonic() < self.tired.get((n.top.hwnd, n.name), 0.0)
-                    return self._in_sight(n) if n.long else self._search(n)
+                    tired = time.monotonic() < self.tired.get((n.top.hwnd, n.name), 0.0)
+                    return self._in_sight(n) if tired or self._is_long(n) else self._search(n)
             if not n.web:
                 return self._point_into(n) if self._too_long(n) else self._kids(n)
             if n.role in ITEMS:             # what is in a line of a page is little, but lies deep: cells, and boxes in the cells
                 return self._found(n, self.client.search(n.ref))
-            return self._in_sight(n) if self._may_go_on(n) else self._kids(n)
-        except ComError:
-            return []                       # it has gone, or its program does not answer in time
+            return self._in_sight(n) if n.box[3] > LONG_PART * n.top.rect[3] else self._kids(n)
+        except OSError:                     # a ComError, or a wild address in what its program has answered
+            return []
 
     def _kids(self, n: Node) -> list[Node]:
         found = [Node(e, n, n.top) for e in self.client.children(n.ref) if not e.get_CachedIsOffscreen() or n.top.popup and not any(e.get_CachedBoundingRectangle()[2:])]
         # (WinUI calls what is around an open menu "off the screen", and gives it no size.)
         if n.type == T.SPINNER:             # WinUI makes a number box of one with an ordinary field in it; its arrows are of no use
             found = [k for k in found if k.type == T.EDIT]
-        n.kids = [k for k in found if self._near(k)]
-        return n.kids
+        return [k for k in found if self._near(k)]
 
     def _near(self, n: Node) -> bool:
         return self.point is None or not n.box[2] or not n.box[3] or inside(n.box, *self.point)
@@ -194,17 +204,10 @@ class Reader:
     # ---- web pages
 
     def _is_long(self, page: Node) -> bool:
-        """Chrome says how much of a page can be seen, once it knows; Firefox does not."""
-        part = self.client.again(page.ref, self.client.length).value(P.VIEW_SIZE)
-        return isinstance(part, float) and 0 < part < 100 / LONG_PAGE
-
-    def _may_go_on(self, n: Node) -> bool:
-        """A part of a long page that reaches to its edge or beyond: nobody knows for how long. Browsers may tell only what can be seen of it."""
-        page = next((a for a in n.above() if a.long), None)
-        if page is None or not n.box[3]:
-            return False
+        """What it begins and ends with tells how far it reaches, also beyond what can be seen."""
         _, y, _, h = page.seen
-        return n.box[1] <= y + 1 or n.box[1] + n.box[3] >= y + h - 1
+        first, last = (e and e.get_CachedBoundingRectangle() for e in self.client.ends(page.ref))
+        return bool(first and last) and max(y - first[1], last[1] + last[3] - y, last[3]) > LONG_PAGE * h
 
     def _search(self, page: Node) -> list[Node]:
         begun = time.monotonic()
@@ -227,21 +230,19 @@ class Reader:
     def _in_sight(self, n: Node) -> list[Node]:
         """The parts of a long page, or of a long part of one, that can be seen."""
         x, y, w, h = n.seen
-        spots = [self.point] if self.point else [(round(x + w * a), round(y + h * b)) for b in (0.5, 0.08, 0.92, 0.29, 0.71) for a in (0.5, 0.15, 0.85)]
         out: list[Node] = []
-        for px, py in spots:
-            if self.late():
+        for tried, (across, down) in enumerate(SPOTS if not self.point else ((0, 0),)):
+            px, py = self.point or (round(x + w * across), round(y + h * down))
+            if self.late() or out and tried >= ENOUGH:
                 break
             if any(inside(k.box, px, py) for k in out) or names_windows.top_at(px, py) != n.top.hwnd:
                 continue
-            part = self._part_at(n, px, py)
-            if part is not None:
-                out.append(Node(part, n, n.top))
+            if (part := self._part_at(n, px, py)) is not None:
+                line = [Node(part, n, n.top)]
                 if not self.point:
-                    out += self._beside(n, part, self.client.next, lambda b: b[1] >= y + h)
-                    out[:0] = self._beside(n, part, self.client.previous, lambda b: b[1] + b[3] <= y)[::-1]
-        out = list({(k.type, k.name, k.box): k for k in out}.values())
-        n.kids = out
+                    line += self._beside(n, part, self.client.next, lambda b: b[1] >= y + h)
+                    line[:0] = self._beside(n, part, self.client.previous, lambda b: b[1] + b[3] <= y)[::-1]
+                out = list({(k.type, k.name, k.box): k for k in out + line}.values())
         return out
 
     def _part_at(self, n: Node, x: int, y: int) -> Element | None:
@@ -300,7 +301,7 @@ class Reader:
                     if e is None or ROLES.get(e.get_CachedControlType()) in ITEMS:
                         break
                     e = self.client.parent(e)
-            except ComError:
+            except OSError:
                 continue
             if e is not None and ROLES.get(e.get_CachedControlType()) in ITEMS:
                 line = Node(e, n, n.top)
@@ -391,12 +392,17 @@ def translate(d: Detail, cls: str = "", in_bar: bool = False) -> tuple[int, int]
     return role, st
 
 
+def words(name: str) -> str:
+    """Without the letters of fonts that hold pictures: many a button is called nothing but that."""
+    return tidy("".join(c for c in name if not "\ue000" <= c <= "\uf8ff"))
+
+
 def tell(items: list[Item]) -> None:
     """All that the walk has brought about those that were chosen: whether they are ticked, chosen, a password."""
     for i in items:
         d = detail(i.ref)
         i.role, i.st = translate(d, i.node.top.cls, bool(i.node.up and i.node.up.role == R.MENU_BAR))
-        i.name = tidy(d.name) or i.name or tidy(d.help)
+        i.name = words(d.name) or words(d.help)
         i.secret = i.role == R.PASSWORD
 
 
@@ -406,7 +412,7 @@ def read_values(client: Client, hands: Hands, items: list[Item], until: float) -
         try:
             e = client.again(i.ref, client.value)
             return e.value(P.RANGE_VALUE) if i.role == R.SLIDER else e.value(P.VALUE)
-        except ComError:
+        except OSError:
             return None
 
     wanted = [i for i in items if not i.secret and (i.role in FIELDS and i.st & (S.EDITABLE | S.READ_ONLY | S.EXPANDED) or i.role in (R.COMBO_BOX, R.SLIDER))]

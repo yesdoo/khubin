@@ -220,6 +220,7 @@ class Automation(Fake):
         plain = Fake(uia.CacheRequest)
         super().__init__(uia.IUIAutomation2, ElementFromHandleBuildCache=lambda h, r: self.root, ElementFromPointBuildCache=lambda p, r: self.root.at(p.x, p.y),
                          GetFocusedElementBuildCache=lambda r: self.focus, get_ControlViewWalker=lambda: Fake(uia.TreeWalker, GetParentElementBuildCache=self._parent, GetNextSiblingElementBuildCache=lambda e, r: self._sibling(e, 1),
+                                                                                       GetFirstChildElementBuildCache=lambda e, r: self._child(e, 0), GetLastChildElementBuildCache=lambda e, r: self._child(e, -1),
                                                                                        GetPreviousSiblingElementBuildCache=lambda e, r: self._sibling(e, -1)),
                          CreateCacheRequest=lambda: plain, CreateTrueCondition=lambda: Fake(uia.Condition), CreateAndCondition=lambda a, b: Fake(uia.Condition),
                          CreatePropertyCondition=self._property, CreateOrConditionFromNativeArray=self._any_of)
@@ -238,6 +239,10 @@ class Automation(Fake):
     def _parent(self, element: int, request: int) -> Control | None:
         me = next(o for o, _ in kept if o.ptr == element)
         return me.up
+
+    def _child(self, element: int, which: int) -> Control | None:
+        kids = next(o for o, _ in kept if o.ptr == element).kids
+        return kids[which] if kids else None
 
     def _sibling(self, element: int, step: int) -> Control | None:
         me = next(o for o, _ in kept if o.ptr == element)

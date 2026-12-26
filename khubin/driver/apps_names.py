@@ -104,6 +104,8 @@ TAILS = r"(?:web browser|browser|desktop|media player|engine|community edition|c
 DOUBTFUL = {"videos", "video", "help", "logs", "music", "photos", "pictures", "documents", "notes", "contacts", "maps", "news", "mail",
             "messages", "tasks", "web", "text", "file", "report", "reports", "document", "home", "desktop", "downloads", "search", "store"}
 
+# On Windows this is one program, and the Terminal beside it is another; elsewhere it means whatever terminal there is.
+ONLY_ITSELF = {"commandprompt", "cmd"}
 # Everyday words that would pass for a name: a new file, a box and a drum (both are กล้อง, camera, without the tone marks).
 NO_NAMES = {"ไฟล์ใหม่", "กล่อง", "กลอง"}
 
@@ -225,7 +227,7 @@ class Book:
         named = self._names.get(n, []) if a.program or n not in DOUBTFUL else []
         kind = self._kinds.get(n) or (self._program_names.get(n, []) if a.program else [])
         # "Terminal" is the name of one program and a sort of program: the one that is called so comes first.
-        its = [*named, *(p for p in kind if p not in named)] if all(p in kind for p in named) else named
+        its = [*named, *(p for p in kind if p not in named)] if all(p in kind for p in named) and not (named and n in ONLY_ITSELF) else named
         return [p for p in its if not a.browser or "WebBrowser" in p.categories]
 
     def _slip(self, n: str, a: Asked) -> tuple[list[Program], str]:

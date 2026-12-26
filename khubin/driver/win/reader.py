@@ -32,7 +32,7 @@ from . import names_com, names_windows as windows
 from .names_api import EnumProc, user32, winmm
 from .names_around import dialogs, name, node_item, once
 from .names_com import ComError
-from .names_tree import BROWSER, Hands, Reader, Top, of_the_web, read_values, room_for_words, tell, translate
+from .names_tree import BROWSER, Hands, Reader, Top, of_the_web, read_values, room_for_words, tell, translate, words
 from .names_uia import Client, Element, detail, line_at_caret
 
 TRUTH = 0.008           # seconds after which a browser has looked up what is really at a point
@@ -63,7 +63,7 @@ class Worker:
         h, now = tops[-1].hwnd, time.monotonic()
         self._wake(h)
         reader = Reader(self.client, self.hands, tops, now + WALK * (until - now)).read()
-        if tops[-1].cls.startswith(BROWSER) and h not in self.met and not any(n.web for n in reader.nodes if n.found) and until - time.monotonic() > 2 * SOON:
+        if tops[-1].cls.startswith(BROWSER) and h not in self.met and not any(n.found for n in reader.nodes) and until - time.monotonic() > 2 * SOON:
             time.sleep(SOON)
             now = time.monotonic()
             reader = Reader(self.client, self.hands, tops, now + WALK * (until - now)).read()
@@ -167,9 +167,13 @@ class Worker:
             return {}
         else:
             h, e = windows.active() or front, self.client.focused()
-            if e is not None:
-                self.had[h] = e
+            self._remember(front, h, e)
         return self._describe(e, h, until) if e else {}
+
+    def _remember(self, front: int, h: int, e: Element | None) -> None:
+        """What has the keyboard in a window: for the time when ours has it. Unless another one came to the front in this very moment."""
+        if e is not None and front == user32.GetForegroundWindow():
+            self.had[h] = e
 
     def _describe(self, e: Element, h: int, until: float, climb: bool = False) -> dict:
         """`climb`: when this is only the text on a button or link, take the button. Without `app` and `window`: only the driver knows what it calls them."""
@@ -189,7 +193,7 @@ class Worker:
                 break
             e = up
         e, d, role, st = best or first
-        own = "" if role in CONTAINERS else called(role, d.name) or called(role, d.help)
+        own = "" if role in CONTAINERS else called(role, words(d.name)) or called(role, words(d.help))
         secret = sounds_secret(role, own) or d.password
         if role == R.TERMINAL:
             secret = bool(PROMPT.search(line_at_caret(e).rstrip()))
@@ -209,8 +213,7 @@ class Worker:
             try:
                 h = user32.GetForegroundWindow() or 0
                 if h and h not in self.skip and not _is_ours(h) and not windows.hangs(h):
-                    if (e := self.client.focused()) is not None:
-                        self.had[windows.active() or h] = e
+                    self._remember(h, windows.active() or h, self.client.focused())
                     if h not in self.met and (rect := windows.visible_rect(h)):
                         self._wake(h)
                         Reader(self.client, self.hands, [Top(h, rect, windows.scale_of(h))], time.monotonic() + 0.5).read()

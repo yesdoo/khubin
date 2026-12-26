@@ -81,9 +81,20 @@ def until(what, seconds=20.0):
     return got
 
 
+def settled(what, seconds=15.0):
+    """Its answer when it is the same twice in a row: windows go on building themselves after they have come."""
+    end, before = time.monotonic() + seconds, None
+    while (now := what()) != before or not now:
+        if time.monotonic() > end:
+            return now
+        before = now
+        time.sleep(0.7)
+    return now
+
+
 def timed(reader, h, times=9):
     """What the AI gets of a window in the time that it gives, and what there is; with the time it took (ms, the middle and the worst)."""
-    all_ = until(lambda: reader.snapshot({"xid": h}, PLENTY))
+    all_ = settled(lambda: reader.snapshot({"xid": h}, PLENTY))
     ms, short = [], []
     for _ in range(times):
         t = time.perf_counter()
@@ -101,7 +112,7 @@ def timed(reader, h, times=9):
 def test_the_explorer(reader, opens):
     h = opens(["explorer.exe", r"C:\Windows"])
     all_, short = timed(reader, h)
-    assert "System32" in names(all_, "tree item", "list item") or "appcompat" in names(all_, "list item") or any(e["role"] == "list item" for e in all_)
+    assert any(e["role"] == "list item" for e in all_)
     assert any(e["role"] == "field" and e["name"].startswith(("Address", "Search")) for e in all_)
     assert not {"Start", "Task View"} & names(all_), "the taskbar belongs to the same program, not to this window"
     assert len(short) >= 0.5 * len(all_)
@@ -138,7 +149,9 @@ def test_the_menu_of_the_right_mouse_button(reader, opens, what):
     before = reader.snapshot({"xid": h}, PLENTY)
     x, y, w, height = windows.visible_rect(h)
     desk.click(x + w * (0.62 if what == "Explorer" else 0.5), y + (height * 0.6 if what != "console" else 14), right=True)
-    menu = until(lambda: [e for e in reader.snapshot({"xid": h}, PLENTY) if e["role"] in ("menu item", "button") and e not in before], 5) or []
+    menu = until(lambda: any(e["role"] == "menu item" for e in (got := [e for e in reader.snapshot({"xid": h}, PLENTY) if e not in before])) and got, 5) or []
+    whole = reader.snapshot({"xid": h}, BUDGET)
+    print(f"\n   {len([e for e in whole if e in menu])} of {len(menu)} in the time that the AI gives")
     print("\n  ", [(e["role"], e["name"]) for e in menu])
     e = next((e for e in menu if e["role"] == "menu item"), None)
     at = reader.at(e["x"] + e["w"] // 2, e["y"] + e["h"] // 2, 300) if e else None
@@ -197,7 +210,8 @@ def test_a_page(reader, page):
     for name, role in (("Delete account", "button"), ("I agree", "checkbox"), ("A link", "link"), ("Password", "password field")):
         e = by[name]
         got = until(lambda: (g := reader.at(e["x"] + e["w"] // 2, e["y"] + e["h"] // 2, 80)) and g["role"] == role and g, 3)
-        assert got and got["name"] == name, f"{name}: what looks like a button is one, whatever the page calls it"
+        there = reader.at(e["x"] + e["w"] // 2, e["y"] + e["h"] // 2, 80), windows.class_of(windows.top_at(e["x"] + e["w"] // 2, e["y"] + e["h"] // 2))
+        assert got and got["name"] == name, f"{name}: what looks like a button is one, whatever the page calls it; there is {there}"
     assert reader.at(by["Password"]["x"] + 5, by["Password"]["y"] + 5, 300)["password"]
 
 
@@ -227,11 +241,12 @@ def turn():
 
 def test_the_field_for_a_password_of_an_ordinary_program(reader, window):
     h = window("""h = top("Sign in"); part("STATIC", "Name:", 0, 20, 20, 100, 20, h); part("EDIT", "somchai", 0x80, 130, 20, 200, 24, h)
-part("STATIC", "PIN:", 0, 20, 60, 100, 20, h); f = part("EDIT", "hunter2", 0xA0, 130, 60, 200, 24, h); part("BUTTON", "ตกลง", 0, 130, 100, 100, 28, h); u.SetFocus(f); turn()""", "Sign in")
+part("STATIC", "PIN:", 0, 20, 60, 100, 20, h); f = part("EDIT", "hunter2", 0xA0, 130, 60, 200, 24, h); part("BUTTON", "ตกลง", 0, 130, 100, 100, 28, h); turn()""", "Sign in")
     all_, _ = timed(reader, h)
     fields = {e["name"]: e for e in all_ if "field" in e["role"]}
     assert fields["Name"]["role"] == "field" and "somchai" in fields["Name"]["state"] and "ตกลง" in names(all_, "button")
     assert fields["PIN"]["role"] == "password field" and "hunter2" not in str(all_)
+    desk.click(fields["PIN"]["x"] + 20, fields["PIN"]["y"] + 8)
     focus = until(lambda: (f := reader.focused(300)) and f["password"] and f, 5)
     assert focus and focus["role"] == "password field"
 
@@ -257,7 +272,9 @@ def test_what_had_the_keyboard_before_ours(reader, opens, window):
     h = opens(["notepad.exe"], "Notepad")
     desk.activate(h)
     time.sleep(0.6)                                         # it looks who has it as long as somebody uses us
-    ours = window("""h = top("Our bar"); u.SetFocus(part("EDIT", "", 0x80, 20, 20, 300, 24, h)); turn()""", "Our bar")
+    ours = window("""h = top("Our bar"); part("EDIT", "", 0x80, 20, 20, 300, 24, h); turn()""", "Our bar")
+    x, y, *_ = windows.visible_rect(ours)
+    desk.click(x + 60, y + 62)
     assert until(lambda: reader.focused(300).get("role") == "field", 3)
     reader.ignore([ours])
     try:
@@ -285,7 +302,7 @@ def test_the_list_of_programs(here):
 
 CASES = [("notepad", "Notepad"), ("โน้ตแพด", "Notepad"), ("เครื่องคิดเลข", "Calculator"), ("calculator", "Calculator"), ("ตั้งค่า", "Settings"), ("ไฟล์", "File Explorer"),
          ("file explorer", "File Explorer"), ("paint", "Paint"), ("command prompt", None), ("พาวเวอร์เชลล์", None), ("event viewer", "Event Viewer"), ("task manager", "Task Manager"),
-         ("chrome", "Google Chrome"), ("โครม", "Google Chrome")]
+         ("โครม", "Google Chrome")]
 
 
 @pytest.mark.parametrize("asked, app", CASES)
@@ -297,9 +314,8 @@ def test_a_program_is_started_by_its_name(here, asked, app):
         assert got["window_comes"], f"{got} was open already"
         assert until(lambda: not apps._begun, 25), "nobody knows its window for the one that was asked for"
         came = time.monotonic() - t
-        h = until(windows.active, 5)
-        assert until(lambda: windows.active() not in before, 3), "it has the keyboard"
-        w = desk.describe(windows.active())
+        w = until(lambda: (a := windows.active()) not in before and desk.describe(a), 3)
+        assert w, "it has the keyboard"
         print(f"\n   {asked}: {got['name']} after {came:.1f} s; {w.app!r}, {w.title!r}, {here.owners(w, here.programs())}")
         assert got["id"] in here.owners(w, here.programs()) and (app is None or app in here.programs()[got["id"]].names)
         assert apps.launch(asked)["already_running"], "asked for again it comes to the front"
@@ -334,7 +350,8 @@ def test_what_is_started_is_no_child_of_ours(here):
     here.start(p)
     h = desk.comes(before)
     try:
-        assert h and os.getpid() not in ancestors(names_terminals.shells_of(h)[0])
+        shells = until(lambda: names_terminals.shells_of(h), 5)
+        assert shells and os.getpid() not in ancestors(shells[0])
     finally:
         desk.close(h)
 

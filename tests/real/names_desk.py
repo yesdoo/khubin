@@ -71,7 +71,8 @@ def comes(before: set[int], seconds: float = 30, title: str = "") -> int:
 
 def opened(argv: list[str], title: str = "", seconds: float = 40) -> int:
     before = set(windows.clients())
-    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    nothing = {} if argv[0].startswith(("conhost", "wt")) else dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.DEVNULL)       # a shell without input ends
+    subprocess.Popen(argv, **nothing)
     h = comes(before, seconds, title)
     assert h, f"no window came for {argv[0]}"
     activate(h)

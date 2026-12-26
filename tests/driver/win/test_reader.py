@@ -243,8 +243,8 @@ def test_a_long_page_is_never_gone_through(desktop):
     desktop.cls[WINDOW] = "Chrome_WidgetWin_1"
     lines = [Control(T.LIST_ITEM, "", (0, 24 * (i - 400) + 60, 1000, 24), [Control(T.LINK, f"line {i}", (0, 24 * (i - 400) + 60, 90, 24))], offscreen=not 0 <= i - 400 < 31,
                      focusable=False) for i in range(800)]
-    list_ = Control(T.LIST, "", (0, 60, 1000, 740), lines, focusable=False)              # a browser tells only what can be seen of it
-    root = page_of([list_, Control(T.BUTTON, "Chat with us", (850, 700, 140, 40))], VIEW_SIZE=3.8)
+    list_ = Control(T.LIST, "", (0, 24 * -400 + 60, 1000, 24 * 800), lines, focusable=False)
+    root = page_of([list_, Control(T.BUTTON, "Chat with us", (850, 700, 140, 40))])
     document = root.kids[1]
     for long in (document, list_):
         long.does["FindAllBuildCache"] = lambda *a: fw.failures.append("somebody asked for all of it")
