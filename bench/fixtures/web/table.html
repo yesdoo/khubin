@@ -1,0 +1,43 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Orders</title>
+<link rel="stylesheet" href="/static/base.css"><script src="/static/base.js"></script>
+<style>
+:root { --accent: #17658f; --soft: #e3f1f8 } .page { max-width: 1240px } table { border-collapse: collapse; width: 100% } th, td { padding: 9px 16px; text-align: left; border-bottom: 1px solid var(--line); height: 44px }
+th { background: #f8fafb; font-size: 13px; position: sticky; top: 0 } th button { border: 0; background: none; padding: 4px 0; font-weight: 600 } tr:hover td { background: #fafcfd } td.n, th.n { text-align: right }
+td[data-field] { cursor: text } td input, td select { padding: 4px 8px !important; margin: -4px 0 } .st { padding: 2px 10px; border-radius: 20px; font-size: 13px } .st0 { background: #fdf0d9; color: #8a5200 } .st1 { background: #e3f1f8; color: #17658f }
+.st2 { background: #ddf3e4; color: #137a3e } .st3 { background: #f1f2f4; color: #667085 } .menu { position: absolute; right: 0; top: 42px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); padding: 6px; z-index: 5; width: 230px }
+.menu button { width: 100%; justify-content: flex-start; border: 0 } .foot { display: flex; gap: 12px; align-items: center; padding: 12px 16px }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">บ</span><span id="brand"></span></span></header>
+<div class="page"><div class="row wrap" id="tools" style="margin-bottom:16px"></div><div class="card" id="box"></div></div>
+<script>
+let S, V, editing = null, menu = false; const COLS = [["id", t("เลขที่", "Order")], ["date", t("วันที่", "Date")], ["customer", t("ลูกค้า", "Customer")], ["amount", t("ยอดเงิน", "Amount")], ["status", t("สถานะ", "Status")]];
+document.title = t("รายการสั่งซื้อ – บ้านเรา", "Orders – Baanrao"); $("#brand").textContent = t("ระบบหลังร้าน บ้านเรา", "Baanrao back office");
+const save = () => act("view", { view: V, picked: S.picked });
+const rows = () => S.rows.filter(r => (!V.status || r.status === V.status) && (!V.query || (r.id + r.customer + r.amount).toLowerCase().includes(V.query.toLowerCase())))
+  .sort((a, b) => { const x = a[V.sort], y = b[V.sort], d = typeof x === "number" ? x - y : String(x).localeCompare(String(y), "th", { numeric: true }); return V.dir === "asc" ? d : -d; });
+function tools() {
+  $("#tools").innerHTML = `<h1>${t("รายการสั่งซื้อ", "Orders")}</h1><span class="space"></span><input name="search" style="width:260px" aria-label="${t("ค้นหา", "Search")}" placeholder="${t("ค้นหาเลขที่หรือลูกค้า", "Search order or customer")}" value="${esc(V.query)}">
+    <select name="status" style="width:170px" aria-label="${t("กรองสถานะ", "Filter by status")}"><option value="">${t("ทุกสถานะ", "All statuses")}</option>${S.statuses.map(s => `<option ${s === V.status ? "selected" : ""}>${s}</option>`).join("")}</select>
+    <div style="position:relative"><button id="more" aria-label="${t("เมนูเพิ่มเติม", "More")}" aria-expanded="${menu}" data-spot="more">${icon("dots")}</button>${menu ? `<div class="menu" role="menu"><button role="menuitem" data-id="export" data-spot="export">${icon("download")}${t("ส่งออกเป็น CSV", "Export as CSV")}</button><button role="menuitem">${icon("gear")}${t("ตั้งค่าคอลัมน์", "Column settings")}</button></div>` : ""}</div>`;
+  $("[name=search]").oninput = e => { V.query = e.target.value; V.page = 1; save(); draw(); }; $("[name=status]").onchange = e => { V.status = e.target.value; V.page = 1; save(); draw(); };
+  $("#more").onclick = e => { e.stopPropagation(); menu = !menu; tools(); };
+  if (menu) { $("[data-id=export]").onclick = async () => { menu = false; tools(); await act("export"); toast(t("กำลังส่งออก orders.csv", "Exporting orders.csv")); }; document.addEventListener("click", () => { menu = false; tools(); }, { once: true }); }
+}
+function draw() {
+  const all = rows(), pages = Math.max(1, Math.ceil(all.length / V.size)); V.page = Math.min(V.page, pages); const list = all.slice((V.page - 1) * V.size, V.page * V.size);
+  const cell = (r, f) => { const v = r[f]; if (editing?.id === r.id && editing.field === f) return f === "status" ? `<select id="edit" aria-label="${t("สถานะ", "Status")}">${S.statuses.map(s => `<option ${s === v ? "selected" : ""}>${s}</option>`).join("")}</select>` : `<input id="edit" value="${esc(v)}" aria-label="${COLS.find(c => c[0] === f)[1]}">`;
+    return f === "amount" ? money(v) : f === "status" ? `<span class="st st${S.statuses.indexOf(v)}">${v}</span>` : f === "date" ? new Date(v).toLocaleDateString(t("th-TH", "en-GB"), { day: "numeric", month: "short", year: "numeric" }) : esc(v); };
+  $("#box").innerHTML = `<table><thead><tr><th style="width:44px"></th>${COLS.map(([k, n]) => `<th class="${k === "amount" ? "n" : ""}" aria-sort="${V.sort === k ? V.dir + "ending" : "none"}"><button data-sort="${k}">${n} ${V.sort === k ? V.dir === "asc" ? "▲" : "▼" : ""}</button></th>`).join("")}</tr></thead><tbody>
+    ${list.map(r => `<tr data-row="${r.id}"><td><input type="checkbox" aria-label="${t("เลือก", "Select")} ${r.id}" ${S.picked.includes(r.id) ? "checked" : ""}></td>${COLS.map(([k]) => `<td class="${k === "amount" ? "n" : ""}" ${["customer", "amount", "status"].includes(k) ? `data-field="${k}" title="${t("ดับเบิลคลิกเพื่อแก้ไข", "Double-click to edit")}"` : ""}>${cell(r, k)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="6" class="quiet">${t("ไม่พบรายการ", "No orders found")}</td></tr>`}</tbody></table>
+    <div class="foot small"><span class="quiet">${t(`ทั้งหมด ${all.length} รายการ`, `${all.length} orders`)}</span><span class="space"></span><label class="row">${t("แสดงหน้าละ", "Rows per page")} <select name="size" style="width:80px">${[10, 25, 50].map(n => `<option ${n === V.size ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+    <button data-page="${V.page - 1}" ${V.page <= 1 ? "disabled" : ""}>${t("ก่อนหน้า", "Previous")}</button><span>${t(`หน้า ${V.page} จาก ${pages}`, `Page ${V.page} of ${pages}`)}</span><button data-page="${V.page + 1}" ${V.page >= pages ? "disabled" : ""}>${t("ถัดไป", "Next")}</button></div>`;
+  $$("[data-sort]").forEach(b => b.onclick = () => { const k = b.dataset.sort; V.dir = V.sort === k && V.dir === "asc" ? "desc" : "asc"; V.sort = k; V.page = 1; save(); draw(); });
+  $$("[data-page]").forEach(b => b.onclick = () => { V.page = +b.dataset.page; save(); draw(); scrollTo(0, 0); }); $("[name=size]").onchange = e => { V.size = +e.target.value; V.page = 1; save(); draw(); };
+  $$("tbody [type=checkbox]").forEach(b => b.onchange = () => { const id = b.closest("tr").dataset.row; S.picked = b.checked ? [...S.picked, id] : S.picked.filter(x => x !== id); save(); });
+  $$("[data-field]").forEach(td => td.ondblclick = () => { editing = { id: td.parentNode.dataset.row, field: td.dataset.field }; draw(); });
+  const e = $("#edit"); if (!e) return; e.focus(); e.select?.();
+  const keep = async () => { if (!editing) return; const now = editing, old = S.rows.find(r => r.id === now.id)[now.field]; editing = null; if (String(old) !== e.value) { try { await act("edit", { ...now, value: e.value }); S.rows = (await get()).rows; toast(t("บันทึกแล้ว", "Saved")); } catch (x) { toast(x.message); } } draw(); };
+  e.onkeydown = k => { if (k.key === "Enter") keep(); if (k.key === "Escape") { editing = null; draw(); } }; e.onblur = keep; if (e.tagName === "SELECT") e.onchange = keep;
+}
+get().then(s => { S = s; V = S.view; tools(); draw(); });
+</script></body></html>
