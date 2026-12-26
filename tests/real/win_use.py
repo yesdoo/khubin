@@ -304,8 +304,8 @@ class Khubin:
     def bar(self) -> Rect | None:
         """The capsule, when it can be seen."""
         if self._bar and shown(self._bar):
-            r = shape_of(self._bar)
-            return r if r.w > 100 and pixels.alike(colour(r.x + r.w // 2, r.y + 8), INK, 12) else None
+            r = shape_of(self._bar)                     # not by its colour: while the driver looks, our windows are left out of every picture
+            return r if r.w > 100 else None
         for h, r, _t in self.windows():
             if not is_panel(h) and 100 < r.w < 700 and r.y < 200 and pixels.alike(colour(r.x + r.w // 2, r.y + 8), INK, 12):
                 self._bar = h
@@ -325,7 +325,7 @@ class Khubin:
             return 0.0
         start = time.perf_counter()
         d.press("win+shift+j")
-        if not until(5, self.bar):
+        if not until(5, lambda: (r := self.bar()) and pixels.alike(colour(r.x + r.w // 2, r.y + 8), INK, 12)):
             raise AssertionError(f"the shortcut opens no bar: {self.windows()}, {self.status()}")
         return time.perf_counter() - start
 
@@ -789,6 +789,8 @@ class Walk:
         page = until(15, k.panel)
         time.sleep(1.2)
         shot("i4-key-refused")
+        time.sleep(2.5)
+        shot("i4-key-refused-later")
         check("a key that is no longer good opens the page where it can be put right", page, k.last("state"))
         self.ai.mood = None
         if page:
@@ -858,6 +860,13 @@ class Walk:
         k.command("quit")
         until(10, lambda: not setup.alive())
         time.sleep(1)
+        said = Path(os.environ["PUBLIC"], "khubin-said.txt")
+script = said.with_suffix(".cmd")
+        script.write_text(f'@chcp 65001 >nul\r\nwhoami /groups > "{said}"\r\n"{APP}\\bin\\khubin.exe" doctor >> "{said}" 2>&1\r\n"{APP}\\bin\\khubin.exe" >> "{said}" 2>&1\r\n', "utf-8")
+        desk.start_as_people_do(["cmd.exe", "/c", str(script)])
+        time.sleep(8)
+        print(said.read_text("utf-8", "replace") if said.exists() else "nothing", flush=True)
+        print(subprocess.run(["icacls", os.environ["APPDATA"] + "\\Khubin", "/T"], capture_output=True, text=True, errors="replace").stdout, flush=True)
         self.starts(lambda: desk.start_as_people_do([str(APP / "khubinw.exe")]))
         p = self.program()                              # we ourselves run as administrator, and so does this
         if not p.come():

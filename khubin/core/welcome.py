@@ -120,6 +120,7 @@ class Welcome:
 
     def lacks(self, step: str) -> bool:
         """A request has come to nothing because only the person can give what is missing: "ai", "see" or "control". Then its page opens."""
+        self.facts = dataclasses.replace(self.facts, **self._do.app_facts())        # the page has to say why it opens: this request has only just found out
         if self.shown and not self.only:
             self.first.back_to(step)                    # they are on the way through the start: there it comes next
             self.open()
