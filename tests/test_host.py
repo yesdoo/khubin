@@ -23,13 +23,14 @@ from khubin.core.guard import Guard, combos
 from khubin.core.settings import HOTKEY, Settings
 from khubin.core.texts import TEXTS
 from khubin.driver.keys import parse
-from khubin.host import linux, mac, secret_service, unix, win
+from khubin.host import linux, mac, secret_service, unix, win, win_pipe, win_processes
 from khubin.host.keyfile import KeyFile
 from khubin.wire import MAX_LINE
 from tests.dial import dial
 
 SYSTEMS = (linux, mac, win)
 on_linux = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="how Linux does it")
+on_windows = pytest.mark.skipif(sys.platform != "win32", reason="how Windows does it")
 on_unix = pytest.mark.skipif(sys.platform == "win32", reason="how Linux and macOS do it")
 
 
@@ -188,6 +189,16 @@ def test_a_pipe_of_windows_says_whose_it_is(monkeypatch):
 # ---------------------------------------------------------------- helpers
 
 
+def alive(pid: int) -> bool:
+    if sys.platform == "win32":                         # there os.kill(pid, 0) would press Ctrl+C
+        return pid in {p for p, _parent, _name in win_processes._all()}
+    try:
+        os.kill(pid, 0)
+        return not sys.platform.startswith("linux") or Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[0] != "Z"
+    except OSError:
+        return False
+
+
 async def test_a_helper_ends_with_all_that_it_has_started(tmp_path):
     grandchild = "import time; print('up', flush=True); time.sleep(60)"
     child = f"import subprocess, sys; p = subprocess.Popen([sys.executable, '-c', {grandchild!r}]); print(p.pid, flush=True); p.wait()"
@@ -197,11 +208,7 @@ async def test_a_helper_ends_with_all_that_it_has_started(tmp_path):
     host.kill_tree(p)
     await asyncio.wait_for(p.wait(), 5)
     for _ in range(100):
-        try:
-            os.kill(pid, 0)
-            if sys.platform.startswith("linux") and Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[0] == "Z":
-                break
-        except OSError:
+        if not alive(pid):
             break
         await asyncio.sleep(0.05)
     else:
@@ -465,9 +472,105 @@ def test_too_old(monkeypatch):
     assert mac.trouble() == "too_old"
     build = type("V", (), {"build": 19044})
     monkeypatch.setattr(win.sys, "getwindowsversion", lambda: build, raising=False)
+    monkeypatch.setattr(win, "_can_be_seen", lambda: False)
+    monkeypatch.setattr(win, "_webview2", lambda: 0)
     assert win.trouble() == "too_old"
     build.build = 26100
+    assert win.trouble() == "no_screen"
+    monkeypatch.setattr(win, "_can_be_seen", lambda: True)
+    assert win.trouble() == "no_webview2"
+    monkeypatch.setattr(win, "_webview2", lambda: 131)
     assert win.trouble() == ""
+
+
+@on_windows
+async def test_nobody_else_on_this_computer_can_open_our_pipe(home):
+    """A pipe that is made without saying whose it is can be read by everybody, and that is how asyncio makes them."""
+    server = await host.serve(None, MAX_LINE)
+    try:
+        shown = await asyncio.to_thread(subprocess.run, ["powershell", "-NoProfile", "-Command", f"""
+            $c = New-Object IO.Pipes.NamedPipeClientStream('.', '{win.pipe()[9:]}', [IO.Pipes.PipeDirection]::InOut); $c.Connect(3000)
+            $a = $c.GetAccessControl(); $a.GetOwner([Security.Principal.SecurityIdentifier]).Value
+            $a.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object {{ $_.IdentityReference.Value }}"""],
+            capture_output=True, text=True, timeout=30)
+        assert shown.stdout.split() == [win_pipe.me()] * 2, shown
+    finally:
+        server.close()
+
+
+@on_windows
+def test_a_pipe_that_somebody_else_has_put_there_gets_nothing(home, monkeypatch):
+    import _winapi
+    strange = _winapi.CreateNamedPipe(win.pipe(), _winapi.PIPE_ACCESS_DUPLEX, 0, 1, 512, 512, 0, 0)
+    monkeypatch.setattr(win_pipe, "me", lambda: "S-1-5-21-1-1-1-1001")
+    try:
+        with pytest.raises(OSError, match="another person"):
+            host.connect(1)
+    finally:
+        _winapi.CloseHandle(strange)
+
+
+@on_windows
+def test_whoever_has_ended_hard_takes_the_helpers_along_but_no_program_of_the_person(tmp_path):
+    """The core is killed and can do nothing more. Its helper hangs and does not notice; what that has opened for the person stays."""
+    helper = tmp_path / "stand_in.py"
+    helper.write_text("import sys; sys.orig_argv.append('khubin.ears'); import subprocess, time, khubin\n"        # as `python -m khubin.ears` would have it
+                      "p = subprocess.Popen(['ping', '-n', '60', '127.0.0.1'], stdout=subprocess.DEVNULL); print(p.pid, flush=True); time.sleep(60)")
+    core = ("import subprocess, sys, time; from khubin import host; o = host.spawn(); "
+            f"p = subprocess.Popen([sys.executable, {str(helper)!r}], stdout=subprocess.PIPE, **o); print(p.pid, int(p.stdout.readline()), flush=True); time.sleep(60)")
+    p = subprocess.Popen([sys.executable, "-c", core], stdout=subprocess.PIPE, cwd=Path(__file__).parents[1], env={**os.environ, "PYTHONPATH": str(Path(__file__).parents[1])})
+    ours, theirs = map(int, p.stdout.readline().split())
+    assert alive(ours) and alive(theirs)
+    p.kill()
+    p.wait()
+    end = time.monotonic() + 5
+    while alive(ours) and time.monotonic() < end:
+        time.sleep(0.05)
+    assert not alive(ours) and alive(theirs)
+    os.kill(theirs, 9)
+
+
+@on_windows
+def test_the_person_s_own_places_in_windows(monkeypatch, tmp_path):
+    """The Credential Manager and the list of programs that start with the login: under names that are only there for this test."""
+    from khubin.host import win_secrets
+    monkeypatch.delenv("KHUBIN_HOME")
+    monkeypatch.setattr(win_secrets, "_target", lambda name: f"Khubin-test/{name}")
+    try:
+        assert win.secret_get("key") is None
+        win.secret_put("key", "geheim ก")
+        assert win.secret_get("key") == "geheim ก"
+        with pytest.raises(OSError) as e:
+            win.secret_put("key", "x" * 3000)
+        assert "xxx" not in str(e.value)
+    finally:
+        win.secret_delete("key")
+    win.secret_delete("key")
+    assert win.secret_get("key") is None
+    if win._noted(win.RUN):
+        pytest.skip("Khubin is installed here")
+    with pytest.raises(ValueError):
+        win.login_switch(True)
+    monkeypatch.setattr(win, "installed", lambda: r"C:\Some where\Khubin.exe")
+    import winreg
+    try:
+        win.login_switch(True)
+        assert win.login_is_on() and win._noted(win.RUN) == r'"C:\Some where\Khubin.exe" background'
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, win.APPROVED, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.SetValueEx(key, "Khubin", 0, winreg.REG_BINARY, bytes([3] + [0] * 11))               # as the Task Manager does it
+        assert not win.login_is_on()
+        win.login_switch(True)
+        assert win.login_is_on()
+    finally:
+        win.login_switch(False)
+    assert not win.login_is_on() and win._noted(win.RUN) is None
+
+
+@on_windows
+def test_how_old_we_are():
+    out = subprocess.run([sys.executable, "-c", "import time; time.sleep(1); from khubin import host; print(host.our_age())"], capture_output=True, text=True,
+                         cwd=Path(__file__).parents[1], check=True).stdout
+    assert 1 <= float(out) < 10
 
 
 def test_a_windows_program_without_a_console_can_print_and_one_with_a_pipe_can_print_thai(monkeypatch, tmp_path):

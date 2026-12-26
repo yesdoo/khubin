@@ -8,3 +8,4 @@ bench/results
 *.egg-info/
 .DS_Store
 Thumbs.db
+khubin/ui/win/WebView2Loader.*

@@ -155,7 +155,8 @@ class App:
         self.values = dict(p["values"])
         self.options = p.get("options") or self.options
         self._speak(self.values.get("language", self.language))
-        self.bar.page.send("hotkey", text=self.values.get("hotkey", ""))
+        self.panel.own = self.values.get("hotkey", "")
+        self.bar.page.send("hotkey", text=self.panel.own)
         self.bar.put(self.values.get("position", "center"))
         if p.get("open"):
             self.panel.open(self._say("settings"))
@@ -303,6 +304,7 @@ class App:
         if key == "position":
             self.bar.put(value)
         elif key == "hotkey":
+            self.panel.own = value
             self.bar.page.send("hotkey", text=value)
 
     def _on_keyboard(self, on: bool) -> None:

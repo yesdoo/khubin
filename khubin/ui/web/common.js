@@ -6,7 +6,7 @@
 // WebKit (GNOME, macOS), WebView2 (Windows), or an ordinary Chrome in which a test plays Python.
 const outside = globalThis.webkit?.messageHandlers?.khubin ?? globalThis.chrome?.webview ?? { postMessage: (text) => globalThis.python?.(text) };
 globalThis.chrome?.webview?.addEventListener("message", (e) => T.receive(e.data));       // the others call T.receive
-if (globalThis.chrome?.webview) document.documentElement.classList.add("cut");           // the window of the bar, see bar.css
+if (globalThis.chrome?.webview) document.documentElement.classList.add("shaped");        // the window of the bar, see bar.css
 
 /** The key belongs to the input method, which is putting a word together. When the word is finished, Safari only says so with
  *  this number. */
