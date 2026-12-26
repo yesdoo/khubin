@@ -29,7 +29,7 @@ AppUpdatesURL={#Site}/releases
 VersionInfoVersion={#Numbers}
 VersionInfoProductName=Khubin
 VersionInfoDescription=Khubin
-SetupIconFile=khubin.ico
+SetupIconFile=..\..\khubin\ui\icons\khubin.ico
 WizardSmallImageFile=khubin.png
 WizardImageFile=side.png
 WizardSizePercent=120,125
@@ -139,7 +139,7 @@ Source: "{#WebView2}"; DestDir: "{tmp}"; DestName: "WebView2Setup.exe"; Flags: d
 
 [Icons]
 ; The AppUserModelID joins the shortcut, the taskbar button and the notifications.
-Name: "{autoprograms}\{cm:Shortcut}"; Filename: "{app}\khubinw.exe"; WorkingDir: "{%USERPROFILE}"; Comment: "{cm:About}"; IconFilename: "{app}\khubin.ico"; AppUserModelID: "{#AppUserModelId}"
+Name: "{autoprograms}\{cm:Shortcut}"; Filename: "{app}\khubinw.exe"; WorkingDir: "{%USERPROFILE}"; Comment: "{cm:About}"; IconFilename: "{app}\app\khubin\ui\icons\khubin.ico"; AppUserModelID: "{#AppUserModelId}"
 
 [Run]
 ; Without administrator rights it installs for this person only. When it fails, for lack of internet for instance, Khubin says so itself.

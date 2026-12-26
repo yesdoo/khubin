@@ -67,7 +67,7 @@ def main() -> None:
     for size, data in parts:
         head += struct.pack("<BBBBHHII", size & 255, size & 255, 0, 0, 1, 32, len(data), at)
         at += len(data)
-    (HERE / "khubin.ico").write_bytes(head + b"".join(data for _, data in parts))
+    (HERE.parents[1] / "khubin/ui/icons/khubin.ico").write_bytes(head + b"".join(data for _, data in parts))
     picture(256).save(HERE / "khubin.png", optimize=True)
     side().save(HERE / "side.png", optimize=True)
 

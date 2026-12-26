@@ -172,7 +172,6 @@ def khubin(app: Path, name: str) -> None:
         for part in ("driver", "ui"):
             shutil.rmtree(to / part / system, ignore_errors=True)
     shutil.copy(HERE / "check.py", to / "check.py")
-    shutil.copy(HERE / "khubin.ico", app / "khubin.ico")            # for the shortcut and notifications
     with zipfile.ZipFile(fetch(*WEBVIEW2)) as z:
         (to / "ui/win").mkdir(exist_ok=True)
         (to / "ui/win/WebView2Loader.dll").write_bytes(z.read(f"runtimes/win-{name}/native/WebView2Loader.dll"))
@@ -201,7 +200,7 @@ def programs(app: Path, arch: Arch) -> None:
     (app / "bin").mkdir()
     for name, to in (("khubinw", app), ("khubin", app / "bin")):
         rc = (HERE / "khubin.rc.in").read_text("utf-8")
-        for key, value in {"ICON": (HERE / "khubin.ico").as_posix(), "MANIFEST": (HERE / "khubin.manifest").as_posix(), "COMMAS": ",".join(four(version())),
+        for key, value in {"ICON": (ROOT / "khubin/ui/icons/khubin.ico").as_posix(), "MANIFEST": (HERE / "khubin.manifest").as_posix(), "COMMAS": ",".join(four(version())),
                            "VERSION": version(), "NAME": f"{name}.exe"}.items():
             rc = rc.replace(f"@{key}@", value)
         (work / f"{name}.rc").write_text(rc, "utf-8")
