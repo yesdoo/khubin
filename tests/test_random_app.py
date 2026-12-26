@@ -23,7 +23,7 @@ def helper(name: str) -> None:
     """Answers like the real one and does nothing, until it is told to go wrong."""
     conn, frame, how = Conn(), 0, dict(x.split("=") for x in os.environ.get(f"STUB_{name}", "").split(",") if x)
     log = open(f"{os.environ['STUB_LOG']}.{name}", "a", buffering=1)
-    log.write(json.dumps(["pid", os.getpid()]) + "\n")
+    log.write(json.dumps(["pid", [os.getpid(), time.time()]]) + "\n")
     hello = {"driver": {"screen": [3840, 2160], "scale": 2}, "ui": {}, "ears": {"ready": True, "mics": [], "error": None}}[name]
 
     def write(data: bytes) -> None:
@@ -140,7 +140,7 @@ class Place:
         self.app.quitting.set()
         await asyncio.wait_for(asyncio.shield(self.task), seconds)
         took = time.monotonic() - began
-        await self.until(lambda: not self.alive(), 3)
+        await self.until(lambda: not self.alive(), 3, lambda: f"still there: {self.alive()}")
         return took
 
     def lines(self, helper):
@@ -154,7 +154,7 @@ class Place:
 
     def alive(self):
         """Which helper processes there are now."""
-        return [(helper, p) for helper in ("driver", "ui", "ears") for p in self.told(helper, "pid") if alive(p)]
+        return [(helper, p) for helper in ("driver", "ui", "ears") for p, seen in self.told(helper, "pid") if alive(p, seen)]
 
     def behave(self, helper, **how):
         self.app.children[helper].cast("behave", **how)

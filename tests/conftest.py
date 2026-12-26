@@ -1,6 +1,7 @@
 """No test may touch what the person at this computer has: their settings, the keys in their keyring, the Khubin that they are using."""
 import os
 import shutil
+import socket
 import sys
 import tempfile
 from pathlib import Path
@@ -22,6 +23,7 @@ HOME = os.environ["KHUBIN_HOME"] = tempfile.mkdtemp(prefix="tests", dir=SHORT)
 THEIRS = tuple(filter(None, (os.environ.get("DBUS_SESSION_BUS_ADDRESS"), "unix:path=/run/user/")))
 os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={HOME}/no-bus"
 _address = secret_service.bus
+socket.getfqdn = lambda name="": name or "localhost"         # http.server asks for the name of 127.0.0.1; on GitHub's Macs the answer takes 35 s
 
 
 def _only_a_bus_of_our_own() -> str:
