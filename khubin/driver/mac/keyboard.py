@@ -4,8 +4,8 @@ Text does not go through the keys at all: a stroke carries its own characters. S
 an input method for Chinese does not turn our Latin letters into something else, and nobody's keyboard has to be switched. New lines and tabs are
 the exception: a stroke that begins with one loses everything behind it, and the address bar of Chrome does not go anywhere.
 
-Each stroke carries one character. Chrome, Terminal and TextEdit take 16 at once, but Safari puts such pieces down in another order when they come
-quickly, and so does every program that shows its texts with WebKit, like Mail.
+Each stroke carries one character. Safari puts longer pieces down in another order when they come quickly, and nobody can tell which other programs show
+their texts with WebKit. The few that have been seen to take pieces get them: that is three times as fast.
 
 A few programs pass on keys and not characters, because another computer is in their window. They get the keys that type the text.
 
@@ -35,6 +35,7 @@ ASK = 6                         # characters after which we ask again whether th
 AHEAD = 48                      # characters that a program may be behind: what waits for it is not kept for ever
 GAP = 0.008                     # between the strokes of a shortcut; closer together some programs miss that a key went up
 REPEAT_AFTER, REPEAT = 0.4, 0.033       # a key that is held: only real keyboards repeat by themselves
+IN_PIECES = frozenset({"com.google.Chrome", "com.apple.Terminal", "com.apple.TextEdit"})
 KEYS_ONLY = frozenset({"com.apple.ScreenSharing", "com.apple.ScreenContinuity", "com.apple.iphonesimulator", "com.microsoft.rdc.macos",
                        "com.parallels.desktop.console",
                        "com.vmware.fusion", "com.utmapp.UTM", "org.virtualbox.app.VirtualBoxVM", "com.philandro.anydesk", "com.teamviewer.TeamViewer",
@@ -64,18 +65,23 @@ def units(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
 
 
-def strokes(text: str) -> Iterator[str | int]:
-    """The text cut into strokes: a character each, or key codes for new lines and tabs. No character is cut in two."""
+def strokes(text: str, most: int = 1) -> Iterator[str | int]:
+    """The text cut into strokes: about so many characters each, or key codes for new lines and tabs. No character is cut in two."""
+    piece = ""
     for c in clusters(text):
-        if c in "\n\t":
-            yield RETURN if c == "\n" else TAB
+        key = {"\n": RETURN, "\t": TAB}.get(c)
+        if piece and (key is not None or len(piece) + len(c) > most or units(piece + c) > MOST):
+            yield piece
+            piece = ""
+        if key is not None:
+            yield key
             continue
-        piece = ""
         for ch in c:                            # a very long one goes in several pieces, but no surrogate pair is torn apart
             if units(piece + ch) > MOST:
                 yield piece
                 piece = ""
             piece += ch
+    if piece:
         yield piece
 
 
@@ -95,7 +101,8 @@ class Keyboard:
         self.free(generation)
         w = self._screen.describe(window)
         asked = seen = 0                                # so many characters ago
-        for stroke in self._keys_for(text) if w and KEYS_ONLY & set(w.names) else strokes(text):
+        most = pace.batch if w and IN_PIECES & set(w.names) else 1
+        for stroke in self._keys_for(text) if w and KEYS_ONLY & set(w.names) else strokes(text, most):
             self._stop.wait(due - time.monotonic(), generation)
             if not asked:                               # asking takes longer than writing
                 self._visible()

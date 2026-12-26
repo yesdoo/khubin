@@ -576,8 +576,10 @@ def browsers():
             begun = time.monotonic()
             refused = d.core.refusal(lambda: d.core.act("type", text=text * times, speed=speed))
             took = time.monotonic() - begun
-            time.sleep(1.5)
-            got = _Page.got
+            got = None
+            while got != _Page.got and time.monotonic() - begun < 60:                   # Safari on GitHub's macOS 27 takes seconds more to show it
+                got = _Page.got
+                time.sleep(2)
             at = next((i for i, (a, b) in enumerate(zip(got, text * times)) if a != b), min(len(got), len(text) * times))
             say(f"{name}, {speed}, {len(text) * times} characters", got == text * times, refused=refused, seconds=round(took, 2), arrived=len(got),
                 differs_at=None if got == text * times else [at, got[at - 5:at + 20], (text * times)[at - 5:at + 20]], active=r["active"]["app"])
