@@ -209,8 +209,8 @@ def test_the_end_of_a_sentence_does_not_wait_for_words_of_its_middle(folder, mon
     core.call("hello")
     core.hearing.slow = 3
     core.cast("listen", on=True, source="remote")
-    t = time.monotonic()
     core.pcm(QUIET, LOUD, QUIET, pause=0.002)
+    t = time.monotonic()                        # not before: a pause of 2 ms takes 10 on a Mac
     assert core.wait_for("final") == {"text": "word word word word"}
     assert time.monotonic() - t < 2 and "pause" in core.names()
 
