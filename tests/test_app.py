@@ -630,7 +630,12 @@ async def test_without_a_way_to_the_ai_the_bar_says_what_to_do(running, monkeypa
     monkeypatch.setattr(A.brain, "load", none)
     running.change("instructions", "Always be brief")
     running.show()
-    await until(lambda: seen(running, "ui", "state")[-1]["state"] == "error")
+    await until(lambda: seen(running, "ui", "show"))
+    await asyncio.sleep(0.2)
+    assert seen(running, "ui", "state")[-1]["state"] == "idle", "they may have opened it for a plain command, which needs no AI"
+    running.session.submit("do it for me")
+    await until(lambda: seen(running, "ui", "state")[-1]["state"] == "error" and seen(running, "ui", "welcome"))
+    assert seen(running, "ui", "welcome")[-1]["step"] == "ai" and seen(running, "ui", "welcome_window")[-1]["open"]
     shown = seen(running, "ui", "state")[-1]
     assert (shown["text"], shown["sub"]) == (running.tr("no_key"), running.tr("no_key_sub")) and (await ask("status"))["r"]["trouble"] == "no_key"
 

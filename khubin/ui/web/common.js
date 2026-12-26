@@ -143,6 +143,9 @@ const ICONS = {
   laptop: "M5.2 4.6h9.6A1.4 1.4 0 0 1 16.2 6v6.4H3.8V6a1.4 1.4 0 0 1 1.4-1.4zM2.2 15.4h15.6",
   list: "M7 5h10M7 10h10M7 15h10M3.4 5h.01M3.4 10h.01M3.4 15h.01",
   shield: "M10 2.8 16 5v4.6c0 3.6-2.4 6.2-6 7.6-3.6-1.4-6-4-6-7.6V5zM7.4 9.9l1.9 1.9 3.4-3.7",
+  spark: "M10 3c.8 4.2 2.8 6.2 7 7-4.2.8-6.2 2.8-7 7-.8-4.2-2.8-6.2-7-7 4.2-.8 6.2-2.8 7-7z",
+  again: "M15.8 8.2A6.3 6.3 0 1 0 16.2 11.4M16.4 4.2v4.2h-4.2",
+  flag: "M5 17.2V3.4M5 4.2h9.6l-2 3.4 2 3.4H5",
   gauge: "M4 15.4a7.2 7.2 0 1 1 12 0M10 11.4l3.1-3.6",
   info: "M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0zM10 9.4v4M10 6.7h.01",
   plus: "M10 4.4v11.2M4.4 10h11.2",
@@ -234,6 +237,14 @@ function when(seconds) {
   const then = new Date(seconds * 1000), today = then.toDateString() === new Date().toDateString();
   return then.toLocaleString(document.documentElement.lang === "th" ? "th-TH" : "en-GB",
     { ...(today ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" });
+}
+
+/** How far the download of the speech recognition is, or null when it is here, or put off. */
+function speechView(speech) {
+  if (speech?.state !== "fetching") return null;
+  const share = Math.round(speech.share * 100), bar = el("i");
+  bar.style.width = share + "%";
+  return el("div.usage", {}, el("div", { text: `${t("speech_coming")} ${share}%` }), el("div.meter", {}, bar));
 }
 
 /** How much of the person's Claude limit is used, or null when nobody has told us. */

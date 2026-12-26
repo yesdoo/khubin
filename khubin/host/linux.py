@@ -4,6 +4,7 @@ from __future__ import annotations
 import ctypes
 import logging
 import os
+import platform
 import re
 import shutil
 import socket
@@ -25,6 +26,7 @@ T = TypeVar("T")
 NAME = "linux"
 COMMAND = "ctrl"
 SHELL = "bash"
+MIC_SETTINGS = ""
 SECRET_PLACE = ("พวงกุญแจของเดสก์ท็อป", "the keyring of the desktop")
 NICE = -10                      # ordinary programs have 0; RealtimeKit allows down to -15
 
@@ -50,6 +52,24 @@ TEXTS: dict[str, tuple[str, str]] = {
     "a11y_fix": ("gsettings set org.gnome.desktop.interface toolkit-accessibility true",) * 2,
     "models_fix": ("./install.sh",) * 2,
 }
+
+
+def machine() -> str:
+    try:
+        name = platform.freedesktop_os_release().get("PRETTY_NAME", "Linux")
+    except OSError:
+        name = "Linux"
+    return f"{name}, {platform.machine()}"
+
+
+def version() -> tuple[int, int]:
+    return 0, 0
+
+
+def language() -> str:
+    said = next((v for name in ("LC_ALL", "LC_MESSAGES", "LANG") if (v := os.environ.get(name))), "")
+    return "th" if said.startswith("th") else "en"
+
 
 # ------------------------------------------------------------------ folders: those of XDG
 
@@ -89,6 +109,10 @@ def trouble() -> str:
     if not os.environ.get("DISPLAY"):
         return "no_screen"
     return "wayland" if os.environ.get("XDG_SESSION_TYPE") == "wayland" else ""      # there we would see and reach only some of the windows
+
+
+def away() -> bool:
+    return False
 
 
 def our_age() -> float:

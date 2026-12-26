@@ -11,7 +11,7 @@ const S = {
   typing: false,                        // the field is in use, whatever else is going on
   heard: null,                          // what was said last: {text, settled}
   bubble: "", card: null, menu: false, hover: false,
-  anchor: 0.5, usage: null, hotkey: "",
+  anchor: 0.5, usage: null, speech: null, hotkey: "",
 };
 
 const { body } = document;
@@ -270,6 +270,9 @@ function toggleMenu(on) {
       settings: () => { toggleMenu(false); T.send("open_settings"); },
       hide: close,
       quit: () => T.send("quit"),
+      again: () => { toggleMenu(false); T.send("start_again"); },
+      report: () => { toggleMenu(false); T.send("report"); },
+      speech: S.speech,
     }));
   }
   render();
@@ -335,6 +338,7 @@ T.on("words", ({ words: all, language, keys }) => {
 T.on("colours", (theme) => setColours(theme));
 T.on("anchor", ({ at }) => { S.anchor = at; render(); });
 T.on("usage", (usage) => { S.usage = usage; render(); });
+T.on("speech", (speech) => { S.speech = speech; });
 T.on("hotkey", ({ text }) => { S.hotkey = text; });
 // In silence the disc is as large as the mark: any smaller, it looks like a stain between the arrowheads.
 T.on("level", ({ v }) => capsule.style.setProperty("--level", (1 + 0.3 * Math.min(1, Math.max(0, v))).toFixed(3)));

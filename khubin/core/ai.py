@@ -8,7 +8,7 @@ From the window comes `ai {do, way, ...}`:
     cancel                                      give up connecting
     choose {way}                                one that is connected already
     disconnect {way}
-    agree {consent}                             the id of what they agree to
+    agree {way}                                 to what this way asks for, or without `way` the one in use
     budget {way, usd}                           a month; 0 for none
 To the window goes `ai`, whole every time and in the person's language: see `AI.told`.
 """
@@ -19,13 +19,17 @@ import json
 import logging
 import traceback
 from typing import Any, Callable, Coroutine
+from urllib.parse import urlsplit
 
 from . import brain, ways
 from .brain import Both, BrainError
+from .first_words import WORDS
 from .settings import Settings
+from .texts import TEXTS
 from .ways.way import Step, Taken, Way
 
 log = logging.getLogger("khubin")
+WANTS_THEM = {"no_key", "bad_key", "signed_out", "not_allowed", "consent"}      # the person has to do something about the AI itself
 TEXTS_OF_A_STEP = 0.2                           # seconds: a download says how far it is more often than anybody can read
 
 
@@ -38,6 +42,52 @@ class AI:
         self._job: asyncio.Task | None = None
         self._busy: tuple[str, Step] | None = None
         self._said: tuple[str, Taken] | None = None     # how the last attempt ended
+        self._wrong = False                     # the address that they have pasted belongs to no sign-in of ours
+        self.broken: Both | None = None         # why the one in use does not work: its key or its sign-in is no longer good
+
+    # ---------------------------------------------------------------- for the pages of the first start, see first_run.Facts
+
+    def works(self) -> bool:
+        """May it be asked? Whether it answers only a request can tell; then somebody calls spoiled()."""
+        if self.broken:
+            return False
+        try:
+            brain.load()
+        except BrainError:
+            return False
+        return True
+
+    def spoiled(self, e: BrainError) -> bool:
+        """A request has shown that the person has to do something about the AI. False: nothing that a page of ours could put right."""
+        if brain.own_file().is_file() or ways.keys.given() or e.code not in WANTS_THEM:
+            return False
+        if e.code != "consent" and self.settings["ai"]["way"]:
+            self.broken = e.says or TEXTS.get(e.code, TEXTS["unknown"])
+        return True
+
+    def facts(self) -> dict[str, Any]:
+        ai, busy, said = self.settings["ai"], self._busy, self._said
+        w = ways.ways().get(ai["way"])
+        c = w.consent(ai["of"].get(w.id, {}), self.settings["model"]) if w else None
+        who = (w.maker or urlsplit(ai["of"].get(w.id, {}).get("address", "")).hostname or "") if w else ""
+        if busy and not w:
+            who = ways.ways()[busy[0]].maker
+        trouble = ""
+        if self._wrong:
+            trouble = WORDS["wrong_address"].title
+        elif said and said[1].code not in ("", "model"):
+            trouble = (*(" ".join(filter(None, (self._words(said[1].says, i), self._words(said[1].fix, i)))) for i in (0, 1)),)
+        elif self.broken:
+            trouble = self.broken
+        return {"ai": self.works(), "ai_name": who, "local": ai["way"] == "local", "connected": tuple(k for k, there in self._connected.items() if there),
+                "consent": self._in_words(c.says) if c and c.id not in ai["agreed"] else "",
+                "fetching": None if not busy else -1 if busy[1].share is None else busy[1].share, "ai_says": self._in_words(busy[1].says) if busy else "",
+                "address": busy[1].address if busy else "", "trouble": self._in_words(trouble), "choices": tuple(said[1].choices) if said else (),
+                "offers": tuple((o["address"], o["name"], m) for o in self._offers.get("local", []) for m in o["models"])}
+
+    @staticmethod
+    def _words(both: Both | str, i: int) -> str:
+        return both if isinstance(both, str) else both[i]
 
     # ---------------------------------------------------------------- what the window is told
 
@@ -98,16 +148,16 @@ class AI:
             self._give_up()
             self._job = self._later(self._connect(way, {k: v for k in ("key", "address", "model", "other") if isinstance(v := p.get(k), str)}))
         elif what == "paste":
-            for w in ways.ways().values():
-                if paste := getattr(w, "paste", None):
-                    paste(str(p.get("address", "")))
+            self._wrong = not any([paste(str(p.get("address", ""))) for w in ways.ways().values() if (paste := getattr(w, "paste", None))])
+            self.tell()
         elif what == "choose" and way:
             self._set(way=way.id)
         elif what == "disconnect" and way:
             self._give_up()
             self._later(self._disconnect(way))
-        elif what == "agree" and isinstance(p.get("consent"), str):
-            self._set(agreed=[*dict.fromkeys([*self.settings["ai"]["agreed"], p["consent"]])])
+        elif what == "agree" and (w := way or ways.ways().get(self.settings["ai"]["way"])):
+            if c := w.consent(self.settings["ai"]["of"].get(w.id, {}), self.settings["model"]):
+                self._set(agreed=[*dict.fromkeys([*self.settings["ai"]["agreed"], c.id])])
         elif what == "budget" and way and way.paid:
             self._allow(way, p.get("usd"))
         else:
@@ -117,12 +167,15 @@ class AI:
         if self._job:
             self._job.cancel()
         self._job = self._busy = self._said = None
+        self._wrong = False
 
     def _set(self, way: str | None = None, of: dict[str, dict] | None = None, agreed: list[str] | None = None) -> None:
         """Into the settings, and from there to whoever is asked next. of: what is new about a way."""
         ai = json.loads(json.dumps(self.settings["ai"]))
         for id_, about in (of or {}).items():
             ai["of"][id_] = {**ai["of"].get(id_, {}), **about}
+        if way is not None:
+            self.broken = None
         self._change("ai", ai | ({} if way is None else {"way": way}) | ({} if agreed is None else {"agreed": agreed}))
         self.tell()
 
@@ -158,7 +211,7 @@ class AI:
             taken = Taken(False, ("เชื่อมต่อไม่สำเร็จ", "It could not be connected"), code="unknown")
         if self._job is not me:
             return
-        self._job, self._busy, self._said = None, None, (w.id, taken)
+        self._job, self._busy, self._said, self._wrong = None, None, (w.id, taken), False
         log.info("connecting %s: %s", w.id, taken.code or "good")
         if taken.kept:
             self._connected[w.id] = True

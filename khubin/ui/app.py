@@ -9,6 +9,7 @@ from ..host import state_dir
 from .bar import Bar, when_screen_changes
 from .glass import Glass, target
 from .panel import Panel
+from .start import Start
 from .story import told
 from .system import Kit, Rect, System, Timer, log
 from .words import say, words
@@ -16,8 +17,8 @@ from .words import say, words
 MOVING = {"thinking", "acting"}             # the AI has its hands on the mouse
 BUSY = MOVING | {"confirm", "ask"}          # its drawings are still part of the work
 # What the pages say that the core has to know, unchanged.
-FROM_BAR = {"submit", "mic", "stop", "resume", "close", "open", "quit", "answer", "reply", "drafting", "open_settings"}
-FROM_PANEL = {"set", "ai", "want_history", "remote_on", "remote_code", "revoke", "recording"}
+FROM_BAR = {"submit", "mic", "stop", "resume", "close", "open", "quit", "answer", "reply", "drafting", "open_settings", "start_again", "report"}
+FROM_PANEL = {"set", "ai", "want_history", "remote_on", "remote_code", "revoke", "recording", "speech"}
 ASIDE = 10_000                              # ms: no click of the AI, and no drag, takes longer
 
 
@@ -36,6 +37,7 @@ class App:
         self.pointed: list[Rect] = []       # what the drawings point at
         self.covered: list[dict] = []       # what the bar may cover while something is drawn
         self.panel = Panel(kit, system, self.from_panel, self._tell_panel_everything)
+        self.start = Start(kit, system, lambda name, p: self.conn.event(name, **p))
         self.screen: dict[str, Any] = {}    # the monitor in use, once the core has named one
         self.scale = kit.scale()
         self._aside: Timer | None = None    # runs while the clicks of the AI go through our windows
@@ -45,7 +47,7 @@ class App:
         self._words()
 
     def ids(self) -> dict[str, Any]:
-        return {"bar": self.bar.host.id, "overlay": self.glass.host.id, "settings": self.panel.host.id, "others": self.kit.others,
+        return {"bar": self.bar.host.id, "overlay": self.glass.host.id, "settings": self.panel.host.id, "start": self.start.host.id, "others": self.kit.others,
                 "version": __version__, "scale": self.kit.scale()}
 
     # ---------------------------------------------------------------- from the core
@@ -142,6 +144,7 @@ class App:
         self.values["theme"] = p
         self.bar.page.send("colours", **p)
         self.glass.colours(p)
+        self.start.send("theme", **p)
         self._tell_panel_settings()
 
     def on_language(self, p: dict) -> None:
@@ -164,6 +167,20 @@ class App:
     def on_ai(self, p: dict) -> None:
         self.last["ai"] = p
         self.panel.send("ai", **p)
+
+    def on_welcome(self, p: dict) -> None:
+        self.start.send("welcome", **p)
+
+    def on_scroll(self, p: dict) -> None:
+        self.start.send("scroll", **p)
+
+    def on_welcome_window(self, p: dict) -> None:
+        self.start.window(bool(p["open"]), bool(p["aside"]), self._say("app"))
+
+    def on_speech(self, p: dict) -> None:
+        """How far the download of the speech recognition is."""
+        self._keep("speech", p)
+        self.panel.send("speech", **p)
 
     def on_history(self, p: dict) -> None:
         self.panel.send("history", items=[told(item, self.language) for item in p["items"]])
@@ -233,7 +250,7 @@ class App:
 
     def _words(self) -> None:
         w = self._all_words()
-        for page in (self.bar.page, self.panel):
+        for page in (self.bar.page, self.panel, self.start):
             page.send("words", **w)
         self.glass.words(w["words"], self.language)
         self.panel.host.title(self._say("settings"))
@@ -242,7 +259,7 @@ class App:
     def _tell_bar_everything(self) -> None:
         self.bar.page.send("words", **self._all_words())
         self.bar.page.send("hotkey", text=self.values.get("hotkey", ""))
-        for name in ("theme", "usage", "state", "mic", "confirm", "ask"):
+        for name in ("theme", "usage", "speech", "state", "mic", "confirm", "ask"):
             if name in self.last:
                 self.bar.page.send("colours" if name == "theme" else name, **self.last[name])
         if self.opened:
@@ -257,7 +274,7 @@ class App:
     def _tell_panel_everything(self) -> None:
         self.panel.send("words", **self._all_words())
         self._tell_panel_settings()
-        for name in ("usage", "remote", "ai"):
+        for name in ("usage", "remote", "ai", "speech"):
             if name in self.last:
                 self.panel.send(name, **self.last[name])
 

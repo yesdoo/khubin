@@ -5,6 +5,7 @@ import ctypes
 import hashlib
 import logging
 import os
+import platform
 import shutil
 import struct
 import sys
@@ -24,6 +25,7 @@ T = TypeVar("T")
 NAME = "win"
 COMMAND = "ctrl"
 SHELL = "windows"
+MIC_SETTINGS = "ms-settings:privacy-microphone"
 SECRET_PLACE = ("ตัวจัดการข้อมูลประจำตัวของ Windows", "the Credential Manager of Windows")
 OLDEST = 19045                  # the build of Windows 10 22H2
 CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW = 0x200, 0x8000000          # subprocess knows them only on Windows
@@ -65,6 +67,20 @@ TEXTS: dict[str, tuple[str, str]] = {
     "a11y_fix": ("", ""),
     "models_fix": ("เปิดคู่บินแล้วรอให้โหลดจนเสร็จ", "Open Khubin and let it finish loading them"),
 }
+
+
+def machine() -> str:
+    build = sys.getwindowsversion().build
+    return f"Windows {11 if build >= 22000 else 10}, build {build}, {platform.machine()}"
+
+
+def version() -> tuple[int, int]:
+    return 0, 0
+
+
+def language() -> str:
+    return "th" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x1E else "en"         # LANG_THAI
+
 
 # ------------------------------------------------------------------ folders
 
@@ -120,6 +136,10 @@ def prepare() -> None:
 def trouble() -> str:
     """To do: no_screen in session 0, where services live and where ssh leads to."""
     return "too_old" if sys.getwindowsversion().build < OLDEST else ""
+
+
+def away() -> bool:
+    return False                                        # there is an installer
 
 
 def our_age() -> float:

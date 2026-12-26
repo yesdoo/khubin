@@ -31,6 +31,8 @@ DEFAULTS: dict[str, Any] = {
     "position": "center",
     "remote": {"on": False, "devices": []},
     "start_early": True,
+    "fetch_speech": True,               # get the speech recognition by ourselves, once they have agreed to it in the start; see models.py
+    "first": {},                        # how far somebody has come in the first five minutes, see first_run.py
     "blocked_apps": ["1Password", "Bitwarden", "KeePassXC", "KeePass", "LastPass", "Dashlane", "Proton Pass", *host.DEFAULTS["blocked_apps"]],
     "debug_log": False,
 }
@@ -78,6 +80,8 @@ VALID: dict[str, Callable[[Any], bool]] = {
     "position": _one_of("left", "center", "right"),
     "remote": _remote,
     "start_early": lambda v: isinstance(v, bool),
+    "fetch_speech": lambda v: isinstance(v, bool),
+    "first": lambda v: isinstance(v, dict) and set(v) <= {"agreed", "past", "done"} and len(json.dumps(v)) < 1000,
     "blocked_apps": lambda v: isinstance(v, list) and len(v) <= 200 and all(isinstance(a, str) and 0 < len(a) <= 100 for a in v),
     "debug_log": lambda v: isinstance(v, bool),
     "at_login": lambda v: isinstance(v, bool),          # not in our file: the system knows it

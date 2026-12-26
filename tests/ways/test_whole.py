@@ -69,8 +69,7 @@ class Person:
         await self.until(lambda: not [t for t in self.app._chores if "_renew_mind" in repr(t) and not t.done()])
 
     async def agrees(self, way):
-        c = next(w for w in self.sees["ways"] if w["id"] == way)["consent"]
-        self.app.ai.do({"do": "agree", "consent": c["id"]})
+        self.app.ai.do({"do": "agree", "way": way})
         await self.settles()
 
     async def asks(self, text="save this form"):
@@ -197,10 +196,9 @@ async def test_a_click_arrives_at_the_right_pixel(person, services, way):
         shown = person.ui.last("state")
         assert shown["state"] == "error" and ("30 days" if way == "claude" else "Google may use") in shown["text"] and not person.driver.acts
         assert base64.b64encode(JPEG).decode()[:5] not in sent()
-        await person.agrees(way)
-        person.s.resume()
         n = len(person.ends)
-        await person.until(lambda: len(person.ends) > n)
+        await person.agrees(way)
+        await person.until(lambda: len(person.ends) > n)        # and the request goes on by itself
     else:
         assert next(w for w in person.sees["ways"] if w["id"] == way)["consent"] is None
         await person.asks()

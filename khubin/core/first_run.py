@@ -1,0 +1,372 @@
+"""The first five minutes: what a new person sees, in which order, and what counts as done.
+
+Only decisions and words, no windows and no questions to the system. welcome.py tells what is true (Facts), the page shows what
+view() says, and press() names what has to happen. So the order can be tested for every system on any of them.
+
+The order follows from four rules:
+- Something works before anything is asked for: a plain command needs no AI, no permission and no internet.
+- A permission is asked for right before the step that needs it, and says what that step is.
+- The first permission is the small one. With pictures alone Khubin can already show where things are.
+- Nothing blocks. "Not now" always leads on, and whatever is missing can be put right later.
+
+Each page can also be shown alone: when a request needs what is missing, and the one of the AI in the settings.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+from .first_words import BESIDE, PRIVACY, WORDS, Way
+
+AGREED = 1                              # raise it when what is sent, or to whom, changes: then everybody is asked again
+MAC, WINDOWS, LINUX = "mac", "win", "linux"         # as host.NAME calls them
+
+
+@dataclass(frozen=True)
+class Facts:
+    """What is true now. welcome.py fills this in again whenever something may have changed, at least every 2 seconds."""
+    system: str = LINUX
+    version: tuple[int, int] = (0, 0)   # of macOS, for the names that it has changed three times
+    # the AI, as AI.facts() in ai.py tells it
+    ai: bool = False                    # one is connected and may be used
+    ai_name: str = ""                   # who gets the pictures and the words
+    local: bool = False                 # it runs on this computer: nobody gets them
+    connected: tuple[str, ...] = ()     # the ways whose key or sign-in we have, in use or not
+    consent: str = ""                   # in the person's language: what they have to agree to before it sees the first picture
+    fetching: float | None = None       # it is being connected: the share of a download, or -1 when nobody knows how long it takes
+    ai_says: str = ""                   # in the person's language: what is going on meanwhile
+    address: str = ""                   # of the page on which they sign in, should no browser open
+    trouble: str = ""                   # in the person's language: what did not work, or is wrong although it is connected
+    choices: tuple[str, ...] = ()       # models: one of them has to be named
+    offers: tuple[tuple[str, str, str], ...] = ()       # models that run on this computer: (address, program, model)
+    # what the system allows
+    screen: str = "yes"                 # yes | no | asking (macOS shows its second question)
+    control: str = "all"                # all | some (macOS 27.3: "Choose Apps") | none
+    mic: str = "yes"                    # yes (they have turned it on, and it works) | no | unasked | missing. Never "yes" before they pressed our button
+    # and the rest
+    ears: str = "here"                  # the speech recognition: here | off (put off) | fetching | failed
+    share: float = 1.0                  # of it that has arrived
+    ears_why: str = ""                  # why it has failed: network | no_room | something else
+    hotkey: tuple[str, ...] = ()        # as the settings write it: "super", "j"
+    away: bool = False                  # macOS runs us from where we were downloaded: nothing would last
+    report: str = ""                    # what "Report a problem" would tell
+
+
+@dataclass
+class First:
+    """What is kept of it in the settings: {"agreed": 1, "past": ["try"], "done": false}."""
+    language: str = "en"
+    agreed: int = 0
+    past: list[str] = field(default_factory=list)
+    done: bool = False
+    ways: tuple[Way, ...] = ()          # the AIs that can be connected, best first
+    way: str = ""                       # the one whose page is open
+    elsewhere: bool = False             # they do not agree, and want to see the others
+    asked: str = ""                     # the practice request that runs now
+    failed: str = ""                    # and why the last one did not work
+
+    # ---------------------------------------------------------------- the order
+
+    def plan(self, f: Facts) -> list[str]:
+        """All steps for this computer, in their order."""
+        steps = ["hello", "try", "ai"]
+        if f.system == MAC:
+            steps += ["see", "show", "control", "do"]
+        else:
+            steps += ["show", "do"]
+        if f.mic != "missing":
+            steps.append("voice")
+        return steps + ["ready"]
+
+    def _over(self, step: str, f: Facts) -> bool:
+        """Does this step need the person no longer?"""
+        if step == "hello":
+            return self.agreed >= AGREED
+        if step in self.past:
+            return True
+        if step == "ai":
+            return f.ai
+        if step == "see":               # without an AI nobody would look: asked for when there is one
+            return f.screen == "yes" or not f.ai
+        if step == "control":
+            return f.control == "all" or not f.ai
+        if step == "show":              # nothing to look at, or nobody to look: then there is nothing to try either
+            return not f.ai or f.screen != "yes"
+        if step == "do":
+            return not f.ai or f.screen != "yes" or f.control != "all"
+        if step == "voice":
+            return False
+        return self.done
+
+    def now(self, f: Facts) -> str:
+        """The step to show, "" when all is done. What stops everything comes first."""
+        if f.away:
+            return "move"
+        return "" if self.done else next((s for s in self.plan(f) if not self._over(s, f)), "")
+
+    @staticmethod
+    def missing(step: str, f: Facts) -> bool:
+        """Is what this page asks for still not there?"""
+        return {"ai": not f.ai, "see": f.screen != "yes", "control": f.control != "all"}.get(step, False)
+
+    # ---------------------------------------------------------------- what the page shows
+
+    def view(self, f: Facts, only: str = "") -> dict[str, Any]:
+        """only: this page alone, not as a part of the start."""
+        step = only or self.now(f)
+        plan = [] if only else self.plan(f)
+        out: dict[str, Any] = {"step": step, "n": plan.index(step) + 1 if step in plan else 0, "of": len(plan), "language": self.language}
+        if not step:
+            return out
+        which, way = self._which(step, f), self._way()
+        words = WORDS[which]
+        args = {"ai": f.ai_name or self._say("some_ai"), "pane": pane(f.version, self.language), "screen": self._say("pane_screen"), "who": way.who if way else ""}
+        out |= {"title": self._t(words.title, args), "lines": [self._t(x, args) for x in words.lines if not (x is BESIDE and f.local)],
+                "steps": [self._t(x, args) for x in words.steps], "note": self._t(words.note, args) if words.note else "",
+                "main": self._button(words.main, args), "other": self._button(words.other, args)}
+        if step == "hello" and f.ears == "here":
+            out |= {"note": "", "other": None}
+        if step in ("show", "do"):
+            out["request"] = self._t(words.request, args)
+            if self.asked:
+                out["waiting"] = self._say("watch")
+            elif self.failed:
+                out["trouble"] = self.failed
+        if step == "try":
+            out["examples"] = [self._t(x, args) for x in words.examples]
+        if step in ("hello", "ai"):
+            out["privacy"] = self._say("privacy")               # OpenAI asks for it beside its button, and everybody should find it here
+        if step == "ai":
+            self._view_ai(out, which, way, f)
+        elif f.trouble and step in ("see", "show") and not self.asked and not self.failed:
+            out["trouble"] = f.trouble                          # it is connected, but there is no credit yet, or the like
+        if which == "voice_wait":
+            text = self._say("fetching_ears") if f.ears == "fetching" else self._say(f"no_ears_{f.ears_why}" if f"no_ears_{f.ears_why}" in WORDS else "no_ears")
+            out["progress"] = {"text": text, "share": f.share if f.ears == "fetching" else None}
+        if step == "ready":
+            out["keys"] = list(f.hotkey)
+            out["on"] = [{"text": self._say(f"has_{name}"), "ok": ok} for name, ok in self._has(f)]
+        if step == "report":
+            out |= {"report": f.report, "copy": self._say("copy")} if f.report else {"progress": {"text": self._say("collecting"), "share": -1}, "main": None}
+        return out
+
+    def _view_ai(self, out: dict[str, Any], which: str, way: Way | None, f: Facts) -> None:
+        out["way"] = self.way
+        if f.trouble and which != "ai_wait":
+            out["trouble"] = f.trouble
+        if which == "ai":
+            out["ways"] = [{"id": w.id, "name": self._t(w.name, {}), "sub": self._say("connected") if w.id in f.connected else self._t(w.sub, {}),
+                            "best": w.best, "more": w.more} for w in self.ways]
+            out["more"] = self._say("more_ways")
+        elif which == "ai_consent":
+            out["lines"] = [f.consent]
+        elif which == "ai_key" and way:
+            note = self._t(way.note, {}) if way.note else ""
+            out |= {"lines": [note if way.agree else self._t(way.sub, {})], "steps": [self._t(x, {}) for x in way.steps], "note": "" if way.agree else note,
+                    "field": self._say("paste"), "send": self._say("agree" if way.agree else "connect")}        # what they agree to stands first, never below the edge
+        elif which == "ai_other" and way:
+            out |= {"fields": [{"id": id, "text": self._t(name, {}), "hidden": id == "key", "need": id == "address"} for id, name in way.fields], "send": self._say("connect"),
+                    "choices": [{"id": m, "text": m} for m in f.choices]}
+        elif which == "ai_local" and f.offers:                  # it is on this computer already: one click instead of gigabytes
+            out["choices"] = [{"id": json.dumps({"address": address, "model": model}), "text": self._say("running", model=model, program=program)} for address, program, model in f.offers]
+            out["main"]["text"] = self._say("own_model")
+        elif which == "ai_wait":
+            out["progress"] = {"text": f.ai_says or self._say("fetching_ai", ai=f.ai_name or self._say("some_ai")), "share": f.fetching}
+            if f.fetching is None or f.fetching < 0:            # a browser is open for it: nothing else to do meanwhile
+                out["main"] = None
+            if f.address:
+                out["browser"] = {"address": f.address, "open": self._say("no_browser"), "how": self._say("no_browser_how"), "paste": self._say("paste_address"),
+                                  "over": self._say("start_over"), "copy": self._say("copy")}
+            if f.trouble:
+                out["trouble"] = f.trouble
+
+    def _which(self, step: str, f: Facts) -> str:
+        """The page that fits: some steps look different from system to system, and from version to version."""
+        if step == "control":
+            if f.control == "some":
+                return "control_some"
+            return "control_273" if f.version >= (27, 3) else "control_switch"
+        if step == "see" and f.screen == "asking":
+            return "see_again"
+        if step == "ai":
+            way = self._way()
+            if f.fetching is not None:
+                return "ai_wait"
+            if way:
+                return "ai_key" if way.page else "ai_other" if way.fields else "ai_local"
+            return "ai_consent" if f.consent and not self.elsewhere else "ai"
+        if step == "voice":
+            if f.ears != "here":
+                return "voice_fetch" if f.ears == "off" else "voice_wait"
+            return {"no": f"voice_off_{MAC if f.system == MAC else 'other'}", "yes": "voice_try"}.get(f.mic, f"voice_{MAC if f.system == MAC else 'other'}")
+        return step
+
+    def _way(self) -> Way | None:
+        return next((w for w in self.ways if w.id == self.way), None)
+
+    def _has(self, f: Facts) -> list[tuple[str, bool]]:
+        out = [("ai", f.ai)]
+        if f.system == MAC:
+            out += [("screen", f.screen == "yes"), ("control", f.control == "all")]
+        if f.mic == "missing":
+            return out
+        return out + [("voice_soon", False) if f.ears == "fetching" else ("voice", f.mic == "yes" and f.ears == "here")]
+
+    def _t(self, pair: tuple[str, str], args: dict[str, str]) -> str:
+        return pair[0 if self.language == "th" else 1].format(**args)
+
+    def _say(self, key: str, **args: str) -> str:
+        return self._t(WORDS[key].title, args)
+
+    def _button(self, b: tuple[str, tuple[str, str]] | None, args: dict[str, str]) -> dict[str, str] | None:
+        return {"do": b[0], "text": self._t(b[1], args)} if b else None
+
+    # ---------------------------------------------------------------- what the person does
+
+    def press(self, do: str, f: Facts, value: str = "", only: str = "") -> list[tuple[str, str]]:
+        """The orders that follow, for welcome.py: (what, with what). What is not known here is no order at all. The order "connect" may carry the
+        person's key: it goes to where keys are kept, and never into a log."""
+        step = only or self.now(f)
+        if do == "language" and value in ("th", "en"):
+            self.language = value
+            return [("language", value)]
+        if do == "privacy":
+            return [("page", PRIVACY)]
+        if do in ("start", "start_later") and step == "hello":
+            self.agreed = AGREED
+            return [("fetch", "ears" if do == "start" else "eyes")]         # only now anything is fetched
+        if step == "voice" and (orders := self._press_voice(do, f)) is not None:
+            return orders
+        if do == "skip" and step in self.plan(f) and step not in ("hello", "ready"):
+            self._leave(step)
+            self.way, self.elsewhere = "", False
+            return []
+        if do == "tried" and step == "try":
+            self._leave("try")
+            return []
+        if step == "ai" and (orders := self._press_ai(do, value, f)) is not None:
+            return orders
+        if do == "allow" and step in ("see", "control"):
+            return [("ask", "screen" if step == "see" else "control")]
+        if do == "ask" and step in ("show", "do") and not self.asked:
+            self.asked, self.failed = step, ""
+            return [("submit", self.view(f, only)["request"])]
+        if do == "finish" and step == "ready":
+            self.done = True
+            return [("finish", "")]
+        if do == "send" and step == "report" and f.report:
+            return [("report", "")]
+        if do == "quit" and step == "move":
+            return [("quit", "")]
+        return []
+
+    def _press_voice(self, do: str, f: Facts) -> list[tuple[str, str]] | None:
+        if do == "allow" and f.ears == "here":
+            return [("speak", "yes"), ("ask", "mic")]
+        if do == "settings":
+            return [("settings", "mic")]
+        if do == "fetch":
+            return [("fetch", "ears")]
+        if do == "later":                                       # it is still on its way: the first time the bar opens with it we listen
+            self._leave("voice")
+            return [("speak", "yes")]
+        if do == "skip" and f.mic != "yes":
+            self._leave("voice")
+            return [("speak", "no")]
+        return None
+
+    def _press_ai(self, do: str, value: str, f: Facts) -> list[tuple[str, str]] | None:
+        way = self._way()
+        if do == "way" and (new := next((w for w in self.ways if w.id == value), None)):
+            if new.id in f.connected and not f.trouble:         # with trouble they want to put it right
+                return [("choose", new.id)]
+            self.way = new.id if new.own_page else ""
+            return [("cancel", "")] if new.own_page else [("connect", json.dumps({"way": new.id}))]         # what went wrong with another one is over
+        if do == "agree":
+            return [("agree", "")]
+        if do == "elsewhere":
+            self.elsewhere = True
+            return []
+        if do == "go" and way and way.asks:
+            return [("connect", json.dumps({"way": way.id, **self._offered(value, f)}))]
+        if do == "page" and way and way.page:
+            return [("page", way.page)]
+        if do == "key" and way and way.fields:
+            return [("connect", json.dumps({"way": way.id, **together}))] if (together := self._together(way, value)) else []
+        if do == "key" and way and way.page and value.strip():
+            return [("agree", way.id)] * way.agree + [("connect", json.dumps({"way": way.id, "key": value.strip()}))]
+        if do == "paste" and value.strip():
+            return [("paste", value.strip())]
+        if do == "over" and f.address:
+            return [("over", "")]
+        if do in ("back", "cancel"):                            # the attempt is forgotten, and what there was to say about it
+            self.way = "" if do == "back" else self.way
+            return [("cancel", "")]
+        return None
+
+    @staticmethod
+    def _offered(value: str, f: Facts) -> dict[str, str]:
+        """One of the models that run already, {} for our own."""
+        return next(({"address": a, "model": m} for a, _, m in f.offers if value == json.dumps({"address": a, "model": m})), {})
+
+    @staticmethod
+    def _together(way: Way, value: str) -> dict[str, str]:
+        """What was typed into several fields, as JSON: only the fields that we know. {} while the address is missing."""
+        try:
+            given = json.loads(value)
+        except ValueError:
+            return {}
+        if not isinstance(given, dict):
+            return {}
+        kept = {id: str(given.get(id, "")).strip() for id, _ in way.fields}
+        return kept if kept["address"] else {}
+
+    def tried(self, text: str, f: Facts) -> dict[str, str] | None:
+        """What they have typed or said on the page with the list: how it has to move, None when this is no plain command for that."""
+        from .quick import match
+        if self.now(f) != "try" or not (q := match(text)) or q.actions[0].verb != "scroll":
+            return None
+        return {"direction": q.actions[0].direction, "next": self._say("next")}
+
+    def ended(self, result: str, why: str = "") -> None:
+        """A practice request has ended: done | fail | stopped. Whoever has stopped it knows by now how to do that."""
+        if self.asked and result in ("done", "stopped"):
+            self._leave(self.asked)
+        self.failed = " ".join(filter(None, [self._say("not_worked"), why and f"({why})"])) if result == "fail" else ""
+        self.asked = ""
+
+    def heard(self) -> None:
+        """They have said something, and it was understood."""
+        self._leave("voice")
+
+    def _leave(self, step: str) -> None:
+        if step not in self.past:
+            self.past.append(step)
+
+    def again(self) -> None:
+        """"Show the start again", from the menu. What works already is passed over by itself."""
+        self.past, self.done, self.way, self.elsewhere, self.asked, self.failed = [], False, "", False, "", ""
+
+    def back_to(self, step: str) -> None:
+        """They have put this step off, and now something needs it."""
+        self.past = [s for s in self.past if s != step]
+
+    # ---------------------------------------------------------------- the settings file
+
+    def kept(self) -> dict[str, Any]:
+        return {"agreed": self.agreed, "past": list(self.past), "done": self.done}
+
+    @classmethod
+    def from_kept(cls, v: Any, language: str, ways: tuple[Way, ...] = ()) -> First:
+        """Whatever stands in the file: a wrong value only means that the start is shown again."""
+        if not isinstance(v, dict):
+            return cls(language, ways=ways)
+        agreed, past = v.get("agreed"), v.get("past")
+        return cls(language, agreed if isinstance(agreed, int) and not isinstance(agreed, bool) else 0,
+                   [s for s in past if isinstance(s, str)] if isinstance(past, list) else [], v.get("done") is True, ways)
+
+
+def pane(version: tuple[int, int], language: str) -> str:
+    """What macOS calls the permission to click and type. It has had three names since macOS 26."""
+    return WORDS["pane_273" if version >= (27, 3) else "pane_27" if version >= (27, 0) else "pane_26"].title[0 if language == "th" else 1]

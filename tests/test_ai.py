@@ -88,7 +88,7 @@ async def test_from_the_key_to_the_consent(one):
     t = one.told[-1]
     assert t["busy"] is None and t["chosen"] == "one" and t["said"] == {"way": "one", "ok": True, "says": "Good", "fix": "", "code": "", "choices": []}
     assert one.way("one")["connected"] and one.way("one")["consent"] == {"id": "played", "says": "Agree?", "agreed": False} and not one.way("two")["connected"]
-    one.ai.do({"do": "agree", "consent": "played"})
+    one.ai.do({"do": "agree"})
     one.ai.do({"do": "budget", "way": "one", "usd": 5})
     assert len(one.changes) == 2 and one.one.purse.budget == 5, "a budget is no reason for a new conversation"
     assert one.way("one")["consent"]["agreed"] and one.way("one")["spent"]["budget"] == 5
