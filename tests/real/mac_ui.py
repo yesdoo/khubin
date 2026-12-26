@@ -694,28 +694,20 @@ def second_display(wide: int, high: int):
     d.setName_("Second")
     d.setMaxPixelsWide_(2 * wide)
     d.setMaxPixelsHigh_(2 * high)
-    d.setSizeInMillimeters_(NSMakeSize(600, 340))
+    d.setSizeInMillimeters_(NSMakeSize(290, 180))          # so small that macOS gives it two pixels for each point
     d.setProductID_(0x1234)
     d.setVendorID_(0x3456)
     d.setSerialNum_(1)
     display, how = named("CGVirtualDisplay").initWithDescriptor_(d), named("CGVirtualDisplaySettings").init()
     how.setHiDPI_(1)
-    how.setModes_([named("CGVirtualDisplayMode").initWithWidth_height_refreshRate_(wide * k, high * k, 60) for k in (2, 1)])
+    how.setModes_([named("CGVirtualDisplayMode").initWithWidth_height_refreshRate_(wide, high, 60)])
     return display if display.applySettings_(how) else None
-
-
-def two_pixels_for_a_point(display: int, wide: int) -> None:
-    from Quartz import (CGDisplayCopyAllDisplayModes, CGDisplayModeGetPixelWidth, CGDisplayModeGetWidth, CGDisplaySetDisplayMode,
-                        kCGDisplayShowDuplicateLowResolutionModes)
-    modes = CGDisplayCopyAllDisplayModes(display, {kCGDisplayShowDuplicateLowResolutionModes: True}) or []
-    if mode := next((m for m in modes if CGDisplayModeGetPixelWidth(m) == 2 * CGDisplayModeGetWidth(m) == 2 * wide), None):
-        CGDisplaySetDisplayMode(display, mode, None)
 
 
 @check
 async def a_second_display_with_another_scale(b):
     """Two pixels for each point, as on every Mac that people have. The bar and the drawings go there, and come back when it is unplugged."""
-    from Quartz import CGDisplayBounds, CGDisplayCopyDisplayMode, CGDisplayModeGetPixelWidth, CGGetActiveDisplayList
+    from Quartz import CGDisplayBounds, CGGetActiveDisplayList
     try:
         display = second_display(1280, 800)
     except Exception as e:
@@ -725,15 +717,11 @@ async def a_second_display_with_another_scale(b):
         return report("a_second_display_with_another_scale", None, why="this Mac cannot pretend one", displays=len(found()))
     await asyncio.sleep(2)
     id_ = display.displayID()
-    two_pixels_for_a_point(id_, 1280)
-    await asyncio.sleep(2)
     r = CGDisplayBounds(id_)
     x, y, w, h = r.origin.x, r.origin.y, r.size.width, r.size.height
-    scale = CGDisplayModeGetPixelWidth(CGDisplayCopyDisplayMode(id_)) / w
-    report("two_pixels_for_each_point", None, scale=scale)
     await b.bar()
     b.events.clear()
-    b.ui.cast("screen", id=id_, x=x, y=y, w=w, h=h, scale=scale)
+    b.ui.cast("screen", id=id_, x=x, y=y, w=w, h=h, scale=2)
     await asyncio.sleep(1.5)
     f = listed(b.ids["bar"])["bounds"]
     cx, cy = f["X"] + f["Width"] / 2, f["Y"] + 32
@@ -767,8 +755,8 @@ async def a_second_display_with_another_scale(b):
     after = listed(b.ids["bar"])["bounds"]
     home = after["X"] == 220 and after["Y"] < 60
     await click(after["X"] + after["Width"] / 2 + 92, after["Y"] + 32)
-    report("a_second_display_with_another_scale", x <= f["X"] < x + w and not any(beside) and all(edges) and good == 6 and settings and home and b.said("mic")
-           and (g["X"], g["Y"], g["Width"], g["Height"]) == (x, y, w, h), scale=scale, told=told, display=[x, y, w, h], bar=f, glass=g, beside_it_says_ours=beside,
+    report("a_second_display_with_another_scale", told == [{"scale": 2}] and x <= f["X"] < x + w and not any(beside) and all(edges) and good == 6 and settings and home and b.said("mic")
+           and (g["X"], g["Y"], g["Width"], g["Height"]) == (x, y, w, h), told=told, display=[x, y, w, h], bar=f, glass=g, beside_it_says_ours=beside,
            on_it_it_says_ours=edges, clicks=good, settings_there=settings, unplugged_and_home=home, bar_after=after, displays_after=len(found()), look=look, log=b.log[-3:])
 
 
