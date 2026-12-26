@@ -60,3 +60,36 @@ jobs:
         run: |
           python -m pytest -m "not desk" -n 3 --dist loadfile --timeout 300 -ra --durations 15 \
             --ignore=tests/driver/linux --ignore=tests/ui/linux --ignore=tests/test_ui_bar.py --ignore=tests/test_attack_ui.py --ignore=tests/test_bench_desk.py --ignore=tests/real
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {part: driver, tests: tests/driver/linux}
+          - {part: windows, tests: tests/ui tests/test_ui_bar.py tests/test_attack_ui.py tests/test_bench_desk.py tests/test_ui_pages.py}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      KHUBIN_DESKS: /tmp/kb
+      KHUBIN_TEST_DESK: ci
+      XDG_RUNTIME_DIR: /run/user/1001                       # that of the person whom these machines call "runner"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: GNOME, as Ubuntu has it
+        run: |
+          [ "$XDG_RUNTIME_DIR" = "/run/user/$(id -u)" ]
+          sudo loginctl enable-linger "$USER"               # the virtual desktops are groups of processes of systemd --user
+          sudo apt-get update -q
+          sudo apt-get install -q -y --no-install-recommends ubuntu-session gnome-shell gnome-shell-extension-ubuntu-dock gnome-shell-extension-desktop-icons-ng \
+            gnome-settings-daemon gnome-control-center nautilus gnome-terminal gnome-text-editor gnome-calculator evince eog libreoffice-calc libreoffice-gtk3 zenity \
+            dconf-cli xvfb openbox x11-utils x11-xserver-utils xauth ibus ibus-gtk3 ibus-gtk4 at-spi2-core dbus-x11 yaru-theme-gtk yaru-theme-icon fonts-ubuntu fonts-noto-core \
+            python3-venv python3-gi python3-dbus python3-pil gir1.2-gtk-3.0 gir1.2-gtk-4.0 gir1.2-webkit2-4.1 gir1.2-atspi-2.0
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check -q -r requirements-dev.txt
+          "$RUNNER_TEMP/venv/bin/python" tools/fetch_eyes_model.py
+          for _ in $(seq 50); do systemctl --user is-system-running --quiet && break; sleep 0.2; done; systemctl --user status --no-pager | head -5
+      - name: The tests with a desktop of their own
+        env: {WHAT: "${{ matrix.tests }}"}
+        run: '"$RUNNER_TEMP/venv/bin/python" -m pytest $WHAT --timeout 300 -ra --durations 15'

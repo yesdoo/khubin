@@ -34,10 +34,12 @@ PY
 # The newest release, unpacked in a folder for a moment. What does not carry our signature is not unpacked.
 download() {
   TEMP=$(mktemp -d)
-  $PY - "$SITE" "$KEYS" "$TEMP" <<'PY' || { echo "Nothing was installed. / ยังไม่ได้ติดตั้งอะไร"; exit 1; }
+  local have
+  have=$(sed -n 's/^__version__ = "\([0-9.]*\)"$/\1/p' "$APP/current/app/khubin/__init__.py" 2>/dev/null || true)
+  $PY - "$SITE" "$KEYS" "$TEMP" "$have" <<'PY' || { echo "Nothing was installed. / ยังไม่ได้ติดตั้งอะไร"; exit 1; }
 import base64, hashlib, json, subprocess, sys, tarfile, urllib.request
 from pathlib import Path
-site, keys, folder = sys.argv[1], sys.argv[2].split(), Path(sys.argv[3])
+site, keys, folder, have = sys.argv[1], sys.argv[2].split(), Path(sys.argv[3]), sys.argv[4]
 try:
     with urllib.request.urlopen(f"{site}/latest/download/latest.json", timeout=30) as answer:
         outer = json.load(answer)
@@ -56,6 +58,9 @@ try:
     else:
         sys.exit("The release does not carry our signature. / ไฟล์นี้ไม่มีลายเซ็นของเรา")
     release = json.loads(text)
+    number = lambda version: [int(n) for n in version.split(".")]
+    if have and number(release["version"]) < number(have):
+        sys.exit(f"You have version {have} already, which is newer than {release['version']}. / คุณมีรุ่น {have} ซึ่งใหม่กว่าอยู่แล้ว")
     file = release["files"]["linux"]
     print(f"  Khubin {release['version']}, {file['size'] / 1e6:.1f} MB")
     with urllib.request.urlopen(f"{site}/download/v{release['version']}/{file['name']}", timeout=30) as answer:
@@ -178,8 +183,8 @@ main() {
     --switch)
       only_one
       NEW=$2
+      trap 'setsid "$BIN/khubin" > /dev/null 2>&1 < /dev/null 9>&- &' EXIT       # whatever happens: the old version, if the new one could not be put in place
       put_in_place "$3"
-      setsid "$BIN/khubin" > /dev/null 2>&1 < /dev/null 9>&- &
       return ;;
     "") ;;
     *) printf '%s\n' "install.sh              install or update" "install.sh --uninstall  remove it again (your settings stay unless you add --all)"; exit 2 ;;

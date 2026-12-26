@@ -90,6 +90,17 @@ async def test_a_request_through_the_command_is_done_and_can_be_watched(running)
     assert "action" in kinds and "turn" in kinds and got[-1]["p"]["result"] == "done"
 
 
+async def test_an_update_can_be_asked_for_in_the_settings_and_in_a_terminal(running, monkeypatch):
+    """Here it runs from its source folder: the bar offers nothing then, and the command says so."""
+    assert seen(running, "ui", "update")[-1] == {"possible": False, "state": ""}
+    assert (await ask("update"))["r"] == {"possible": False} and (await ask("status"))["r"]["update"] == {"state": ""}
+    wishes = []
+    monkeypatch.setattr(running.updates, "wish", wishes.append)
+    running._on_ui("update", {"do": "look"}, None)
+    await ask("update")
+    assert wishes == ["look", "install"]
+
+
 async def test_nonsense_on_the_socket_does_no_harm(running):
     assert (await ask("launch_missiles"))["ok"] is False
     assert (await ask("submit"))["ok"] is False

@@ -117,6 +117,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "update_system": ("รุ่นใหม่ต้องใช้ระบบที่ใหม่กว่านี้ อัปเดตระบบของเครื่องก่อน", "The new version needs a newer system. Update this computer first"),
     "update_place": ("ย้ายคู่บินไปไว้ในโฟลเดอร์แอปพลิเคชันก่อน แล้วเปิดใหม่จากที่นั่น", "Move Khubin into the Applications folder first, and open it from there"),
     "update_rights": ("คู่บินในเครื่องนี้ติดตั้งโดยผู้ใช้คนอื่น ให้คนนั้นอัปเดต", "Another user has installed Khubin on this computer. Ask them to update it"),
+    "update_not_here": ("คู่บินชุดนี้ไม่ได้ติดตั้งจากไฟล์ที่เราปล่อย จึงอัปเดตเองไม่ได้ โหลดได้ที่ github.com/yesdoo/khubin", "This copy was not installed from a release, so it cannot update itself. Get Khubin at github.com/yesdoo/khubin"),
     "update_failed": ("อัปเดตไม่สำเร็จ ยังใช้รุ่นเดิมต่อได้ ลองใหม่ หรือโหลดเองที่ github.com/yesdoo/khubin", "The update did not work. You still have the old version. Try again, or get it at github.com/yesdoo/khubin"),
     # settings window
     "settings": ("การตั้งค่า", "Settings"),

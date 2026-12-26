@@ -11,7 +11,7 @@ import sys
 import time
 from typing import Any, Coroutine
 
-from .. import __version__, host
+from .. import __version__, host, update
 from ..host import AlreadyRunning
 from ..wire import MAX_LINE, Child, WireError, encode
 from . import brain
@@ -669,6 +669,7 @@ class App:
             self.quitting.set()
         elif method == "update":
             self.updates.wish("install")
+            return {"possible": update.possible()}
         elif method == "watch":
             self.watchers.add(w)
         elif method == "history":

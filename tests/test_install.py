@@ -176,6 +176,13 @@ def test_half_a_script_does_nothing(computer, github):
     assert computer.version() == "Khubin 8.0"
 
 
+def test_an_old_release_does_not_replace_a_newer_one(computer, github):
+    """Whoever can change the page, but has no key of ours, can still show what we have signed once."""
+    github.release(computer, "7.9.1")
+    r = computer.install(stdin=github.script())
+    assert r.returncode == 1 and "newer" in r.stderr and computer.version() == "Khubin 8.0"
+
+
 @pytest.mark.parametrize("wrong", ["foreign", "changed", "cut", "text"])
 def test_what_is_not_ours_is_not_installed(computer, github, wrong):
     file = github.release(computer, "9.0", THEIRS if wrong == "foreign" else OURS)
