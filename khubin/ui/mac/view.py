@@ -117,6 +117,7 @@ def _configuration() -> Any:
     p = c.preferences()
     p.setJavaScriptCanOpenWindowsAutomatically_(False)
     p.setFraudulentWebsiteWarningEnabled_(False)                    # asks a service of Apple, and we go nowhere
+    p.setTabFocusesLinks_(True)                                     # also buttons: else Tab stops at text fields only
     p.setInactiveSchedulingPolicy_(WKInactiveSchedulingPolicyNone)  # a hidden page still has to hear what we tell it
     try:                                                            # no public name; Tauri does the same
         c.setValue_forKey_(False, "drawsBackground")

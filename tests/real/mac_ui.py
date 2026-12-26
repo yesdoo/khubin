@@ -361,6 +361,9 @@ async def aside_for_the_driver(b):
     b.events.clear()
     await aside(False)
     await click(x + 92, y, pause=0)
+    at_once = bool(b.said("mic"))               # macOS 27 may need a moment more than it says
+    b.events.clear()
+    await click(x + 92, y, pause=0)
     ours_again = bool(b.said("mic"))
     await b.fresh()
     await b.bar(focus=True)
@@ -368,7 +371,7 @@ async def aside_for_the_driver(b):
     await keys("driver")
     typed = await b.until(lambda: b.last("text") == "driver")
     ms = lambda seconds: round(max(seconds) * 1000, 1)                          # noqa: E731
-    report("aside_for_the_driver", through and ours_again and ms(late[True]) < 5 and typed and with_keys[0] < 0.4, through=through, ours_again=ours_again,
+    report("aside_for_the_driver", through and ours_again and ms(late[True]) < 5 and typed and with_keys[0] < 0.4, through=through, ours_again=ours_again, at_once=at_once,
            answer_ms=ms(answered), still_ours_ms=ms(late[True]), not_yet_ours_again_ms=ms(late[False]), with_the_keyboard_ms=ms(with_keys), typed=b.last("text"))
 
 
@@ -641,7 +644,8 @@ async def on_every_space(b):
     await asyncio.sleep(2)
     await move(b.wide / 2, 8)                   # the row of desktops opens
     await asyncio.sleep(1)
-    await click(b.wide - 34, 20)                # and in its right corner is the +
+    for y in (20, 72, 100):                     # and at its right end is the +: closed, open, and open on macOS 27
+        await click(b.wide - 30, y)
     await asyncio.sleep(1)
     look = [picture("mission-control")]
     await keys("\x1b")
@@ -689,8 +693,17 @@ def second_display(wide: int, high: int):
     d.setSerialNum_(1)
     display, how = named("CGVirtualDisplay").initWithDescriptor_(d), named("CGVirtualDisplaySettings").init()
     how.setHiDPI_(1)
-    how.setModes_([named("CGVirtualDisplayMode").initWithWidth_height_refreshRate_(wide, high, 60)])
+    how.setModes_([named("CGVirtualDisplayMode").initWithWidth_height_refreshRate_(wide * k, high * k, 60) for k in (2, 1)])
     return display if display.applySettings_(how) else None
+
+
+def two_pixels_for_a_point(display: int, wide: int) -> None:
+    from Quartz import (CGDisplayCopyAllDisplayModes, CGDisplayModeGetPixelWidth, CGDisplayModeGetWidth, CGDisplaySetDisplayMode,
+                        kCGDisplayShowDuplicateLowResolutionModes)
+    modes = CGDisplayCopyAllDisplayModes(display, {kCGDisplayShowDuplicateLowResolutionModes: True})
+    print("modes:", [(CGDisplayModeGetWidth(m), CGDisplayModeGetPixelWidth(m)) for m in modes], file=sys.stderr)
+    if mode := next((m for m in modes if CGDisplayModeGetPixelWidth(m) == 2 * CGDisplayModeGetWidth(m) == 2 * wide), None):
+        CGDisplaySetDisplayMode(display, mode, None)
 
 
 @check
@@ -706,9 +719,12 @@ async def a_second_display_with_another_scale(b):
         return report("a_second_display_with_another_scale", None, why="this Mac cannot pretend one", displays=len(found()))
     await asyncio.sleep(2)
     id_ = display.displayID()
+    two_pixels_for_a_point(id_, 1280)
+    await asyncio.sleep(2)
     r = CGDisplayBounds(id_)
     x, y, w, h = r.origin.x, r.origin.y, r.size.width, r.size.height
     scale = CGDisplayModeGetPixelWidth(CGDisplayCopyDisplayMode(id_)) / w
+    report("two_pixels_for_each_point", None, scale=scale)
     await b.bar()
     b.events.clear()
     b.ui.cast("screen", id=id_, x=x, y=y, w=w, h=h, scale=scale)
@@ -870,6 +886,20 @@ async def the_settings(b):
         seen.append({"in_front": in_front, "closed_with_keys": closed, "program_before_is_in_front": before, "keys_go_there": typed, "look": look, "other": b.last("state")})
     b.settings()
     report("the_settings", all(v for s in seen for k, v in s.items() if k not in ("look", "other")), seen=seen, log=b.log[-5:])
+
+
+@check
+async def tab_reaches_the_buttons(b):
+    await b.fresh()
+    b.settings(open=True)
+    await asyncio.sleep(2)
+    await keys("\t\t\t")                       # general, how it works, voice
+    look = [await b.snapshot("settings", "tab-page")]
+    await keys("\r")
+    await asyncio.sleep(0.5)
+    look.append(await b.snapshot("settings", "tab-enter-page"))
+    await keys("\x1b")
+    report("tab_reaches_the_buttons", (OUT / "tab-page.png").read_bytes() != (OUT / "tab-enter-page.png").read_bytes(), look=look)
 
 
 @check
