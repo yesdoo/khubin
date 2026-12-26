@@ -671,6 +671,85 @@ async def on_every_space(b):
     await b.tell("front")
 
 
+def second_display(wide: int, high: int):
+    """A display that is not there, with two pixels for each point. Private classes of CoreGraphics; the display lives as long as what this returns."""
+    import ctypes
+
+    import objc
+    from Foundation import NSMakeSize
+    named = lambda name: objc.lookUpClass(name).alloc()                         # noqa: E731
+    d = named("CGVirtualDisplayDescriptor").init()
+    d.setQueue_(objc.objc_object(c_void_p=ctypes.addressof(ctypes.c_char.in_dll(ctypes.CDLL(None), "_dispatch_main_q"))))
+    d.setName_("Second")
+    d.setMaxPixelsWide_(2 * wide)
+    d.setMaxPixelsHigh_(2 * high)
+    d.setSizeInMillimeters_(NSMakeSize(600, 340))
+    d.setProductID_(0x1234)
+    d.setVendorID_(0x3456)
+    d.setSerialNum_(1)
+    display, how = named("CGVirtualDisplay").initWithDescriptor_(d), named("CGVirtualDisplaySettings").init()
+    how.setHiDPI_(1)
+    how.setModes_([named("CGVirtualDisplayMode").initWithWidth_height_refreshRate_(wide, high, 60)])
+    return display if display.applySettings_(how) else None
+
+
+@check
+async def a_second_display_with_another_scale(b):
+    """Two pixels for each point, as on every Mac that people have. The bar and the drawings go there, and come back when it is unplugged."""
+    from Quartz import CGDisplayBounds, CGDisplayCopyDisplayMode, CGDisplayModeGetPixelWidth, CGGetActiveDisplayList
+    try:
+        display = second_display(1280, 800)
+    except Exception as e:
+        return report("a_second_display_with_another_scale", None, why=f"this Mac cannot pretend one: {e!r}")
+    found = lambda: [n for n in CGGetActiveDisplayList(8, None, None)[1]]       # noqa: E731
+    if display is None or not await b.until(lambda: len(found()) == 2, 5):
+        return report("a_second_display_with_another_scale", None, why="this Mac cannot pretend one", displays=len(found()))
+    await asyncio.sleep(2)
+    id_ = display.displayID()
+    r = CGDisplayBounds(id_)
+    x, y, w, h = r.origin.x, r.origin.y, r.size.width, r.size.height
+    scale = CGDisplayModeGetPixelWidth(CGDisplayCopyDisplayMode(id_)) / w
+    await b.bar()
+    b.events.clear()
+    b.ui.cast("screen", id=id_, x=x, y=y, w=w, h=h, scale=scale)
+    await asyncio.sleep(1.5)
+    f = listed(b.ids["bar"])["bounds"]
+    cx, cy = f["X"] + f["Width"] / 2, f["Y"] + 32
+    told = b.said("scale")
+    beside = [hit(*p) == b.ids["bar"] for p in ((f["X"] + 20, cy), (f["X"] + f["Width"] - 20, cy), (cx, f["Y"] + 60), (cx, f["Y"] + 300))]
+    edges = [hit(*p) == b.ids["bar"] for p in ((cx - 140, cy), (cx + 140, cy), (cx, cy - 18), (cx, cy + 18))]
+    good = 0
+    for _ in range(6):
+        b.events.clear()
+        await move(*b.beside())
+        await click(cx + 92, cy, pause=0)
+        good += bool(b.said("mic"))
+    b.ui.cast("mark", ops=[{"op": "circle", "x": 600, "y": 500, "r": 60, "label": "จอที่สอง"}])
+    await asyncio.sleep(1.2)
+    g = listed(b.ids["overlay"])["bounds"]
+    OUT.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["/usr/sbin/screencapture", "-x", "-D", "2", str(OUT / "second-display.png")], timeout=20)
+    look = ["second-display.png", picture("first-display-meanwhile")]
+    b.ui.cast("unmark")
+    b.settings(open=True)
+    await asyncio.sleep(1.5)
+    p = middle(b.ids["settings"])
+    settings = x <= p[0] < x + w and y <= p[1] < y + h
+    await keys("\x1b")
+    b.settings()
+    await asyncio.sleep(0.5)
+    b.events.clear()
+    del display
+    await b.until(lambda: len(found()) == 1, 5)
+    await asyncio.sleep(1.5)
+    after = listed(b.ids["bar"])["bounds"]
+    home = after["X"] == 220 and after["Y"] < 60
+    await click(after["X"] + after["Width"] / 2 + 92, after["Y"] + 32)
+    report("a_second_display_with_another_scale", x <= f["X"] < x + w and not any(beside) and all(edges) and good == 6 and settings and home and b.said("mic")
+           and (g["X"], g["Y"], g["Width"], g["Height"]) == (x, y, w, h), scale=scale, told=told, display=[x, y, w, h], bar=f, glass=g, beside_it_says_ours=beside,
+           on_it_it_says_ours=edges, clicks=good, settings_there=settings, unplugged_and_home=home, bar_after=after, displays_after=len(found()), look=look, log=b.log[-3:])
+
+
 # ---------------------------------------------------------------- the drawings
 
 

@@ -92,6 +92,7 @@ def make_app(at: Path) -> Path:
 
 async def outside(pictures: str) -> int:
     from . import mac_ui as M                   # it refuses to be loaded on a computer that somebody uses
+    M.NSApplication.sharedApplication().setActivationPolicy_(M.NSApplicationActivationPolicyAccessory)
     M.OUT, trial = Path(pictures).resolve(), Path(tempfile.mkdtemp(prefix="khubin-trial-"))
     app = make_app(Path.home() / "Applications" if (Path.home() / "Applications").is_dir() else trial)
     env = {"TRIAL": str(trial), "STUB_LOG": str(trial / "log"), "PYTHONPATH": os.pathsep.join([str(PROJECT), *(p for p in sys.path if "site-packages" in p)])}
