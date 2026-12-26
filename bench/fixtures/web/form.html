@@ -1,0 +1,44 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Form</title>
+<link rel="stylesheet" href="/static/base.css"><script src="/static/base.js"></script>
+<style>
+:root { --accent: #2f4fc4; --soft: #e9edfd } .page { max-width: 760px }
+.card { padding: 26px 30px; margin-top: 18px; display: grid; gap: 18px } .f { display: grid; gap: 6px } .f > label, .f > .label { font-weight: 600 }
+.half { display: grid; grid-template-columns: 1fr 1fr; gap: 18px } .bad input, .bad select, .bad textarea { border-color: var(--bad) !important; background: #fff8f7 !important }
+.choices { display: grid; gap: 10px } .summary { background: #fdf1f0; border: 1px solid #efc4c0; color: var(--bad); border-radius: 10px; padding: 12px 18px; margin-top: 18px }
+</style></head><body>
+<header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">อ</span><span id="brand"></span></span></header>
+<div class="page"><h1 id="title"></h1><p class="quiet" id="lead" style="margin-top:6px"></p><div id="summary"></div><form id="form" novalidate></form></div>
+<script>
+const TOPICS = { ai: t("ใช้ AI ช่วยงานเอกสาร", "AI for paperwork"), sheet: t("ตารางคำนวณขั้นสูง", "Advanced spreadsheets"), design: t("ออกแบบสไลด์", "Slide design"),
+  marketing: t("การตลาดออนไลน์", "Online marketing"), security: t("ความปลอดภัยไซเบอร์", "Cyber security") };
+const FOOD = { normal: t("ปกติ", "No preference"), vegetarian: t("มังสวิรัติ", "Vegetarian"), halal: t("ฮาลาล", "Halal"), allergy: t("แพ้อาหาร (ระบุในหมายเหตุ)", "Allergy (say which in the note)") };
+document.title = t("ใบสมัครอบรม – อบรมดี", "Training registration – Obrom Dee"); $("#brand").textContent = t("อบรมดี", "Obrom Dee");
+$("#title").textContent = t("ใบสมัครอบรม “ทำงานให้เร็วขึ้นด้วย AI”", "Register for “Work faster with AI”"); $("#lead").textContent = t("รุ่นที่ 4 · มกราคม 2027 · ใช้เวลากรอกประมาณ 2 นาที", "Class 4 · January 2027 · takes about 2 minutes");
+const field = (key, label, input, more = "") => `<div class="f" data-field="${key}"><label for="${key}">${label}</label>${input}${more}<span class="error"></span></div>`;
+const text = (key, label, more = "") => field(key, label, `<input id="${key}" name="${key}" ${more}>`);
+const radios = (key, label, all) => `<div class="f" data-field="${key}"><span class="label">${label}</span><div class="choices" role="radiogroup" aria-label="${label}">${Object.entries(all).map(([k, v]) => `<label class="row"><input type="radio" name="${key}" value="${k}">${v}</label>`).join("")}</div><span class="error"></span></div>`;
+get().then(S => {
+  $("#form").innerHTML = `<section class="card"><h2>${t("ข้อมูลผู้สมัคร", "About you")}</h2>${text("name", t("ชื่อ–นามสกุล", "Full name"))}
+    <div class="half">${text("email", t("อีเมล", "E-mail"))}${text("phone", t("เบอร์โทรศัพท์", "Phone"))}</div>
+    <div class="half">${text("company", t("บริษัท", "Company"))}${field("province", t("จังหวัด", "Province"), `<select id="province" name="province"><option value="">${t("– เลือก –", "– choose –")}</option>${S.provinces.map(p => `<option>${p}</option>`).join("")}</select>`)}</div></section>
+    <section class="card"><h2>${t("การเข้าร่วม", "Attending")}</h2>${field("date", t("วันที่สะดวก", "Preferred date"), `<input type="date" id="date" name="date" style="width:220px">`)}
+    ${radios("mode", t("รูปแบบ", "How will you join?"), { onsite: t("มาที่ห้องอบรม (พระราม 9)", "In the classroom (Rama 9)"), online: t("เรียนออนไลน์", "Online") })}
+    <div class="f" data-field="topics"><span class="label">${t("หัวข้อที่สนใจ (เลือกได้หลายข้อ)", "Topics of interest (choose any)")}</span><div class="choices">${Object.entries(TOPICS).map(([k, v]) => `<label class="row"><input type="checkbox" name="topics" value="${k}">${v}</label>`).join("")}</div><span class="error"></span></div></section>
+    <section class="card"><h2>${t("เพิ่มเติม", "Other")}</h2>${radios("food", t("อาหารกลางวัน", "Lunch"), FOOD)}
+    ${field("note", t("หมายเหตุ", "Note"), `<textarea id="note" name="note" rows="4"></textarea>`)}
+    ${field("file", t("แนบใบเสร็จค่าสมัคร (ถ้ามี)", "Attach the payment receipt (optional)"), `<input type="file" id="file" name="file">`)}
+    <div class="f" data-field="agree"><label class="row" style="font-weight:400"><input type="checkbox" name="agree">${t("ข้าพเจ้าอ่านและยอมรับเงื่อนไขการสมัคร", "I have read and accept the registration terms")}</label><span class="error"></span></div></section>
+    <div class="row" style="margin-top:22px"><span class="quiet small" id="saved" role="status"></span><span class="space"></span><button type="button" id="draft">${t("บันทึกร่าง", "Save draft")}</button><button class="main" id="submit">${t("ส่งใบสมัคร", "Submit registration")}</button></div>`;
+  const form = $("#form"), start = { ...S.prefill, ...S.draft };
+  for (const [k, v] of Object.entries(start)) for (const el of $$(`[name=${k}]`)) {
+    if (el.type === "file") continue; if (el.type === "radio") el.checked = el.value === v; else if (el.type === "checkbox") el.checked = k === "agree" ? !!v : v.includes(el.value); else el.value = v; }
+  const values = () => ({ ...Object.fromEntries(["name", "email", "phone", "company", "province", "date", "note"].map(k => [k, form.elements[k].value])), mode: form.elements.mode.value, food: form.elements.food.value,
+    topics: $$("[name=topics]:checked").map(e => e.value), agree: form.elements.agree.checked, file: $("#file").files[0]?.name || "" });
+  const errors = all => { $$("[data-field]").forEach(f => { const e = all[f.dataset.field]; f.classList.toggle("bad", !!e); $(".error", f).textContent = e || ""; });
+    const n = Object.keys(all).length; $("#summary").innerHTML = n ? `<div class="summary" role="alert">${t(`ยังส่งไม่ได้ มี ${n} จุดต้องแก้`, `Not sent yet: ${n} thing(s) to fix`)}</div>` : ""; $(".bad")?.scrollIntoView({ block: "center" }); };
+  $("#draft").onclick = async () => { await act("draft", values()); $("#saved").textContent = t("บันทึกร่างแล้ว เวลา ", "Draft saved at ") + new Date().toTimeString().slice(0, 5); };
+  form.onsubmit = async e => { e.preventDefault(); const r = await act("submit", values()); if (r.errors) return errors(r.errors);
+    document.title = t("ส่งใบสมัครแล้ว", "Registration sent"); $(".page").innerHTML = `<div class="card" style="text-align:center;padding:60px"><h1>${t("ได้รับใบสมัครแล้ว", "Registration received")}</h1><p class="quiet">${t("เลขที่", "Number")} ${r.id}</p></div>`; scrollTo(0, 0); };
+});
+</script></body></html>
