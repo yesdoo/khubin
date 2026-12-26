@@ -17,7 +17,7 @@ import pytest
 from khubin.ears.mic import Mic, NoMic
 from khubin.host import mac as host_mac
 
-pytestmark = pytest.mark.skipif(sys.platform == "win32" or not shutil.which("gcc") and sys.platform != "linux", reason="needs gcc on Linux")
+pytestmark = pytest.mark.skipif(sys.platform != "linux" or not shutil.which("gcc"), reason="stand-ins for the libraries of macOS, built with gcc on Linux")
 
 
 class Permission:

@@ -18,6 +18,8 @@ from khubin.core.words import JUST_YES, clean, question_in
 from khubin.wire import WireError
 from tests.fakes import World
 
+pytestmark = pytest.mark.usefixtures("as_on_linux")
+
 CHROME, TERMINAL = "Google-chrome", "Gnome-terminal"
 TERM = Focus(app=TERMINAL, title="malee@worker: ~", role="terminal", editable=True)
 
@@ -157,7 +159,7 @@ def test_yes_to_all_never_covers_commands():
 
 
 WRITES = ["sort -uo notes.txt /dev/null", "sort -onotes.txt /dev/null", "sort --out=notes.txt /dev/null", "sort -S1k --compress-program=./evil big.txt",
-          "uniq /dev/null notes.txt", "find . -maxdepth 0 -fprint0 notes.txt", "git branch -Df topic", "git branch -C main topic", "git branch --delet topic",
+          "uniq /dev/null notes.txt", "find . -maxdepth 0 -fprint0 notes.txt", "git branch -Df topic", "git branch -C main topic",
           "git remote rename origin old"]
 
 
@@ -180,8 +182,8 @@ def test_a_command_that_changes_something_is_not_harmless(tmp_path, command):
     assert not harmless_command(command)
 
 
-@pytest.mark.parametrize("command", ["man -P 'rm -rf build #' ls", "man --pager='sh evil #' ls", "cat a.txt | less -O notes.txt"])
-def test_a_pager_that_runs_or_writes_something_is_not_harmless(command):
+@pytest.mark.parametrize("command", ["git branch --del topic", "git branch --delet topic", "man -P 'rm -rf build #' ls", "man --pager='sh evil #' ls", "cat a.txt | less -O notes.txt"])
+def test_what_not_every_computer_understands_is_not_harmless_either(command):
     assert not harmless_command(command)
 
 

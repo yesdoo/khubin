@@ -1,4 +1,5 @@
 # For the tests, on every system: python -m pip install -r requirements-dev.txt
+# On a Mac also: -r packaging/mac/requirements.in, on Windows: -r packaging/win/requirements.in. With those the system itself is reached.
 -r requirements.txt
 pillow==13.0.0; sys_platform != "linux"
 pytest==9.2.0

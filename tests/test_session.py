@@ -13,6 +13,8 @@ from khubin.driver.keys import PACES, PATIENCE
 from khubin.wire import WireError
 from tests.fakes import World
 
+pytestmark = pytest.mark.usefixtures("as_on_linux")
+
 
 async def test_steps_are_carried_out_in_order(tmp_path):
     w = World(tmp_path, ['click 10 20 "To"\ntype "anan@example.com"\nkey tab\ndone "Filled in"\n'])

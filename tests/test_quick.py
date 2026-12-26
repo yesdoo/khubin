@@ -2,6 +2,8 @@ import pytest
 
 from khubin.core.quick import match, word_for
 
+pytestmark = pytest.mark.usefixtures("as_on_linux")
+
 
 @pytest.mark.parametrize("text,word", [
     ("หยุด", "stop"), ("หยุดครับ", "stop"), ("หยุดก่อน!", "stop"), ("Stop.", "stop"), ("พอแล้วครับ", "stop"), ("stop it please", "stop"),

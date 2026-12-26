@@ -14,6 +14,8 @@ from khubin.core.words import JUST_YES, clean
 from tests.fakes import World
 from tests.test_app import running, seen, until      # noqa: F401  (running is a fixture)
 
+pytestmark = pytest.mark.usefixtures("as_on_linux")
+
 BROWSER = {"app": "Google-chrome", "window": "x"}
 SEND = '!click 50 60 "Send"\nlook\n'
 

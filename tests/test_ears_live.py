@@ -117,10 +117,11 @@ async def test_the_whole_life_of_the_ears():
         # at rest
         e.listen(False)
         await asyncio.sleep(0.3)
-        before = e.processor()
-        await asyncio.sleep(1.5)
-        assert e.processor() - before <= 0.02
-        assert int(Path(f"/proc/{e.child.proc.pid}/statm").read_text().split()[1]) * 4096 < 2e9
+        if sys.platform.startswith("linux"):                # it can be asked how much a process works and holds
+            before = e.processor()
+            await asyncio.sleep(1.5)
+            assert e.processor() - before <= 0.02
+            assert int(Path(f"/proc/{e.child.proc.pid}/statm").read_text().split()[1]) * 4096 < 2e9
         assert not any(word in line for word in ("cache", "หยุด", "ล้าง") for line in e.log), "what was said is not in the log"
 
         # leaves at once, even in the middle of listening
