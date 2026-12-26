@@ -1,0 +1,36 @@
+name: attacks
+on: {push: {branches: [try-safety-a]}}
+permissions: {contents: read}
+jobs:
+  windows:
+    strategy: {fail-fast: false, matrix: {on: [windows-2022, windows-2025, windows-11-arm]}}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 25
+    defaults: {run: {shell: pwsh}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.14"}
+      - run: python -m pip install -q --disable-pip-version-check -r requirements-dev.txt -r packaging/win/requirements.in
+        timeout-minutes: 8
+      - name: first start page
+        if: matrix.on == 'windows-11-arm'
+        run: |
+          New-Item -Force HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE | Out-Null
+          Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE DisablePrivacyExperience 1
+          Stop-Process -Name WWAHost,OOBEFodSetup,UserOOBEBroker -Force -ErrorAction SilentlyContinue
+          Start-Sleep 3
+          exit 0
+      - name: another person
+        if: always()
+        timeout-minutes: 5
+        env: {KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1"}
+        run: python -m tests.real.another_person
+      - name: tests near it
+        if: always()
+        timeout-minutes: 8
+        run: python -m pytest -q tests/driver/win tests/test_host.py tests/test_attack_systems.py tests/test_update.py tests/test_kept_file.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "out-${{ matrix.on }}", path: out}
