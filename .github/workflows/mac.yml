@@ -1,8 +1,8 @@
 # The download for the Mac: Khubin-mac.dmg, in the artifact "Khubin-mac".
 #
-#   build    puts the app together and signs it ad hoc. Code of others runs here (the packages from PyPI), so there are no secrets
+#   build    puts the app together, signs it ad hoc and makes the image. Code of others runs here (the packages from PyPI), so there are no secrets
 #   sign     only for a release: has the certificate. Only our scripts and Apple's tools run here, and nothing from the app
-#   image    the disk image. No secrets again
+#   image    only for a release: the image with the signed app. No secrets again
 #   prove    meets the image as a person's Mac does, on macOS 15, 26 and 27
 #
 # A release calls it with sign: true. The secrets lie in the environment "mac-signing" (packaging/mac/README.md).
@@ -37,8 +37,15 @@ jobs:
           packaging/mac/sign.sh dist/Khubin.app -
           dist/Khubin.app/Contents/MacOS/Khubin --version
           ditto -c -k --keepParent dist/Khubin.app app.zip
+      - if: ${{ !inputs.sign }}
+        run: uv run --no-project --python 3.12 --with dmgbuild==2.0.0 packaging/mac/make_dmg.py dist/Khubin.app Khubin-mac.dmg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: mac-app, path: app.zip, if-no-files-found: error, compression-level: 0, retention-days: 3 }
+        with:
+          name: ${{ inputs.sign && 'mac-app' || 'Khubin-mac' }}
+          path: ${{ inputs.sign && 'app.zip' || 'Khubin-mac.dmg' }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
 
   sign:
     needs: build
@@ -67,8 +74,7 @@ jobs:
         with: { name: mac-app-signed, path: app.zip, if-no-files-found: error, compression-level: 0, retention-days: 3 }
 
   image:
-    needs: [build, sign]
-    if: always() && needs.build.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped')
+    needs: sign
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -77,7 +83,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with: { enable-cache: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: "${{ needs.sign.result == 'success' && 'mac-app-signed' || 'mac-app' }}" }
+        with: { name: mac-app-signed }
       - run: |
           ditto -x -k app.zip .
           uv run --no-project --python 3.12 --with dmgbuild==2.0.0 packaging/mac/make_dmg.py Khubin.app Khubin-mac.dmg
@@ -85,8 +91,8 @@ jobs:
         with: { name: Khubin-mac, path: Khubin-mac.dmg, if-no-files-found: error, compression-level: 0, retention-days: 30 }
 
   prove:
-    needs: image
-    if: always() && needs.image.result == 'success'
+    needs: [build, image]
+    if: always() && needs.build.result == 'success' && (needs.image.result == 'success' || (needs.image.result == 'skipped' && !inputs.sign))
     strategy:
       fail-fast: false
       matrix:

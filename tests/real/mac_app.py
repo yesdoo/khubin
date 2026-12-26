@@ -355,6 +355,7 @@ def permissions() -> None:
     holds("the update is another program", True, run("codesign", "--display", "--verbose=4", APP).partition("CDHash=")[2].split("\n")[0])
     has("5-updated", "after an update with the same certificate they still may", ALL)
     gatekeeper()
+    khubin()
     new = version(APP, "1.0.3")
     stranger.sign(new)
     replace(new)
@@ -379,6 +380,52 @@ def gatekeeper() -> None:
         said = run("log", "show", "--start", since, "--info", "--debug", "--style", "compact", "--predicate", 'process == "syspolicyd" OR process == "amfid"', seconds=120, must=False)
         (out / "6-gatekeeper.txt").write_text(said[-200_000:])
     unmark(APP)
+
+
+# ---------------------------------------------------------------- the program itself
+
+
+def status() -> dict[str, Any]:
+    lines = run(APP / "Contents/MacOS/Khubin", "status", seconds=20, must=False).splitlines()
+    try:
+        return {k: json.loads(v) for k, v in (line.split(None, 1) for line in lines)}
+    except ValueError:
+        return {}                               # nobody is there yet
+
+
+def processes() -> dict[int, str]:
+    """All of ours: what stands behind the program on its command line."""
+    rows = [line.split(None, 1) for line in run("ps", "-axo", "pid=,command=").splitlines()]
+    program = str(APP / "Contents/MacOS/Khubin")
+    return {int(pid): command[len(program):].strip() for pid, command in rows if command.startswith(program)}
+
+
+def khubin() -> None:
+    step("Khubin itself, opened as a person does, with its permissions")
+    t = time.monotonic()
+    run("open", APP)
+    while not (now := status()).get("ready") and time.monotonic() - t < 60:
+        time.sleep(0.1)
+    holds("it starts", now.get("ready") is True, f"ready after {time.monotonic() - t:.1f} s")
+    picture("7-khubin", 3)
+    now, ours = status(), processes()
+    print("  ", {k: now.get(k) for k in ("state", "parts", "trouble", "ears", "mics")})
+    for pid, words in ours.items():
+        print(f"    {int(run('ps', '-o', 'rss=', '-p', pid, must=False) or 0) / 1024:.0f} MB  {words or 'the core'}")
+    wanted = ("khubin.driver", "khubin.driver.mac.reader", "khubin.driver.mac", "khubin.ui", "khubin.ears")
+    holds("all its helpers run as Khubin", all(any(w.startswith(f"-m {m}") for w in ours.values()) for m in wanted))
+    for name, again in (("opened once more", ["open", APP]), ("started in a terminal", [APP / "Contents/MacOS/Khubin"])):
+        run(*again, must=False)
+        time.sleep(4)
+        cores = [pid for pid, words in processes().items() if not words.startswith("-m")]
+        holds(f"{name}: there is still only one", cores == [now.get("pid")], cores)
+    for file in (Path.home() / "Library/Logs/Khubin").glob("*.log"):
+        shutil.copy(file, out)
+    run(APP / "Contents/MacOS/Khubin", "quit", must=False)
+    t = time.monotonic()
+    while processes() and time.monotonic() - t < 15:
+        time.sleep(0.2)
+    holds("it leaves with everything", not processes(), f"{time.monotonic() - t:.1f} s {list(processes().values()) or ''}")
 
 
 def main() -> int:
