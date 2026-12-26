@@ -21,7 +21,7 @@ jobs:
           system_profiler SPDisplaysDataType | head -40
           ls /Applications /System/Applications | head -80
           mkdir -p out; screencapture -x out/0-start.png || true
-      - run: pip install --quiet numpy pillow pyobjc-core pyobjc-framework-Quartz pyobjc-framework-Cocoa pyobjc-framework-ApplicationServices pyobjc-framework-ScreenCaptureKit pyobjc-framework-WebKit pyobjc-framework-CoreMedia pyobjc-framework-CoreVideo
+      - run: pip install --quiet numpy pillow pyobjc-core pyobjc-framework-Quartz pyobjc-framework-Cocoa pyobjc-framework-ApplicationServices pyobjc-framework-ScreenCaptureKit pyobjc-framework-WebKit pyobjc-framework-CoreMedia
       - run: python probe/mac.py out
         continue-on-error: true
       - uses: actions/upload-artifact@v4
@@ -45,7 +45,7 @@ jobs:
           Get-Process | Where-Object MainWindowTitle | Select-Object ProcessName, MainWindowTitle
           Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue | Select-Object pv
           Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System | Select-Object EnableLUA, ConsentPromptBehaviorAdmin
-          (Get-StartApps | Select-Object -First 60 | Format-Table | Out-String)
+          (Get-StartApps | Select-Object -First 60 | Format-Table | Out-String); exit 0
       - run: pip install --quiet numpy pillow comtypes
       - run: python probe/win.py out
         continue-on-error: true
