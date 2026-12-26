@@ -1,0 +1,10 @@
+on: {push: {branches: [try-newcomer-edge]}}
+jobs:
+  edge:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          $env:PYTHONUTF8=1; pip install -q brotli; python edge.py; exit 0
