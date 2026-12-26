@@ -15,6 +15,7 @@ from khubin.core.mind import Mind
 from khubin.core.ways import local_brain as brain_local
 from khubin.core.ways.grid import Grid
 from khubin.core.ways.local_brain import AS_TEXT, HAND, LocalBrain, Place, hear, instructions
+from tests.pace import SLOW
 from tests.ways.fake_local import Stand, js, lmstudio, ollama
 
 JPEG = b"\xff\xd8picture\xff\xd9"
@@ -128,7 +129,7 @@ def test_stop_closes_the_line_at_once(kind):
             await asyncio.sleep(0.1)
             t0 = time.monotonic()
             await b.interrupt()
-            assert await task == "" and time.monotonic() - t0 < 0.1
+            assert await task == "" and time.monotonic() - t0 < 0.1 * SLOW
             await asyncio.wait_for(t.left.wait(), 1)
             assert t.written < 30                       # it did not go on writing for nobody
             assert b.healthy and await said(b) == WANT

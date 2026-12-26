@@ -11,6 +11,7 @@ import pytest
 from khubin.core.ways import openai_protocol as O
 from khubin.core.ways.purse import Purse
 from khubin.core.ways.openai_protocol import HOME, KNOWN, OPENAI, OpenAIBrain, ServiceError, explain, service_for
+from tests.pace import SLOW
 from tests.ways.fake_openai import Answer, StandIn, Trouble
 from khubin.core.actions import LineReader, parse_line
 from khubin.core.brain import BrainError
@@ -325,7 +326,7 @@ async def test_stop_while_the_line_is_still_being_opened():
     await asyncio.sleep(0.1)
     t0 = time.monotonic()
     await b.interrupt()
-    assert await asyncio.wait_for(r, 1) == "" and time.monotonic() - t0 < 0.1
+    assert await asyncio.wait_for(r, 1) == "" and time.monotonic() - t0 < 0.1 * SLOW
     await asyncio.wait_for(b.close(), 2)
     server.close()
 

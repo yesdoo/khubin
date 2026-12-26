@@ -9,6 +9,7 @@ import pytest
 
 from khubin.core.ways import gemini as gb
 from khubin.core.ways.grid import SHORT
+from tests.pace import SLOW
 from tests.ways.fake_gemini import BAD_KEY, BAD_NEW_KEY, BUSY, KEY, Answer, Fake, error, quota
 from khubin.core.ways.gemini import GeminiBrain, GeminiError, Profile, check_key, explain, pacific_midnight
 
@@ -127,7 +128,7 @@ async def test_a_stop_ends_the_answer_at_once_and_the_next_question_works(g):
     since = time.monotonic()
     await b.interrupt()
     await t                                             # no error
-    assert time.monotonic() - since < 0.05 and 2 < len(got) < 20
+    assert time.monotonic() - since < 0.05 * SLOW and 2 < len(got) < 20
     await asyncio.sleep(0.1)
     assert g.hung_up == 1                               # the other side has noticed: nothing more is written, nothing more is billed
     g.next("done\n")

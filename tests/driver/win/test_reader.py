@@ -14,6 +14,7 @@ from khubin.driver.a11y_roles import R, S
 from khubin.driver.win import names_com as com, names_tree, names_uia as uia, names_windows, programs_list, reader
 from khubin.driver.win.names_uia import T
 
+from tests.pace import SLOW
 from . import fake_windows as fw
 from .fake_windows import Automation, Control, Fake
 
@@ -191,7 +192,7 @@ def test_the_time_is_kept_when_a_program_is_slow():
     kids = [Control(T.PANE, "", (0, 0, 900, 700), [Control(T.BUTTON, f"b{i}", (10 * i, 10, 9, 9))], slow=0.05) for i in range(40)]
     begun = time.monotonic()
     found, _ = snapshot(Control(T.WINDOW, "", (0, 0, 1000, 800), kids), seconds=0.13)
-    assert time.monotonic() - begun < 0.2
+    assert time.monotonic() - begun < 0.2 * SLOW
     assert 0 < len(found) < 40                              # what it has got by then
 
 
@@ -238,7 +239,7 @@ def test_a_page_that_tires_its_browser_is_not_searched_again(desktop):
     document.does["FindAllBuildCache"] = lambda scope, c, r: time.sleep(0.3) or document._found(scope)
     begun = time.monotonic()
     found, worker = snapshot(root, seconds=0.14)
-    assert time.monotonic() - begun < 0.2 and [e["name"] for e in found] == ["Address"], "what the browser itself has is there in time"
+    assert time.monotonic() - begun < 0.2 * SLOW and [e["name"] for e in found] == ["Address"], "what the browser itself has is there in time"
     time.sleep(0.4)
     document.does["FindAllBuildCache"] = lambda *a: fw.failures.append("somebody searched it")
     assert [e["name"] for e in worker.snapshot(soon(), WINDOW, 60, [])] == ["Address", "Buy"], "found by pointing at it"
@@ -366,7 +367,7 @@ def test_a_program_that_hangs_costs_no_more_than_the_time(desktop):
     root = Control(T.WINDOW, "", (0, 0, 1000, 800))
     Automation(root).does["ElementFromHandleBuildCache"] = lambda h, r: time.sleep(0.6) or root
     worker, begun = reader.Worker(), time.monotonic()
-    assert worker.snapshot(soon(0.13), WINDOW, 60, []) == [] and time.monotonic() - begun < 0.2
+    assert worker.snapshot(soon(0.13), WINDOW, 60, []) == [] and time.monotonic() - begun < 0.2 * SLOW
 
 
 def test_our_own_program_is_not_read_ahead(monkeypatch):

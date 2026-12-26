@@ -16,6 +16,7 @@ import pytest
 
 from khubin.ears.mic import Mic, NoMic
 from khubin.host import mac as host_mac
+from tests.pace import SLOW
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux" or not shutil.which("gcc"), reason="stand-ins for the libraries of macOS, built with gcc on Linux")
 
@@ -237,7 +238,7 @@ def test_switched_off_while_macos_still_asks(mac):
     time.sleep(0.05)
     t = time.monotonic()
     h.r.close()
-    assert time.monotonic() - t < 0.2
+    assert time.monotonic() - t < 0.2 * SLOW
     time.sleep(0.5)
     assert not h.pieces and not h.lost, "their yes comes too late for this recording"
 

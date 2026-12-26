@@ -136,6 +136,7 @@ async def test_every_state_on_every_size(size, theme, language):
     async with page_server(hub) as r, browser("chrome") as b, tab(b, r, SIZES[size], color_scheme=theme) as t:
         r.story.language = language
         await t.open()
+        await t.shows("#pairing")
         await measured(t, "pairing", found)
         await t.pair()
         await through_all_states(r, t, found)

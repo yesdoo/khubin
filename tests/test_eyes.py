@@ -112,7 +112,7 @@ async def test_a_reading(eyes):
 async def test_when_the_time_is_over_the_reading_is_not_complete(eyes):
     t = time.monotonic()
     r = await eyes.read(b"slow", (1, 1), 2, budget_ms=100)
-    assert (r.at, r.near, r.complete) == ("", "", False) and time.monotonic() - t < 0.2
+    assert (r.at, r.near, r.complete) == ("", "", False) and time.monotonic() - t < 0.35, "and not when it has read it all the same, after 0.4 s"
     assert (await eyes.read(b"next", (1, 1), 2, budget_ms=1000)).at == "next"       # not the late answer to the first
 
 

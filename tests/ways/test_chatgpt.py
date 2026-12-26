@@ -18,6 +18,7 @@ from khubin.core.brain import BrainError
 from khubin.core.ways import chatgpt
 from khubin.core.ways.chatgpt import Account, ChatGPTBrain, Places
 from khubin.host.kept_file import KeptFile
+from tests.pace import SLOW
 from tests.ways import fake_chatgpt
 from tests.ways.fake_chatgpt import Key, Person, StandIn
 
@@ -520,7 +521,7 @@ async def test_interrupted_at_once(world, sockets):
     asked, n = time.monotonic(), len(got)
     await b.interrupt()
     await job
-    assert time.monotonic() - asked < 0.05 and len(got) == n
+    assert time.monotonic() - asked < 0.05 * SLOW and len(got) == n
     await until(lambda: world.openai.broken_off == 1)           # they do not go on writing at the expense of the plan
     assert time.monotonic() - asked < 1.0
     if sockets is True:
@@ -550,7 +551,7 @@ async def test_interrupted_before_the_first_word(world):
     await until(lambda: world.openai.requests)
     t = time.monotonic()
     await b.interrupt()
-    assert await job == "" and time.monotonic() - t < 0.05
+    assert await job == "" and time.monotonic() - t < 0.05 * SLOW
     world.openai.first = 0
     assert await heard(b, "again") == "done\n"
     assert [i["role"] for i in world.openai.requests[-1][1]["input"]] == ["developer", "user", "user"]

@@ -1,7 +1,6 @@
 """Waiting until the screen has reacted and come to rest, on the desktop of pretend.py."""
 import math
 import threading
-import sys
 import time
 
 import pytest
@@ -68,9 +67,15 @@ def test_a_small_thing_that_begins_to_turn_means_wait(rig):
     assert r["settled"] and t > 1.5 and rig.page.part("The answer")
 
 
-@pytest.mark.xfail(sys.platform == "darwin", strict=False, reason="the slow Macs of GitHub look too seldom at the screen to learn this lamp every time")
-def test_a_lamp_that_blinks_all_the_time_does_not(rig):
-    rig.page.add("live", 500, 40, blinks=0.06)
+def test_a_lamp_that_blinks_all_the_time_does_not(rig, monkeypatch):
+    """It has changed at every look. With a rhythm of its own it falls into step with the looks of a slow computer, 60 ms apart on GitHub's Macs, and then
+    nobody could see that it blinks."""
+    lamp, look = rig.page.add("live", 500, 40), rig.screen.grab
+
+    def grab():
+        rig.page.alter("live", paper=lamp.paper ^ 0x00FFFFFF)
+        return look()
+    monkeypatch.setattr(rig.screen, "grab", grab)
     rig.after()
     time.sleep(1.5)                                                 # the AI thinks, and nobody looks at the screen
     r, t = rig.after(lambda: rig.page.add("There it is", 40, 120))

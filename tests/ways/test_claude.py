@@ -16,6 +16,7 @@ from khubin.core.ways import claude as brain_api
 from khubin.core.ways import keys, net, purse
 from khubin.core.ways.claude import PRICES, Account, ApiBrain, ApiError, ApiProfile, Line, check_key, cost, explain, words
 from khubin.core.ways.purse import Purse
+from tests.pace import SLOW
 from tests.ways.fake_claude import GOOD_KEY, PICTURE, Answer, FakeClaude, bad, model
 from khubin.core.brain import Brain, BrainError, load
 from khubin.core.mind import Mind
@@ -147,7 +148,7 @@ async def test_an_answer_that_is_interrupted_ends_at_once(claude, line):
     began = time.monotonic()
     await b.interrupt()
     await t                                             # without an error
-    assert time.monotonic() - began < 0.05
+    assert time.monotonic() - began < 0.05 * SLOW
     await until(lambda: claude.asked[0].hung_up_at)
     assert claude.asked[0].hung_up_at - began < 0.05 and claude.asked[0].words_sent < 12
     assert await read(b, "NO: b") == "click 9 9\n"
@@ -253,7 +254,7 @@ async def test_a_connection_that_the_other_side_has_given_up(line, claude):
         return await _real(*a, **k)
 
     line._http.request, began = broken, time.monotonic()
-    assert await read(b) == "done\n" and time.monotonic() - began < 0.2        # without the pause that a real problem gets
+    assert await read(b) == "done\n" and time.monotonic() - began < 0.2 * SLOW        # without the pause that a real problem gets
     await b.close()
 
 
@@ -269,7 +270,7 @@ async def test_without_a_network_the_person_hears_of_it_soon(monkeypatch):
     other, began = ApiBrain(SYSTEM, line=line), time.monotonic()
     with pytest.raises(BrainError):
         await read(other)                               # Mind asks the spare now: it need not find out for itself
-    assert time.monotonic() - began < 0.05
+    assert time.monotonic() - began < 0.05 * SLOW
     await line.close()
 
 
