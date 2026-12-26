@@ -840,7 +840,7 @@ async def test_anything_in_any_order(world, monkeypatch, seed):
             case 2:
                 older(a, 3600)
             case 3:
-                if a._renewing and not a._renewing.done():      # a token that is on its way would be refused before it is a second old, and OpenAI does not do that
+                if a._renewing:                         # one that expires on its way to us has never been a good one
                     await asyncio.wait([a._renewing])
                 o.expire()
                 older(a, 3500)

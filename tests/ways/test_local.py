@@ -22,10 +22,7 @@ ANSWERS = '''
     def do_POST(self):
         q = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         assert self.headers["Authorization"] == "Bearer " + os.environ["LLAMA_API_KEY"]
-        if "crash" in str(q["messages"][-1]):       # a large program takes a moment to go: its lines are closed before the system tells of its end
-            try: self.server.socket.shutdown(2)
-            except OSError: pass
-            self.server.socket.close(); self.connection.shutdown(2); time.sleep(0.2); os._exit(3)
+        if "crash" in str(q["messages"][-1]): os._exit(3)
         call = {{"index": 0, "function": {{"name": "computer_use", "arguments": json.dumps({{"action": "left_click", "coordinate": [500, 500]}})}}}}
         body = ("data: " + json.dumps({{"choices": [{{"delta": {{"content": 'Click "Save".', "tool_calls": [call]}}}}]}}) + "\\n\\ndata: [DONE]\\n\\n").encode()
         self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
@@ -78,6 +75,40 @@ async def test_one_program_for_all_conversations_and_a_new_one_when_it_has_died(
     assert own.running
     await ways.close(but={"claude"})
     assert not own.running, "another AI has been chosen: it gives its memory back"
+
+
+class Late:
+    """A process of whose end the system tells us late, as on a computer that has much to do."""
+
+    def __init__(self, process):
+        self.process, self.seconds, self.returncode = process, 0.3, None
+
+    async def wait(self):
+        code = await self.process.wait()
+        await asyncio.sleep(self.seconds)
+        self.returncode = code
+        return code
+
+    def __getattr__(self, name):
+        return getattr(self.process, name)
+
+
+@pytest.mark.parametrize("ends", ["in an answer", "at rest"])
+async def test_the_line_breaks_before_we_hear_of_the_end(own, ends):
+    m = Mind(lambda: load()(system_prompt((1456, 819))))
+    await m.start()
+    assert await said(m) == 'click 728 410 "Save"\nlook\n'
+    await asyncio.sleep(0.1)                                # the spare one is there too
+    first, own._p.process = own.endpoint, Late(own._p.process)
+    if ends == "at rest":
+        own._p.process.process.kill()
+        await own._p.process.process.wait()
+    else:
+        with pytest.raises(BrainError):
+            await said(m, "REQUEST (typed): crash")
+    assert await said(m) == 'click 728 410 "Save"\nlook\n' and own.endpoint is not first
+    assert ends != "at rest" or not m.switches, "the second conversation has only 12 s to begin, and a large model takes longer to load"
+    await m.close()
 
 
 async def test_connecting_and_leaving_our_own(own, monkeypatch):

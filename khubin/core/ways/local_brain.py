@@ -409,14 +409,16 @@ class LocalBrain:
 
     async def start(self) -> None:
         """Load the model and let it read the instructions, so that the first real question only costs its picture."""
-        head = {"Authorization": f"Bearer {self.place.key}"} if self.place.key else {}
-        self._http = aiohttp.ClientSession(headers=head, trust_env=False,
-                                           timeout=aiohttp.ClientTimeout(total=None, sock_connect=3, sock_read=None))
+        self._http = self._line()
         try:
             await self._load()
         except BrainError:
             await self.close()
             raise
+
+    def _line(self) -> aiohttp.ClientSession:
+        return aiohttp.ClientSession(headers={"Authorization": f"Bearer {self.place.key}"} if self.place.key else {}, trust_env=False,
+                                     timeout=aiohttp.ClientTimeout(total=None, sock_connect=3, sock_read=None))
 
     async def wake(self) -> None:
         if self.healthy and not self._now:
@@ -555,7 +557,12 @@ class LocalBrain:
         """Reads the answer from the line. Ends with None or with the reason why there is none."""
         try:
             try:
-                await self._read(a, *self._question(text, pictures, most))
+                try:
+                    await self._read(a, *self._question(text, pictures, most))
+                except aiohttp.ClientConnectorError:
+                    if not await self._revive():
+                        raise
+                    await self._read(a, *self._question(text, pictures, most))      # nobody had heard it yet
             except BrainError as e:
                 if self._as_text or not re.search(r"\btools?\b|function", str(e), re.I):
                     raise
@@ -565,15 +572,19 @@ class LocalBrain:
         except BrainError as e:
             a.pieces.put_nowait(e)
         except (aiohttp.ClientConnectorError, ConnectionRefusedError) as e:
-            await self._broken()
             self._dead = BrainError("network", f"nothing answers at {self.place.base}: {e}", says=NOT_THERE[0], fix=NOT_THERE[1], final=True)
             a.pieces.put_nowait(self._dead)
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as e:
-            await self._broken()
+            await self._ended()
             a.pieces.put_nowait(BrainError("network", repr(e), says=SLOW_NOW))
 
-    async def _broken(self) -> None:
-        """The line has broken off; before anybody hears of it."""
+    async def _ended(self) -> bool:
+        """The line has broken: has a program ended that we have started?"""
+        return False
+
+    async def _revive(self) -> bool:
+        """Nothing answers: start that program again, and go on there."""
+        return False
 
     async def _read(self, a: _Answer, url: str, body: dict[str, Any]) -> None:
         assert self._http

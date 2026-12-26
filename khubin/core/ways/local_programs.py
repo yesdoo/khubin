@@ -640,10 +640,10 @@ class Own:
         return self._p is not None and self._p.process.returncode is None
 
     async def ended(self, seconds: float) -> None:
-        """Wait for its end, but no longer than this."""
-        if p := self._p:
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(p.process.wait(), seconds)
+        """Wait so long for its end, when it is about to come."""
+        if self._p:
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(self._p.process.wait(), seconds)
 
     async def stop(self) -> None:
         p, self._p, self.endpoint, self._stopping = self._p, None, None, True
