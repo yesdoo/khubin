@@ -167,7 +167,7 @@ KNOWN = {
     "api.x.ai": Service("xAI", "https://api.x.ai/v1", session_in="prompt_cache_key"),
     "api.grok.com": Service("xAI", "https://api.grok.com/v1", session_in="prompt_cache_key"),
 }
-PORTS = {11434: "Ollama", 1234: "LM Studio", 8000: "vLLM", 8080: "llama.cpp"}
+PORTS = {11434: "Ollama", 1234: "LM Studio", 8000: "vLLM", 8080: "llama.cpp", 9931: "llama.cpp"}
 
 
 def service_for(address: str) -> Service:
