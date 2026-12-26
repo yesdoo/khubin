@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Leave</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>
+:root { --accent: #b45309; --soft: #fdf0dc } .page { max-width: 860px } .card { padding: 24px 30px; display: grid; gap: 22px; margin-top: 18px } .kinds { display: flex; gap: 12px } .kinds > div { flex: 1; border: 1.5px solid var(--line); border-radius: 11px; padding: 13px 16px; cursor: pointer; display: flex; gap: 11px } .kinds > div:hover { border-color: #aab3c0 } .kinds .chosen { border-color: var(--accent); background: var(--soft) }
+.months { display: flex; gap: 40px; padding: 6px 10px } .months .cal { padding: 0 }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ล</span><span id="brand"></span></span></header>
+<div class="page"><h1 id="h"></h1><div class="card" id="card"></div></div>
+<script>
+const KINDS = { rest: [t("ลาพักร้อน", "Annual leave"), 6], errand: [t("ลากิจ", "Personal leave"), 3], sick: [t("ลาป่วย", "Sick leave"), 28] }, PEOPLE = ["ก้องภพ อินทร", "พิมพ์ใจ รักษ์ไทย", "สมชาย ใจเย็น", "สมชาย แสงทอง"];
+let L = { kind: "", from: "", to: "", reason: "", deputy: "" }, box = null, missing = [];
+document.title = t("ขอลา – บ้านเรา ออโตเมชัน", "Leave – Baanrao Automation"); $("#brand").textContent = t("งานบุคคล", "Staff"); $("#h").textContent = t("ใบลาใหม่", "New leave request");
+const f = (key, label, inside) => `<div class="f ${missing.includes(key) ? "bad" : ""}"><b>${label}</b>${inside}${missing.includes(key) ? `<span class="error">${t("ต้องใส่", "Needed")}</span>` : ""}</div>`;
+function draw() {
+  $("#card").innerHTML = `${f("kind", t("ประเภท", "Kind"), `<div class="kinds">${Object.entries(KINDS).map(([k, [n, left]]) => `<div data-kind="${k}" class="${L.kind === k ? "chosen" : ""}"><span class="round"></span><span>${n}<br><span class="quiet small">${t(`เหลือ ${left} วัน`, `${left} days left`)}</span></span></div>`).join("")}</div>`)}
+    ${f("from", t("ช่วงวันที่ลา", "Days off"), `<div class="pick" id="days" style="width:360px">${L.from ? `<span>${thaiDate(L.from)} – ${L.to ? thaiDate(L.to) : "…"}</span>` : `<span class="none">${t("เลือกวันแรกและวันสุดท้าย", "Choose the first and the last day")}</span>`}${icon("down")}</div>`)}
+    ${f("reason", t("เหตุผล", "Reason"), `<textarea id="reason" rows="2">${esc(L.reason)}</textarea>`)}
+    ${f("deputy", t("คนทำงานแทน", "Who stands in"), `<select id="deputy" style="width:360px"><option value="">${t("– เลือก –", "– choose –")}</option>${PEOPLE.map(p => `<option ${p === L.deputy ? "selected" : ""}>${p}</option>`).join("")}</select>`)}
+    <div class="row"><span class="quiet small" id="told" role="status"></span><span class="space"></span><button id="draft">${t("บันทึกร่าง", "Save draft")}</button><button class="main" id="send">${t("ส่งคำขอลา", "Send request")}</button></div>`;
+  $$("[data-kind]").forEach(b => b.onclick = () => { L.kind = b.dataset.kind; draw(); }); $("#reason").oninput = e => L.reason = e.target.value; $("#deputy").onchange = e => L.deputy = e.target.value; $("#days").onclick = () => range($("#days"));
+  $("#draft").onclick = async () => { await act("draft", L); $("#told").textContent = t("บันทึกร่างแล้ว", "Draft saved"); };
+  $("#send").onclick = async () => { const r = await act("send", L); missing = r.errors || []; if (missing.length) return draw(); $("#card").innerHTML = `<h2>${t("ส่งคำขอลาแล้ว", "Request sent")}</h2>`; };
+}
+// Two months beside each other: one click for the first day, one for the last, then it closes.
+function range(at) {
+  let month = new Date(2026, 11, 1), from = L.from, to = L.to; const p = popBelow(at, "");
+  const show = () => { const next = new Date(month.getFullYear(), month.getMonth() + 1, 1), days = { value: from, until: to };
+    p.innerHTML = `<div class="months"><div class="cal">${monthTable(month, days, `<span data-go="-1">‹</span>`)}</div><div class="cal">${monthTable(next, days, "<span></span>", `<span data-go="1">›</span>`)}</div></div>`; p.place();
+    $$("[data-go]", p).forEach(b => b.onclick = e => { e.stopPropagation(); month = new Date(month.getFullYear(), month.getMonth() + Number(b.dataset.go), 1); show(); });
+    $$("b[data-day]:not(.out)", p).forEach(b => b.onclick = e => { e.stopPropagation(); const d = b.dataset.day; if (!from || to || d < from) { from = d; to = ""; L.from = from; L.to = ""; draw0(); return show(); } to = d; L.from = from; L.to = to; p.remove(); draw(); }); };
+  const draw0 = () => { $("#days").firstElementChild.outerHTML = `<span>${thaiDate(from)} – …</span>`; };
+  show();
+}
+draw();
+</script></body></html>
