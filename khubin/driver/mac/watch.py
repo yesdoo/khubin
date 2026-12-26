@@ -1,0 +1,250 @@
+"""Hears the person among our own mouse and keys, and tells Person. It lives in a process of its own, see driver/lookout.py, all of it on the main thread.
+
+An event tap that only listens. It gets a copy of everything that enters the session, real devices and remote desktops alike, and cannot hold up or lose
+a single event. (A tap that may change events makes every key of the person wait for us, and when somebody takes our permission away while it is open,
+macOS lets no input through at all until we are gone.)
+
+What carries the number of the driver's process was us; everything else was the person: 0 is a real device, any other number a program such as AnyDesk.
+
+While a program hides the keyboard, in a password field for instance, no tap gets any key: then only the counter of the hardware says that one was pressed.
+
+Esc twice has to stop the AI also while macOS does not let us listen: then, and while the keyboard is hidden, Esc is a shortcut of ours as long as the
+AI is at work.
+"""
+from __future__ import annotations
+
+import ctypes
+import math
+import sys
+import time
+import traceback
+from typing import TYPE_CHECKING, Any, Callable
+
+import AppKit
+import objc
+import Quartz as Q
+
+from ..keys import Combo
+from ..person import TWICE
+from . import carbon, quartz, rights
+from .hotkey import HotKeys, keys_of, of_the_system
+from .keymap import ESCAPE, MODIFIER_CODES, MODIFIERS, STATES, TYPING, Layout
+from .mainloop import on_main
+from .quartz import DOWN, MOVES, REAL
+
+if TYPE_CHECKING:
+    from ..own import Own
+    from ..person import Person
+
+QUICK = 0x21                    # QOS_CLASS_USER_INTERACTIVE
+LOOK_AFTER = 0.05               # seconds between two looks whether we still hear
+SAME = 1.0                      # a tool for the mouse (Mos) takes our scrolling and sends it again, smoother, under its own number
+KEYS = (Q.kCGEventKeyDown, Q.kCGEventKeyUp, Q.kCGEventFlagsChanged)
+HEARD = (*DOWN.values(), *MOVES, *KEYS, Q.kCGEventScrollWheel)
+OFF = (Q.kCGEventTapDisabledByTimeout, Q.kCGEventTapDisabledByUserInput)
+NUMBER = {0: 1, 1: 3, 2: 2}     # of the buttons, as Person knows them
+TURNED = (Q.kCGScrollWheelEventPointDeltaAxis1, Q.kCGScrollWheelEventPointDeltaAxis2, Q.kCGScrollWheelEventDeltaAxis1, Q.kCGScrollWheelEventDeltaAxis2)
+FLAG_OF = {code: flag for code, flag, _ in MODIFIERS.values()} | {0x36: Q.kCGEventFlagMaskCommand}              # and the right Cmd
+SIDE_OF = {code: side for code, _, side in MODIFIERS.values()} | {0x36: 0x10}
+HIDDEN_KEY = -1                 # the code of one that only the counter knows
+KEYBOARD_NEWS = ("kTISNotifySelectedKeyboardInputSourceChanged", "kTISNotifyEnabledKeyboardInputSourcesChanged")
+
+
+class KhubinNews(AppKit.NSObject):
+    """Receives what macOS tells everybody. `call` belongs to one of them."""
+
+    def came_(self, _news: Any) -> None:
+        try:
+            self.call()
+        except Exception as e:
+            traceback.print_exception(e)
+
+
+def _news(call: Callable[[], None]) -> Any:
+    n = KhubinNews.alloc().init()
+    n.call = call
+    return n
+
+
+class Watch:
+    """See Watch in driver/system.py. It rests until somebody uses us."""
+
+    def __init__(self, person: Person, own: Own, layout_changed: Callable[[], None]):
+        self._person, self._own, self._tell_layout = person, own, layout_changed
+        self._layout = Layout(lambda: carbon.translate_layout(STATES, TYPING))
+        self._tap: tuple[Any, Any] | None = None
+        self._resting, self._heard_before, self._refused = True, False, False
+        self._at: quartz.Point | None = None            # where the mouse was last, whoever moved it
+        self._scrolled = -math.inf                      # when our own scrolling came by
+        self._hot: HotKeys | None = None
+        self._combo: Combo | None = None
+        self._shortcut: tuple[int, tuple[int, int]] | None = None               # its number, and key code and flags
+        self._escape, self._esc_at = 0, -math.inf       # the number of Esc while that is a shortcut, and when it was pressed last
+        self._counted = self._unheard = 0               # keys of real devices, and those of them that nobody has told us about
+        self._kept: list[Any] = []
+
+    def start(self) -> None:
+        on_main(self._start, 10)
+
+    def end(self) -> None:
+        on_main(self._close)
+
+    def rest(self, on: bool) -> None:
+        self._resting = on
+        on_main(self._look_after)
+
+    def sees(self) -> bool:
+        tap = self._tap
+        return tap is not None and bool(Q.CGEventTapIsEnabled(tap[0]))
+
+    def set_hotkey(self, combo: Combo) -> str:
+        return on_main(lambda: self._set_hotkey(combo), 4)
+
+    # ---- on the main thread
+
+    def _start(self) -> None:
+        self._hot = HotKeys()
+        front, keyboard = _news(self._turned), _news(self._other_layout)
+        AppKit.NSWorkspace.sharedWorkspace().notificationCenter().addObserver_selector_name_object_(
+            front, b"came:", AppKit.NSWorkspaceDidActivateApplicationNotification, None)
+        for name in KEYBOARD_NEWS:                      # at once: otherwise they wait until our program is the active one
+            AppKit.NSDistributedNotificationCenter.defaultCenter().addObserver_selector_name_object_suspensionBehavior_(
+                keyboard, b"came:", carbon.constant(name), None, AppKit.NSNotificationSuspensionBehaviorDeliverImmediately)
+        ctypes.CDLL(None).pthread_set_qos_class_self_np(QUICK, 0)       # before everything else that wants a processor
+        # Whoever is late with a sign of life counts as deaf, so macOS must not slow this process down.
+        awake = AppKit.NSProcessInfo.processInfo().beginActivityWithOptions_reason_(AppKit.NSActivityUserInitiatedAllowingIdleSystemSleep, "Khubin listens for you")
+        self._kept += [front, keyboard, awake]
+        AppKit.NSTimer.scheduledTimerWithTimeInterval_repeats_block_(LOOK_AFTER, True, self._tick)
+        self._turned()
+
+    def _tick(self, _timer: Any) -> None:
+        try:
+            if not self._resting or self._tap or self._escape:
+                self._look_after()
+        except Exception as e:
+            traceback.print_exception(e)
+
+    def _look_after(self) -> None:
+        """macOS switches taps off by itself, after the screen was unlocked or for no known reason, and does not always say so."""
+        if self._tap and (self._resting or not self.sees()):
+            self._close()
+        if not self._resting and self._tap is None and rights.allowed()["control"]:
+            self._open()                                # without the permission the mere try would make macOS ask the person
+        hidden = carbon.secure_input()
+        # After the first of two it has to hear the second, although that one has stopped the AI already.
+        self._esc_is_ours((hidden or self._tap is None) and (self._person.armed or time.monotonic() - self._esc_at < TWICE))
+        self._count(hidden)
+
+    def _open(self) -> None:
+        tap = Q.CGEventTapCreate(Q.kCGSessionEventTap, Q.kCGHeadInsertEventTap, Q.kCGEventTapOptionListenOnly, sum(1 << k for k in HEARD), self._came, None)
+        if tap is None:                                 # macOS says that we may, and gives us none all the same
+            if not self._refused:
+                print("watch: macOS gives us no tap", file=sys.stderr, flush=True)
+            self._refused = True
+            return
+        self._refused = False
+        source = Q.CFMachPortCreateRunLoopSource(None, tap, 0)
+        Q.CFRunLoopAddSource(Q.CFRunLoopGetMain(), source, Q.kCFRunLoopCommonModes)
+        self._at = None
+        if self._heard_before:                          # nobody knows what was typed meanwhile
+            self._person.gaps += 1
+        self._tap, self._heard_before, self._counted = (tap, source), True, quartz.hardware_count(Q.kCGEventKeyDown)
+
+    def _close(self) -> None:
+        if self._tap:
+            (tap, source), self._tap = self._tap, None
+            Q.CGEventTapEnable(tap, False)
+            Q.CFRunLoopRemoveSource(Q.CFRunLoopGetMain(), source, Q.kCFRunLoopCommonModes)
+            Q.CFMachPortInvalidate(tap)
+
+    def _esc_is_ours(self, wanted: bool) -> None:
+        if wanted and not self._escape:
+            self._escape = self._hot.add(ESCAPE, 0, self._esc)
+        elif not wanted and self._escape:
+            self._hot.remove(self._escape)
+            self._escape = 0
+
+    def _esc(self, pressed: bool) -> None:
+        self._unheard -= pressed
+        self._esc_at = time.monotonic()
+        self._person.key(ESCAPE, pressed, "escape")
+
+    def _count(self, hidden: bool) -> None:
+        """Judged one look later: the counter knows of an Esc a moment before we hear of it as a shortcut."""
+        now = quartz.hardware_count(Q.kCGEventKeyDown)
+        if hidden and self._tap and self._unheard > 0:
+            self._person.key(HIDDEN_KEY, True)
+            self._person.key(HIDDEN_KEY, False)
+            self._unheard = 0
+        self._unheard = min(0, self._unheard) + now - self._counted if hidden else 0
+        self._counted = now
+
+    def _turned(self) -> None:
+        self._person.turned_to(self._person.screen.active())
+
+    # ---- our shortcut
+
+    def _other_layout(self) -> None:
+        self._layout.forget()
+        self._tell_layout()
+        if self._combo:                                 # its letter may be on another key now
+            self._set_hotkey(self._combo)
+
+    def _set_hotkey(self, combo: Combo) -> str:
+        found = keys_of(combo, self._layout)
+        if found is None:
+            return "bad"
+        code, mods, flags = found
+        if not self._shortcut or self._shortcut[1] != (code, flags):            # a second time it would be taken, by ourselves
+            number = 0 if (code, mods) in of_the_system() else self._hot.add(code, mods, lambda pressed: self._person.shortcut() if pressed else None)
+            if not number:
+                return "taken"
+            if self._shortcut:
+                self._hot.remove(self._shortcut[0])
+            self._shortcut = number, (code, flags)
+        self._combo = combo
+        return ""
+
+    # ---- one event
+
+    def _came(self, _proxy: Any, kind: int, event: Any, _data: Any) -> Any:
+        """An exception that left this function would end the whole process."""
+        try:
+            if kind in OFF:
+                self._look_after()
+            else:
+                self._take(kind, event)
+        except Exception as e:
+            traceback.print_exception(e)
+        return event
+
+    def _take(self, kind: int, event: Any) -> None:
+        field, person = Q.CGEventGetIntegerValueField, self._person
+        pid = field(event, Q.kCGEventSourceUnixProcessID)
+        p = Q.CGEventGetLocation(event)
+        before, now = self._at, time.monotonic()
+        self._at = p.x, p.y
+        if pid == person.driver:
+            if kind == Q.kCGEventScrollWheel:
+                self._scrolled = now
+        elif kind in MOVES:                             # a real mouse says how far it went, a remote desktop only where the pointer shall be
+            way = math.hypot(field(event, Q.kCGMouseEventDeltaX), field(event, Q.kCGMouseEventDeltaY)) if not pid else math.dist(self._at, before or self._at)
+            person.moved(way * person.screen.where().density)
+        elif kind == Q.kCGEventScrollWheel:
+            # Not a page that rolls on by itself after a push, which may take seconds, and not fingers that only rest there.
+            if not field(event, Q.kCGScrollWheelEventMomentumPhase) and any(field(event, axis) for axis in TURNED) and not (pid and now - self._scrolled < SAME):
+                person.wheel()
+        elif kind in KEYS:
+            self._key(kind, event)
+        else:
+            button = field(event, Q.kCGMouseEventButtonNumber)
+            person.button(NUMBER.get(button, button + 1), *person.screen.where().px(*self._at))
+
+    def _key(self, kind: int, event: Any) -> None:
+        code, flags = Q.CGEventGetIntegerValueField(event, Q.kCGKeyboardEventKeycode), Q.CGEventGetFlags(event)
+        if kind == Q.kCGEventFlagsChanged:              # with key 0 it comes from the window server, whenever another program gets the keyboard
+            if code in MODIFIER_CODES and code in FLAG_OF:
+                sides = flags & 0x207F                  # which of the two; a remote desktop does not always say
+                self._person.key(code, bool(flags & FLAG_OF[code]) and (not sides or bool(sides & SIDE_OF[code])), "modifier")
+        elif not (self._shortcut and self._shortcut[1] == (code, flags & REAL)):                # macOS itself tells about ours
+            self._person.key(code, kind == Q.kCGEventKeyDown, "escape" if code == ESCAPE and not flags & REAL else "")
