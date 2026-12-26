@@ -106,7 +106,8 @@ def timed(reader, h, times=9):
     print("   " + "; ".join(f"{e['role']}: {e['name']} [{e['state']}]" for e in all_))
     assert sorted(ms)[-2] < BUDGET + 40, "it does not come late"
     time.sleep(0.4)
-    return all_, reader.snapshot({"xid": h}, ROOM)
+    enough = until(lambda: len(got := reader.snapshot({"xid": h}, ROOM)) >= 0.9 * len(all_) and got, 5)       # browsers have times in which they answer nobody
+    return all_, enough or reader.snapshot({"xid": h}, ROOM)
 
 
 # ------------------------------------------------------------------ windows
@@ -224,7 +225,7 @@ def test_a_page(reader, page):
         got = until(lambda: (g := reader.at(e["x"] + e["w"] // 2, e["y"] + e["h"] // 2, 80)) and g["role"] == role and g, 3)
         there = reader.at(e["x"] + e["w"] // 2, e["y"] + e["h"] // 2, 80), windows.class_of(windows.top_at(e["x"] + e["w"] // 2, e["y"] + e["h"] // 2))
         assert got and got["name"] == name, f"{name}: what looks like a button is one, whatever the page calls it; there is {there}"
-    assert reader.at(by["Password"]["x"] + 5, by["Password"]["y"] + 5, 300)["password"]
+    assert until(lambda: reader.at(by["Password"]["x"] + 5, by["Password"]["y"] + 5, 300).get("password"), 3)
 
 
 # ------------------------------------------------------------------ passwords, trouble
@@ -374,8 +375,8 @@ def test_an_address_and_a_file(here):
         assert "Notepad" in apps.open_url(note.as_uri())["name"]
         assert until(lambda: any("ใบเสนอราคา 1" in windows.title_of(h) for h in set(windows.clients()) - before), 15)
         assert "WebBrowser" in here.programs()[apps.open_url("http://127.0.0.1:9/nothing")["id"]].categories
-        assert until(lambda: any(here.programs()[i].english in ("Microsoft Edge", "Google Chrome") for h in set(windows.clients()) - before if (w := desk.describe(h))
-                                 for i in here.owners(w, here.programs())), 25)
+        browsers = lambda: [d for h in windows.clients() if (d := desk.describe(h)) and "WebBrowser" in {c for i in here.owners(d, here.programs()) for c in here.programs()[i].categories}]
+        assert until(lambda: any(d.id not in before or "127.0.0.1" in d.title for d in browsers()), 25), (browsers(), [windows.title_of(h) for h in windows.clients()])
     finally:
         for h in set(windows.clients()) - before:
             desk.close(h)
@@ -483,3 +484,17 @@ def test_it_does_not_grow(reader, opens):
     more = process.memory_info().private - first
     print(f"\n   after 300 answers, 4 at a time: {more / 1e6:+.1f} MB of {first / 1e6:.0f}, {process.num_handles() - handles:+d} handles")
     assert process.is_running() and more < 15e6 and process.num_handles() - handles < 100
+
+
+# ------------------------------------------------------------------ last: it does not go away again
+
+
+def test_a_browser_that_greets_a_new_person(here):
+    """Edge shows its welcome in a window without a title. Whoever insists on one takes it for still on its way, and starts it again and again."""
+    apps = Apps(here)
+    t = time.monotonic()
+    got = apps.launch("เบราว์เซอร์", at=lambda screen: 0)
+    assert until(lambda: not apps._begun, 25)
+    its = [d for h in windows.clients() if (d := desk.describe(h)) and got["id"] in here.owners(d, here.programs())]
+    print(f"\n   {got['name']} after {time.monotonic() - t:.1f} s: {[(d.app, d.title) for d in its]}")
+    assert its and apps.launch("เบราว์เซอร์")["already_running"]

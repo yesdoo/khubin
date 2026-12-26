@@ -196,8 +196,9 @@ class Reader:
             return []
 
     def _kids(self, n: Node) -> list[Node]:
-        found = [Node(e, n, n.top) for e in self.client.children(n.ref) if not e.get_CachedIsOffscreen() or n.top.popup and not any(e.get_CachedBoundingRectangle()[2:])]
-        # (WinUI calls what is around an open menu "off the screen", and gives it no size.)
+        there = self.client.children(n.ref)
+        # WinUI calls what is around an open menu "off the screen", and gives it no size.
+        found = [Node(e, n, n.top) for e in there if not e.get_CachedIsOffscreen() or n.top.popup and not any(e.get_CachedBoundingRectangle()[2:])]
         if n.type == T.SPINNER:             # WinUI makes a number box of one with an ordinary field in it; its arrows are of no use
             found = [k for k in found if k.type == T.EDIT]
         return [k for k in found if self._near(k)]
@@ -247,7 +248,7 @@ class Reader:
             line += after.result() if after.done() and not after.exception() else []
             out[:] = {(k.type, k.name, k.box): k for k in out + line}.values()
 
-        if anchor := self._again(key, y, h):
+        if anchor := self._again(key, n):
             around(anchor)
         for tried, (across, down) in enumerate(SPOTS):
             px, py = round(x + w * across), round(y + h * down)
@@ -261,14 +262,16 @@ class Reader:
                 self.anchors.pop(next(iter(self.anchors)), None)
         return out
 
-    def _again(self, key: tuple[int, str, int], y: float, h: float) -> Element | None:
-        """What stood in the middle at the last look, when it can still be seen."""
+    def _again(self, key: tuple[int, str, int], n: Node) -> Element | None:
+        """What stood in the middle at the last look, when it can still be seen. Browsers go on answering for something that they have taken out of the page,
+        but then nothing is around it."""
         try:
             e = self.client.again(self.anchors[key])
+            up = self.client.parent(e)
         except (KeyError, OSError):
             return None
-        _, top, _, high = e.get_CachedBoundingRectangle()
-        return e if top < y + h and top + high > y and not e.get_CachedIsOffscreen() else None
+        seen = overlap(e.get_CachedBoundingRectangle(), n.seen)
+        return e if up is not None and _is(up, n) and seen[3] and not e.get_CachedIsOffscreen() else None
 
     def _part_at(self, n: Node, x: int, y: int) -> Element | None:
         """What is at this point, or whatever is around that, as far as it is directly below n."""

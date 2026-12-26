@@ -242,15 +242,23 @@ def test_a_page_that_tires_its_browser_is_not_searched_again(desktop):
 def test_a_long_page_is_never_gone_through(desktop):
     """800 lines, scrolled to the middle: a browser stands still for seconds when it is asked for all of them."""
     desktop.cls[WINDOW] = "Chrome_WidgetWin_1"
-    lines = [Control(T.LIST_ITEM, "", (0, 24 * (i - 400) + 60, 1000, 24), [Control(T.LINK, f"line {i}", (0, 24 * (i - 400) + 60, 90, 24))], offscreen=not 0 <= i - 400 < 31,
+    lines = [Control(T.LIST_ITEM, "", (0, 24 * (i - 400) + 60, 90, 24), [Control(T.LINK, f"line {i}", (0, 24 * (i - 400) + 60, 90, 24))], offscreen=not 0 <= i - 400 < 31,
                      focusable=False) for i in range(800)]
     list_ = Control(T.LIST, "", (0, 24 * -400 + 60, 1000, 24 * 800), lines, focusable=False)
     root = page_of([list_, Control(T.BUTTON, "Chat with us", (850, 700, 140, 40))])
     document = root.kids[1]
     for long in (document, list_):
         long.does["FindAllBuildCache"] = lambda *a: fw.failures.append("somebody asked for all of it")
-    names = {e["name"] for e in snapshot(root)[0]}
-    assert names >= {"Address", "Chat with us", *(f"line {i}" for i in range(400, 431))}
+    found, worker = snapshot(root)
+    assert {e["name"] for e in found} >= {"Address", "Chat with us", *(f"line {i}" for i in range(400, 431))}
+    assert names_tree.Reader.anchors
+    for line in lines:                        # the page is made anew: the old lines answer, but nothing is around them any more
+        line.up = None
+    fresh = [Control(T.LIST_ITEM, "", line.box, line.kids, offscreen=line.offscreen, focusable=False) for line in lines]
+    list_.kids[:] = fresh
+    for line in fresh:
+        line.up = list_
+    assert {e["name"] for e in worker.snapshot(soon(5), WINDOW, 60, [])} >= {f"line {i}" for i in range(400, 431)}
 
 
 def test_a_dialog_on_a_page_hides_what_is_behind_it(desktop):

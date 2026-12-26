@@ -91,7 +91,8 @@ class Worker:
         """The taskbar, and what of the system has the keyboard: Start, its search, the notifications. Or the icons on the desktop."""
         front = user32.GetForegroundWindow() or 0
         shown = [w for w in windows.clients() if w not in self.skip and windows.is_shown(w)]
-        parts = [w for w in dict.fromkeys((front, user32.FindWindowExW(None, None, "Shell_TrayWnd", None) or 0)) if w and w not in self.skip and windows.class_of(w) in windows.DESKTOP]
+        bar = user32.FindWindowExW(None, None, "Shell_TrayWnd", None) or 0
+        parts = [w for w in dict.fromkeys((front, bar)) if w and w not in self.skip and windows.class_of(w) in windows.DESKTOP]
         tops = [Top(w, r, windows.scale_of(w)) for w in parts if (r := windows.visible_rect(w))]
         behind = front and windows.class_of(front) in ("Progman", "WorkerW")
         return tops, [], [r for w in shown if (r := windows.visible_rect(w))] if behind else []
