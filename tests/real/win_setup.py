@@ -188,15 +188,19 @@ def entry() -> dict:
     return {}
 
 
-def starts() -> int:
-    """How often Khubin itself has started, by its log."""
+def journal() -> str:
     log = LOCAL / "Khubin/Logs/khubin.log"
-    return log.read_text("utf-8", "replace").count(" starting on win") if log.exists() else 0
+    return log.read_text("utf-8", "replace") if log.exists() else ""
+
+
+def starts() -> int:
+    """How often Khubin itself has started."""
+    return journal().count(" starting on win")
 
 
 def wait_until_ended(seconds: float) -> None:
     """Whatever Khubin was started here: end it as the installer does it when nobody listens."""
-    run(APP / "khubinw.exe", "quit", seconds=30)
+    subprocess.run([str(APP / "khubinw.exe"), "quit"], timeout=30)
     end = time.monotonic() + seconds
     while alive() and time.monotonic() < end:
         time.sleep(0.1)
@@ -331,7 +335,7 @@ def from_the_start_menu():
     say(f"it runs {time.monotonic() - began:.2f} s after Enter")
     time.sleep(5)
     shot("start-2-started")
-    say("its log:\n" + (LOCAL / "Khubin/Logs/khubin.log").read_text("utf-8", "replace")[-1500:])
+    say("its log:\n" + journal()[-1500:])
     wait_until_ended(3)
 
 
@@ -350,6 +354,11 @@ def update_while_it_runs():
     assert all(p.wait(2) is not None for p in ours) and other.poll() is None
     assert not (APP / "lib/left_over.py").exists() and ours_in_path() == 1
     until(lambda: starts() > before, 20, "it has come back after the update")
+    time.sleep(5)
+    before, left = starts(), journal().count(" leaving")
+    say(f"an update over the whole Khubin took {install(O.setup, '/SILENT', '/UPDATE=1'):.1f} s")
+    assert journal().count(" leaving") == left + 1, "it was not asked, or did not listen"
+    until(lambda: starts() > before, 20, "it has come back after the second update")
     wait_until_ended(3)
     other.kill()
     other.wait()
