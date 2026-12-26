@@ -42,6 +42,7 @@ def desktop(monkeypatch):
         monkeypatch.setattr(module, "user32", user32)
     monkeypatch.setattr(reader, "_is_ours", lambda h: False)
     names_tree.Reader.tired.clear()
+    names_tree.Reader.anchors.clear()
     fw.failures.clear()
     Control.trips = 0
     yield d
@@ -59,7 +60,7 @@ def soon(seconds=0.5):
     return time.monotonic() + seconds
 
 
-def snapshot(root, focus=None, limit=60, seconds=0.5, **more):
+def snapshot(root, focus=None, limit=60, seconds=5):
     Automation(root, focus)
     worker = reader.Worker()
     return worker.snapshot(soon(seconds), WINDOW, limit, [OURS]), worker

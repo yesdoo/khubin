@@ -33,6 +33,7 @@ HANDS = 8               # questions under way at a time. A program answers one a
 LONG_PAGE, LONG_PART = 10, 2    # so many times as high as what can be seen of it: a page, or a part of one, that nobody goes through
 # Where a long page is pointed at, one after the other: a dialog in the middle, a line of text at the left, the corner in which some keep a button to chat.
 # What is around that is found from there. A point costs up to 15 ms, a step to what is beside it less than 1.
+A_POINT = 0.015
 SPOTS, ENOUGH = ((0.5, 0.5), (0.06, 0.5), (0.85, 0.92), (0.3, 0.25), (0.06, 0.12), (0.5, 0.08), (0.75, 0.3)), 3
 TIRING, PEACE = 0.1, 120.0      # seconds: a page whose search took so long is not searched again for a while: nobody waits for more
 BROWSER = ("Chrome_WidgetWin", "MozillaWindowClass", "MozillaDialogClass")
@@ -126,6 +127,7 @@ class Reader:
     """Walks through a window and its open menus. With a `point` only what can hold it is followed."""
 
     tired: dict[tuple[int, str], float] = {}    # page, by its window and title -> until when it is not searched
+    anchors: dict[tuple[int, str, int], Element] = {}      # a long page, or part of one -> something in it that could be seen at the last look
 
     def __init__(self, client: Client, hands: Hands, tops: list[Top], until: float, point: tuple[int, int] | None = None):
         self.client, self.hands, self.tops, self.until, self.point = client, hands, tops, until, point
@@ -168,6 +170,8 @@ class Reader:
             return False                    # what is on a button adds nothing
         if n.role == R.LIST_ITEM and n.top.cls == EXPLORER:
             return False                    # name, date and size of a file, each as a field of its own
+        if n.role == R.TREE_ITEM and not n.web and n.ref.value(P.EXPANDED) not in (1, None):
+            return False                    # there is nothing in it, or that is folded in
         seen = n.seen
         return seen[2] > 2 and seen[3] > 2 or not n.box[2] or not n.box[3]      # a box without a size may hold things all the same
 
@@ -229,21 +233,42 @@ class Reader:
 
     def _in_sight(self, n: Node) -> list[Node]:
         """The parts of a long page, or of a long part of one, that can be seen."""
+        if self.point:
+            part = self._part_at(n, *self.point)
+            return [Node(part, n, n.top)] if part else []
         x, y, w, h = n.seen
+        end, key = self.until - A_POINT, (n.top.hwnd, n.name, n.type)        # what comes too late is lost altogether
         out: list[Node] = []
-        for tried, (across, down) in enumerate(SPOTS if not self.point else ((0, 0),)):
-            px, py = self.point or (round(x + w * across), round(y + h * down))
-            if self.late() or out and tried >= ENOUGH:
+
+        def around(part: Element) -> None:
+            after = self.hands.do(self._beside, n, part, self.client.next, lambda b: b[1] >= y + h, end)       # both at once: half of the time is the way
+            line = [*self._beside(n, part, self.client.previous, lambda b: b[1] + b[3] <= y, end)[::-1], Node(part, n, n.top)]
+            wait([after], max(0.0, end - time.monotonic()))
+            line += after.result() if after.done() and not after.exception() else []
+            out[:] = {(k.type, k.name, k.box): k for k in out + line}.values()
+
+        if anchor := self._again(key, y, h):
+            around(anchor)
+        for tried, (across, down) in enumerate(SPOTS):
+            px, py = round(x + w * across), round(y + h * down)
+            if time.monotonic() > end or out and tried >= ENOUGH:
                 break
-            if any(inside(k.box, px, py) for k in out) or names_windows.top_at(px, py) != n.top.hwnd:
-                continue
-            if (part := self._part_at(n, px, py)) is not None:
-                line = [Node(part, n, n.top)]
-                if not self.point:
-                    line += self._beside(n, part, self.client.next, lambda b: b[1] >= y + h)
-                    line[:0] = self._beside(n, part, self.client.previous, lambda b: b[1] + b[3] <= y)[::-1]
-                out = list({(k.type, k.name, k.box): k for k in out + line}.values())
+            if not any(inside(k.box, px, py) for k in out) and names_windows.top_at(px, py) == n.top.hwnd and (part := self._part_at(n, px, py)) is not None:
+                around(part)
+        if out:
+            self.anchors[key] = out[len(out) // 2].ref
+            while len(self.anchors) > 100:
+                self.anchors.pop(next(iter(self.anchors)), None)
         return out
+
+    def _again(self, key: tuple[int, str, int], y: float, h: float) -> Element | None:
+        """What stood in the middle at the last look, when it can still be seen."""
+        try:
+            e = self.client.again(self.anchors[key])
+        except (KeyError, OSError):
+            return None
+        _, top, _, high = e.get_CachedBoundingRectangle()
+        return e if top < y + h and top + high > y and not e.get_CachedIsOffscreen() else None
 
     def _part_at(self, n: Node, x: int, y: int) -> Element | None:
         """What is at this point, or whatever is around that, as far as it is directly below n."""
@@ -257,11 +282,14 @@ class Reader:
             e = up
         return None
 
-    def _beside(self, n: Node, e: Element, step: Callable[[Element], Element | None], beyond: Callable[[Box], bool]) -> list[Node]:
+    def _beside(self, n: Node, e: Element, step: Callable[[Element], Element | None], beyond: Callable[[Box], bool], end: float) -> list[Node]:
         out: list[Node] = []
         unseen = 0
-        while len(out) < 150 and unseen < 3 and not self.late():        # what is only there for those who listen lies out of sight, too
-            e = step(e)
+        while len(out) < 150 and unseen < 3 and time.monotonic() < end:        # what is only there for those who listen lies out of sight, too
+            try:
+                e = step(e)
+            except OSError:
+                break
             if e is None or beyond(box := e.get_CachedBoundingRectangle()) and box[2] and box[3]:
                 break
             if e.get_CachedIsOffscreen():

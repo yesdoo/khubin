@@ -75,6 +75,10 @@ def opened(argv: list[str], title: str = "", seconds: float = 40) -> int:
     subprocess.Popen(argv, **nothing)
     h = comes(before, seconds, title)
     assert h, f"no window came for {argv[0]}"
+    time.sleep(1.5)
+    if h not in windows.clients():                  # it was only the first of two: a splash, or a program that has started itself anew
+        h = comes(before, 10, title)
+        assert h, f"the window of {argv[0]} has gone again"
     activate(h)
     return h
 
