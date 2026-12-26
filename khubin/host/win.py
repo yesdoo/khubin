@@ -167,7 +167,10 @@ def kill_tree(process: Any) -> None:
 
 
 def python() -> str:
-    return sys.executable
+    """The installed Khubin has two programs, see packaging/win/khubin.c: bin/khubin.exe for a terminal, and khubinw.exe, which never opens a black
+    window. Helpers are always the second one, also those of `khubin doctor`. From the source folder it is whatever Python runs us."""
+    me = Path(sys.executable)
+    return str(me.parents[1] / "khubinw.exe") if me.name.lower() == "khubin.exe" else sys.executable
 
 
 # ------------------------------------------------------------------ the channel
