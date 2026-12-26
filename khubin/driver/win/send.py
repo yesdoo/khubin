@@ -99,10 +99,7 @@ class Sender:
             time.sleep(0 if waited < 0.001 else LOOK)
 
     def character(self, ch: str) -> None:
-        """Raw input does not show it. So an event that says nothing goes along behind it: when that one is back, Windows has dealt with
-        the character as well, and it lies in the queue of the program."""
-        self.send(*character(ch), mouse(0))
-        self.seen()
+        self.send(*character(ch))
 
     def nudge(self) -> None:
         """An event that says nothing. Whoever has sent the last input may bring a window forward."""

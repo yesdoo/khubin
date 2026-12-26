@@ -116,3 +116,35 @@ def lone_pid(window: int) -> int:
     pid = C.c_uint32()
     C.windll.user32.GetWindowThreadProcessId(C.c_void_p(window), C.byref(pid))
     return pid.value
+
+
+def start_as_people_do(command: list[str]) -> int:
+    """Starts a program with the rights that people have, although we run as administrator: Windows' "normal user" at the medium level. (The task scheduler
+    does not do it for the account of GitHub's machines.) Returns its process."""
+    P, D = C.c_void_p, C.c_uint32
+    kernel, advapi = C.WinDLL("kernel32", use_last_error=True), C.WinDLL("advapi32", use_last_error=True)
+
+    class Startup(C.Structure):
+        _fields_ = [("size", D), ("names", P * 3), ("numbers", D * 8), ("show", C.c_uint16), ("more", C.c_uint16), ("bytes", P), ("handles", P * 3)]
+
+    class Started(C.Structure):
+        _fields_ = [("process", P), ("thread", P), ("pid", D), ("tid", D)]
+
+    class Level(C.Structure):
+        _fields_ = [("sid", P), ("attributes", D)]
+
+    def must(library: Any, name: str, takes: list, *args: Any) -> None:
+        f = getattr(library, name)
+        f.argtypes, f.restype = takes, C.c_int32
+        if not f(*args):
+            raise C.WinError(C.get_last_error(), name)
+    ours, level, token, medium, begun = P(), P(), P(), P(), Started()
+    must(advapi, "OpenProcessToken", [P, D, P], P(-1), 1 | 2 | 8, C.byref(ours))
+    must(advapi, "SaferCreateLevel", [D, D, D, P, P], 2, 0x20000, 1, C.byref(level), None)
+    must(advapi, "SaferComputeTokenFromLevel", [P, P, P, D, P], level, ours, C.byref(token), 0, None)
+    must(advapi, "ConvertStringSidToSidW", [C.c_wchar_p, P], "S-1-16-8192", C.byref(medium))
+    must(advapi, "SetTokenInformation", [P, C.c_int, P, D], token, 25, C.byref(Level(medium.value, 0x20)), 16 + 12)
+    must(advapi, "CreateProcessAsUserW", [P, P, C.c_wchar_p, P, P, C.c_int, D, P, C.c_wchar_p, P, P], token, None, subprocess.list2cmdline(command), None, None, 0, 0x08000000,
+         None, None, C.byref(Startup(size=C.sizeof(Startup))), C.byref(begun))
+    kernel.CloseHandle(P(begun.thread))
+    return begun.pid

@@ -73,7 +73,7 @@ TEXT = "Dear all,\n\tสวัสดีครับ ผมชื่อต้น 
 def test_text(d, speed):
     d.keyboard.type(TEXT, speed, d.g, d.program(), nowhere)
     assert d.typed() == TEXT.replace("\r\n", "\n") and not d.w.down
-    assert max(len(b) for b in d.w.sent) == 5            # one character at a time, and an event that says nothing; an emoji is the longest
+    assert max(len(b) for b in d.w.sent) == 4            # one character at a time; an emoji is the longest
 
 
 def test_text_stops_at_once(d):
@@ -82,7 +82,7 @@ def test_text_stops_at_once(d):
     t = time.monotonic()
     with pytest.raises(Refused) as e:
         d.keyboard.type("x" * 5000, "normal", d.g, d.w.front, nowhere)
-    assert e.value.code == "person" and time.monotonic() - t < 0.2 and 0 < len(d.typed()) < 300
+    assert e.value.code == "person" and time.monotonic() - t < 0.2 and 0 < len(d.typed()) < 400
 
 
 def test_text_does_not_go_elsewhere(d):

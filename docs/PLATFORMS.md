@@ -151,6 +151,19 @@ started and before the bar is shown (for at most 0.3 s: a driver that hangs does
 before, the core hands it to the ui (`screen {id, x, y, w, h, scale}`), before `show` and before the next drawing, and to a new ui right
 after its `ready`. The ui brings bar and drawings to that monitor.
 
+### The driver on Windows
+
+- **Pictures.** Windows 11 with the updates of 2026 leaves our windows out of our own pictures (`capture/session.py`). Windows 10, older Windows 11 and the servers cannot:
+  there `sees_us` is true, and for a picture for the AI and for the place of a click our ui hides the bar and the drawings from all pictures for a tenth of a second
+  (`curtain.py`, a thread that the ui starts). Whoever looks through AnyDesk sees them blink then. Which of the two it is `Screen` finds out by trying.
+- **Hands and watch** share a page of memory (`ledger.py`) besides the one of `lookout.py`. Every event that we send carries a mark with a number, and a press counts as done when
+  the watch has seen that number: Windows never says that it has thrown something away. What does not come back within a second is `blind`.
+- **Text** goes out as characters without a key, each one when the window has fetched the last. The text box of Notepad in Windows 11 garbles them: it gets its text over the clipboard,
+  whose content is put back. Where Windows can say what stands there now, it is asked, and what is wrong and cannot be put right is `garbled`. `boxes.py` chooses the way; programs that
+  nobody has tried get at most one character in 15 ms.
+- **Windows that run as administrator** take nothing from us, and while one is in front the mouse is dead everywhere: `reachable` is false for all windows then.
+- `tests/driver/win` tries all this on every computer against an imitation of Windows. `python -m tests.real.win.driver out`, `...hands out` and `...walls out rights uac` do it on a real one.
+
 ## The ui
 
     app.py       connects the core with the windows

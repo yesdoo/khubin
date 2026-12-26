@@ -83,12 +83,12 @@ def reachable(window: int) -> bool:
 _session = -math.inf, False     # when Windows was asked last, and what it said
 
 
-def _is_locked() -> bool:
+def _is_locked(at_once: bool = False) -> bool:
     """Is this session locked, or without a screen because a remote desktop was closed? The first page of the lock screen, the one with the
     clock, is a program on the ordinary desktop, so looking at the desktop alone does not tell."""
     global _session
     asked, locked = _session
-    if (now := time.monotonic()) - asked > LOCK_ANSWER:
+    if (now := time.monotonic()) - asked > LOCK_ANSWER or at_once:
         info, size, locked = PTR(), DWORD(), False
         if wtsapi32.WTSQuerySessionInformationW(None, WTS_CURRENT_SESSION, WTSSessionInfoEx, C.byref(info), C.byref(size)):
             if size.value >= C.sizeof(WTSINFOEX_HEAD):
@@ -107,8 +107,18 @@ def _has_input() -> bool:
 
 
 def locked() -> str:
-    """"uac" when Windows asks for a permission, or Ctrl+Alt+Del was pressed."""
-    return "lock" if _is_locked() else "" if _has_input() else "uac"
+    """"uac" when Windows asks for a permission, or Ctrl+Alt+Del was pressed. When it locks itself, our desktop has lost mouse and keyboard a moment before
+    that is known."""
+    if _is_locked():
+        return "lock"
+    until = time.monotonic() + LOCK_ANSWER
+    while not _has_input():
+        if _is_locked(at_once=True):
+            return "lock"
+        if time.monotonic() > until:
+            return "uac"
+        time.sleep(0.02)
+    return ""
 
 
 def desktop_is_ours() -> bool:

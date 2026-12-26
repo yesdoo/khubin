@@ -136,6 +136,21 @@ async def test_the_ai_hears_which_key_there_is_not_and_which_programs_come_near(
     assert "no such program is installed" in w.asked[2] and "Videos, Cheese" in w.asked[2]
 
 
+async def test_the_ai_hears_what_stands_there_instead_of_its_text(tmp_path):
+    """The driver of Windows looks at what a program has made of a text. The request goes on: the AI can put it right."""
+    w = World(tmp_path, ['type "Total: 25"\nkey enter\ndone\n', "done\n"])
+    call = w.driver.call
+
+    async def refusing(method, data=None, **p):
+        if method == "act" and p["a"]["verb"] == "type":
+            raise WireError("garbled", "the program has made something else of the text: 'TOTAL' stands there instead of 'Total: 25'")
+        return await call(method, data, **p)
+    w.driver.call = refusing
+    w.s.submit("write the total")
+    await w.finished()
+    assert "'TOTAL' stands there" in w.asked[1] and "key enter" not in w.driver.did
+
+
 def test_every_step_that_failed_is_reported_with_its_own_reason():
     """A step that was broken off is heard of late, perhaps together with one that failed after it. That one was "skipped"."""
     text = result_line([Step('open "Calc"', False, "broken_off"), Step("click 5 5", False, "stale")])

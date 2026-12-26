@@ -1,6 +1,7 @@
 """The whole driver process on a real desktop, as the core uses it: hello, look, act, and the person in between."""
 from __future__ import annotations
 
+import ctypes as C
 import http.server
 import os
 import subprocess
@@ -174,13 +175,16 @@ def mouse(r: Report) -> None:
         x, y = p.at(a[0] + 20, a[1] + 20)
         x2, y2 = p.at(a[0] + 200, a[1] + 180)
         d.act("drag", p.r["frame"], x=x, y=y, x2=x2, y2=y2)
-        up = until(lambda: [m for m in w.said if m.get("event") == "<ButtonRelease>"])
+        up = until(lambda: [m for m in w.said if m.get("event") == "<ButtonRelease>" and m["button"] == 1])
         r("drag", up and _near((up[0]["x"], up[0]["y"]), (a[0] + 200, a[1] + 180)) and len([m for m in w.said if "Motion" in m.get("event", "")]) > 5, up)
+        turned = _wheel()
         for direction, name, sign in (("down", "wheel", -1), ("up", "wheel", 1)) * 3:
             time.sleep(0.3)
             w.said.clear()
             d.act("scroll", d.look().r["frame"], direction=direction, n=3, **area)
-            r(f"scroll {direction}", until(lambda: sum(m.get(name, 0) for m in w.said) == sign * 360), w.said[-4:])
+            came = until(lambda: sum(m.get(name, 0) for m in w.said) == sign * 360, 1)
+            r(f"scroll {direction}", came or sum(turned) == sign * 360, {"the program": [m for m in w.said if name in m], "Windows": turned[:]})
+            turned.clear()
         d.act("key", text="ctrl+shift+a")
         r("a combination", until(lambda: [m for m in w.said if m.get("key") == "A" and m["state"] & 5 == 5]), w.said[-3:])
         w.said.clear()
@@ -192,6 +196,29 @@ def mouse(r: Report) -> None:
         r("another button stands there now: stale", code == "stale" and not [m for m in w.said if "pressed" in m], code)
         r("outside of the picture", refused(lambda: d.act("click", p.r["frame"], x=5000, y=20)) == "off_screen")
         r("nobody took over", not [e for e in d.events if e[1] in ("takeover", "person")], d.events[-3:])
+
+
+def _wheel() -> list[int]:
+    """What Windows itself hands out of the wheel, before any program has added it up."""
+    from khubin.driver.win.api import FUNC, HANDLE, MSG, PTR, user32
+    seen: list[int] = []
+
+    def hear() -> None:
+        u, kind = C.WinDLL("user32"), FUNC(C.c_ssize_t, C.c_int, C.c_size_t, C.c_ssize_t)
+        u.SetWindowsHookExW.argtypes, u.SetWindowsHookExW.restype = [C.c_int, kind, HANDLE, C.c_uint32], HANDLE
+        u.CallNextHookEx.argtypes, u.CallNextHookEx.restype = [HANDLE, C.c_int, C.c_size_t, C.c_ssize_t], C.c_ssize_t
+
+        @kind
+        def each(code: int, what: int, at: int) -> int:
+            if code >= 0 and what == 0x20A:
+                seen.append(C.c_int16(C.c_uint32.from_address(at + 8).value >> 16).value)
+            return u.CallNextHookEx(None, code, what, at)
+        u.SetWindowsHookExW(14, each, None, 0)
+        while user32.GetMessageW(C.byref(MSG()), PTR(), 0, 0) > 0:
+            pass
+    threading.Thread(target=hear, daemon=True).start()
+    time.sleep(0.3)
+    return seen
 
 
 def person(r: Report) -> None:
@@ -243,8 +270,6 @@ def person(r: Report) -> None:
 
 def _box(window: int) -> Callable[[], str]:
     """What stands in the text box of Windows that has the keyboard there."""
-    import ctypes as C
-
     from khubin.driver.win import windows
     from khubin.driver.win.api import ULONG_PTR, user32
     box = windows.focus() or window
@@ -305,6 +330,35 @@ def notepad(r: Report) -> None:
         end(window)
 
 
+def after_pasting(r: Report) -> None:
+    """The first text in a new Notepad, and at once Ctrl+A, Delete: the text has been doubled there."""
+    from khubin.driver.win import boxes, windows
+    with driver(r) as d:
+        d.call("hello")
+        d.new()
+        for i in range(4):
+            before = set(windows.clients())
+            subprocess.Popen(["notepad.exe"])
+            window = until(lambda: next((h for h in windows.clients() if h not in before and "Notepad" in windows.class_of(h)), 0), 40)
+            in_front(d, window)
+            time.sleep((0.2, 1, 3, 6)[i])
+            box, read, seen = windows.focus(), _box(window), []
+            d.act("type", text=LONG)
+            for key in ("ctrl+a", "delete"):
+                begun = time.monotonic()
+                d.act("key", text=key)
+                was = None
+                while time.monotonic() - begun < 1.0:
+                    now = (windows.class_of(windows.focus()), tuple(boxes.caret(box) or ()), len(read()))
+                    if now != was:
+                        seen.append((key, round((time.monotonic() - begun) * 1000), *now))
+                    was = now
+                    time.sleep(0.005)
+            r(f"round {i}: empty", read().strip() == "", seen)
+            end(window)
+            time.sleep(1)
+
+
 def end(window: int) -> None:
     subprocess.run(["taskkill", "/F", "/PID", str(lone_pid(window))], capture_output=True, timeout=20)
 
@@ -340,6 +394,8 @@ def _browser(r: Report, name: str, places: list[str], *options: str) -> None:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     before, profile = set(windows.clients()), tempfile.mkdtemp()
+    Path(profile, "user.js").write_text("".join(f'user_pref("{k}", false);\n' for k in (            # Firefox: no pages of its own before ours
+        "browser.aboutwelcome.enabled", "browser.preonboarding.enabled", "datareporting.policy.dataSubmissionEnabled", "browser.shell.checkDefaultBrowser")))
     p = subprocess.Popen([program, *(o.format(profile) for o in options), f"http://127.0.0.1:{server.server_port}/"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     with driver(r) as d:
         d.call("hello")
@@ -435,8 +491,6 @@ def programs(r: Report) -> None:
 
 def monitors(r: Report) -> None:
     """Another resolution while the driver runs, and back."""
-    import ctypes as C
-
     class Mode(C.Structure):
         _fields_ = [("head", C.c_ubyte * 64), ("version", C.c_uint16 * 4), ("dmFields", C.c_uint32), ("place", C.c_int32 * 4), ("rest", C.c_int16 * 5), ("form", C.c_uint16 * 32),
                     ("log", C.c_uint16), ("bits", C.c_uint32), ("w", C.c_uint32), ("h", C.c_uint32), ("flags", C.c_uint32), ("hz", C.c_uint32), ("more", C.c_uint32 * 8)]
@@ -478,7 +532,7 @@ def nobody_watches(r: Report) -> None:
         r("another one comes", until(lambda: not refused(lambda: d.act("type", text="after")), 12))
 
 
-CHECKS = {"hello": (hello, 60), "ours": (ours, 90), "mouse": (mouse, 120), "person": (person, 90), "notepad": (notepad, 150), "tk": (tk, 90), "edge": (edge, 150), "chrome": (chrome, 150),
+CHECKS = {"hello": (hello, 60), "ours": (ours, 90), "mouse": (mouse, 120), "person": (person, 90), "notepad": (notepad, 100), "after_pasting": (after_pasting, 120), "tk": (tk, 90), "edge": (edge, 150), "chrome": (chrome, 150),
           "firefox": (firefox, 150), "console": (console, 90), "programs": (programs, 90), "monitors": (monitors, 60), "nobody_watches": (nobody_watches, 60)}
 
 if __name__ == "__main__":

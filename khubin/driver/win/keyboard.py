@@ -36,6 +36,8 @@ if TYPE_CHECKING:
     from .screen import Screen
 
 CAREFUL, ALTOGETHER = 0.015, 8.0        # seconds for a character in programs that nobody has tried, and for all of them together: the core does not wait for ever
+LEAST = 0.0008                  # seconds between two of them in any case: 1,200 a second have arrived in browsers, all at once have not
+SURE = 16                       # after so many characters we make sure that Windows still takes them. Since Windows 11 that costs 25 ms each time
 ROUNDS = 4                      # so often a window has to answer before it gets the next character, see _fetched
 SLICE = 50                      # ms for one of these answers, before we look whether we may go on at all
 STUCK = 5.0                     # seconds without an answer. Then the program hangs
@@ -84,16 +86,21 @@ class Keyboard:
             self._stop.wait(due - time.monotonic(), generation)
             self.free(generation)
             same_place()
-            for ch in text[i:i + batch]:
+            for n, ch in enumerate(text[i:i + batch], 1):
                 self._stop.check(generation)
                 if check:
                     check()
                 at = focus() or window
                 before = boxes.caret(at) if tells else None
                 (self._key if ch in KEYS else one)(ch)
+                if not before:
+                    time.sleep(LEAST)
                 self._fetched(at, generation)
                 if before and not self._has_moved(at, before, generation):
                     tells = False               # it takes numbers only, perhaps, or is full: never mind
+                if (i + n) % SURE == 0 or i + n == len(text):
+                    sender().nudge()            # raw input does not show such characters, but it shows this, and then Windows has not thrown them away either
+                    sender().seen()
             due = max(due + pause, time.monotonic())
         if since and focus() == box:
             self._look_again(text, box, since, generation)

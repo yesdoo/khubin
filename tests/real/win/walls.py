@@ -11,7 +11,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 import traceback
 from contextlib import contextmanager
@@ -20,14 +19,13 @@ from typing import Any, Callable, Iterator
 
 from khubin.driver.win import forward, reach, windows
 
-from .desk import ROOT, Helper, Report, run, until
+from .desk import ROOT, Report, run, start_as_people_do, until
 from .driver import driver, helper, in_front, middle, refused
 
 
 @contextmanager
 def with_ordinary_rights(r: Report, name: str) -> Iterator[Callable[[], bool]]:
-    """Runs one of the checks below with the rights that people have: an administrator gets two sets of them at sign-in, and the task scheduler
-    starts a program with the smaller one. What is given tells whether it is over."""
+    """Runs one of the checks below with the rights that people have. What is given tells whether it is over."""
     folder = Path(tempfile.gettempdir(), f"khubin-{name}-{os.getpid()}")
     folder.mkdir()                      # not tempfile.mkdtemp: that is only for administrators when an administrator has made it
     start, over, said = folder / "run.py", folder / "over", folder / "said.txt"
@@ -40,15 +38,12 @@ sys.executable = {sys.executable!r}
 from tests.real.win import walls
 walls.with_an_answer({name!r}, {str(folder)!r})
 """, "utf-8")
-    task = f"khubin-{name}-{os.getpid()}"
-    schtasks: Callable[..., Any] = lambda *words: subprocess.run(["schtasks", *words], capture_output=True, text=True, errors="replace", timeout=30)
-    made = schtasks("/Create", "/F", "/TN", task, "/TR", f'"{Path(sys.executable).with_name("pythonw.exe")}" -X utf8 "{start}"', "/SC", "ONCE", "/ST", "23:59", "/RL", "LIMITED", "/IT")
-    r.note("task", (made.stdout + made.stderr + schtasks("/Run", "/TN", task).stdout).strip())
+    subprocess.run(["icacls", str(folder), "/grant", "*S-1-5-32-545:(OI)(CI)M", "/Q"], capture_output=True, timeout=20)
+    pid = start_as_people_do([str(Path(sys.executable).with_name("pythonw.exe")), "-X", "utf8", str(start)])
     try:
         yield over.exists
     finally:
-        schtasks("/End", "/TN", task)
-        schtasks("/Delete", "/F", "/TN", task)
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, timeout=20)
         for line in json.loads(over.read_text("utf-8")) if over.exists() else []:
             r.note(line["what"], line["more"]) if line["good"] is None else r(line["what"], line["good"], line["more"])
         if not over.exists():
@@ -130,58 +125,41 @@ def low(r: Report) -> None:
 
 
 def uac(r: Report) -> None:
-    """GitHub's machines let administrators through without a question. That is a setting, which is made stricter here and put back afterwards."""
-    import winreg
-    if reach.our_level() < 0x3000:
-        r.note("not tried", "this has to be started as administrator")
-        return
-    place, wish, before = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System", {"ConsentPromptBehaviorAdmin": 2, "PromptOnSecureDesktop": 1}, {}
-    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, place, 0, winreg.KEY_READ | winreg.KEY_WRITE) as key:
-        for name, value in wish.items():
-            try:
-                before[name] = winreg.QueryValueEx(key, name)[0]
-            except FileNotFoundError:
-                before[name] = None
-            winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, value)
-        close: Callable[[], Any] = lambda: subprocess.run(["taskkill", "/F", "/IM", "consent.exe"], capture_output=True, timeout=20)
-        try:
-            with with_ordinary_rights(r, "asks") as over:
-                until(over, 25)                         # by then it has looked around; whoever closes the question says no
-                close()
-                until(over, 40)
-        finally:
-            close()
-            for name, value in before.items():
-                winreg.DeleteValue(key, name) if value is None else winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, value)
-
-
-def asks(r: Report) -> None:
-    """The part of `uac` with ordinary rights: starts something that needs an administrator."""
-    shell = C.WinDLL("shell32")
-    shell.ShellExecuteW.argtypes, shell.ShellExecuteW.restype = [C.c_void_p, C.c_wchar_p, C.c_wchar_p, C.c_wchar_p, C.c_wchar_p, C.c_int32], C.c_ssize_t
+    """GitHub's machines let administrators through without a question. But what a question does can be done without one: another desktop gets the
+    screen, the mouse and the keyboard, and ours nothing until it is over."""
+    u = C.WinDLL("user32", use_last_error=True)
+    u.CreateDesktopW.argtypes, u.CreateDesktopW.restype = [C.c_wchar_p, C.c_void_p, C.c_void_p, C.c_uint32, C.c_uint32, C.c_void_p], C.c_void_p
+    u.OpenInputDesktop.restype, u.SwitchDesktop.argtypes = C.c_void_p, [C.c_void_p]
     with driver(r) as d, helper("window", "Text", "640x360+120+140", "text") as w:
         d.call("hello")
         in_front(d, w.said[0]["window"])
         d.new()
         d.act("type", text="before ")
-        asking = threading.Thread(target=lambda: shell.ShellExecuteW(None, "runas", "cmd.exe", "/c exit", None, 0), daemon=True)
-        asking.start()
-        r("the question of Windows is noticed", until(lambda: reach.locked() == "uac", 15), reach.locked())
-        for what, do in (("look", d.look), ("type", lambda: d.act("type", text="x"))):
-            try:
-                do()
-                r(what, False, "was done")
-            except Exception as e:
-                r(what, getattr(e, "code", "") == "locked" and e.details.get("by") == "uac", repr(e))
-        asking.join(40)
+        ours, other = u.OpenInputDesktop(0, 0, 0x01FF), u.CreateDesktopW("Khubin.Test", None, None, 0, 0x01FF, None)
+        n = d.begin("act", gen=d.gen, frame=None, speed="slow", a={"verb": "type", "text": "x" * 300, "n": 1, "mods": []})
+        time.sleep(0.5)
+        r.note("switched", u.SwitchDesktop(other))
+        try:
+            r("the text that was being typed stops", (code := refused(lambda: d.answer(n, 8))) in ("locked", "blind", "stale", "person"), code)
+            r("the question is noticed", until(lambda: reach.locked() == "uac", 5), reach.locked())
+            for what, do in (("look", d.look), ("type", lambda: d.act("type", text="x"))):
+                try:
+                    do()
+                    r(what, False, "was done")
+                except Exception as e:
+                    r(what, getattr(e, "code", "") == "locked" and e.details.get("by") == "uac", repr(e))
+        finally:
+            r.note("and back", u.SwitchDesktop(ours))
         r("it is over", until(lambda: reach.locked() == "", 10), reach.locked())
         in_front(d, w.said[0]["window"])
         d.new()
-        code = refused(lambda: d.act("type", text="after"))
-        r("and it goes on", not code and until(lambda: w.said[-1].get("text") == "before after", 3), [code, w.said[-1]])
+        p = d.look()
+        r("a picture again", p.pixels.std() > 5)
+        code = refused(lambda: d.act("type", text=" after"))
+        r("and it goes on", not code and until(lambda: w.said[-1].get("text", "").endswith("x after"), 3), [code, w.said[-1]])
 
 
-ORDINARY = {"low": low, "asks": asks}
+ORDINARY = {"low": low}
 
 
 # ------------------------------------------------------------------ the lock screen
@@ -208,4 +186,4 @@ def lock(r: Report) -> None:
 
 
 if __name__ == "__main__":
-    raise SystemExit(run("tests.real.win.walls", {"rights": (rights, 150), "uac": (uac, 120), "lock": (lock, 40)}))
+    raise SystemExit(run("tests.real.win.walls", {"rights": (rights, 150), "uac": (uac, 60), "lock": (lock, 40)}))
