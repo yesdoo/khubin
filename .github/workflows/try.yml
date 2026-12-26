@@ -1,0 +1,43 @@
+# For .github/workflows/. Runs first_run.py on the three Windows desktops that GitHub lends out for nothing in a public repository.
+#   windows-2025      Windows Server 2025, build 26100 (the same generation as Windows 11 24H2), x64; Edge, Chrome, Firefox, Java are there
+#   windows-11-arm    Windows 11 Enterprise 25H2, build 26200, ARM64: the only real Windows 11 among them
+#   windows-2022      Windows Server 2022, build 20348: the nearest to Windows 10
+# All of them run jobs as administrator with UAC switched off, so "rights" has to lower itself, and no real UAC prompt can be seen.
+name: windows input, first run
+on: { push: { branches: [try-win-input] } }
+permissions: {contents: read}
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix: {os: [windows-11-arm, windows-2025], python: ["3.14"]}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}"}
+      - name: a clean desktop
+        shell: pwsh
+        run: |
+          New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Force | Out-Null
+          Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' DisablePrivacyExperience 1 -Type DWord
+          foreach ($round in 1..3) { Get-Process | Where-Object { $_.ProcessName -match '^(WWAHost|CloudExperienceHost.*|UserOOBEBroker|.*OOBE.*)$' } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2 }
+          Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+          exit 0
+      - name: experiments
+        shell: cmd
+        run: |
+          set PYTHONPATH=%GITHUB_WORKSPACE%;%GITHUB_WORKSPACE%\research\win-input-code
+          set PYTHONUTF8=1
+          python research\win-input-code\first_run.py out.json basics foreground typing paste hotkeys rights
+      - name: the lock screen, last
+        if: always()
+        shell: cmd
+        run: |
+          set PYTHONPATH=%GITHUB_WORKSPACE%;%GITHUB_WORKSPACE%\research\win-input-code
+          set PYTHONUTF8=1
+          python research\win-input-code\first_run.py lock.json lock
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "${{ matrix.os }}-${{ matrix.python }}", path: "*.json"}
