@@ -287,6 +287,8 @@ contract: every name with its meaning. `NAMES` in it is the `__all__` of each mo
     win.py      the same
     unix.py     what Linux and macOS share: socket, signals, groups of processes
     keyfile.py  keys in a file that nobody else may read: where there is no keyring, and below KHUBIN_HOME on every system
+    kept_file.py  the sign-in of ChatGPT: a file, on Windows locked with their account, and the turn to renew it, one process at a time
+    tied.py     programs of others that we start (llama.cpp), so that they end with us
 
 Each of these can be imported on every computer; what only its own system has, it imports inside the function that needs it. So what they
 say and decide is tested everywhere (`tests/test_host.py`, `test_prompt.py`, `test_other_systems.py`).
@@ -318,9 +320,32 @@ desktop: a test that needs a keyring starts one of its own.
 
 ## The AI
 
-`core/brain.py` keeps the interface (`Brain`, `Usage`, `BrainError`, `Check`) and picks the one to use (`load()`). `core/brain_api.py` with its
-class `ApiBrain` talks to Claude with the person's own API key: that is what everybody gets. Anthropic does not let other programs offer the
-sign-in with a Claude subscription, so there is none here, neither in the program nor in its documentation.
+`core/brain.py` keeps the interface (`Brain`, `Usage`, `BrainError`, `Check`) and picks the one to use (`load()`). The ways to an AI are in `core/ways/`,
+one file each, and the setting `ai` says which the person has chosen:
+
+    chatgpt.py          their ChatGPT account, whose plan pays
+    claude.py           Claude, with a key of their own
+    openai_key.py       OpenAI, with a key. openai_protocol.py is how one talks to it and to
+    other.py            every other service that speaks its protocol, with an address, a key and the name of a model
+    gemini.py           Google Gemini, with a key
+    local.py            a model on this computer: local_programs.py finds or fetches what runs it, local_brain.py talks to it
+    way.py              `Way`: what the settings can ask of each of them
+    shared              net.py (certificates, proxy), keys.py (the store of keys), purse.py (money and budget), grid.py (models that count places from 0 to
+                        1000 instead of pixels), look_test.py (does an unknown model find twelve small buttons?)
+
+`load()` looks at the settings every time, and `App.change("ai", ...)` makes new conversations: so another way, key or model counts from the next request on.
+Before the first picture goes out `load()` raises `BrainError("consent")` when the way has something that the person has to agree to: with a free key Google may look
+at the pictures, and Anthropic keeps what Opus 5.6 sees for 30 days. Anthropic does not let other programs offer the sign-in with a Claude subscription, so
+there is none here, neither in the program nor in its documentation.
+
+A new way is a file with a class `Way` (name, costs, privacy, `connect` with a real test question, `disconnect`, `consent`, `brain`) and a class that keeps the interface
+`Brain`; `ways()` in `ways/__init__.py` lists it, and `tests/ways/test_whole.py` wants a stand-in for it: a click has to arrive at the right pixel. Every sentence that is the same
+for every AI names none (`core/texts.py`); a way brings along those that name its own.
+
+`core/ai.py` is what the settings window talks to. Event `ai {do: look | connect | paste | cancel | choose | disconnect | agree | budget, way, ...}` up, and down comes `ai`
+with everything there is to show, in the person's language: its docstrings say what is in both.
+
+For the bench, whose desktops have no settings and no store of keys: `KHUBIN_AI=openai KHUBIN_KEY_FILE=/a/file` (see `core/ways/keys.py`).
 
 Who wants to connect something else puts a file `brain.py` into the settings folder with a class `Brain` that follows the interface; `khubin
 doctor` says when one is in use. Nobody outside a brain knows whether there is a key, a sign-in or a program behind it:

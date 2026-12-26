@@ -67,6 +67,20 @@ async def test_spare_answers_when_the_first_hangs():
     await m.close()
 
 
+async def test_who_may_stay_silent_for_long_leaves_nobody_without_a_word():
+    """A model that thinks, or a free key that cannot afford a second question: the spare waits, but the person hears that it takes longer."""
+    a, slow = ScriptedBrain(["mine\n", "quick\n"], first_delay=0.15), []
+    a.second_ask, a.slow_after = 5.0, 0.05
+    m = Mind(factory(a), second_ask=0.02, on_slow=lambda: slow.append(1))
+    await m.start()
+    assert await collect(m) == "mine\n" and slow == [1] and m.switches == 0
+    a.first_delay = 0.0
+    assert await collect(m) == "quick\n"
+    await asyncio.sleep(0.1)
+    assert slow == [1]
+    await m.close()
+
+
 async def test_slow_first_answer_still_wins_when_it_comes_before_the_spare():
     a, b = ScriptedBrain(["mine\n"], first_delay=0.08), ScriptedBrain(["late\n"], first_delay=5)
     m = Mind(factory(a, b), second_ask=0.04)
