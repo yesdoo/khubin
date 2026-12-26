@@ -161,32 +161,22 @@ def drag_in() -> None:
 
 
 def first_open() -> None:
+    """In Thai too, because our instructions quote the words. Escape is the button "Done"; only after it System Settings offers "Open Anyway"."""
     step("The first opening of what has been downloaded: macOS asks")
-    mark(APP, DOWNLOADED | MOVED)
-    since = time.strftime("%Y-%m-%d %H:%M:%S")
-    found = ask(APP, "2-first-open", 12)
+    holds("macOS stops it", ask(APP, "2-first-open", 12) is None)
     picture("2-first-open", 0)
-    print("  it started without a question" if found else "  it waits for the person, see the picture")
-    said = run("sudo", "log", "show", "--start", since, "--info", "--debug", "--style", "compact", "--predicate", 'process == "syspolicyd" OR process == "CoreServicesUIAgent"',
-               seconds=120, must=False)
-    kinds = [line[-260:] for line in said.splitlines() if re.search(r"prompt|NotDeveloperID|damaged|rPathCmd|loadCmd|disallow", line, re.I)]
-    (out / "2-gatekeeper.txt").write_text("\n".join(kinds))
-    print("  " + "\n  ".join(kinds[-6:]))
-    run("killall", "CoreServicesUIAgent", must=False)
-    in_thai()
-    unmark(APP)
-
-
-def in_thai() -> None:
-    """The same in the words that our instructions quote."""
+    run("killall", "-9", "CoreServicesUIAgent", must=False)
     run("defaults", "write", "-g", "AppleLanguages", "-array", "th-TH", "en-US")
     subprocess.Popen(["open", "-n", APP], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     picture("2-first-open-thai", 8)
-    run("killall", "CoreServicesUIAgent", must=False)
+    run("osascript", "-e", 'tell application "System Events" to key code 53', must=False)
+    time.sleep(2)
     subprocess.Popen(["open", "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     picture("2-settings-thai", 10)
     run("killall", "System Settings", must=False)
+    run("killall", "-9", "CoreServicesUIAgent", must=False)
     run("defaults", "delete", "-g", "AppleLanguages", must=False)
+    unmark(APP)
 
 
 # ---------------------------------------------------------------- what is in it
