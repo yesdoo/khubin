@@ -71,8 +71,8 @@ def until(what, seconds: float, why: str):
 
 def button(*names: str) -> tuple[int, int] | None:
     """(window, button) whose name begins so, in a window of Setup or in one of its questions."""
-    for h, cls, _ in windows():
-        if cls in ("TWizardForm", "#32770", "TUninstallProgressForm"):
+    for h, cls, whose in windows():
+        if cls in ("TWizardForm", "#32770", "TUninstallProgressForm") and any(n in whose for n in ("Khubin", "คู่บิน", "Uninstall", "การถอนการติดตั้ง")):
             for b, kind, title in windows(h):
                 if "BUTTON" in kind.upper() and title.replace("&", "").startswith(names) and user.IsWindowEnabled(b):
                     return h, b
@@ -110,9 +110,11 @@ def clear_the_screen() -> None:
     for h, cls, title in windows():
         if cls in ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS"):
             user.ShowWindowAsync(h, 6)                                # minimised
-        elif title in ("System Properties", "Performance Options"):
-            user.PostMessageW(h, 0x10, 0, 0)                          # WM_CLOSE
-    time.sleep(1)
+    for title in ("Performance Options", "System Properties"):       # the first one belongs to the second
+        for h, _, t in windows():
+            if t == title:
+                user.PostMessageW(h, 0x10, 0, 0)                      # WM_CLOSE
+        time.sleep(1)
     shot("0-screen")
 
 
