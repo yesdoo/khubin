@@ -19,14 +19,16 @@ def key(code, flags=0):
         time.sleep(0.02)
 
 
+way = 7
 for line in sys.stdin:
     what, *about = line.split()
     p = Q.CGEventGetLocation(Q.CGEventCreate(None))
     at = time.monotonic()
     if what == "move":
+        way = -way
         for i in range(1, 4):
-            e = Q.CGEventCreateMouseEvent(SOURCE, Q.kCGEventMouseMoved, (p.x + 7 * i, p.y + 3 * i), 0)
-            Q.CGEventSetIntegerValueField(e, Q.kCGMouseEventDeltaX, 7)
+            e = Q.CGEventCreateMouseEvent(SOURCE, Q.kCGEventMouseMoved, (p.x + way * i, p.y), 0)
+            Q.CGEventSetIntegerValueField(e, Q.kCGMouseEventDeltaX, way)
             post(e)
     elif what == "wheel":
         post(Q.CGEventCreateScrollWheelEvent(SOURCE, Q.kCGScrollEventUnitLine, 1, -1))

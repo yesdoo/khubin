@@ -251,10 +251,12 @@ class Tap:
 
     def __init__(self) -> None:
         self.seen: list[tuple[float, int, int]] = []
+        self.late: list[float] = []
         ready = threading.Event()
 
         def came(_proxy: Any, kind: int, event: Any, _data: Any) -> Any:
             if kind < 100:                      # when it was posted: this test may be slow to hear of it
+                self.late.append(time.monotonic() - Q.CGEventGetTimestamp(event) / 1e9)
                 self.seen.append((Q.CGEventGetTimestamp(event) / 1e9, Q.CGEventGetIntegerValueField(event, Q.kCGEventSourceUnixProcessID), kind))
             return event
 
@@ -268,11 +270,6 @@ class Tap:
         ready.wait(5)
 
 
-def clock() -> float:
-    e = Q.CGEventCreateMouseEvent(None, Q.kCGEventMouseMoved, (500, 700), 0)
-    return time.monotonic() - Q.CGEventGetTimestamp(e) / 1e9
-
-
 @check
 def takeover():
     """From the hand to the last thing that the driver sends, while its own threads and three other processes compute."""
@@ -281,7 +278,7 @@ def takeover():
     d.core.cast("awake", on=True)
     bar, glass = (int(n) for n in d.bar.ask("where").split()[1:])
     d.core.cast("own", windows=[bar, glass], bar=[bar], overlay=glass, scale=1)
-    say("the clocks agree", (off := abs(clock())) < 0.005, off_ms=round(1000 * off, 2))
+    d.core.act("move", x=600, y=600, check=False)
     for load in ("quiet", "busy"):
         spinning = [multiprocessing.get_context("spawn").Process(target=_spin, args=(LIMIT,), daemon=True) for _ in range(3)] if load == "busy" else []
         for p in spinning:
@@ -317,6 +314,7 @@ def takeover():
                 went_on += len(after)
             s = spread(stopped)
             say(f"takeover by {what}, {load}", not missed and s["worst_ms"] < 100, missed=missed, until_the_last_key=s, until_the_core_knows=spread(told), keys_after=went_on)
+        say("the clocks agree", 0 <= min(tap.late) < 0.01, least_ms=round(1000 * min(tap.late), 2), test_hears_after=spread(tap.late))
         if load == "busy":
             d.core.call("stream", on=False)
         for p in spinning:
@@ -374,7 +372,7 @@ def our_windows():
     fresh()
     bar, glass = (int(n) for n in d.bar.ask("where").split()[1:])
     height = Q.CGDisplayBounds(Q.CGMainDisplayID()).size.height
-    x, y = 140 + 130, height - 400 - 30                                 # the middle of the bar
+    x, y = 80 + 130, height - 530 - 30                                  # the middle of the bar
     d.core.cast("own", windows=[bar, glass], bar=[bar], overlay=glass, scale=1)
     time.sleep(0.5)
     d.core.look(save=str(OUT / "without-us.jpg"))
@@ -427,7 +425,7 @@ def behind():
     try:
         time.sleep(0.3)
         d.core.look(save=str(OUT / "two-windows.jpg"))
-        x, y = d.window.now["pad_at"][0] + 40, d.window.now["pad_at"][1] + 40
+        x, y = d.window.now["pad_at"][0] + 40, d.window.now["pad_at"][1] + 200
         for i in range(4):
             here, there = (d.window, other) if i % 2 == 0 else (other, d.window)
             px, py = (x, y) if i % 2 == 0 else middle(other.now["button_at"])

@@ -7,7 +7,7 @@ import AppKit
 from Foundation import NSMakeRect
 from PyObjCTools import AppHelper
 
-BAR = (140, 400, 260, 60)                       # points from the lower left corner: over the test window
+BAR = (80, 530, 260, 60)                        # points from the lower left corner: over the test window
 parts = {}
 
 
@@ -30,7 +30,9 @@ class Glass(AppKit.NSView):
 
 
 class Panel(AppKit.NSPanel):
-    def canBecomeKeyWindow(self): return True
+    takes = False
+
+    def canBecomeKeyWindow(self): return self.takes
 
 
 def panel(rect, view, through):
@@ -62,9 +64,11 @@ def obey(word):
         parts["glass"].contentView().note = word == "note"
         parts["glass"].contentView().display()
     elif word == "keys":
+        parts["bar"].takes = True
         parts["bar"].makeKeyWindow()
     elif word in ("aside_on", "aside_off"):
         parts["bar"].setIgnoresMouseEvents_(word == "aside_on")
+        parts["bar"].takes = False
         if parts["bar"].isKeyWindow():
             parts["bar"].orderOut_(None)
             parts["bar"].orderFrontRegardless()

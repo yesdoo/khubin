@@ -16,6 +16,7 @@ import os
 import subprocess
 import sys
 import threading
+from contextlib import suppress
 from functools import lru_cache
 
 import Quartz as Q
@@ -136,6 +137,6 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["ask"]:
         _ask(sys.argv[2])
     else:
-        print(json.dumps(_quick()))
-    sys.stdout.flush()
+        with suppress(OSError):                 # whoever has asked may be gone
+            print(json.dumps(_quick()), flush=True)
     os._exit(0)                                 # a thread of macOS may still be in Python

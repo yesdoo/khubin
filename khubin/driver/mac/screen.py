@@ -79,7 +79,7 @@ class Screen(Unseen):
 
     def part(self, rect: Rect) -> np.ndarray:
         x, y, w, h = rect
-        self._camera().catch_up()
+        self._camera().caught_up()
         return self._camera().picture()[y:y + h, x:x + w].copy()
 
     def with_drawings(self, own: Own) -> np.ndarray | None:
