@@ -98,7 +98,8 @@ else can give them back. So the ui says it (event `keyboard {on}`, handed to `ou
 when that is so. When the ui does not answer within half a second, nothing is pressed, and it hears `on:false` at once: it may only have been slow.
 
 **The mouse.** `Hand` knows five things: go to a place, press, let go, turn the wheel, and be alone for a moment. It marks or notes
-what it sends, so that `Watch` can tell it from the person.
+what it sends, so that `Watch` can tell it from the person. On a Mac the first click into a window behind only brings it forward
+(`first_click_is_lost`): there every click does that first.
 
 **The person.** `Watch` is a thread that
 hears every key, button and movement of the computer, throws away our own, and tells `Person` about the rest in plain words: `moved`,
@@ -109,7 +110,8 @@ decides. From the hand on the mouse to the stopped AI it may take 100 ms at most
   and `Person` live in a process of their own, which `lookout.py` starts, teaches and replaces when it dies. For the folder nothing else changes: the same
   `Watch`, which must not take for granted that Hand and Keyboard are in its own process (`person.driver` is the number of theirs, and Windows has a
   mark on each event). In there `Screen` is only asked about windows and the pointer.
-- `Watch.sees()` says whether the person would be noticed. If not, no step is taken: `blind`.
+- `Watch.sees()` says whether the person would be noticed. If not, no step is taken: `blind`. On a Mac Esc twice stops the AI also while macOS does not let
+  us listen, and while a password field hides the keyboard: then Esc is a shortcut of ours, as long as the AI is at work.
 - macOS 27.3 shows a mark in the menu bar for as long as somebody listens. So the service says when nobody uses us (`rest`); the shortcut has to go on.
   What was typed meanwhile nobody knows, and then the core must not take a command line for ours (`person.gaps`).
 
@@ -353,5 +355,6 @@ windows are closed. The rest of the prompt is the same.
 - Helpers are started with `python -m`, and find `khubin` through `PYTHONPATH`. The Python that is packed into programs for Windows ("embeddable")
   looks neither there nor in the working folder: the folder with `khubin` in it has to stand in its `python314._pth`.
 - `tests/real/` drives the real desktop of a throw-away machine (GitHub's runners): never start it on a computer that somebody uses. It refuses to run
-  unless `KHUBIN_REAL_DESKTOP=yes` is set.
+  unless `KHUBIN_REAL_DESKTOP=yes` is set. `python -m tests.real.mac.driver` takes the whole driver of a Mac through everything the core asks for, and
+  `python -m tests.real.mac.rights` one that macOS has not allowed anything yet.
 - `bench/` stays Linux: virtual desktops with real programs and the real AI. `KHUBIN_BRAIN=/path/to/brain.py` gives the Khubin there a brain of one's own.
