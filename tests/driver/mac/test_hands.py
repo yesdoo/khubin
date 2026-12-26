@@ -5,6 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from khubin.driver.keys import NAMES, PACES, Combo, parse
+from khubin.driver.own import Own
+from khubin.driver.person import Person
 from khubin.driver.stop import Refused, Stop
 from khubin.driver.system import Monitor
 
@@ -229,7 +231,7 @@ class Heard:
 
     def __init__(self):
         self.told, self.driver, self.armed, self.gaps = [], standin.ME, True, 0
-        self.screen = SimpleNamespace(where=lambda: Monitor(0, 0, 0, 1000, 800, 2.0, 2.0), active=lambda: 7)
+        self.screen = None
 
     def __getattr__(self, name):
         if name.startswith("_"):
@@ -252,7 +254,8 @@ class HotKeys:
 def watch(m, s, monkeypatch):
     monkeypatch.setattr(m.watch.rights, "allowed", lambda: {"screen": True, "control": s.control})
     monkeypatch.setattr(m.watch, "of_the_system", lambda: {(0x31, m.carbon.CMD)})
-    w = m.watch.Watch(Heard(), None, lambda: None)
+    m.screen.Screen().use(Monitor(0, 0, 0, 1000, 800, 2.0, 2.0))
+    w = m.watch.Watch(Heard(), Own(), lambda: None)
     w._hot, w._layout = HotKeys(), m.keymap.Layout(lambda: THAI)
     assert not w.sees()
     w.rest(False)
@@ -434,6 +437,29 @@ def test_our_bar_has_to_let_the_click_through(m, screen, monkeypatch):
     with pytest.raises(Refused) as e, screen.let_through((40,)):
         raise AssertionError("it would press our own button")
     assert e.value.code == "own_window" and asked == [True, False]
+
+
+def test_the_hands_stop_without_asking_the_window_server(m, s, screen, monkeypatch):
+    """It may have so much to do that an answer takes 90 ms."""
+    own, stop, asked = Own(), Stop(), []
+    own.set([5], [5], 60)
+    s.windows.insert(0, window(60, 90, "glass", (0, 0, 1000, 800), 25))
+    w = m.watch.Watch(Person(None, stop, own, 2.0, lambda what, **about: asked.append(what)), own, lambda: None)
+    w._screen.look()
+    monkeypatch.setattr(m.skylight, "window_at", lambda *a: asked.append("the window server") or (5, 90))
+    monkeypatch.setattr(m.quartz, "pointer", lambda: asked.append("the window server"))
+    monkeypatch.setattr(m.windows, "look", lambda: asked.append("the window server") or [])
+    w._person.arm(True)
+    w._take(5, standin.Event(5, (100, 200), kCGMouseEventDeltaX=20))
+    assert stop.ended_by_person and asked == ["takeover"]
+    stop.newer(1)
+    asked.clear()
+    w._person.arm(True)
+    w._take(5, standin.Event(5, (500, 200), kCGMouseEventDeltaX=20))
+    assert not stop.ended_by_person and "takeover" not in asked, "over our own bar they may do what they like"
+    w._person.arm(True)
+    w._take(10, standin.Event(10, (100, 200), kCGKeyboardEventKeycode=4))
+    assert stop.ended_by_person and w._person.typed == {3: 1}
 
 
 def test_what_macos_asks_is_for_the_person(s, screen):

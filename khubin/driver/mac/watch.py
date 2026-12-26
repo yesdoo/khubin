@@ -13,12 +13,14 @@ AI is at work.
 """
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import math
 import sys
+import threading
 import time
 import traceback
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any, Callable, Container
 
 import AppKit
 import objc
@@ -26,17 +28,20 @@ import Quartz as Q
 
 from ..keys import Combo
 from ..person import TWICE
+from ..system import Pointer
 from . import carbon, quartz, rights, windows
 from .hotkey import HotKeys, keys_of, of_the_system
 from .keymap import ESCAPE, MODIFIER_CODES, MODIFIERS, STATES, TYPING, Layout
 from .mainloop import on_main
 from .quartz import DOWN, MOVES, REAL
+from .screen import Ours, Screen
 
 if TYPE_CHECKING:
     from ..own import Own
     from ..person import Person
 
 QUICK = 0x21                    # QOS_CLASS_USER_INTERACTIVE
+SELDOM = 0.25                   # seconds between two looks at the windows: while that thread computes, the one that hears the person has to wait
 LOOK_AFTER = 0.05               # seconds between two looks whether we still hear
 SAME = 1.0                      # a tool for the mouse (Mos) takes our scrolling and sends it again, smoother, under its own number
 KEYS = (Q.kCGEventKeyDown, Q.kCGEventKeyUp, Q.kCGEventFlagsChanged)
@@ -66,11 +71,51 @@ def _news(call: Callable[[], None]) -> Any:
     return n
 
 
+class Nearby(Screen):
+    """What Person asks before it stops the AI, answered at once: the window server needs a millisecond for each question, but 90 when it has much to
+    do. So another thread asks it for the windows now and then, and here is what that one knows."""
+
+    def __init__(self, own: Own):
+        super().__init__()
+        self._own, self._shown, self._active = own, [], 0
+        self.place: quartz.Point | None = None          # of the mouse, by the last event
+        self.wanted, self._now = threading.Event(), threading.Event()
+
+    def look(self) -> None:
+        self._shown = windows.look()
+        self._active = windows.active()
+
+    def look_soon(self) -> None:
+        """They have clicked: another window may have the keyboard in a moment."""
+        self._now.set()
+
+    def keep_looking(self) -> None:
+        while self.wanted.wait():
+            with contextlib.suppress(Exception):        # the next look may do better
+                self.look()
+            if self._now.wait(SELDOM):
+                self._now.clear()
+                time.sleep(0.05)
+
+    def pointer(self) -> Pointer:
+        return Pointer(*self.where().px(*self.place)) if self.place else super().pointer()
+
+    def active(self) -> int:
+        return Ours.has_keyboard or self._active
+
+    def top_at(self, x: int, y: int, skip: Container[int] = ()) -> int:
+        """Only over a window of ours it matters whether that takes the mouse at this very place, and only the window server knows that."""
+        place, ours = self.where().desktop(x, y), self._own.windows - {self._own.overlay}
+        there = [s.number for s in self._shown if s.number not in skip and s.number != self._own.overlay and windows.inside(s.rect, *place)]
+        return super().top_at(x, y, skip) if ours & set(there) else next(iter(there), 0)
+
+
 class Watch:
     """See Watch in driver/system.py. It rests until somebody uses us."""
 
     def __init__(self, person: Person, own: Own, layout_changed: Callable[[], None]):
-        self._person, self._own, self._tell_layout = person, own, layout_changed
+        self._person, self._tell_layout = person, layout_changed
+        self._screen = person.screen = Nearby(own)
         self._layout = Layout(lambda: carbon.translate_layout(STATES, TYPING))
         self._tap: tuple[Any, Any] | None = None
         self._resting, self._heard_before, self._refused = True, False, False
@@ -91,6 +136,7 @@ class Watch:
 
     def rest(self, on: bool) -> None:
         self._resting = on
+        (self._screen.wanted.clear if on else self._screen.wanted.set)()
         on_main(self._look_after)
 
     def sees(self) -> bool:
@@ -115,7 +161,7 @@ class Watch:
         awake = AppKit.NSProcessInfo.processInfo().beginActivityWithOptions_reason_(
             AppKit.NSActivityUserInitiatedAllowingIdleSystemSleep, "Khubin listens for you")
         self._kept += [front, keyboard, awake]
-        windows.keep_looking(lambda: not self._resting)
+        threading.Thread(target=self._screen.keep_looking, name="windows", daemon=True).start()
         AppKit.NSTimer.scheduledTimerWithTimeInterval_repeats_block_(LOOK_AFTER, True, self._tick)
         self._turned()
 
@@ -182,8 +228,8 @@ class Watch:
         self._counted = now
 
     def _turned(self) -> None:
-        windows.look()
-        self._person.turned_to(self._person.screen.active())
+        self._screen.look()
+        self._person.turned_to(self._screen.active())
 
     # ---- our shortcut
 
@@ -226,7 +272,7 @@ class Watch:
         pid = field(event, Q.kCGEventSourceUnixProcessID)
         p = Q.CGEventGetLocation(event)
         before, now = self._at, time.monotonic()
-        self._at = p.x, p.y
+        self._at = self._screen.place = p.x, p.y
         if pid == person.driver:
             if kind == Q.kCGEventScrollWheel:
                 self._scrolled = now
@@ -241,6 +287,7 @@ class Watch:
         elif kind in KEYS:
             self._key(kind, event)
         else:
+            self._screen.look_soon()
             button = field(event, Q.kCGMouseEventButtonNumber)
             person.button(NUMBER.get(button, button + 1), *person.screen.where().px(*self._at))
 

@@ -309,7 +309,9 @@ def takeover():
                 for look_ in looks:
                     d.core.refusal(look_)
                 time.sleep(0.05)
-                ours = [t for t, pid, _ in tap.seen if pid == driver]
+                # From the event itself: the hand of this test takes up to 250 ms to move when the machine has much to do.
+                at = next((t for t, pid, _ in list(tap.seen) if pid == d.hand.process.pid and t >= begun), at)
+                ours = [t for t, pid, _ in list(tap.seen) if pid == driver]
                 before = [t for t in ours if at - 0.2 < t < at]
                 after = [t for t in ours if t >= at]
                 if not took or refused != "person":
