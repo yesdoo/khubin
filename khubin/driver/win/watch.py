@@ -27,12 +27,12 @@ from ..keys import Combo
 from ..own import Own
 from ..person import Person
 from . import windows
-from .api import (ERROR_HOTKEY_ALREADY_REGISTERED, EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_FOREGROUND, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN,
-                  MOUSE_MOVE_ABSOLUTE, MOUSE_VIRTUAL_DESKTOP, MSG, PM_REMOVE, QS_ALLINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RAWKEYBOARD, RAWMOUSE, RI_4_DOWN,
-                  RI_5_DOWN, RI_HWHEEL, RI_KEY_BREAK, RI_LEFT_DOWN, RI_MIDDLE_DOWN, RI_RIGHT_DOWN, RI_WHEEL, RID_INPUT, RIDEV_INPUTSINK, RIDEV_REMOVE, RIM_TYPEKEYBOARD,
-                  RIM_TYPEMOUSE, SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN, UINT, USAGE_KEYBOARD, USAGE_MOUSE,
-                  USAGE_PAGE_GENERIC, WINEVENT_OUTOFCONTEXT, WINEVENTPROC, WM_APP, WM_HOTKEY, WM_INPUT, WNDCLASSEXW, WNDPROC, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
-                  error, kernel32, user32)
+from .api import (ERROR_HOTKEY_ALREADY_REGISTERED, EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_FOREGROUND, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
+                  MOD_WIN, MOUSE_MOVE_ABSOLUTE, MOUSE_VIRTUAL_DESKTOP, MSG, PM_REMOVE, QS_ALLINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RAWKEYBOARD,
+                  RAWMOUSE, RI_4_DOWN, RI_5_DOWN, RI_HWHEEL, RI_KEY_BREAK, RI_LEFT_DOWN, RI_MIDDLE_DOWN, RI_RIGHT_DOWN, RI_WHEEL, RID_INPUT, RIDEV_INPUTSINK,
+                  RIDEV_REMOVE, RIM_TYPEKEYBOARD, RIM_TYPEMOUSE, SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN, UINT, USAGE_KEYBOARD,
+                  USAGE_MOUSE, USAGE_PAGE_GENERIC, WINEVENT_OUTOFCONTEXT, WINEVENTPROC, WM_APP, WM_HOTKEY, WM_INPUT, WNDCLASSEXW, WNDPROC, WS_EX_NOACTIVATE,
+                  WS_EX_TOOLWINDOW, WS_POPUP, error, kernel32, user32)
 from .ledger import Ledger, ledger_of
 from .send import MARK, NUMBERS, OURS
 from .strokes import MOD_BITS, mod_bits, sided, stroke
@@ -129,7 +129,8 @@ class Watch(threading.Thread):
         self._event_proc = WINEVENTPROC(self._desktop_event)
         instance = kernel32.GetModuleHandleW(None)
         name = f"Khubin.Watch.{kernel32.GetCurrentThreadId()}"
-        if not user32.RegisterClassExW(C.byref(WNDCLASSEXW(cbSize=C.sizeof(WNDCLASSEXW), lpfnWndProc=self._proc, hInstance=instance, lpszClassName=name))):
+        kind = WNDCLASSEXW(cbSize=C.sizeof(WNDCLASSEXW), lpfnWndProc=self._proc, hInstance=instance, lpszClassName=name)
+        if not user32.RegisterClassExW(C.byref(kind)):
             raise OSError(f"no window class (error {error()})")
         self._window = user32.CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, name, None, WS_POPUP, 0, 0, 0, 0, None, None, instance, None) or 0
         if not self._window:

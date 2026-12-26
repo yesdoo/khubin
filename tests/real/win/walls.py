@@ -15,17 +15,18 @@ import time
 import traceback
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Iterator
 
 from khubin.driver.win import forward, reach, windows
+from khubin.driver.win.api import user32
 
 from .desk import ROOT, Report, run, start_as_people_do, until
 from .driver import driver, helper, in_front, middle, refused
 
 
 @contextmanager
-def with_ordinary_rights(r: Report, name: str) -> Iterator[Callable[[], bool]]:
-    """Runs one of the checks below with the rights that people have. What is given tells whether it is over."""
+def with_ordinary_rights(r: Report, name: str) -> Iterator[Path]:
+    """Runs one of the checks below with the rights that people have. The file that is given is there when it is over."""
     folder = Path(tempfile.gettempdir(), f"khubin-{name}-{os.getpid()}")
     folder.mkdir()                      # not tempfile.mkdtemp: that is only for administrators when an administrator has made it
     start, over, said = folder / "run.py", folder / "over", folder / "said.txt"
@@ -41,7 +42,7 @@ walls.with_an_answer({name!r}, {str(folder)!r})
     subprocess.run(["icacls", str(folder), "/grant", "*S-1-5-32-545:(OI)(CI)M", "/Q"], capture_output=True, timeout=20)
     pid = start_as_people_do([str(Path(sys.executable).with_name("pythonw.exe")), "-X", "utf8", str(start)])
     try:
-        yield over.exists
+        yield over
     finally:
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, timeout=20)
         for line in json.loads(over.read_text("utf-8")) if over.exists() else []:
@@ -73,15 +74,15 @@ def rights(r: Report) -> None:
     with helper("window", "As administrator", "500x300+40+40") as high, helper("person") as person:
         w = high.said[0]["window"]
         with with_ordinary_rights(r, "low") as over:
-            until(lambda: over() or windows.title_of(windows.front()) == "Ordinary", 30)
-            for _ in range(3):                          # the person goes on with it, as with the Task Manager
-                forward.activate(w)
-                time.sleep(4)
-                person.ask(do="keys", keys=["Control_L", "Alt_L", "Shift_L", "F11"])
-                time.sleep(2)
-                if over():
-                    break
-            until(over, 60)
+            until(over.with_name("ready").exists, 30)
+            forward.activate(w)                         # the person goes on with it, as with the Task Manager
+            time.sleep(5)
+            person.ask(do="keys", keys=["Control_L", "Alt_L", "Shift_L", "F11"])
+            time.sleep(4)
+            user32.ShowWindowAsync(w, 6)                # and does what the card says: minimises it
+            time.sleep(1)
+            user32.ShowWindowAsync(w, 4)                # it is there again, but no longer in front
+            until(over.exists, 60)
         r("nothing has reached the window above us", not [m for m in high.said if "pressed" in m or m.get("key") not in (None, "Control_L", "Alt_L", "Shift_L", "F11", "Shift_R")],
           [m for m in high.said if "pressed" in m or "key" in m][:8])
 
@@ -97,6 +98,7 @@ def low(r: Report) -> None:
         d.new()
         ordinary = w.said[0]["window"]
         in_front(d, ordinary)
+        Path("ready").touch()
         high = until(lambda: next((h for h in windows.clients() if windows.title_of(h) == "As administrator"), 0), 20)
         until(lambda: windows.active() == high, 20)
         r("a window above us is in front", windows.active() == high and reach.beyond(high), hex(reach.level_of(windows.process_of(high))))
@@ -114,7 +116,11 @@ def low(r: Report) -> None:
         time.sleep(0.7)
         r.note("a click that is sent all the same reaches an ordinary window", {"it was in front": still, "came": [m for m in w.said if "pressed" in m], "front": windows.title_of(windows.front())})
         r("our shortcut is heard there", d.heard("hotkey", 12) is not None)
-        r("a program can be brought forward from there", forward.activate(ordinary), windows.title_of(windows.front()))
+        r.note("a program can be brought forward from there", forward.activate(ordinary))
+        until(lambda: windows.active() != high, 20)
+        in_front(d, ordinary)
+        time.sleep(1.5)
+        r("the other one lies behind it", windows.active() == ordinary and windows.is_shown(high))
         d.new()
         p = d.look()
         r("a click on an ordinary one", not (code := refused(lambda: d.act("click", p.r["frame"], **at("Save")))) and until(lambda: [m for m in w.said if m.get("pressed") == "Save"]), code)

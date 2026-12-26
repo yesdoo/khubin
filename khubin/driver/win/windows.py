@@ -5,8 +5,8 @@ import ctypes as C
 from typing import Any, Container
 
 from ..system import Rect, inside
-from .api import (DWORD, GA_ROOT, GUITHREADINFO, POINT, PROCESS_QUERY_LIMITED_INFORMATION, RECT, SMTO_ABORTIFHUNG, ULONG_PTR, WNDENUMPROC, dwmapi, gdi32, kernel32,
-                  user32)
+from .api import (DWORD, GA_ROOT, GUITHREADINFO, POINT, PROCESS_QUERY_LIMITED_INFORMATION, RECT, SMTO_ABORTIFHUNG, ULONG_PTR, WNDENUMPROC, dwmapi, gdi32,
+                  kernel32, user32)
 
 CORNER = 50             # css px: how far the button that closes a window reaches into it
 OWNER, STYLE, EX_STYLE = 4, -16, -20
@@ -21,8 +21,10 @@ NO_REGION = 0                                       # the whole window
 # ApplicationFrameWindow around its CoreWindow; a CoreWindow without one belongs to the desktop.
 ICONS, TASKBARS = {"Progman", "WorkerW"}, {"Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
 ALL_WINDOWS = {"XamlExplorerHostIslandWindow", "MultitaskingViewFrame"}         # Alt+Tab and Win+Tab, on Windows 11 and 10
-DESKTOP = ICONS | TASKBARS | ALL_WINDOWS | {"Windows.UI.Core.CoreWindow", "ForegroundStaging", "TopLevelWindowForOverflowXamlIsland", "NotifyIconOverflowWindow",
-                                            "ControlCenterWindow", "Shell_InputSwitchTopLevelWindow", "TaskListThumbnailWnd"}
+DESKTOP = ICONS | TASKBARS | ALL_WINDOWS | {
+    "Windows.UI.Core.CoreWindow", "ForegroundStaging", "TopLevelWindowForOverflowXamlIsland", "NotifyIconOverflowWindow", "ControlCenterWindow",
+    "Shell_InputSwitchTopLevelWindow", "TaskListThumbnailWnd"}
+COVERS = ALL_WINDOWS | {"Windows.UI.Core.CoreWindow", "ControlCenterWindow"}   # Start, the search and what else lies over all windows until one leaves it
 OPENED = ("Xaml_WindowedPopup", "Microsoft.UI.Content.Popup")       # how the classes of the menus of newer programs begin. Unlike other menus they have a title
 
 
@@ -68,18 +70,18 @@ def process_of(h: int) -> int:
     return pid.value
 
 
+def parts_of(h: int) -> list[int]:
+    """All windows inside of this one."""
+    found: list[int] = []
+    user32.EnumChildWindows(h, WNDENUMPROC(lambda part, _: found.append(part) or 1), 0)
+    return found
+
+
 def program_of(frame: int) -> int:
     """The process of the program in a window. A program from the store has a frame around it that belongs to ApplicationFrameHost.exe. While it is
     minimised it is not in there."""
-    found = [process_of(frame)]
-    if class_of(frame) == "ApplicationFrameWindow":
-        def look(h: int, _: int) -> int:
-            if not class_of(h).startswith("Windows.UI.Core."):
-                return 1
-            found[0] = process_of(h)
-            return 0
-        user32.EnumChildWindows(frame, WNDENUMPROC(look), 0)
-    return found[0]
+    inside_it = (h for h in parts_of(frame) if class_of(h).startswith("Windows.UI.Core.")) if class_of(frame) == "ApplicationFrameWindow" else iter(())
+    return process_of(next(inside_it, frame))
 
 
 def path_of(pid: int) -> str:

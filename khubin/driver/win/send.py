@@ -21,7 +21,7 @@ from .strokes import Stroke, units
 MARK = 0x4B420000           # "KB", and behind it a number. Not 0xFF5157xx: that is what Windows itself writes on the mouse events of pens and touch
 OURS = 0xFFFF0000           # the part of the mark that says that it is ours
 NUMBERS = 0x4000            # they run below this and begin again. Our ui marks its own empty event 0x4B424D31: ours as well, but none of these
-BACK = 1.0                  # seconds until a press of ours must be back at the watch. It takes a millisecond, but after a false alarm the AI would press again
+BACK = 2.0                  # seconds until a press of ours must be back at the watch. It takes a millisecond, but after a false alarm the AI would press again
 LOOK = 0.0005               # and so often we look for it, after a first millisecond without a pause. time.sleep is exact on Windows since Python 3.11
 
 

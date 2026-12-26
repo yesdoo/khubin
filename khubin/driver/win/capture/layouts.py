@@ -4,7 +4,7 @@ from __future__ import annotations
 import ctypes as C
 
 from ..api import RECT
-from .com import I32, P, U32, U64
+from .com import I32, U32, U64
 
 
 class Luid(C.Structure):                # the number of a graphics card

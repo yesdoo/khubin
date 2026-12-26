@@ -10,13 +10,13 @@ from ..system import NotHere, Window
 from . import programs as installed
 from . import reach, windows
 from .capture.monitors import displays, is_remote
-from .forward import Awake
+from .forward import Awake, leave
 from .hand import Hand
 from .keyboard import Keyboard
 from .process import Exact, begin
 from .screen import Screen
-from .send import key, sender
-from .strokes import NAMED, layouts
+from .send import sender
+from .strokes import layouts
 from .watch import Watch
 
 FILES = {"CabinetWClass", "ExploreWClass", *windows.ICONS}          # the windows of the Explorer, and the icons on the desktop
@@ -49,7 +49,8 @@ class Desktop:
 
     def about(self) -> dict[str, Any]:
         v = sys.getwindowsversion()
-        return {"wm": f"Windows {v.major}.{v.minor}.{v.build}", "layouts": [f"{h & 0xFFFFFFFF:08x}" for h in layouts()], "remote": is_remote(), "rights": hex(reach.our_level())}
+        return {"wm": f"Windows {v.major}.{v.minor}.{v.build}", "layouts": [f"{h & 0xFFFFFFFF:08x}" for h in layouts()],
+                "remote": is_remote(), "rights": hex(reach.our_level())}
 
     def allowed(self) -> dict[str, bool]:
         """Windows asks nobody. What it refuses it refuses for a single window or for a while: `reachable`, `locked`."""
@@ -78,8 +79,8 @@ class Desktop:
 
     def leave_overview(self) -> None:
         """Start and the search take the keys as well, and lie over what comes."""
-        if (cls := windows.class_of(windows.front())) in windows.ALL_WINDOWS or cls == "Windows.UI.Core.CoreWindow":
-            sender().send(key(NAMED["Escape"], True), key(NAMED["Escape"], False))
+        if windows.class_of(windows.front()) in windows.COVERS:
+            leave()
 
     # ---- programs
 

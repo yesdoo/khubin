@@ -314,8 +314,9 @@ TABLE: dict[str, dict[str, tuple[Any, ...]]] = {        # library: function: (gi
 }
 # These answer at once out of what Windows has in memory. ctypes keeps Python's lock during such a call: whoever gives it away gets it back only
 # when the other threads let him, and the list of windows takes some hundred of these calls. Not for anything that waits for another program.
-QUICK = frozenset({"GetCursorPos", "GetSystemMetrics", "GetAsyncKeyState", "GetForegroundWindow", "GetWindowThreadProcessId", "GetClassNameW", "GetWindowLongPtrW",
-                   "GetWindowRect", "GetWindow", "GetAncestor", "IsIconic", "IsWindow", "IsWindowVisible", "DwmGetWindowAttribute", "GetTickCount", "GetMonitorInfoW"})
+QUICK = frozenset({
+    "GetCursorPos", "GetSystemMetrics", "GetAsyncKeyState", "GetForegroundWindow", "GetWindowThreadProcessId", "GetClassNameW", "GetWindowLongPtrW", "GetWindowRect",
+    "GetWindow", "GetAncestor", "IsIconic", "IsWindow", "IsWindowVisible", "DwmGetWindowAttribute", "GetTickCount", "GetMonitorInfoW"})
 
 
 class _Library:

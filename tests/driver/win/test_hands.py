@@ -182,6 +182,14 @@ def test_notepad_without_a_clipboard(d, why, monkeypatch):
     assert not any(e.get("flags", 0) & 4 for batch in d.w.sent for e in batch)              # none without a key
 
 
+def test_notepad_that_has_only_just_started(d, monkeypatch):
+    """Its text box does not answer yet, and a moment before it is not even there. What was sent then has got mixed up with the keys after it."""
+    monkeypatch.setattr(clipboard, "READ_BY_THEN", 5)
+    real, there = boxes.caret, time.monotonic() + 0.3
+    monkeypatch.setattr(boxes, "caret", lambda box: real(box) if time.monotonic() > there else None)
+    assert in_box(d, "RichEditD2DPT", fake.Box(change=lambda c: "%"), LINES) == LINES and d.keys() == ["+Control_L", "+v", "-v", "-Control_L"]
+
+
 @pytest.mark.parametrize("rich", [True, False])
 def test_an_old_text_box_is_looked_at(d, rich):
     assert in_box(d, "RICHEDIT50W" if rich else "Edit", fake.Box("a\rb" if rich else "a\r\nb", rich), LINES) == "a\nb" + LINES
@@ -352,6 +360,9 @@ def test_bringing_a_window_forward(d):
     assert not forward.activate(12345)
     d.w.menu, d.w.after_send = True, lambda: setattr(d.w, "menu", False)
     assert forward.activate(other) and d.keys() == ["+Escape", "-Escape"]
+    d.w.sent.clear()
+    d.w.front = d.w.window(0, 0, 600, 600, kind="Windows.UI.Core.CoreWindow", title="Start")
+    assert forward.activate(mine) and d.keys() == ["+Escape", "-Escape"]
 
 
 def test_the_clipboard_is_given_back(d, monkeypatch):

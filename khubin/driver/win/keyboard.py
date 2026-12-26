@@ -35,11 +35,12 @@ from .windows import focus, front, path_of, process_of
 if TYPE_CHECKING:
     from .screen import Screen
 
-CAREFUL, ALTOGETHER = 0.015, 8.0        # seconds for a character in programs that nobody has tried, and for all of them together: the core does not wait for ever
+CAREFUL, ALTOGETHER = 0.015, 8.0        # seconds for a character in programs that nobody has tried, and for all of them: the core does not wait for ever
 LEAST = 0.0008                  # seconds between two of them in any case: 1,200 a second have arrived in browsers, all at once have not
 SURE = 16                       # after so many characters we make sure that Windows still takes them. Since Windows 11 that costs 25 ms each time
 ROUNDS = 4                      # so often a window has to answer before it gets the next character, see _fetched
 SLICE = 50                      # ms for one of these answers, before we look whether we may go on at all
+WAKES = 3.0                     # seconds until a program that has just started has its text box
 STUCK = 5.0                     # seconds without an answer. Then the program hangs
 MOVES = 1.0                     # seconds for the caret. One that has not moved by then does not tell us anything
 SETTLE = 0.3                    # seconds until a text box must show what it has been given
@@ -63,7 +64,10 @@ class Keyboard:
 
     def type(self, text: str, speed: str, generation: int, window: int, same_place: Callable[[], None], check: Callable[[], None] | None = None) -> None:
         """Raises "garbled" when something else stands there afterwards. What it says goes to the AI."""
-        text, box = typeable(text), focus() or window
+        text, box, begun = typeable(text), focus() or window, time.monotonic()
+        while boxes.waking(window, box) and time.monotonic() - begun < WAKES:
+            self._stop.wait(0.05, generation)
+            box = focus() or window
         way = boxes.way(PureWindowsPath(path_of(process_of(window))).name, window, box)
         if way == "keys":
             for ch in {*text} - {*KEYS}:
@@ -282,7 +286,9 @@ class Keyboard:
 
 
 def garbled(sent: str, there: str) -> Refused:
-    return Refused("garbled", f"the program has made something else of the text: {there[:60]!r} stands there instead of {sent[:60]!r}. Look, and correct it before you go on")
+    """What it says goes to the AI."""
+    return Refused("garbled", f"the program has made something else of the text: {there[:60]!r} stands there instead of {sent[:60]!r}. "
+                              "Look, and correct it before you go on")
 
 
 def tap(s: Stroke) -> list[INPUT]:

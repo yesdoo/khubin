@@ -19,7 +19,7 @@ from .api import (GUI_INMENUMODE, GUI_POPUPMENUMODE, GUI_SYSTEMMENUMODE, GUITHRE
                   SMTO_ABORTIFHUNG, SW_RESTORE, ULONG_PTR, WM_NULL, PowerRequestDisplayRequired, PowerRequestSystemRequired, error, kernel32, user32)
 from .send import key, sender
 from .strokes import NAMED
-from .windows import front, root
+from .windows import COVERS, class_of, front, root
 
 
 def activate(window: int, wait: float = 1.0) -> bool:
@@ -36,8 +36,8 @@ def activate(window: int, wait: float = 1.0) -> bool:
     ways = (user32.SetForegroundWindow, lambda w: user32.SwitchToThisWindow(w, True))
     for i, bring in enumerate(ways, 1):
         try:
-            if _menu_open():
-                sender().send(key(NAMED["Escape"], True), key(NAMED["Escape"], False))      # while a menu is open nothing comes forward
+            if _menu_open() or class_of(front()) in COVERS:
+                leave()                                     # while one of these is open nothing comes forward
             sender().nudge()
         except Refused:
             pass                                            # the lock screen; it may work all the same
@@ -49,6 +49,11 @@ def activate(window: int, wait: float = 1.0) -> bool:
             user32.SendMessageTimeoutW(target, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 250, C.byref(ULONG_PTR()))
             return True
     return False
+
+
+def leave() -> None:
+    """Close a menu, Start, the search or the overview of all windows."""
+    sender().send(key(NAMED["Escape"], True), key(NAMED["Escape"], False))
 
 
 def _menu_open() -> bool:

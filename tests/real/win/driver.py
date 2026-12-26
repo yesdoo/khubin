@@ -50,12 +50,17 @@ def refused(do: Callable[[], Any]) -> str:
         return e.code
 
 
-def in_front(d: Driver, window: int, x: int = 0, y: int = 0) -> bool:
-    """Its window has the keyboard. The runner may have started it from behind."""
-    from khubin.driver.win import forward, windows
-    if windows.active() != window:
+def in_front(d: Driver, window: int) -> bool:
+    """Its window has the keyboard. The runner may have started it from behind, and on a fresh machine Start or the search may be open."""
+    from khubin.driver.win import forward, system, windows
+    for _ in range(5):
+        if until(lambda: windows.active() == window, 0.5):
+            return True
+        system.leave_overview()
+        time.sleep(0.3)
         forward.activate(window)
-    return until(lambda: windows.active() == window, 3)
+    print(f"      in front is {windows.class_of(windows.front())} {windows.title_of(windows.front())!r}", flush=True)
+    return False
 
 
 def _near(a: tuple[int, int], b: tuple[int, int]) -> bool:
@@ -241,6 +246,7 @@ def person(r: Report) -> None:
                 code = ""
             except WireError as e:
                 code = e.code
+            d.heard("takeover", 2, before)
             told = next((at for at, e, _ in d.events if e == "takeover" and at > before), None)
             r(f"{what} stops the typing", code == "person" and told, {"code": code, "ms until the core knows": told and round((told - sent) * 1000, 1)})
             d.rest()
@@ -310,8 +316,7 @@ def notepad(r: Report) -> None:
         d.call("hello")
         subprocess.Popen(["notepad.exe"])
         window = until(lambda: next((h for h in windows.clients() if h not in before and "Notepad" in windows.class_of(h)), 0), 25)
-        r("its window", window, windows.class_of(window))
-        in_front(d, window)
+        r("its window", window and in_front(d, window), windows.class_of(window))
         time.sleep(2)
         d.new()
         read = _box(window)
@@ -340,10 +345,14 @@ def after_pasting(r: Report) -> None:
             before = set(windows.clients())
             subprocess.Popen(["notepad.exe"])
             window = until(lambda: next((h for h in windows.clients() if h not in before and "Notepad" in windows.class_of(h)), 0), 40)
-            in_front(d, window)
+            r("in front", in_front(d, window))
             time.sleep((0.2, 1, 3, 6)[i])
-            box, read, seen = windows.focus(), _box(window), []
+            box, seen = windows.focus(), []
             d.act("type", text=LONG)
+            (r.folder / f"after_pasting{i}.jpg").write_bytes(d.look().data)
+            where, box = [windows.class_of(box), windows.class_of(windows.focus())], windows.focus()
+            read = _box(window)
+            r(f"round {i}: all there", until(lambda: read() == LONG, 3), [*where, _wrong(read(), LONG)])
             for key in ("ctrl+a", "delete"):
                 begun = time.monotonic()
                 d.act("key", text=key)
@@ -407,7 +416,7 @@ def _browser(r: Report, name: str, places: list[str], *options: str) -> None:
         picture = d.look()
         (r.folder / f"{r.name}.jpg").write_bytes(picture.data)
         r("what it is called", True, picture.r["active"])
-        _types(r, d, name, lambda: Page.text)
+        _types(r, d, name, lambda: Page.text, 3)
     subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, timeout=20)
 
 
@@ -462,7 +471,7 @@ def console(r: Report) -> None:
 
 
 def programs(r: Report) -> None:
-    from khubin.driver.win import windows
+    from khubin.driver.win import forward, windows
     with driver(r) as d:
         d.call("hello")
         d.new()
@@ -481,6 +490,11 @@ def programs(r: Report) -> None:
         d.act("key", text="alt+f4")
         d.settle("key", True)
         r("closed again", not windows.is_shown(window), windows.title_of(windows.active()))
+        w = next(h for h in windows.clients())
+        d.act("key", text="super")
+        time.sleep(1.5)
+        r("a window can be brought forward while Start is open", windows.class_of(windows.front()) == "Windows.UI.Core.CoreWindow" and forward.activate(w), windows.class_of(windows.front()))
+        time.sleep(1)
         d.act("key", text="super")
         time.sleep(1.5)
         r.note("Start is open", {"front": windows.class_of(windows.front()), "active": windows.active(), "focused": d.call("focused")})

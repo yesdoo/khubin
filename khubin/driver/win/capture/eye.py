@@ -17,7 +17,7 @@ from ..reach import desktop_is_ours
 from .duplication import Duplication
 from .gdi import Gdi
 from .mirror import Locked, Lost, Mirror, Refused
-from .monitors import Display, describe, is_remote
+from .monitors import describe, is_remote
 from .session import Session
 
 TRY_AGAIN = 1.0, 300.0          # seconds until a way that did not work gets another chance: at first, and at most. Twice as long each time
