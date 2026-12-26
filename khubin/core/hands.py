@@ -152,7 +152,7 @@ class Hands:
     def blocked(self, app: str, title: str = "") -> bool:
         """Whether this is one of the programs that the person has forbidden. What runs in a browser only shows its name in
         the title: "LINE - Google Chrome"."""
-        name, parts = _plain(app), {_plain(p) for p in re.split(r"\s[-–—|·]\s", title)}
+        name, parts = _plain(app), {_plain(p) for p in re.split(r"\s[-–—|·]\s|\\", title)}            # \: the Explorer may show the whole path
         return any(b and (b in name or b in parts) for b in map(_plain, self._s.settings["blocked_apps"]))
 
     async def opens_blocked(self, name: str) -> bool:

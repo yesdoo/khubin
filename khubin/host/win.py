@@ -35,7 +35,7 @@ WEBVIEW2, OLDEST_WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8
 CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW = 0x200, 0x8000000          # subprocess knows them only on Windows
 
 # Win+J alone belongs to Windows on some computers: Recall. The second one is taken when another program has the first: see App._grab_hotkey
-DEFAULTS = {"hotkey": "super+shift+j", "second_hotkey": "ctrl+alt+j", "blocked_apps": ["Credential Manager"]}
+DEFAULTS = {"hotkey": "super+shift+j", "second_hotkey": "ctrl+alt+j", "blocked_apps": ["Credential Manager", "ตัวจัดการข้อมูลประจำตัว"]}
 
 KEYS = {"command": "ctrl", "top": "ctrl+home", "bottom": "ctrl+end", "back": "alt+left", "forward": "alt+right", "reload": "f5", "full_screen": "f11",
         "sends": "alt+s", "deletes": "shift+delete", "leaves": "ctrl+alt+delete", "ends": "alt+f4", "runs": "win+r", "searches": "win win+s win+q"}

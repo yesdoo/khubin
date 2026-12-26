@@ -33,7 +33,9 @@ DEFAULTS: dict[str, Any] = {
     "start_early": True,
     "fetch_speech": True,               # get the speech recognition by ourselves, once they have agreed to it in the start; see models.py
     "first": {},                        # how far somebody has come in the first five minutes, see first_run.py
-    "blocked_apps": ["1Password", "Bitwarden", "KeePassXC", "KeePass", "LastPass", "Dashlane", "Proton Pass", *host.DEFAULTS["blocked_apps"]],
+    "blocked_apps": ["1Password", "Bitwarden", "KeePassXC", "KeePass", "LastPass", "Dashlane", "Proton Pass", "Enpass", "NordPass", "RoboForm", "iCloud Passwords",
+                     # pages of the browsers, by their titles
+                     "Password Manager", "Google Password Manager", "Microsoft Password Manager", "Bitwarden Web Vault", *host.DEFAULTS["blocked_apps"]],
     "updates": True,
     "debug_log": False,
 }
