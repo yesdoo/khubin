@@ -33,7 +33,7 @@ import ScreenCaptureKit as SCK
 from Foundation import NSArray, NSObject
 
 from ..system import Monitor, NotAllowed
-from . import monitors, rights, whose, windows
+from . import monitors, quartz, rights, whose, windows
 
 SURFACES = 6                    # pictures that may be in use at the same time, by us and by the window server (3 to 8)
 FIRST = 2.0                     # seconds until the first picture; after that macOS is most likely asking the person
@@ -429,18 +429,20 @@ class Camera:
         """The screen as it is now, 0xFFRRGGBB, read-only. Takes no time, except for the first one: 0.1 to 0.5 s."""
         until = time.monotonic() + ANSWER
         while True:
+            stream = None
             try:
-                return self._ready().latest()
+                stream = self._ready()
+                return stream.latest()
             except NoPicture as e:
-                if e.why in ("permission", "asking"):
+                if e.why == "asking" or e.why == "permission" and not stream:           # what a no to a stream means is for _learn to say
                     raise NotAllowed("screen") from None
-                if e.why not in ("closed", "failed") or time.monotonic() > until:
+                if e.why not in ("closed", "failed", "permission") or time.monotonic() > until:
                     raise
             time.sleep(0.05)
 
     def catch_up(self) -> None:
         """What has been drawn by now is on its way for some milliseconds more."""
-        time.sleep(LATE)
+        quartz.nap(LATE)
 
 
 _cameras = {with_us: Camera(with_us) for with_us in (False, True)}

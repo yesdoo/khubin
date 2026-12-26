@@ -101,13 +101,15 @@ def active() -> int:
 
 def top_at(x: float, y: float, skip: Container[int] = ()) -> int:
     """As if the windows in `skip` were not there. The window server knows which windows let clicks through. 0 for the desktop."""
-    known = {s.number for s in on_screen()}
     below = 0
     for _ in range(12):
         if (found := skylight.window_at(x, y, below)) is None:
             break
         if found[0] not in skip:
-            return found[0] if found[0] in known else 0         # the picture of the desktop and its icons are not in the list
+            # The picture of the desktop and its icons are windows too, but not in the list. Asked only where it may be one of them: the list takes
+            # longer than all the rest, and the person who has just moved the mouse is waiting for our hands to stop.
+            draws = whose.program(found[1]).id in (*NO_PROGRAMS, whose.FINDER, "")
+            return found[0] if not draws or any(s.number == found[0] for s in on_screen()) else 0
         below = found[0]
     # The list alone cannot tell which let clicks through. The Dock's may be as large as the screen, so it only counts when nothing else is there.
     there = [s for s in on_screen() if s.number not in skip and s.alpha > 0.05 and inside(s.rect, x, y)]
@@ -188,7 +190,6 @@ def _through_appkit(pid: int, number: int) -> None:
 # ------------------------------------------------------------------ what has the keys without being in front
 
 OVERVIEWS = {DOCK: (18,), whose.WINDOW_MANAGER: (18, 19)}               # the layers of Mission Control: of the Dock up to macOS 26, then of WindowManager
-SPOTLIGHT = "com.apple.Spotlight"
 
 
 def mission_control() -> bool:
@@ -199,5 +200,8 @@ def mission_control() -> bool:
 
 
 def spotlight() -> bool:
-    """And the overview of all programs, which is a part of it since macOS 26."""
-    return any(s.layer > NORMAL and s.rect[2] > 200 and whose.program(s.pid).id == SPOTLIGHT for s in on_screen())
+    """Or anything else of macOS that has taken the keys and floats above the windows of a program that is still the one in front: the overview of all
+    programs, which is a part of Spotlight since macOS 26, and Siri, of which Spotlight is a part since 27."""
+    keys = skylight.key_pid()
+    return bool(keys) and keys != skylight.front_pid() and whose.path(keys).startswith("/System/") and any(
+        s.pid == keys and s.layer > NORMAL and s.rect[2] > 200 and s.alpha > 0 for s in on_screen())

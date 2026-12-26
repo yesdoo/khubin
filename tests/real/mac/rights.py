@@ -17,7 +17,7 @@ DB = "/Library/Application Support/com.apple.TCC/TCC.db"
 
 
 def sql(line: str) -> str:
-    r = subprocess.run(["sudo", "sqlite3", DB, line], capture_output=True, text=True)
+    r = subprocess.run(["sudo", "sqlite3", "-cmd", ".timeout 5000", DB, line], capture_output=True, text=True)
     return (r.stdout + r.stderr).strip()
 
 
@@ -78,13 +78,6 @@ def main() -> None:
     switch("control", True, who)
     took = until_allowed(core, "control", True)
     say("control is allowed while we run", took is not None, seconds=took)
-    core.new_gen()
-    window.tell("front")
-    since = time.monotonic()
-    x, y = middle(window.tell("read")["pad_at"])
-    refused = core.refusal(lambda: core.act("key", text="a", frame=None))
-    time.sleep(0.3)
-    say("and it works without a new start", not refused and any(e["event"] == "key_down" for e in window.got(since)), refused=refused)
     core.cast("arm", on=True)
     time.sleep(0.3)
     hand.ask("move")
@@ -102,6 +95,13 @@ def main() -> None:
             time.sleep(1)
             subprocess.run(["screencapture", "-x", str(OUT / "no-picture-yet.png")], check=False)
     say("and pictures come without a new start", len(errors) < 8, errors=errors)
+    core.new_gen()
+    window.tell("front")
+    since = time.monotonic()
+    x, y = middle(window.tell("read")["pad_at"])
+    refused = core.refusal(lambda: core.act("key", text="a", frame=None))
+    time.sleep(0.3)
+    say("and it works without a new start", not refused and any(e["event"] == "key_down" for e in window.got(since)), refused=refused)
     switch("control", False, who)
     took = until_allowed(core, "control", False)
     core.new_gen()

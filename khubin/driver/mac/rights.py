@@ -119,6 +119,8 @@ def question_is_open() -> bool:
 
 
 def _ask(what: str) -> None:
+    from .mainloop import stay_out_of_the_dock
+    stay_out_of_the_dock()
     if what == "control":
         import HIServices
         HIServices.AXIsProcessTrustedWithOptions({HIServices.kAXTrustedCheckOptionPrompt: True})

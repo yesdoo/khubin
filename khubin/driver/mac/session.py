@@ -61,7 +61,7 @@ def _light_up() -> None:
 
 def overview_is_open() -> bool:
     """Mission Control or Spotlight. The program behind them stays the one in front."""
-    if _has_the_keys():
+    if windows.spotlight():
         return True
     if not windows.mission_control():
         return False
@@ -69,18 +69,10 @@ def overview_is_open() -> bool:
     return windows.mission_control()
 
 
-def _has_the_keys() -> bool:
-    if windows.spotlight():
-        return True
-    # Since macOS 27 Spotlight is no program of that name any more. Whatever part of macOS has the keys without being in front does what it does.
-    keys = skylight.key_pid()
-    return bool(keys) and keys != skylight.front_pid() and whose.path(keys).startswith("/System/Library/CoreServices/")
-
-
 def leave_overview() -> None:
     until = time.monotonic() + 0.8
     hands: Any = None
-    while (windows.mission_control() or _has_the_keys()) and time.monotonic() < until and rights.allowed()["control"]:
+    while (windows.mission_control() or windows.spotlight()) and time.monotonic() < until and rights.allowed()["control"]:
         hands = hands or quartz.Hands()
         hands.key(ESCAPE, True, 0)
         hands.key(ESCAPE, False, 0)

@@ -13,6 +13,7 @@ AI is at work.
 """
 from __future__ import annotations
 
+import ctypes
 import math
 import time
 import traceback
@@ -23,6 +24,7 @@ import objc
 import Quartz as Q
 
 from ..keys import Combo
+from ..person import TWICE
 from . import carbon, quartz, rights
 from .hotkey import HotKeys, keys_of, of_the_system
 from .keymap import ESCAPE, MODIFIER_CODES, MODIFIERS, STATES, TYPING, Layout
@@ -33,7 +35,8 @@ if TYPE_CHECKING:
     from ..own import Own
     from ..person import Person
 
-LOOK_AFTER = 0.1                # seconds between two looks whether we still hear
+QUICK = 0x21                    # QOS_CLASS_USER_INTERACTIVE
+LOOK_AFTER = 0.05               # seconds between two looks whether we still hear
 SAME = 1.0                      # a tool for the mouse (Mos) takes our scrolling and sends it again, smoother, under its own number
 KEYS = (Q.kCGEventKeyDown, Q.kCGEventKeyUp, Q.kCGEventFlagsChanged)
 HEARD = (*DOWN.values(), *MOVES, *KEYS, Q.kCGEventScrollWheel)
@@ -75,8 +78,8 @@ class Watch:
         self._hot: HotKeys | None = None
         self._combo: Combo | None = None
         self._shortcut: tuple[int, tuple[int, int]] | None = None               # its number, and key code and flags
-        self._escape = 0                                # the number of Esc while that is a shortcut
-        self._counted = 0
+        self._escape, self._esc_at = 0, -math.inf       # the number of Esc while that is a shortcut, and when it was pressed last
+        self._counted = self._unheard = 0               # keys of real devices, and those of them that nobody has told us about
         self._kept: list[Any] = []
 
     def start(self) -> None:
@@ -106,6 +109,7 @@ class Watch:
         for name in KEYBOARD_NEWS:                      # at once: otherwise they wait until our program is the active one
             AppKit.NSDistributedNotificationCenter.defaultCenter().addObserver_selector_name_object_suspensionBehavior_(
                 keyboard, b"came:", carbon.constant(name), None, AppKit.NSNotificationSuspensionBehaviorDeliverImmediately)
+        ctypes.CDLL(None).pthread_set_qos_class_self_np(QUICK, 0)       # before everything else that wants a processor
         # Whoever is late with a sign of life counts as deaf, so macOS must not slow this process down.
         awake = AppKit.NSProcessInfo.processInfo().beginActivityWithOptions_reason_(AppKit.NSActivityUserInitiatedAllowingIdleSystemSleep, "Khubin listens for you")
         self._kept += [front, keyboard, awake]
@@ -126,7 +130,8 @@ class Watch:
         if not self._resting and self._tap is None and rights.allowed()["control"]:
             self._open()                                # without the permission the mere try would make macOS ask the person
         hidden = carbon.secure_input()
-        self._esc_is_ours((hidden or self._tap is None) and self._person.armed)
+        # After the first of two it has to hear the second, although that one has stopped the AI already.
+        self._esc_is_ours((hidden or self._tap is None) and (self._person.armed or time.monotonic() - self._esc_at < TWICE))
         self._count(hidden)
 
     def _open(self) -> None:
@@ -149,16 +154,24 @@ class Watch:
 
     def _esc_is_ours(self, wanted: bool) -> None:
         if wanted and not self._escape:
-            self._escape = self._hot.add(ESCAPE, 0, lambda pressed: self._person.key(ESCAPE, pressed, "escape"))
+            self._escape = self._hot.add(ESCAPE, 0, self._esc)
         elif not wanted and self._escape:
             self._hot.remove(self._escape)
             self._escape = 0
 
+    def _esc(self, pressed: bool) -> None:
+        self._unheard -= pressed
+        self._esc_at = time.monotonic()
+        self._person.key(ESCAPE, pressed, "escape")
+
     def _count(self, hidden: bool) -> None:
+        """Judged one look later: the counter knows of an Esc a moment before we hear of it as a shortcut."""
         now = quartz.hardware_count(Q.kCGEventKeyDown)
-        if hidden and self._tap and now > self._counted:
+        if hidden and self._tap and self._unheard > 0:
             self._person.key(HIDDEN_KEY, True)
             self._person.key(HIDDEN_KEY, False)
+            self._unheard = 0
+        self._unheard = min(0, self._unheard) + now - self._counted if hidden else 0
         self._counted = now
 
     def _turned(self) -> None:

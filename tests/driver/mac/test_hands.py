@@ -322,6 +322,9 @@ def test_esc_stops_the_ai_before_we_may_listen(s, watch):
     assert told(watch) == [("key", 0x35, True, "escape")]
     watch._person.armed = False
     watch._look_after()
+    assert watch._hot.mine, "the second one may still come"
+    watch._esc_at -= 2
+    watch._look_after()
     assert not watch._hot.mine, "it belongs to the person again"
     s.control = True
     watch._look_after()
@@ -333,11 +336,19 @@ def test_hidden_keys(s, watch):
     watch._look_after()
     assert [c for c, _, _ in watch._hot.mine.values()] == [0x35]
     s.person_key(4)
-    assert told(watch) == []
-    watch._look_after()
+    for _ in range(2):
+        assert told(watch) == []
+        watch._look_after()
     assert told(watch) == [("key", -1, True), ("key", -1, False)]
-    watch._look_after()
-    assert told(watch) == []
+    (_, _, esc), = watch._hot.mine.values()
+    for early in (True, False):                         # we hear of it before the counter is looked at, or after
+        s.person_key(0x35)
+        if not early:
+            watch._look_after()
+        esc(True)
+        for _ in range(3):
+            watch._look_after()
+        assert told(watch) == [("key", 0x35, True, "escape")], "Esc is no other key as well: that would end Esc Esc"
 
 
 def test_a_tap_that_macos_has_switched_off_comes_back(s, watch):

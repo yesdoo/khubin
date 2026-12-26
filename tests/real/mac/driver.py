@@ -94,6 +94,9 @@ def look():
         d.core.look()
         times.append(time.monotonic() - begun)
     names = [(w["app"], w["title"], w["rect"]) for w in r["windows"]]
+    pad = d.window.now["pad_at"]
+    seen = r["active"] and d.core.picture().getpixel(tuple(round(v) for v in d.core.at(pad[0] + 5, pad[1] + 5).values()))
+    say("the window is in the picture", bool(seen) and min(seen) > 140 and max(seen) < 200, colour=seen)
     say("look", r["active"] and r["active"]["title"] == "Test window", first_s=round(first, 2), ms=r["ms"], active=r["active"], windows=names, again=spread(times))
 
 
@@ -206,6 +209,8 @@ def typing():
     subprocess.run(["defaults", "write", "com.apple.TextEdit", "RichText", "-bool", "false"], check=False)
     for off in ("SmartQuotes", "SmartDashes", "TextReplacement", "CorrectSpellingAutomatically", "CheckSpellingWhileTyping"):
         subprocess.run(["defaults", "write", "com.apple.TextEdit", off, "-bool", "false"], check=False)
+    for off in ("NSAutomaticCapitalizationEnabled", "NSAutomaticPeriodSubstitutionEnabled", "NSAutomaticSpellingCorrectionEnabled"):
+        subprocess.run(["defaults", "write", "-g", off, "-bool", "false"], check=False)
     page = OUT / "page.txt"
     page.write_text("")
     subprocess.run(["open", "-a", "TextEdit", str(page.resolve())], check=False)
@@ -249,8 +254,8 @@ class Tap:
         ready = threading.Event()
 
         def came(_proxy: Any, kind: int, event: Any, _data: Any) -> Any:
-            if kind < 100:
-                self.seen.append((time.monotonic(), Q.CGEventGetIntegerValueField(event, Q.kCGEventSourceUnixProcessID), kind))
+            if kind < 100:                      # when it was posted: this test may be slow to hear of it
+                self.seen.append((Q.CGEventGetTimestamp(event) / 1e9, Q.CGEventGetIntegerValueField(event, Q.kCGEventSourceUnixProcessID), kind))
             return event
 
         def run() -> None:
@@ -263,12 +268,20 @@ class Tap:
         ready.wait(5)
 
 
+def clock() -> float:
+    e = Q.CGEventCreateMouseEvent(None, Q.kCGEventMouseMoved, (500, 700), 0)
+    return time.monotonic() - Q.CGEventGetTimestamp(e) / 1e9
+
+
 @check
 def takeover():
     """From the hand to the last thing that the driver sends, while its own threads and three other processes compute."""
     fresh()
     tap, driver = Tap(), d.core.process.pid
     d.core.cast("awake", on=True)
+    bar, glass = (int(n) for n in d.bar.ask("where").split()[1:])
+    d.core.cast("own", windows=[bar, glass], bar=[bar], overlay=glass, scale=1)
+    say("the clocks agree", (off := abs(clock())) < 0.005, off_ms=round(1000 * off, 2))
     for load in ("quiet", "busy"):
         spinning = [multiprocessing.get_context("spawn").Process(target=_spin, args=(LIMIT,), daemon=True) for _ in range(3)] if load == "busy" else []
         for p in spinning:
@@ -361,7 +374,7 @@ def our_windows():
     fresh()
     bar, glass = (int(n) for n in d.bar.ask("where").split()[1:])
     height = Q.CGDisplayBounds(Q.CGMainDisplayID()).size.height
-    x, y = 300 + 130, height - 330 - 30                                 # the middle of the bar
+    x, y = 140 + 130, height - 400 - 30                                 # the middle of the bar
     d.core.cast("own", windows=[bar, glass], bar=[bar], overlay=glass, scale=1)
     time.sleep(0.5)
     d.core.look(save=str(OUT / "without-us.jpg"))
@@ -371,8 +384,9 @@ def our_windows():
     since = time.monotonic()
     refused = d.core.refusal(lambda: d.core.act("click", **a))
     time.sleep(0.2)
-    got = [e["event"] for e in d.window.got(since) if e["event"] in ("down", "up", "read", "button")]
-    say("a click goes through our bar", not refused and d.window.now["active"] and "pressed" not in got, refused=refused, asides=len(d.core.of("aside", since)), got=got)
+    got = [e["event"] for e in d.window.got(since) if e["event"] in ("down", "up")]
+    ours = d.bar.ask("pressed").split()[1]
+    say("a click goes through our bar", not refused and got == ["down", "up"] and ours == "0", refused=refused, asides=len(d.core.of("aside", since)), got=got, ours=ours)
     d.bar.ask("note")
     time.sleep(0.2)
     begun = time.monotonic()
@@ -392,7 +406,7 @@ def our_windows():
         from PIL import Image
         p = Image.open(io.BytesIO(frame[1]["data"])).convert("RGB")
         p.save(OUT / "for-the-phone.jpg")
-        colour = p.getpixel((round(x * p.width / Q.CGDisplayBounds(Q.CGMainDisplayID()).size.width), round(y * p.height / height)))
+        colour = p.getpixel((round((x - 90) * p.width / Q.CGDisplayBounds(Q.CGMainDisplayID()).size.width), round(y * p.height / height)))
     say("the phone sees our bar", bool(frame) and colour[0] > 200 and colour[1] < 90, colour=frame and colour)
     d.bar.ask("keys")
     d.core.cast("keyboard", on=True)
@@ -401,7 +415,7 @@ def our_windows():
     refused = d.core.refusal(lambda: d.core.act("type", text="below"))
     d.core.cast("keyboard", on=False)
     time.sleep(0.2)
-    say("writing goes past our bar", refused in ("", "stale") and d.window.tell("read")["text"] in ("below", ""), refused=refused, text=d.window.now["text"])
+    say("writing goes past our bar", not refused and d.window.tell("read")["text"] == "below", refused=refused, text=d.window.now["text"])
     d.core.cast("own", windows=[], bar=[], overlay=0, scale=1)
 
 

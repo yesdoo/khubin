@@ -92,20 +92,22 @@ class Keyboard:
         pace, due = PACES[speed], time.monotonic()
         self.free(generation)
         w = self._screen.describe(window)
+        sent = pace.batch
         for stroke in self._keys_for(typeable(text)) if w and KEYS_ONLY & set(w.names) else strokes(typeable(text), pace.batch):
             self._stop.wait(due - time.monotonic(), generation)
-            self._visible()
-            same_place()
-            if check:
-                check()
+            if sent >= pace.batch:                      # asking takes longer than writing
+                sent = 0
+                self._visible()
+                same_place()
+                if check:
+                    check()
             self._stop.check(generation)
             if isinstance(stroke, str):
                 self._hands.text(stroke)
-                sent = len(stroke)
             else:
                 self._tap(*(stroke if isinstance(stroke, Stroke) else Stroke(stroke)))
-                sent = 1
-            due = max(due + pace.pause * sent / pace.batch, time.monotonic())
+            now = len(stroke) if isinstance(stroke, str) else 1
+            sent, due = sent + now, max(due + pace.pause * now / pace.batch, time.monotonic())
             quartz.nap(0.002)
 
     def _keys_for(self, text: str) -> list[Stroke]:
@@ -141,14 +143,14 @@ class Keyboard:
                     repeats.join()
 
     def _repeat(self, code: int, flags: int, generation: int, over: threading.Event) -> None:
-        pause = REPEAT_AFTER
-        while not over.wait(pause):
+        over.wait(REPEAT_AFTER)
+        while not over.is_set():
             try:
                 self._stop.check(generation)
             except Refused:
                 return
             self._hands.key(code, True, flags, OWN.get(code, 0), repeat=True)
-            pause = REPEAT
+            quartz.nap(REPEAT)
 
     @contextmanager
     def _pressed(self, combo: Combo, generation: int, check: Callable[[], None] | None) -> Iterator[int | None]:

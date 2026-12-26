@@ -9,6 +9,8 @@ import sys
 import types
 from unittest import mock
 
+import numpy as np
+
 ME, SOMEBODY = 4711, 99
 DOWNS, UPS, DRAGS, KEYS = {1: 0, 3: 1, 25: 2}, {2: 0, 4: 1, 26: 2}, {6: 0, 7: 1, 27: 2}, (10, 11, 12)
 MODIFIER = {0x37: 1 << 20, 0x36: 1 << 20, 0x38: 1 << 17, 0x3C: 1 << 17, 0x3A: 1 << 19, 0x3D: 1 << 19, 0x3B: 1 << 18, 0x3E: 1 << 18}
@@ -143,29 +145,134 @@ def _quartz() -> types.ModuleType:
     return q
 
 
+class Pictures:
+    """ScreenCaptureKit and the display: `shows` is what is on the screen, and changing it sends a picture to every open stream."""
+
+    def __init__(self):
+        self.size, self.streams, self.opened, self.refuses, self.silent = (100, 60), [], 0, None, False
+        self.shows = np.zeros((60, 100), np.uint32)
+
+    def paint(self, colour: int) -> None:
+        self.shows = np.full(self.size[::-1], colour, np.uint32)
+        for s in self.streams:
+            s.sends()
+
+
+P = Pictures()
+
+
+class Any_:
+    """An object of Apple's that takes every setting."""
+    def __init__(self): self.set = {}
+    def __getattr__(self, name): return lambda *a: self.set.__setitem__(name, a)
+
+
+class Stream:
+    def __init__(self): self.on = False
+
+    def initWithFilter_configuration_delegate_(self, shown, settings, out):
+        self.shown, self.settings, self.out = shown, settings.set, out
+        return self
+
+    def addStreamOutput_type_sampleHandlerQueue_error_(self, out, kind, queue, error): return True, None
+
+    def startCaptureWithCompletionHandler_(self, answered):
+        P.opened += 1
+        if P.refuses:
+            answered(P.refuses)
+            return
+        answered(None)
+        P.streams.append(self)
+        self.sends()
+
+    def stopCaptureWithCompletionHandler_(self, answered):
+        P.streams = [s for s in P.streams if s is not self]
+        answered(None)
+
+    def removeStreamOutput_type_error_(self, *a): pass
+
+    def updateContentFilter_completionHandler_(self, shown, answered):
+        self.shown = shown
+        answered(None)
+        self.sends()
+
+    def sends(self) -> None:
+        if not P.silent:
+            self.out.stream_didOutputSampleBuffer_ofType_(self, sample(self.settings), 0)
+
+
+def sample(settings: dict) -> dict:
+    """In rows that are longer than the picture, as macOS makes them."""
+    w, h = settings["setWidth_"][0], settings["setHeight_"][0]
+    rows = np.zeros((h, w + 12), np.uint32)
+    rows[:, :w] = P.shows[:h, :w]
+    return {"rows": rows, "w": w, "h": h}
+
+
+class Error:
+    def __init__(self, code): self._code = code
+    def domain(self): return "SC"
+    def code(self): return self._code
+    def localizedDescription(self): return "because"
+
+
+class Filter:
+    def initWithDisplay_excludingApplications_exceptingWindows_(self, display, programs, windows):
+        self.without = {p.processID() for p in programs}
+        return self
+
+
+def _capture(q) -> dict[str, types.ModuleType]:
+    """What camera.py wants besides."""
+    alloc = lambda cls: type(cls.__name__, (), {"alloc": staticmethod(lambda: types.SimpleNamespace(init=cls, **{
+        n: (lambda *a, n=n: getattr(cls(), n)(*a)) for n in vars(cls) if n.startswith("initWith")}))})
+    sck, media, dispatch, foundation = (types.ModuleType(n) for n in ("ScreenCaptureKit", "CoreMedia", "dispatch", "Foundation"))
+    app = lambda pid: types.SimpleNamespace(processID=lambda: pid)
+    content = lambda: types.SimpleNamespace(displays=lambda: [types.SimpleNamespace(displayID=lambda: 1)], windows=lambda: [],
+                                            applications=lambda: [app(p) for p in {w["kCGWindowOwnerPID"] for w in S.windows}])
+    vars(sck).update(SCStreamErrorDomain="SC", SCStreamOutputTypeScreen=0, SCCaptureResolutionBest=1, SCStream=alloc(Stream), SCContentFilter=alloc(Filter), SCStreamConfiguration=alloc(Any_),
+                     SCShareableContent=types.SimpleNamespace(getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler_=lambda a, b, call: call(content(), None)),
+                     SCScreenshotManager=types.SimpleNamespace(captureSampleBufferWithFilter_configuration_completionHandler_=lambda f, c, call: call(sample(c.set), None)))
+    vars(media).update(CMSampleBufferGetImageBuffer=lambda s: s, CMTimeMake=lambda a, b: (a, b))
+    dispatch.dispatch_queue_create = lambda *a: None
+
+    class NSObject:
+        alloc = classmethod(lambda cls: cls())
+        def init(self): return self
+        def __init_subclass__(cls, protocols=()): pass
+    vars(foundation).update(NSArray=types.SimpleNamespace(arrayWithArray_=list), NSObject=NSObject)
+    vars(q).update(kCVPixelBufferLock_ReadOnly=1, kCVPixelFormatType_32BGRA=2, kCGColorSpaceSRGB="s", CVPixelBufferLockBaseAddress=lambda b, f: 0, CVPixelBufferUnlockBaseAddress=lambda b, f: 0,
+                   CVPixelBufferGetWidth=lambda b: b["w"], CVPixelBufferGetHeight=lambda b: b["h"], CVPixelBufferGetBytesPerRow=lambda b: b["rows"].shape[1] * 4,
+                   CVPixelBufferGetBaseAddress=lambda b: types.SimpleNamespace(as_buffer=lambda n: memoryview(b["rows"]).cast("B")[:n]),
+                   CGMainDisplayID=lambda: 1, CGGetActiveDisplayList=lambda *a: (0, (1,), 1), CGDisplayIsAsleep=lambda d: False, CGDisplayCopyDisplayMode=lambda d: 1,
+                   CGDisplayModeGetPixelWidth=lambda m: P.size[0],
+                   CGDisplayBounds=lambda d: types.SimpleNamespace(origin=types.SimpleNamespace(x=0, y=0), size=types.SimpleNamespace(width=P.size[0], height=P.size[1])))
+    return {m.__name__: m for m in (sck, media, dispatch, foundation)}
+
+
 @contextlib.contextmanager
 def macos():
     """The modules of khubin/driver/mac, read anew on top of the stand-ins."""
     objc = types.ModuleType("objc")
-    objc.autorelease_pool = contextlib.nullcontext
+    objc.autorelease_pool, objc.NULL, objc.protocolNamed = contextlib.nullcontext, object(), lambda name: name
     appkit = types.ModuleType("AppKit")
     appkit.NSObject = object
     tools = types.ModuleType("PyObjCTools")
     tools.AppHelper = types.SimpleNamespace(callAfter=lambda f: f())
     whose = types.ModuleType("khubin.driver.mac.whose")
-    vars(whose).update(DOCK="dock", FINDER="finder", WINDOW_MANAGER="manager", NO_PROGRAMS={"dock"}, ONLY_FOR_THE_PERSON={"asks"}, drawn_for=lambda pid: pid,
+    vars(whose).update(DOCK="dock", FINDER="finder", WINDOW_MANAGER="manager", NO_PROGRAMS={"dock"}, ONLY_FOR_THE_PERSON={"asks"}, drawn_for=lambda pid: pid, siblings=lambda pids: {p for p in pids if p >= 90},
                        program=lambda pid: types.SimpleNamespace(id=APPS[pid], name=APPS[pid].title(), folder=f"/{APPS[pid]}.app"))
     skylight = types.ModuleType("khubin.driver.mac.skylight")
     vars(skylight).update(front_pid=lambda: S.front, key_pid=lambda: S.front, window_at=lambda x, y, below=0: None)
     ax = types.ModuleType("khubin.driver.mac.ax")
     apart = {n: m for n, m in sys.modules.items() if not n.startswith("khubin.driver.mac")}
-    new = {"Quartz": _quartz(), "objc": objc, "AppKit": appkit, "PyObjCTools": tools, whose.__name__: whose, skylight.__name__: skylight, ax.__name__: ax}
+    new = {"Quartz": (q := _quartz()), **_capture(q), "objc": objc, "AppKit": appkit, "PyObjCTools": tools, whose.__name__: whose, skylight.__name__: skylight, ax.__name__: ax}
     with mock.patch.dict(sys.modules, {**apart, **new}, clear=True):
         import khubin.driver
         before = vars(khubin.driver).pop("mac", None)
         package = importlib.import_module("khubin.driver.mac")
         vars(package).update(whose=whose, skylight=skylight, ax=ax)
-        m = {n: importlib.import_module(f"khubin.driver.mac.{n}") for n in ("quartz", "carbon", "keymap", "hand", "keyboard", "hotkey", "watch", "windows", "screen")}
+        m = {n: importlib.import_module(f"khubin.driver.mac.{n}") for n in ("quartz", "carbon", "keymap", "hand", "keyboard", "hotkey", "watch", "windows", "screen", "camera")}
         m["quartz"].nap = lambda seconds: None
         m["carbon"].secure_input = lambda: S.secure
         try:
@@ -175,4 +282,4 @@ def macos():
                 khubin.driver.mac = before
 
 
-APPS = {1: "dock", 2: "finder", 10: "mail", 11: "notes", 12: "asks"}
+APPS = {1: "dock", 2: "finder", 10: "mail", 11: "notes", 12: "asks", 90: "khubin", 91: "khubin"}

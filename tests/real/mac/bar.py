@@ -1,5 +1,5 @@
 """Stands for our own ui: a red bar that takes the mouse, and a sheet for drawings over the whole screen, that never does. python bar.py; wishes on stdin:
-where (the numbers of both), note, no_note, aside_on, aside_off, keys. Answers each with a line."""
+where (the numbers of both), note, no_note, aside_on, aside_off, keys, pressed (how often). Answers each with a line."""
 import sys
 import threading
 
@@ -7,13 +7,13 @@ import AppKit
 from Foundation import NSMakeRect
 from PyObjCTools import AppHelper
 
-BAR = (300, 330, 260, 60)                       # points from the lower left corner: over the test window
+BAR = (140, 400, 260, 60)                       # points from the lower left corner: over the test window
 parts = {}
 
 
 class Bar(AppKit.NSView):
     def acceptsFirstMouse_(self, _event): return True
-    def mouseDown_(self, _e): print("bar: pressed", file=sys.stderr, flush=True)
+    def mouseDown_(self, _e): parts["pressed"] = parts.get("pressed", 0) + 1
 
     def drawRect_(self, _rect):
         AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(1, 0, 0, 1).set()
@@ -54,6 +54,9 @@ def build():
 def obey(word):
     if word == "where":
         print("where", parts["bar"].windowNumber(), parts["glass"].windowNumber(), flush=True)
+        return
+    if word == "pressed":
+        print("pressed", parts.pop("pressed", 0), flush=True)
         return
     if word in ("note", "no_note"):
         parts["glass"].contentView().note = word == "note"

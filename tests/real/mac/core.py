@@ -4,6 +4,8 @@ from __future__ import annotations
 import io
 import json
 import os
+import plistlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -50,6 +52,8 @@ class Core:
 
     def _aside(self, n: int, on: bool) -> None:
         if self.bar:
+            if on:
+                self.cast("keyboard", on=False)
             self.bar.ask("aside_on" if on else "aside_off")
             self.cast("aside_done", n=n)
 
@@ -151,6 +155,17 @@ class Lines:
         self.process.wait(5)
 
 
+def test_program() -> str:
+    """Python under another name: macOS leaves out all windows of a program, and our bar is a Python as well."""
+    app, theirs = Path(tempfile.gettempdir()) / "Test Program.app", next(Path(sys.base_prefix).rglob("Python.app"))
+    if not app.exists():
+        shutil.copytree(theirs, app, symlinks=True)
+        info = app / "Contents" / "Info.plist"
+        info.write_bytes(plistlib.dumps({**plistlib.loads(info.read_bytes()), "CFBundleIdentifier": "org.example.test", "CFBundleName": "Test Program"}))
+        subprocess.run(["codesign", "--force", "--deep", "-s", "-", str(app)], check=True, capture_output=True)
+    return str(app / "Contents" / "MacOS" / "Python")
+
+
 class Window:
     """The test window. No child of ours, for whatever the core has started counts as Khubin."""
 
@@ -159,8 +174,9 @@ class Window:
         self._log, self._pipe = self._folder / "log", self._folder / "wishes"
         self._log.touch()
         os.mkfifo(self._pipe)
-        words = [sys.executable, str(HERE / "window.py"), str(self._log), str(self._pipe), *(["second"] if second else [])]
-        subprocess.run(["/bin/sh", "-c", '"$@" >/dev/null 2>&1 &', "sh", *words], check=True, env=ENV)
+        words = [test_program(), str(HERE / "window.py"), str(self._log), str(self._pipe), *(["second"] if second else [])]
+        subprocess.run(["/bin/sh", "-c", '"$@" >/dev/null 2>&1 &', "sh", *words], check=True,
+                       env={**ENV, "PYTHONHOME": sys.base_prefix, "PYTHONPATH": os.pathsep.join([str(ROOT), *(p for p in sys.path if p.endswith("site-packages"))])})
         self.now = self.until("read", 0, 15)
 
     def got(self, since: float = 0.0) -> list[dict]:

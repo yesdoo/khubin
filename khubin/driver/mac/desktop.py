@@ -36,6 +36,7 @@ class Desktop:
     def prepare(self, aside: Callable[[bool], None]) -> None:
         if not session.is_there():
             raise NotHere("nobody is logged in at the screen of this Mac")
+        mainloop.stay_out_of_the_dock()
         Ours.aside = aside
 
     def run(self, work: Callable[[], None]) -> None:

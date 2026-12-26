@@ -1,6 +1,7 @@
 """The main thread belongs to macOS: keyboard layouts, shortcuts and the news about programs work only there, and only while an event loop turns."""
 from __future__ import annotations
 
+import ctypes as C
 import threading
 from typing import Any, Callable, TypeVar
 
@@ -11,6 +12,7 @@ from PyObjCTools import AppHelper
 
 T = TypeVar("T")
 APP_DEFINED = 15                # NSEventTypeApplicationDefined
+BACKGROUND = 2                  # kProcessTransformToBackgroundApplication
 _apps: list[Any] = []           # NSApplication, in the one process that needs it
 
 
@@ -46,6 +48,12 @@ def _turn_once_more() -> None:
     if _apps:
         _apps[0].postEvent_atStart_(AppKit.NSEvent.otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2_(
             APP_DEFINED, (0, 0), 0, 0, 0, None, 0, 0, 0), True)
+
+
+def stay_out_of_the_dock() -> None:
+    """Whoever talks to the window server is a program with a place in the Dock, unless the app that it comes from says otherwise. Python's does not."""
+    us = (C.c_uint32 * 2)(0, 2)         # kCurrentProcess
+    C.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices").TransformProcessType(us, BACKGROUND)
 
 
 def become_an_app() -> None:
