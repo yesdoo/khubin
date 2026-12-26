@@ -10,7 +10,8 @@ from typing import Any, Callable
 import objc
 from AppKit import (NSApplicationActivationPolicyAccessory, NSApplicationDidChangeScreenParametersNotification, NSPasteboard, NSPasteboardTypeString,
                     NSScreen, NSStatusBar, NSWorkspace)
-from Foundation import NSActivityUserInitiatedAllowingIdleSystemSleep, NSLocale, NSNotificationCenter, NSObject, NSProcessInfo
+from Foundation import (NSActivityUserInitiatedAllowingIdleSystemSleep, NSDistributedNotificationCenter, NSLocale, NSNotificationCenter,
+                        NSNotificationSuspensionBehaviorDeliverImmediately, NSObject, NSProcessInfo)
 from PyObjCTools import AppHelper
 from Quartz import CGSessionCopyCurrentDictionary
 
@@ -21,7 +22,7 @@ from .keyboard import Keyboard
 from .loop import Timer, guarded
 from .menu import Icon, edit_menu
 from .programs import programs
-from .shortcut import HotKey
+from .shortcut import HotKey, news
 
 LEAVING = 3000                              # ms the core has to end us after macOS has asked us to go
 
@@ -38,6 +39,9 @@ class KhubinFace(NSObject):
 
     def displaysChanged_(self, _note):
         guarded(lambda: self.kit.changed())
+
+    def layoutChanged_(self, _note):
+        guarded(lambda: self.kit.shortcut.other_layout())
 
 
 class Kit:
@@ -173,5 +177,9 @@ class Kit:
         self._icon.offer(words, act)
 
     def hotkey(self, text: str, pressed: Callable[[], None]) -> str:
-        self.shortcut = self.shortcut or HotKey()
+        if not self.shortcut:
+            self.shortcut = HotKey()
+            for name in news():             # at once: otherwise they wait until we are the active program, which is hardly ever
+                NSDistributedNotificationCenter.defaultCenter().addObserver_selector_name_object_suspensionBehavior_(
+                    self._face, "layoutChanged:", name, None, NSNotificationSuspensionBehaviorDeliverImmediately)
         return self.shortcut.set(text, pressed)

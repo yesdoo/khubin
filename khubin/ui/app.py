@@ -333,6 +333,7 @@ class App:
         if key == "position":
             self.bar.put(value)
         elif key == "hotkey":
+            self.hotkey = ""                # one that was refused may be free by now
             self._hotkey(value)
 
     def _hotkey(self, text: str) -> None:

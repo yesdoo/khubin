@@ -518,6 +518,38 @@ async def thai_typing(b):
         fn["TISSelectInputSource"](before)
 
 
+@check
+async def the_shortcut_on_a_french_keyboard(b):
+    """The A is where an American keyboard has its Q. The shortcut is meant by its letter, also when they change the keyboard later."""
+    import objc
+    from Foundation import NSBundle
+    fn = {}
+    objc.loadBundleFunctions(NSBundle.bundleWithIdentifier_("com.apple.HIToolbox"), fn, [
+        ("TISCreateInputSourceList", b"@@Z"), ("TISSelectInputSource", b"i@"), ("TISEnableInputSource", b"i@"), ("TISCopyCurrentKeyboardInputSource", b"@")])
+    before, french = fn["TISCopyCurrentKeyboardInputSource"](), fn["TISCreateInputSourceList"]({"TISPropertyInputSourceID": "com.apple.keylayout.French"}, True)[0]
+    await b.fresh()
+    b.settings(hotkey="ctrl+super+a")
+    fn["TISEnableInputSource"](french)
+
+    async def heard(key):
+        b.events.clear()
+        await keys(key, "ctrl", "cmd", wait=0.4)
+        return len(b.said("hotkey"))
+    try:
+        await asyncio.sleep(0.5)
+        american = await heard("a"), await heard("q")
+        fn["TISSelectInputSource"](french)
+        await asyncio.sleep(1)
+        now = await heard("a"), await heard("q")
+        fn["TISSelectInputSource"](before)
+        await asyncio.sleep(1)
+        again = await heard("a"), await heard("q")
+        report("the_shortcut_on_a_french_keyboard", (american, now, again) == ((1, 0), (0, 1), (1, 0)), american=american, french=now, american_again=again)
+    finally:
+        fn["TISSelectInputSource"](before)
+        b.settings()
+
+
 # ---------------------------------------------------------------- the shortcut and the icon
 
 
@@ -911,6 +943,43 @@ async def the_bar_beside_the_settings(b):
     closed = await b.until(lambda: not on_screen(b.ids["settings"]))
     report("the_bar_beside_the_settings", submitted == [{"text": "beside"}] and still and closed and not b.last("text"), submitted=submitted, settings_in_front=still,
            closed=closed, reached_the_program=b.last("text"))
+
+
+@check
+async def the_settings_beside_the_start(b):
+    """Two ordinary windows of ours. The keys go from the settings to the bar and back to them, whichever window was made last. A window that nobody sees
+    takes nothing away when it is told to go, and when one of the two goes, the other one has the keys, and only after the last the other program."""
+    page = {"step": "report", "n": 0, "of": 0, "language": "en", "title": "A page", "lines": ["One line"], "steps": [], "note": "", "main": None, "other": None}
+    start = lambda open: (b.ui.cast("welcome", **page), b.ui.cast("welcome_window", open=open, aside=False))         # noqa: E731
+    await b.fresh()
+    b.settings(open=True)
+    await asyncio.sleep(2)
+    await b.bar(focus=True)
+    await keys("beside")
+    start(False)                                # it is not there anyway
+    await keys("s\r")
+    submitted = b.said("submit")
+    await asyncio.sleep(0.6)
+    still = front() == b.ui.proc.pid
+    start(True)
+    both = await b.until(lambda: on_screen(b.ids["start"]) and on_screen(b.ids["settings"]))
+    await asyncio.sleep(1.5)
+    look = [picture("two-windows")]
+    start(False)
+    gone = await b.until(lambda: not on_screen(b.ids["start"]))
+    await asyncio.sleep(0.5)
+    left = front() == b.ui.proc.pid
+    await keys("\x1b")                          # the settings have the keys again: this closes them
+    closed = await b.until(lambda: not on_screen(b.ids["settings"]))
+    before = await b.until(lambda: front() == b.other.pid)
+    await keys("k")
+    typed = await b.until(lambda: b.last("text") == "k")
+    report("the_settings_beside_the_start", submitted == [{"text": "besides"}] and still and both and gone and left and closed and before and typed,
+           submitted=submitted, settings_in_front=still, both=both, start_gone=gone, settings_left_in_front=left, closed_with_esc=closed,
+           program_before_is_in_front=before, keys_go_there=typed, text=b.last("text"), look=look, log=b.log[-4:])
+    if not closed:
+        await click(*[int(v) for v in b.beside()])
+        b.settings()
 
 
 # ---------------------------------------------------------------- trouble, costs, the end

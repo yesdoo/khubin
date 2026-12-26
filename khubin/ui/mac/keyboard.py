@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Callable
 
 from AppKit import NSApp, NSStatusWindowLevel, NSWorkspace
 
 from ..system import log
 from .loop import after
 from .window import KhubinPanel, make_panel
+
+if TYPE_CHECKING:
+    from .panel import PanelHost
 
 LOOK = 60                                   # ms between two looks whether the keys have gone
 
@@ -23,12 +26,11 @@ class Keyboard:
     def __init__(self) -> None:
         self._catcher = make_panel(1, 1, NSStatusWindowLevel)
         self.id = self._catcher.windowNumber()
-        self.settings: Any = None           # their window, an ordinary one, which must not catch the keys on their way; see panel.py
-        self.step_back: Callable[[], None] = lambda: None           # what to do when we are in front ourselves and have no such window open
+        self.panels: list[PanelHost] = []   # our ordinary windows (settings, start), which must not catch the keys on their way
 
     def give_back(self, panel: KhubinPanel, done: Callable[[], None]) -> None:
-        if self.settings:
-            self.settings.steps_back = True
+        for p in self.panels:
+            p.keep_out(True)
         c = self._catcher
         c.takes_keys = True
         c.makeKeyAndOrderFront_(None)
@@ -56,11 +58,15 @@ class Keyboard:
                 NSApp.deactivate()
             after(LOOK, lambda: self._see(panel, done, tries + 1))
             return
-        if self.settings:
-            self.settings.steps_back = False
-        if ours and not panel.takes_keys:   # the program in front is ourselves
-            if self.settings and self.settings.isVisible():
-                self.settings.makeKeyAndOrderFront_(None)
-            else:                           # somebody has opened Khubin once more, and that brought it forward
-                self.step_back()
+        for p in self.panels:
+            p.keep_out(False)
+        if ours and not panel.takes_keys:   # the program in front is ourselves: one of our windows is open, or somebody has opened Khubin once more
+            self.to_the_next()
         done()
+
+    def to_the_next(self) -> None:
+        """One of ours has gone while we are in front: the next of our own windows gets the keys, or else the program before us."""
+        if there := [p for p in self.panels if p.visible()]:
+            min(there, key=lambda p: p.depth()).come_back()
+        elif self.panels:
+            self.panels[0].step_back()
