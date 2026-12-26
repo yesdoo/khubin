@@ -25,6 +25,7 @@ from .pretend import MODIFIERS, ORANGE, Desk, Win, code_of
 class Seen:
     """What every Screen of the desk can do. See Screen in khubin/driver/system.py."""
     desk: Desk
+    first_click_is_lost = False
 
     def __init__(self, with_us: bool = False):
         self._with_us, self._own_picture = with_us, None

@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 class Screen:
     """See Screen in driver/system.py. `d` is its connection, which Hand, Keyboard and Watch use as well."""
-    sees_us = True
+    sees_us, first_click_is_lost = True, False
 
     def __init__(self, with_us: bool = False):
         """with_us: they always are."""

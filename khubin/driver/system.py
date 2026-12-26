@@ -81,6 +81,7 @@ class Screen(Protocol):
     waits until somebody wants one."""
 
     sees_us: bool                           # our own windows are in the pictures and have to be taken out. If not: see own.Unseen
+    first_click_is_lost: bool               # a click into a window behind only brings it forward, and its button takes no notice of it
 
     def __init__(self, with_us: bool = False) -> None: ...          # with_us: a picture as the person sees it, for the phone
     def close(self) -> None: ...
