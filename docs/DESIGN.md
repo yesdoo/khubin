@@ -58,7 +58,7 @@ Never assume that image px equal css px.
 Requests (answers may fail with the codes in brackets):
 
 - `hello` -> `{screen:[w,h], scale, wm, a11y:bool, layouts:[...], version}`
-- `look {max:[1456,819], q:80, elements:true, elements_ms:140, elements_max:60}` -> picture bytes (JPEG) and
+- `look {max:[1456,819], q:80, elements:true, elements_ms, elements_max:60}` -> picture bytes (JPEG) and
   `{frame, size:[w,h], k, where:{id,x,y,w,h,scale}, pointer:[x,y], active:{title,app,rect}|null, windows:[{title,app,rect,active}],
   elements:[{role,name,x,y,w,h,state}], ms:{grab,under,shrink,encode,elements}}`. Rects and points are image px. `where` is the
   monitor that the picture shows, see PLATFORMS.md. [`locked` (details `{by}`), `not_allowed` (details `{what:"screen"}`)]

@@ -9,6 +9,8 @@ import time
 from functools import lru_cache
 from typing import Iterable, NamedTuple
 
+from .terminals import path
+
 DOCK, FINDER, WINDOW_MANAGER = "com.apple.dock", "com.apple.finder", "com.apple.WindowManager"
 # They draw the desktop around the windows.
 NO_PROGRAMS = frozenset({DOCK, WINDOW_MANAGER, "com.apple.controlcenter", "com.apple.notificationcenterui", "com.apple.systemuiserver", "com.apple.Spotlight",
@@ -21,7 +23,6 @@ PANELS = "com.apple.appkit.xpc.openAndSavePanelService"
 SHORT_INFO = 13                 # PROC_PIDT_SHORTBSDINFO
 
 _system = C.CDLL("/usr/lib/libSystem.B.dylib")
-_system.proc_pidpath.argtypes = [C.c_int, C.c_void_p, C.c_uint32]
 _system.proc_pidinfo.argtypes = [C.c_int, C.c_int, C.c_uint64, C.c_void_p, C.c_int]
 
 
@@ -29,11 +30,6 @@ class Whose(NamedTuple):
     id: str                     # "com.google.Chrome", "" for one that is no app
     name: str                   # of its folder: "Google Chrome", the same in every language
     folder: str                 # "/Applications/Google Chrome.app", or the file of the process
-
-
-def path(pid: int) -> str:
-    room = C.create_string_buffer(4096)
-    return room.value.decode(errors="replace") if pid > 0 and _system.proc_pidpath(pid, room, 4096) > 0 else ""
 
 
 def program(pid: int) -> Whose:

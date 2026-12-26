@@ -19,6 +19,7 @@ import threading
 import time
 from contextlib import suppress
 from functools import lru_cache
+from typing import Any
 
 import Quartz as Q
 
@@ -29,8 +30,13 @@ PAGES = {"control": "Accessibility", "screen": "ScreenCapture"}
 CHANGED = b"com.apple.tcc.access.changed"
 
 
-def _quick() -> dict[str, bool]:
-    return {"screen": bool(Q.CGPreflightScreenCaptureAccess()), "control": bool(Q.CGPreflightPostEventAccess() and Q.CGPreflightListenEventAccess())}
+def _quick() -> dict[str, Any]:
+    now: dict[str, Any] = {"screen": bool(Q.CGPreflightScreenCaptureAccess()), "control": bool(Q.CGPreflightPostEventAccess() and Q.CGPreflightListenEventAccess())}
+    if not now["control"]:
+        import HIServices
+        if HIServices.AXIsProcessTrusted():     # "Choose Apps", see above. This function is only good for telling the two kinds of no apart
+            now["why"] = {"control": "some"}
+    return now
 
 
 class _Changes:
@@ -48,13 +54,13 @@ class _Changes:
 
 
 _lock = threading.Lock()
-_now: dict[str, bool] = {}
+_now: dict[str, Any] = {}
 _changes: _Changes | None = None
 _changed = 0                    # how often so far
 _asked: set[str] = set()
 
 
-def allowed() -> dict[str, bool]:
+def allowed() -> dict[str, Any]:
     """What is known, at once. When the person has just changed something the answer is right a second later. Shows nothing."""
     global _changes, _changed, _now
     with _lock:
@@ -85,7 +91,7 @@ def _helper(*words: str) -> subprocess.Popen:
     return subprocess.Popen([sys.executable, "-m", __name__, *words], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
 
 
-def _fresh() -> dict[str, bool] | None:
+def _fresh() -> dict[str, Any] | None:
     process = _helper()
     try:
         return json.loads(process.communicate(timeout=10)[0])

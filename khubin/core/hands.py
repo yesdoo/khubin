@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 # Seconds that one character may take. The driver waits for the program to show what it was sent (PACES in driver/keys.py):
 # 4,000 characters at normal speed take 9 s in Chrome, up to 21 s in Writer, and 28 s where nothing is shown.
 TYPING = {"slow": 0.04, "normal": 0.01, "fast": 0.0025}
+SLOWEST_PROGRAM = 0.02          # seconds for each character, however fast we type: Safari on a slow Mac took 0.017
 READING_TIME = 250              # ms for the text around a click. Most take 50; a busy machine needs more
 AROUND = (1000, 400)            # css px around a click that are read: enough for the question of a wide dialog
 READING_ON = 1500               # ms when the person would have to be asked for no other reason than that this was too little:
@@ -37,7 +38,7 @@ class Hands:
         self._typed: dict[int, int] = {}                # window -> keys that the person had pressed there when we last asked
 
     async def look(self) -> Frame:
-        r = await self._s.driver.call("look", max=list(self._s.picture), q=80, elements=True, elements_ms=140, elements_max=60, timeout=8)
+        r = await self._s.driver.call("look", max=list(self._s.picture), q=80, elements=True, elements_max=60, timeout=8)
         self._s.screen_is(r.get("where"))
         return Frame(r["frame"], r["k"], self._s.scale, r.data or b"", Screen(
             tuple(r["size"]), r.get("active"), r.get("windows") or [], tuple(r["pointer"]) if r.get("pointer") else None,
@@ -51,7 +52,7 @@ class Hands:
         if frame and a.x is not None:
             at = (a.x2, a.y2) if a.verb == "drag" else (a.x, a.y)
             self._point(frame, *at, {"scroll": "scroll", "move": "move"}.get(a.verb, "click"), a.label)
-        longest = 12 + a.n / 1000 + len(a.text) * TYPING[s.settings["speed"]]           # whoever hangs longer than that is ended, see Proxy
+        longest = 12 + a.n / 1000 + len(a.text) * max(TYPING[s.settings["speed"]], SLOWEST_PROGRAM)           # whoever hangs longer than that is ended, see Proxy
         await self._send(gen, frame, {"verb": a.verb, "x": a.x, "y": a.y, "x2": a.x2, "y2": a.y2, "n": a.n, "text": a.text,
                                       "direction": a.direction, "mods": a.mods}, longest, aimed=aimed)
 

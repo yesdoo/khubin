@@ -21,7 +21,7 @@ from .. import __version__, host
 from ..wire import Child, Conn, WireError
 
 # All that others have written and that comes along. One that cannot be loaded has a signature or a library path that does not fit.
-PACKAGES = ("ssl", "ctypes", "sqlite3", "numpy", "onnxruntime", "cryptography.hazmat.bindings._rust", "aiohttp", "truststore", "PIL.Image", "PIL.ImageFont",
+PACKAGES = ("ssl", "ctypes", "sqlite3", "numpy", "onnxruntime", "cryptography.hazmat.bindings._rust", "aiohttp", "truststore", "backports.zstd", "PIL.Image", "PIL.ImageFont",
             "objc", "AppKit", "Quartz", "WebKit", "ApplicationServices", "ScreenCaptureKit", "CoreMedia", "dispatch", "AVFoundation",
             "ServiceManagement", "UserNotifications", "UniformTypeIdentifiers", "PyObjCTools.AppHelper")
 

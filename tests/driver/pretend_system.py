@@ -519,6 +519,7 @@ class System:
         self.Screen = type("Screen", (SeesUs if desk.sees_us else LeavesUsOut,), {"desk": desk})
         self.Hand, self.Keyboard, self.Watch = (type(c.__name__, (c,), {"desk": desk}) for c in (Hand, Keyboard, Watch))
         self.aside: Callable[[bool], None] = lambda on: None
+        self.NAMES_MS = 140
         self.WATCHER = "tests.driver.pretend_watcher" if desk.watched_apart else ""
         self.ours = 0
 

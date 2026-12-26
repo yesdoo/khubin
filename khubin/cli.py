@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 
@@ -118,6 +119,15 @@ def run(show: bool) -> int:
             host.notify(text)
         return 2
     import asyncio
-
-    from .core.app import App
-    return asyncio.run(App().run(show))
+    try:
+        from .core.app import App
+        return asyncio.run(App().run(show))
+    except Exception as e:                      # started from a menu there is no terminal, and nobody would ever hear of it
+        import traceback
+        with contextlib.suppress(Exception):
+            host.state_dir().mkdir(parents=True, exist_ok=True)
+            with open(host.state_dir() / "khubin.log", "a", encoding="utf-8") as f:
+                traceback.print_exception(e, file=f)
+        with contextlib.suppress(Exception):
+            host.notify(complain("no_start"))
+        raise

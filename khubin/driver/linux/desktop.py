@@ -22,6 +22,7 @@ class Desktop:
     Screen, Hand, Keyboard, Watch = Screen, Hand, Keyboard, Watch
     READER = "khubin.driver.linux.a11y_worker"
     WATCHER = ""                                # hearing the person takes a millisecond here, whatever else goes on
+    NAMES_MS = 140
     COMMAND = "ctrl"
     CLOSES_WINDOW = frozenset({(("Alt_L",), "F4"), (("Alt_L",), "Tab"), (("Control_L",), "q")})
     MAY_CLOSE_WINDOW = frozenset({*((("Control_L",), k) for k in "wnosp"), *((("Control_L", "Shift_L"), k) for k in "nsp")})

@@ -28,6 +28,7 @@ class Desktop:
     Screen, Hand, Keyboard, Watch = Screen, Hand, Keyboard, Watch
     READER = "khubin.driver.win.reader"
     WATCHER = "khubin.driver.win.lookout"       # a thread of the driver has needed up to 824 ms to hear the person
+    NAMES_MS = 250         # the picture takes 145 to 175 anyway, and the Explorer is seldom done in 140
     COMMAND = "ctrl"
     CLOSES_WINDOW = frozenset({(("Alt_L",), "F4"), (("Alt_L",), "Tab")})
     MAY_CLOSE_WINDOW = frozenset({*((("Control_L",), k) for k in "wnosp"), (("Control_L",), "F4"), *((("Control_L", "Shift_L"), k) for k in "nsp"),

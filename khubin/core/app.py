@@ -130,7 +130,7 @@ class App:
         quitting = asyncio.create_task(self.quitting.wait())
         try:
             starting = asyncio.gather(self._start("driver"), self._start("ui"), self._start("ears"), self._start_eyes())
-            if host.check_in(asyncio.get_running_loop(), self.show, self.quitting.set):
+            if host.check_in(asyncio.get_running_loop(), self.arrive, self.quitting.set):
                 self._greet = False
             await asyncio.wait({starting, quitting}, return_when=asyncio.FIRST_COMPLETED)
             if not starting.done():                     # one of them does not come up, and nobody waits for it any more

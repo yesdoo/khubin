@@ -145,7 +145,7 @@ def test_it_runs_nothing_but_ours(khubin, module):
 
 
 # Come with a package under another name, or are asked for only where they are.
-MORE = {"Foundation", "CoreFoundation", "HIServices", "CoreText", "CoreAudio", "PIL", "cffi", "av", "claude_agent_sdk"}
+MORE = {"compression", "Foundation", "CoreFoundation", "HIServices", "CoreText", "CoreAudio", "PIL", "cffi", "av", "claude_agent_sdk"}
 
 
 def test_all_that_the_program_imports_on_a_mac_is_in_the_app():

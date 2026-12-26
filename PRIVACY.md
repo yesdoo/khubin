@@ -82,7 +82,8 @@ Each company decides that, and may change it. We read their pages on 26 December
 ## When else Khubin uses the internet
 
 It fetches the speech recognition and the button reader from Hugging Face once, looks for a new version on GitHub once a day (switch it off in Settings > About; nothing is installed until you press the button) and, if you choose an AI on this computer, gets that from Hugging Face and GitHub
-too. These sites see your IP address, as every site does. The page for your phone is off until you switch it on, and is only reachable from your own devices through Tailscale.
+too. On Windows the bar is shown by WebView2, a part of Windows made by Microsoft, which has [some reports of its own](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy); its crash reports
+stay on your computer. These sites see your IP address, as every site does. The page for your phone is off until you switch it on, and is only reachable from your own devices through Tailscale.
 
 ## Removing everything
 

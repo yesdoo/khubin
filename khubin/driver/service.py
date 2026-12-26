@@ -370,7 +370,7 @@ class Service:
 
     # ---------------------------------------------------------------- pictures
 
-    def do_look(self, max: list[int] = (1456, 819), q: int = 80, elements: bool = True, elements_ms: int = 140, elements_max: int = 60) -> tuple[dict, bytes]:
+    def do_look(self, max: list[int] = (1456, 819), q: int = 80, elements: bool = True, elements_ms: int = 0, elements_max: int = 60) -> tuple[dict, bytes]:
         self._not_locked()
         self._may("screen")
         screen = self.eye
@@ -378,7 +378,7 @@ class Service:
         where, t0 = screen.where(), time.perf_counter()
         front = screen.describe(self.own.front(screen))
         active = {"xid": front.id, "title": front.title, "app": front.app, "pid": front.pid, "rect": list(front.rect)} if front else None
-        reading = self.ask.submit(self.a11y.snapshot, active, elements_ms, elements_max) if elements else None
+        reading = self.ask.submit(self.a11y.snapshot, active, elements_ms or self.here.NAMES_MS, elements_max) if elements else None
         picture = screen.grab()
         t1 = time.perf_counter()
         ours = screen.without(self.own, picture, self.scale)

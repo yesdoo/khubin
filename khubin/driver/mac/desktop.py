@@ -26,6 +26,7 @@ class Desktop:
     Screen, Hand, Keyboard, Watch = Screen, Hand, Keyboard, Watch
     READER = "khubin.driver.mac.reader"
     WATCHER = "khubin.driver.mac.watcher"
+    NAMES_MS = 140
     COMMAND = "super"
     CLOSES_WINDOW = frozenset({((CMD,), "q"), ((CMD,), "Tab"), ((CMD,), "h"), ((CMD,), "m")})
     MAY_CLOSE_WINDOW = frozenset({*(((CMD,), k) for k in "wnosp,`"), *(((CMD, SHIFT), k) for k in "nspw")})

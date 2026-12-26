@@ -224,6 +224,7 @@ class System(Protocol):
     READER: str                             # the module that reads the names of buttons, a process of its own: see a11y.py
     WATCHER: str                            # "", or the module that watches the person in a process of its own: see lookout.py. Needed where threads
     # that compute hold up another one for more than some milliseconds
+    NAMES_MS: int                           # how long the reader may take for one look; what it does not have by then the AI does not get
     COMMAND: str                            # "ctrl" or "super": the key that copies, pastes and closes a tab here (Super is Cmd on a Mac)
     CLOSES_WINDOW: frozenset[tuple[tuple[str, ...], str]]           # keys after which a window goes or another comes: alt+F4
     MAY_CLOSE_WINDOW: frozenset[tuple[tuple[str, ...], str]]        # and those after which that happens now and then: ctrl+S
