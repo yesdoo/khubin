@@ -31,6 +31,8 @@ VersionInfoProductName=Khubin
 VersionInfoDescription=Khubin
 SetupIconFile=khubin.ico
 WizardSmallImageFile=khubin.png
+WizardImageFile=side.png
+WizardSizePercent=120,125
 UninstallDisplayIcon={app}\khubinw.exe
 UninstallDisplayName={cm:Name}
 
@@ -81,14 +83,25 @@ Name: "th"; MessagesFile: "compiler:Languages\Thai.isl"; InfoBeforeFile: "before
 en.InfoBeforeLabel=Good to know before you install it
 th.InfoBeforeLabel=ควรรู้ก่อนติดตั้ง
 ; This page is the only one before the installation, see CurPageChanged
-en.InfoBeforeClickLabel=Then click Install.
-th.InfoBeforeClickLabel=แล้วกด ติดตั้ง
+en.InfoBeforeClickLabel=Read this, then click Install.
+th.InfoBeforeClickLabel=อ่านแล้วกด ติดตั้ง
 
-; Inno Setup's own Thai is hard to read here
-th.FinishedLabel=เปิด [name] ได้จากเมนูเริ่ม เมื่อไรก็ได้
-th.FinishedLabelNoIcons=ติดตั้งเสร็จแล้ว
-th.ConfirmUninstall=ลบ %1 ออกจากเครื่องนี้ใช่ไหม?
-th.UninstalledAll=ลบ %1 ออกแล้ว
+en.FinishedHeadingLabel=[name] is ready
+en.FinishedLabel=You find it in the Start menu.
+; Inno Setup's own Thai is hard to read in these
+th.WizardInstalling=กำลังติดตั้ง
+th.InstallingLabel=รอสักครู่
+th.FinishedHeadingLabel=[name]พร้อมแล้ว
+th.FinishedLabel=เปิดได้จากเมนูเริ่ม
+th.ClickFinish=กด เสร็จสิ้น เพื่อปิดหน้าต่างนี้
+th.ConfirmUninstall=ลบ%1ออกจากเครื่องนี้ใช่ไหม?
+th.UninstallStatusLabel=รอสักครู่
+th.UninstalledAll=ลบ%1ออกแล้ว
+
+[LangOptions]
+; Its small Tahoma is hard to read as well. This font is part of Windows 10 and 11
+th.DialogFontName=Leelawadee UI
+th.DialogFontSize=10
 
 [CustomMessages]
 en.Name=Khubin

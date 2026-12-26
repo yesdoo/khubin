@@ -1,4 +1,4 @@
-"""Draws khubin.ico, and khubin.png for the pages of the installer, from the shapes of khubin/ui/icons/khubin.svg: python packaging/win/icon.py
+"""Draws khubin.ico, and khubin.png and side.png for the pages of the installer, from the shapes of khubin/ui/icons/khubin.svg: python packaging/win/icon.py
 
 Windows shows the icon at 16 to 256 pixels; every size is drawn large and made smaller by itself, which keeps the small ones sharp. The numbers
 below are those of the SVG: when it changes, change them here too.
@@ -42,6 +42,13 @@ def picture(size: int) -> Image.Image:
     return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
+def side() -> Image.Image:
+    """The left side of the last page: 164x314 at 100 %, twice that here."""
+    im, mark = Image.new("RGB", (328, 628), INK[:3]), picture(256)
+    im.paste(mark, (36, 170), mark)
+    return im
+
+
 def stored(im: Image.Image) -> bytes:
     """How a size stands in the file: 256 px as PNG, the smaller ones as bitmaps, like the icons of Python, Visual Studio Code and
     others. Pillow alone writes them all as PNG, which not everything that reads icons understands."""
@@ -62,6 +69,7 @@ def main() -> None:
         at += len(data)
     (HERE / "khubin.ico").write_bytes(head + b"".join(data for _, data in parts))
     picture(256).save(HERE / "khubin.png", optimize=True)
+    side().save(HERE / "side.png", optimize=True)
 
 
 if __name__ == "__main__":

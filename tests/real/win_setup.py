@@ -107,9 +107,11 @@ def clear_the_screen() -> None:
     if any(ended[:2]):
         time.sleep(4)
         key(0x1B)
-    for h, cls, _ in windows():
-        if cls in ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS", "#32770"):
+    for h, cls, title in windows():
+        if cls in ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS"):
             user.ShowWindowAsync(h, 6)                                # minimised
+        elif title in ("System Properties", "Performance Options"):
+            user.PostMessageW(h, 0x10, 0, 0)                          # WM_CLOSE
     time.sleep(1)
     shot("0-screen")
 
@@ -186,9 +188,10 @@ def entry() -> dict:
     return {}
 
 
-def programs(*name: str) -> list[int]:
-    ask = "Get-CimInstance Win32_Process -Filter \"Name='khubinw.exe'\" | ForEach-Object { \"$($_.ProcessId) $($_.ExecutablePath)\" }"
-    return [int(line.split()[0]) for line in run("powershell", "-NoProfile", "-Command", ask).stdout.splitlines() if str(APP).lower() in line.lower()]
+def starts() -> int:
+    """How often Khubin itself has started, by its log."""
+    log = LOCAL / "Khubin/Logs/khubin.log"
+    return log.read_text("utf-8", "replace").count(" starting on win") if log.exists() else 0
 
 
 def wait_until_ended(seconds: float) -> None:
@@ -217,10 +220,11 @@ def with_eyes_in_english():
     time.sleep(1.5)
     shot("en-2-installing")
     until(lambda: button("Finish"), 180, "the last page")
+    before = starts()
     with Consoles() as black:
         press("Finish", picture="en-3-finished")
         assert p.wait(30) == 0
-        until(lambda: programs(), 20, "Start Khubin has started it")
+        until(lambda: starts() > before, 20, "Start Khubin has started it")
         time.sleep(4)
         shot("en-4-started")
     assert not black.seen, black.seen
@@ -233,7 +237,7 @@ def remove_with_eyes(everything: bool, picture: str):
     (ROAMING / "Khubin").mkdir(exist_ok=True)
     (ROAMING / "Khubin/settings.json").write_text("{}")
     run("cmdkey", "/generic:Khubin/test", "/user:x", "/pass:x")
-    run("cmdkey", "/generic:Khubins neighbour", "/user:x", "/pass:x")
+    run("cmdkey", "/generic:KhubinsNeighbour", "/user:x", "/pass:x")
     subprocess.Popen([str(APP / "unins000.exe")])
     press("Yes", picture=f"{picture}-1-sure")                         # Windows writes these buttons, in its own language
     press("Yes" if everything else "No", picture=f"{picture}-2-settings")
@@ -242,7 +246,7 @@ def remove_with_eyes(everything: bool, picture: str):
     said = run("cmdkey", "/list").stdout
     assert (ROAMING / "Khubin").exists() is not everything
     assert ("Khubin/test" in said) is not everything, said
-    assert "Khubins neighbour" in said
+    assert "KhubinsNeighbour" in said
     assert not LOCAL.joinpath("Khubin").exists() and not ours_in_path() and not entry() and not list(MENU.glob("*Khubin*"))
 
 
@@ -268,7 +272,7 @@ def silently():
     seconds = install(O.setup)
     files = [p for p in APP.rglob("*") if p.is_file()]
     say(f"installed in {seconds:.1f} s; the installer has {O.setup.stat().st_size / 1e6:.1f} MB, on the disk {len(files)} files, {sum(p.stat().st_size for p in files) / 1e6:.0f} MB")
-    assert not programs(), "silently nothing is started"
+    assert not starts(), "silently nothing is started"
     assert ours_in_path() == 1 and persons_path().startswith(before)
     told = "$i = (New-Object -ComObject Shell.Application).Namespace($env:MENU).ParseName('Khubin.lnk'); $i.ExtendedProperty('System.AppUserModel.ID')"
     assert (got := run("powershell", "-NoProfile", "-Command", told, env={**os.environ, "MENU": str(MENU)})).stdout.strip() == "KhubinDesktop.Khubin", got
@@ -313,6 +317,7 @@ def seconds_to_start():
 
 
 def from_the_start_menu():
+    before = starts()
     key(0x5B)                                                         # the Windows key
     time.sleep(2)
     for c in "khubin":
@@ -320,12 +325,13 @@ def from_the_start_menu():
         time.sleep(0.15)
     time.sleep(4)
     shot("start-1-menu")
+    began = time.monotonic()
     key(0x0D)
-    until(lambda: programs(), 20, "Khubin has been started")
+    until(lambda: starts() > before, 20, "Khubin has been started")
+    say(f"it runs {time.monotonic() - began:.2f} s after Enter")
     time.sleep(5)
     shot("start-2-started")
-    log = LOCAL / "Khubin/Logs/khubin.log"
-    say(f"its log: {log.read_text('utf-8', 'replace')[-1500:] if log.exists() else 'none'}")
+    say("its log:\n" + (LOCAL / "Khubin/Logs/khubin.log").read_text("utf-8", "replace")[-1500:])
     wait_until_ended(3)
 
 
@@ -338,11 +344,12 @@ def update_while_it_runs():
     ours = [subprocess.Popen([str(APP / "khubinw.exe"), "-m", "khubin.check", "sleep", "600"]) for _ in range(3)]
     (APP / "lib/left_over.py").write_text("")
     time.sleep(3)
+    before = starts()
     assert alive() and all(p.poll() is None for p in ours) and other.poll() is None
     say(f"an update over a Khubin that does not listen took {install(O.setup, '/SILENT', '/UPDATE=1'):.1f} s")
     assert all(p.wait(2) is not None for p in ours) and other.poll() is None
     assert not (APP / "lib/left_over.py").exists() and ours_in_path() == 1
-    until(lambda: programs(), 20, "it has come back after the update")
+    until(lambda: starts() > before, 20, "it has come back after the update")
     wait_until_ended(3)
     other.kill()
     other.wait()

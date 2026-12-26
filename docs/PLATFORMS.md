@@ -316,6 +316,26 @@ password of the Mac. So the key is in a file there, as long as we have none.
 keyring, and Khubin does not start with their login. `tests/conftest.py` sets it for every test, and as a second lock hides the session bus of the
 desktop: a test that needs a keyring starts one of its own.
 
+## The download for Windows
+
+`packaging/win/build.py` puts it together (its first lines say how to call it), `khubin.iss` is the installer, `.github/workflows/windows.yml` builds, signs and tries both.
+
+    %LOCALAPPDATA%\Programs\Khubin\      made by the installer, for one person, without an administrator. Khubin never writes there
+        khubinw.exe                       a window program: Khubin itself and every helper (`khubinw.exe -m khubin.driver`)
+        bin\khubin.exe                    the command. Only this folder is in the PATH. `khubin` alone starts khubinw.exe and gives the terminal back
+        python314.dll  python314._pth     the Python of python.org, unchanged. Only what stands in the ._pth is looked at: no PYTHONPATH
+        app\khubin  lib  licences         Khubin, the packages, all terms
+
+- **`host.python()`** is khubinw.exe, also below `khubin.exe`. Nothing of ours has a black window as long as programs of others (`tailscale`, `claude`) are started with
+  `CREATE_NO_WINDOW`; khubinw.exe is no terminal program and needs nothing.
+- **It starts only modules of Khubin**, with `-X utf8 -B`. A new package goes into `requirements.in`; `build.py --lock`, then one build on Linux says whether both processors have it
+  and whether it needs a DLL that a fresh Windows lacks. `khubin -m khubin.check` (check.py) tries everything on the spot: packages, helpers, WebView2.
+- **Names that the installer knows**: every process holds the mutex `Local\Khubin.Alive` and ends when the event `Local\Khubin.Leave` is set (khubin.c). The AppUserModelID is
+  `KhubinDesktop.Khubin`: the shortcut and khubinw.exe have it, and notifications have to use it. Start with Windows: the value `Khubin` below `...\CurrentVersion\Run`, with the command
+  `"...\khubinw.exe" background`. Keys: `Khubin/<name>` in the Credential Manager. All of these the uninstaller takes away.
+- **Update**: `Khubin-Setup.exe /SILENT /UPDATE=1`. It asks the running Khubin to leave (`khubinw.exe quit`), waits up to 10 s, ends what is left by the event, replaces the files and starts Khubin again.
+- **Removing** takes away everything below `%LOCALAPPDATA%\Khubin`, and asks about `%APPDATA%\Khubin` and the keys. Without a person to ask (`/VERYSILENT`) these two stay.
+
 ## The AI
 
 `core/brain.py` keeps the interface (`Brain`, `Usage`, `BrainError`, `Check`) and picks the one to use (`load()`). `core/brain_api.py` with its

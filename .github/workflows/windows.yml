@@ -93,7 +93,7 @@ jobs:
         env: {KHUBIN_REAL_DESKTOP: "yes", SETUP: "${{ matrix.setup }}", MORE: "${{ matrix.more }}"}
         run: |
           python -m pip install --quiet --disable-pip-version-check pillow==13.0.0
-          python tests/real/win_setup.py "dist/$env:SETUP" --out out $env:MORE
+          python tests/real/win_setup.py "dist/$env:SETUP" --out out @(-split "$env:MORE")
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
