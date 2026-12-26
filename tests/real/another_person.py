@@ -51,7 +51,7 @@ def as_stranger(script: str, password: str, folder: Path) -> str:
 
 async def windows() -> None:
     from khubin.host import win
-    password = "Aa1!" + secrets.token_urlsafe(16)
+    password = "Aa1!" + secrets.token_hex(5)          # with more than 14 letters `net user` asks whether that is meant
     subprocess.run(["net", "user", NAME, password, "/add"], capture_output=True, check=True, timeout=30)
     folder, name = Path(tempfile.mkdtemp()), win.pipe().rpartition("\\")[2]
     knock = f"""try {{ $p = New-Object IO.Pipes.NamedPipeClientStream('.', '{name}', 'IDENTITY', [IO.Pipes.PipeOptions]::None); $p.Connect(3000)

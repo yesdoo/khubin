@@ -40,8 +40,23 @@ class IShellWindows(IUnknown):
     Item = method(8, PTR, gives=lambda: IUnknown)   # it takes a VARIANT, see names_com.VARIANT
 
 
+_known: dict[int, tuple[str, list[str]]] = {}       # window -> its title when it was asked, and its folders
+
+
 def folders_of(window: int) -> list[str]:
-    """One for each tab of the window: which of them is in front nobody tells."""
+    """One for each tab of the window: which of them is in front nobody tells. The first question to the Explorer may take longer than anybody waits, so
+    the reader asks it as soon as such a window comes to the front. With another folder a window has another title."""
+    title = windows.title_of(window)
+    if (known := _known.get(window)) and known[0] == title:
+        return known[1]
+    found = _ask(window)
+    while len(_known) > 30:
+        _known.pop(next(iter(_known)), None)
+    _known[window] = title, found
+    return found
+
+
+def _ask(window: int) -> list[str]:
     cls = windows.class_of(window)
     if cls in DESKTOP:
         return [f for name in ("FOLDERID_Desktop", "FOLDERID_PublicDesktop") if (f := folder_of(name))]

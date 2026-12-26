@@ -105,3 +105,29 @@ def test_what_a_file_needs_is_what_its_installer_asks_for():
         if file.exists():
             asks = re.search(line, file.read_text("utf-8"), re.M)[1]
             assert all(FILES[k][1] == asks for k in kinds), f"{file.name} asks for {asks}"
+
+
+def test_the_workflows_give_strangers_nothing():
+    """Everybody can send a pull request, and its code runs there. And a tag of somebody else's action can be moved to other code."""
+    import yaml
+    for file in sorted((PROJECT / ".github/workflows").glob("*.yml")):
+        text = file.read_text("utf-8")
+        w = yaml.safe_load(text)
+        on = w.get("on", w.get(True))                       # YAML takes the word for a yes
+        assert not {"pull_request_target", "workflow_run", "issue_comment", "issues"} & set(on), f"{file.name}: these run with our secrets for strangers"
+        assert w["permissions"] == {"contents": "read"}, file.name
+        for name, job in w["jobs"].items():
+            steps = job.get("steps", [])
+            for s in steps:
+                if uses := s.get("uses", ""):
+                    assert uses.startswith("./") or re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", uses), f"{file.name}: {uses}"
+                if uses.startswith("actions/checkout@"):
+                    assert s["with"]["persist-credentials"] is False, f"{file.name}, {name}: the key of the repository would lie in the folder"
+                if uses.startswith("actions/cache@"):
+                    assert file.name == "tests.yml", "what a cache brings must not get into a download"
+                assert not re.search(r"\$\{\{[^}]*(?:github\.(?:event|head_ref|ref_name|actor)|inputs\.)", s.get("run", "")), f"{file.name}, {name}: somebody's words as a part of a script"
+            if job.get("permissions"):
+                assert job["environment"] == "release", f"{file.name}, {name}"
+            if "UPDATE_KEY" in str(job) or "MAC_CERT" in str(job):
+                assert job.get("environment"), f"{file.name}, {name}: the owner has to agree first"
+        assert "UPDATE_KEY" not in text or file.name == "release.yml"

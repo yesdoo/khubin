@@ -58,6 +58,7 @@ class Check(NamedTuple):
     th: str
     en: str
     fix: str | Both = ""                # a command, or a sentence in Thai and in English
+    told: str = ""                      # for a report that everybody can read, where `en` may name a service, a model or a computer of the person
 
     def lines(self, thai: bool) -> list[str]:
         fix = self.fix if isinstance(self.fix, str) else self.fix[0 if thai else 1]
@@ -113,6 +114,8 @@ def load() -> type[Brain]:
     except OSError:
         from . import ways
         return ways.brain()
+    if host.guarded():
+        raise BrainError("own_brain", f"{file} is not used by the app, because every other program could then see the screen through it. Start Khubin from its source for that")
     if (file, changed) not in _loaded:
         spec = importlib.util.spec_from_file_location("khubin_brain", file)
         module = sys.modules["khubin_brain"] = importlib.util.module_from_spec(spec)

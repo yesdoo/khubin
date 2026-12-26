@@ -173,7 +173,7 @@ def text(system: str, checks: Iterable[tuple[bool | None, str]], status: dict[st
 
 def plain(check: str) -> str:
     """The sentence of a check without what stands behind it: there may be a path or the words of another program."""
-    return re.split(r"[:(]", check, maxsplit=1)[0].strip()
+    return check if check.startswith("The AI: ") else re.split(r"[:(]", check, maxsplit=1)[0].strip()
 
 
 def cut(report: str, room: Callable[[str], bool]) -> str:
@@ -222,7 +222,7 @@ def collect(status: dict[str, Any] | None = None) -> tuple[str, str]:
         except (NotRunning, RuntimeError, OSError):
             status = {}
     system = host.machine()
-    return text(system, [(c.ok, c.en) for c in doctor.checks(running)], status, last_lines(host.state_dir())), system
+    return text(system, [(c.ok, c.told or c.en) for c in doctor.checks(running)], status, last_lines(host.state_dir())), system
 
 
 def main() -> int:

@@ -124,6 +124,21 @@ def test_equal_events_in_a_row_are_counted():
     assert report.short(["09:00:01 ears did not start", "09:00:04 ears did not start", "09:00:05 end"]) == ["09:00:04 ears did not start  (2 times)", "09:00:05 end"]
 
 
+def test_the_name_of_a_service_or_a_model_is_the_persons_own(home, monkeypatch):
+    """"Reaches llm.somchai-trading.example" stood in the report, for everybody to read."""
+    from khubin import doctor, host
+    from khubin.core.brain import Check
+    from khubin.host import linux
+    names = ("Reaches llm.somchai-trading.example", "Ollama has the model somchai-finetune", "llm.somchai-trading.example does not accept the key")
+    monkeypatch.setattr(doctor, "load", lambda: type("Theirs", (), {"check": staticmethod(lambda: [Check(ok, n, n) for ok, n in zip((True, None, False), names)])}))
+    monkeypatch.setattr(host, "trouble", lambda: "")
+    monkeypatch.setattr(host, "tailscale", lambda: ("", ""))
+    monkeypatch.setattr(host, "TEXTS", linux.TEXTS)
+    said, _ = report.collect({"state": "idle"})
+    assert "somchai" not in said and "Ollama" not in said and "NO  The AI: something is wrong" in said, said
+    assert [c.en for c in doctor.ai()] == list(names), "in the terminal of the person it stands in full"
+
+
 def test_no_mail_without_an_address():
     assert report.mail(the_report()) == ""
     assert len(report.mail(the_report(), "help@example.org")) <= 1900

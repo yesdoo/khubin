@@ -29,6 +29,8 @@ Starting:
     trouble()           -> str: "" or why Khubin cannot run here: no_screen, wayland, too_old, no_webview2. TEXTS has the words for it, also those of `khubin doctor`
     away()              -> bool: we run from a place where nothing lasts, neither what the person allows nor an update: a Mac does that with a download that
                         nobody has moved to Applications. They have to do that first
+    guarded()           -> bool: the system has given this program permissions that other programs of the person do not have: macOS writes them down for the
+                        app. Then it runs no code that lies outside of it, or any program could have them by leaving a file for us
     our_age()           -> float: seconds since somebody started this program
     desktop_is_gone()   -> bool: the person has logged out
     on_end(loop, f)     call f when the system wants us to leave: Ctrl+C, logout, shutdown. Always in the thread of the loop, whoever brings the news
@@ -77,7 +79,7 @@ import os
 import sys
 from pathlib import Path
 
-NAMES = """config_dir state_dir cache_dir models_dir runtime_dir NAME DEFAULTS TEXTS PROMPT COMMAND KEYS SHELL MIC_SETTINGS machine version language prepare trouble away our_age desktop_is_gone on_end
+NAMES = """config_dir state_dir cache_dir models_dir runtime_dir NAME DEFAULTS TEXTS PROMPT COMMAND KEYS SHELL MIC_SETTINGS machine version language prepare trouble away guarded our_age desktop_is_gone on_end
     raised give_back_memory fast_processors spawn kill_tree python serve connect notify open_page open_folder tailscale login_is_on login_switch secret_get secret_put
     secret_delete SECRET_PLACE check_in""".split()
 

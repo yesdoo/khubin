@@ -434,6 +434,23 @@ def test_a_file_whose_name_windows_does_not_show_to_its_end(desktop, monkeypatch
     assert files()[4] is None, "a shortcut on the desktop is what it is called"
 
 
+def test_a_column_of_a_file_is_the_file(desktop, monkeypatch, tmp_path):
+    """The middle of a row is its date, which is a field that nobody can write into. A double click there opens the file as well."""
+    (tmp_path / "invoice.pdf.exe").touch()
+    monkeypatch.setattr(names_files, "_ask", lambda h: [str(tmp_path)])
+    monkeypatch.setattr(names_files, "_known", {})
+    monkeypatch.setattr(names_files.windows, "title_of", lambda h: "Downloads")
+    monkeypatch.setattr(names_files, "runs_code", lambda n: n.endswith(".exe"))
+    date = Control(T.EDIT, "Date modified", (300, 100, 100, 20), READ_ONLY=True)
+    Automation(Control(T.WINDOW, "", (0, 0, 1000, 800), [Control(T.LIST, "", (0, 100, 600, 200), [Control(T.LIST_ITEM, "invoice.pdf", (0, 100, 600, 20), [date])])]))
+    worker = reader.Worker()
+    desktop.cls[WINDOW] = "CabinetWClass"
+    found = worker.at(soon(), 350, 110, [OURS])
+    assert (found["role"], found["name"], found["file"]) == ("list item", "invoice.pdf", "invoice.pdf.exe")
+    desktop.cls[WINDOW] = "Notepad"
+    assert worker.at(soon(), 350, 110, [OURS])["name"] == "Date modified"
+
+
 def test_the_address_of_a_folder():
     assert names_files.path_in("https://example.com/x") == "" == names_files.path_in("")
     assert names_files.path_in("file:///C:/My%20files").endswith("My files") and names_files.path_in("file://nas/scans").startswith("\\\\nas")

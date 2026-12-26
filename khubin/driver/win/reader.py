@@ -185,7 +185,7 @@ class Worker:
             d = detail(e)
             role, st = translate(d, cls)
             first = first or (e, d, role, st)
-            if useful(role, st):
+            if useful(role, st) and not (climb and role in FIELDS and not st & S.EDITABLE and cls in files.FOLDERS):      # a column of a list of files: a click there is one on the file
                 best = e, d, role, st
                 break
             if role in (R.WEB, R.DIALOG) or time.monotonic() > until - 0.01:
@@ -219,6 +219,8 @@ class Worker:
                 h = user32.GetForegroundWindow() or 0
                 if h and h not in self.skip and not _is_ours(h) and not windows.hangs(h):
                     self._remember(h, windows.active() or h, self.client.focused())
+                    if windows.class_of(h) in files.FOLDERS:
+                        files.folders_of(h)
                     if h not in self.met and (rect := windows.visible_rect(h)):
                         self._wake(h)
                         Reader(self.client, self.hands, [Top(h, rect, windows.scale_of(h))], time.monotonic() + 0.5).read()

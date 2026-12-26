@@ -634,3 +634,8 @@ def test_where_tailscale_is(monkeypatch, tmp_path):
     (tmp_path / "Tailscale").mkdir()
     (tmp_path / "Tailscale/tailscale.exe").touch()
     assert win.tailscale()[0].endswith("tailscale.exe")
+    monkeypatch.setenv("ProgramFiles", str(tmp_path / "nowhere"))
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "tailscale.exe").touch()
+    monkeypatch.setattr(win.shutil, "which", lambda name, path=None: r"./tailscale.exe")
+    assert win.tailscale()[0] == "", "Windows looks into the folder one happens to be in first: that is where downloads lie"

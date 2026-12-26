@@ -115,6 +115,10 @@ def away() -> bool:
     return False
 
 
+def guarded() -> bool:
+    return False                                        # every program of the person can see the screen and use the mouse here
+
+
 def our_age() -> float:
     with open("/proc/self/stat", encoding="utf-8") as f:
         ticks = int(f.read().rpartition(")")[2].split()[19])

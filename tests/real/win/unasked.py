@@ -15,7 +15,7 @@ from pathlib import Path
 
 from khubin.core.actions import parse_line
 from khubin.core.guard import Ask, Focus, Guard, Spot
-from khubin.driver.win import forward, names_files, system, windows
+from khubin.driver.win import forward, names_com, names_files, system, windows
 
 from .desk import Report, run, until
 from .driver import driver, in_front, middle
@@ -56,7 +56,11 @@ def files(r: Report) -> None:
         in_front(d, h)
         d.act("key", text="ctrl+shift+6")                       # as a list with columns
         time.sleep(2)
-        p = d.look(elements=True)
+        for _ in range(8):                                      # the first reading of a program that has just started takes longer
+            p = d.look(elements=True)
+            if any("letter" in e["name"] for e in p.r["elements"]):
+                break
+            time.sleep(1)
         (r.folder / "files.jpg").write_bytes(p.data)
         r.note("things in it", [(e["role"], e["name"]) for e in p.r["elements"]])
         shown = {e["name"]: e for e in p.r["elements"] if e["role"] in ("list item", "row", "cell", "tree item")}
@@ -80,8 +84,10 @@ def files(r: Report) -> None:
         g, line = Guard(), parse_line(f'type "{str(folder / "invoice.pdf.exe").replace(chr(92), chr(92) * 2)}\\n"')
         r("and in the address bar", isinstance(g.before_type(line, focus_of(f)), Ask), f)
         d.act("key", text="escape")
+    names_com.begin()
     took = []
     for _ in range(10):
+        names_files._known.clear()
         begun = time.monotonic()
         names_files.real_name(h, "invoice.pdf", begun + 1)
         took.append(round((time.monotonic() - begun) * 1000, 1))

@@ -177,6 +177,10 @@ def away() -> bool:
     return False                                        # there is an installer
 
 
+def guarded() -> bool:
+    return False                                        # every program of the person can see the screen and use the mouse here
+
+
 def our_age() -> float:
     return win_processes.age()
 
@@ -266,7 +270,9 @@ def open_folder(path: Path) -> None:
 
 def tailscale() -> tuple[str, str]:
     usual = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Tailscale/tailscale.exe"
-    return shutil.which("tailscale") or (str(usual) if usual.exists() else ""), "tailscale"
+    found = str(usual) if usual.exists() else shutil.which("tailscale") or ""
+    # Windows also looks in the folder in which `khubin doctor` was typed: a tailscale.exe among the downloads is none.
+    return "" if found and Path(found).resolve().parent == Path.cwd() else found, "tailscale"
 
 
 # ------------------------------------------------------------------ starting with the login
