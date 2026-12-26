@@ -44,9 +44,9 @@ def prepare(file: Path, version: str) -> Path:
 
 
 def replace(ready: Path) -> None:
-    """It ends what is running, puts the new version in its place and starts it, whatever becomes of us."""
+    """It waits until we have ended, puts the new version in our place and starts it."""
     import subprocess
 
     from . import state_dir
     with (state_dir() / LOG).open("a") as log:
-        subprocess.Popen(["bash", ready / "app/install.sh", "--switch", ready, "--start"], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, cwd="/")
+        subprocess.Popen(["bash", ready / "app/install.sh", "--switch", ready, str(os.getpid())], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, cwd="/")

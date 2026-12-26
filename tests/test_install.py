@@ -196,6 +196,9 @@ def test_khubin_brings_a_new_version_of_itself(computer, github, monkeypatch):
     file = github.release(computer, "9.0")
     running = (computer.app / "current").resolve()
     monkeypatch.setattr(installer_linux, "__file__", str(running / "app/khubin/host/installer_linux.py"))
+    we = subprocess.Popen(["sleep", "2"])
+    threading.Thread(target=we.wait, daemon=True).start()
+    monkeypatch.setattr(installer_linux.os, "getpid", lambda: we.pid)
     monkeypatch.setenv("KHUBIN_HOME", str(computer.home / "kept"))
     for name, value in computer.env.items():
         monkeypatch.setenv(name, value)
@@ -203,6 +206,8 @@ def test_khubin_brings_a_new_version_of_itself(computer, github, monkeypatch):
     ready = installer_linux.prepare(file, "9.0")
     assert computer.version() == "Khubin 8.0" and computer.versions() == ["8.0", "9.0"]
     installer_linux.replace(ready)
+    time.sleep(0.5)
+    assert computer.version() == "Khubin 8.0", "not before we have ended"
     for _ in range(100):
         if computer.version() == "Khubin 9.0" and computer.versions() == ["9.0"]:
             break

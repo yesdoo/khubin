@@ -5,8 +5,8 @@
 # ./install.sh --uninstall  remove it again (your settings stay unless you add --all)
 # It may be run again at any time. A new version gets a folder of its own, and the older one stays in use until all of it is there.
 #
-# Khubin itself updates in two steps (khubin/host/installer_linux.py): --prepare makes that folder and says where it is, --switch FOLDER [--start]
-# ends what is running and puts it in its place.
+# Khubin itself updates in two steps (khubin/host/installer_linux.py): --prepare makes that folder and says where it is, --switch FOLDER PID
+# waits for the process to end, puts the folder in its place and starts Khubin again.
 set -euo pipefail
 
 SITE=https://github.com/yesdoo/khubin/releases
@@ -97,10 +97,11 @@ prepare() {
 
 running() { "$BIN/khubin" status 2>/dev/null | sed -n 's/^pid  *//p' || true; }
 
+# Asks a running Khubin to end and waits until it has, with all its helpers. $1: its process, when that has begun to end already and answers nobody any more
 leave() {
-  local pid
+  local pid=${1:-}
   [ -x "$BIN/khubin" ] || return 0
-  pid=$(running)
+  [ -n "$pid" ] || pid=$(running)
   [ -n "$pid" ] || return 0
   "$BIN/khubin" quit >/dev/null 2>&1 || true
   for _ in $(seq 75); do kill -0 "$pid" 2>/dev/null || return 0; sleep 0.2; done
@@ -109,7 +110,7 @@ leave() {
 
 put_in_place() {
   mkdir -p "$BIN" "$DATA/applications" "$DATA/icons/hicolor/scalable/apps"
-  leave
+  leave "${1:-}"
   ln -sfn "versions/${NEW##*/}" "$APP/current.new"
   mv -T "$APP/current.new" "$APP/current"       # in one moment: there is always a version that is whole
   cat > "$BIN/khubin.new" <<EOF
@@ -140,7 +141,7 @@ EOF
   update-desktop-database "$DATA/applications" 2>/dev/null || true
   gtk-update-icon-cache -q "$DATA/icons/hicolor" 2>/dev/null || true
   for old in "$APP"/versions/*; do
-    [ "$old" -ef "$APP/current" ] || rm -rf "$old"
+    [ "$old" -ef "$APP/current" ] || rm -rf "$old" || true          # what a process that is still ending writes there now goes the next time
   done
 }
 
@@ -177,8 +178,8 @@ main() {
     --switch)
       only_one
       NEW=$2
-      put_in_place
-      if [ "${3:-}" = "--start" ]; then setsid "$BIN/khubin" > /dev/null 2>&1 < /dev/null 9>&- & fi
+      put_in_place "$3"
+      setsid "$BIN/khubin" > /dev/null 2>&1 < /dev/null 9>&- &
       return ;;
     "") ;;
     *) printf '%s\n' "install.sh              install or update" "install.sh --uninstall  remove it again (your settings stay unless you add --all)"; exit 2 ;;
