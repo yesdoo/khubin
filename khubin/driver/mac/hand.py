@@ -24,6 +24,7 @@ class Hand:
     def __init__(self, screen: Screen):
         self._screen, self.hands = screen, screen.hands()
         self._held: tuple[int, int, int] | None = None                  # button, number of the click, how many-th click
+        self._at: Point = (0, 0)                                        # where the drag has got to
 
     def to(self, x: int, y: int) -> None:
         self._go(self._point(x, y))
@@ -33,7 +34,7 @@ class Hand:
         if at and not quartz.near(place, quartz.pointer()):
             self._go(place)
         number = self.hands.next_number() if pressed or not self._held else self._held[1]
-        self._held = (button, number, count) if pressed else None
+        self._held, self._at = (button, number, count) if pressed else None, place
         self.hands.mouse((DOWN if pressed else UP)[button], place, button, number, count)
         quartz.until(lambda: Q.CGEventSourceButtonState(quartz.SESSION, button) == pressed)
 
@@ -47,10 +48,10 @@ class Hand:
         return nullcontext()
 
     def _go(self, place: Point) -> None:
-        before = quartz.pointer()
+        before = self._at if self._held else quartz.pointer()
         if self._held:                          # whole points on a drag, so that the distances add up to the way: programs count by them
             button, number, nth = self._held
-            place = round(place[0]), round(place[1])
+            self._at = place = round(place[0]), round(place[1])
             self.hands.mouse(DRAGGED[button], place, button, number, nth, (place[0] - round(before[0]), place[1] - round(before[1])))
         else:
             self.hands.mouse(Q.kCGEventMouseMoved, place, way=(round(place[0]) - round(before[0]), round(place[1]) - round(before[1])))

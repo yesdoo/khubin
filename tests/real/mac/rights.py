@@ -80,7 +80,7 @@ def main() -> None:
     took = until_allowed(core, "control", True)
     say("control is allowed while we run", took is not None, seconds=took)
     core.cast("arm", on=True)
-    time.sleep(2)                                                       # the process of the watch finds out by itself
+    time.sleep(4)                                                       # the process of the watch finds out by itself
     since = time.monotonic()
     hand.ask("move")
     say("and the person is noticed", core.until("takeover", since) is not None)

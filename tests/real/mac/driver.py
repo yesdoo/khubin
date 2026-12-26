@@ -3,6 +3,7 @@ check, and pictures, into the folder KHUBIN_REAL_OUT."""
 from __future__ import annotations
 
 import faulthandler
+import http.server
 import json
 import multiprocessing
 import os
@@ -237,6 +238,79 @@ def typing():
     time.sleep(1)
 
 
+PAGE = b"""<!doctype html><meta charset=utf-8><title>Typing</title><textarea autofocus style="width:90%;height:300px"></textarea>
+<script>const t = document.querySelector("textarea"); t.oninput = () => fetch("/got", {method: "POST", body: t.value}); onload = () => t.focus()</script>"""
+
+
+class _Page(http.server.BaseHTTPRequestHandler):
+    """A page with a field, that says what stands in it."""
+    got = ""
+
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(PAGE)
+
+    def do_POST(self) -> None:
+        _Page.got = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        self.send_response(200)
+        self.end_headers()
+
+    def log_message(self, *_: Any) -> None: ...
+
+
+@check
+def browsers():
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Page)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    page = f"http://127.0.0.1:{server.server_port}/"
+    chrome = ["--args", "--no-first-run", "--no-default-browser-check", "--user-data-dir=/tmp/chrome-test", page]
+    text = SAMPLE.replace("\t", " ")
+    for name, command in {"Google Chrome": ["open", "-a", "Google Chrome", *chrome], "Safari": ["open", "-a", "Safari", page]}.items():
+        subprocess.run(command, check=False)
+        for _ in range(20):
+            time.sleep(1)
+            d.core.new_gen()
+            r = d.core.look(save=str(OUT / f"{name.split()[-1].lower()}.jpg"))
+            if r["active"] and r["active"]["app"] == name and "Typing" in r["active"]["title"]:
+                break
+        time.sleep(2)
+        for speed, times in (("normal", 1), ("fast", 1), ("fast", 10)):
+            for keys_ in ("cmd+a", "backspace"):
+                d.core.act("key", text=keys_)
+            begun = time.monotonic()
+            refused = d.core.refusal(lambda: d.core.act("type", text=text * times, speed=speed))
+            took = time.monotonic() - begun
+            time.sleep(1.5)
+            got = _Page.got
+            say(f"{name}, {speed}, {len(text) * times} characters", got == text * times, refused=refused, seconds=round(took, 2), arrived=len(got), active=r["active"], got=got[:120])
+            _Page.got = ""
+        d.core.act("key", text="cmd+q")
+        time.sleep(1.5)
+
+
+@check
+def terminal():
+    """`cat` writes down what arrives."""
+    file = OUT / "from-the-terminal.txt"
+    file.unlink(missing_ok=True)
+    subprocess.run(["open", "-a", "Terminal"], check=False)
+    time.sleep(5)
+    d.core.new_gen()
+    r = d.core.look(save=str(OUT / "terminal.jpg"))
+    for speed in ("normal", "fast"):
+        d.core.act("type", text=f"cat > {file.resolve()}\n", speed=speed)
+        time.sleep(0.5)
+        refused = d.core.refusal(lambda: d.core.act("type", text=SAMPLE + "\n", speed=speed))
+        time.sleep(0.5)
+        d.core.act("key", text="ctrl+d")
+        time.sleep(0.5)
+        got = file.read_text("utf-8") if file.exists() else ""
+        say(f"Terminal, {speed}", got == SAMPLE + "\n", refused=refused, active=r["active"], got=got)
+    d.core.act("key", text="cmd+q")
+    time.sleep(1)
+
+
 # ---- the person
 
 
@@ -446,9 +520,11 @@ def stale():
     fresh()
     x, y = middle(d.window.now["pad_at"])
     a = d.core.at(x, y)
+    d.core.picture().save(OUT / "before-the-paint.png")
     d.window.tell("paint:20,120,40")
     since = time.monotonic()
     refused = d.core.refusal(lambda: d.core.act("click", **a))
+    d.core.look(save=str(OUT / "after-the-paint.jpg"))
     say("a place that has changed is not clicked", refused == "stale" and not [e for e in d.window.got(since) if e["event"] == "down"], refused=refused)
     d.window.tell("paint:170,170,170")
     d.core.look()

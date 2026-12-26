@@ -110,7 +110,8 @@ class Desktop:
 
     def hides(self, path: str) -> bool:
         """Such as ~/Library: the Finder leaves it out because of a mark on the folder."""
-        while path not in ("", "/"):
+        home = os.path.realpath(os.path.expanduser("~"))
+        while path not in ("", "/", home):
             try:
                 if os.stat(path).st_flags & 0x8000:     # UF_HIDDEN
                     return True

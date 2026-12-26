@@ -16,6 +16,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from contextlib import suppress
 from functools import lru_cache
 
@@ -49,27 +50,34 @@ class _Changes:
 _lock = threading.Lock()
 _now: dict[str, bool] = {}
 _changes: _Changes | None = None
+_changed = 0                    # how often so far
 _asked: set[str] = set()
 
 
 def allowed() -> dict[str, bool]:
     """What is known, at once. When the person has just changed something the answer is right a second later. Shows nothing."""
-    global _changes, _now
+    global _changes, _changed, _now
     with _lock:
         if _changes is None:
             _changes, _now = _Changes(), _quick()
         elif _changes.any():
-            threading.Thread(target=_ask_anew, name="rights", daemon=True).start()
+            _changed += 1
+            threading.Thread(target=_ask_anew, args=(_changed,), name="rights", daemon=True).start()
         if not _now["screen"] and _titles():
             _now = {**_now, "screen": True}
         return dict(_now)
 
 
-def _ask_anew() -> None:
+def _ask_anew(n: int) -> None:
+    """More than once: the news may come before the answer is right, and there is no other news then."""
     global _now
-    if found := _fresh():
+    for pause in (0, 1, 3):
+        time.sleep(pause)
+        found = _fresh()
         with _lock:
-            _now = found
+            if n != _changed:                   # there has been another change since, and somebody else asks about it
+                return
+            _now = found or _now
 
 
 def _helper(*words: str) -> subprocess.Popen:

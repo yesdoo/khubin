@@ -61,11 +61,12 @@ def nap(seconds: float) -> None:
     _naps.queue.control([timer], 1, seconds + 1)
 
 
-def until(what: Callable[[], bool], seconds: float = ARRIVES) -> None:
+def until(what: Callable[[], bool], seconds: float = ARRIVES) -> bool:
     """The window server works off what we post a moment after CGEventPost has returned."""
     end = time.monotonic() + seconds
-    while not what() and time.monotonic() < end:
+    while not (there := what()) and time.monotonic() < end:
         nap(0.0002)
+    return there
 
 
 class Hands:

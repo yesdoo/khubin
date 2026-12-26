@@ -412,6 +412,17 @@ def test_our_bar_has_the_keyboard(m, screen):
         m.screen.Ours.aside, m.screen.Ours.has_keyboard = (lambda on: None), 0
 
 
+def test_our_bar_has_to_let_the_click_through(m, screen, monkeypatch):
+    """Its process has said that it does, but the window server still gives the click to it."""
+    asked = []
+    monkeypatch.setattr(m.screen.Ours, "aside", asked.append)
+    monkeypatch.setattr(m.screen, "STEPS_ASIDE", 0.02)
+    monkeypatch.setattr(m.skylight, "window_at", lambda x, y, below=0: (40, 90))
+    with pytest.raises(Refused) as e, screen.let_through((40,)):
+        raise AssertionError("it would press our own button")
+    assert e.value.code == "own_window" and asked == [True, False]
+
+
 def test_what_macos_asks_is_for_the_person(s, screen):
     s.windows.insert(0, window(9, 12, "", (300, 300, 300, 200), 8))
     assert not screen.reachable(9) and screen.reachable(3)

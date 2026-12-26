@@ -7,8 +7,9 @@ from typing import TYPE_CHECKING, Callable, Container, Iterator, Sequence
 import numpy as np
 
 from ..own import Own, Unseen
+from ..stop import Refused
 from ..system import Monitor, Pointer, Rect, Window
-from . import monitors, quartz, whose, windows
+from . import monitors, quartz, skylight, whose, windows
 from .windows import Shown
 
 if TYPE_CHECKING:
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
     from .quartz import Hands
 
 ARROWHEAD = 80                  # css px around the mouse in which nothing drawn counts: there is only the AI's own arrow, with its trail
+STEPS_ASIDE = 0.2               # seconds
 FAINT = 24                      # of 255: less than that can hardly be seen
 
 
@@ -170,6 +172,10 @@ class Screen(Unseen):
     @contextmanager
     def let_through(self, ids: Sequence[int]) -> Iterator[None]:
         Ours.aside(True)
+        # Our ui has done it, but the window server is told of it a little later. By then the mouse is where the click will be.
+        if not quartz.until(lambda: (skylight.window_at(*quartz.pointer()) or (0, 0))[0] not in ids, STEPS_ASIDE):
+            Ours.aside(False)
+            raise Refused("own_window", "our own window still takes the mouse")
         before, self._passing = self._passing, self._passing | frozenset(ids)
         try:
             yield
