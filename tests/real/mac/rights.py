@@ -21,7 +21,7 @@ def sql(line: str) -> str:
     return (r.stdout + r.stderr).strip()
 
 
-def switch(what: str, on: bool, who: list[tuple[str, int]]) -> None:
+def switch(what: str, on: bool, who: list[tuple[str, int]], tries: int = 4) -> None:
     for service in SERVICES[what]:
         for client, kind in who:
             print(sql(f"DELETE FROM access WHERE service='{service}' AND client='{client}';"), end="")
@@ -30,6 +30,10 @@ def switch(what: str, on: bool, who: list[tuple[str, int]]) -> None:
                           f"VALUES('{service}','{client}',{kind},2,4,1,'UNUSED',0);"), end="")
     subprocess.run(["sudo", "pkill", "-x", "tccd"], check=False)
     time.sleep(1)
+    left = sql(f"SELECT count(*) FROM access WHERE service='{SERVICES[what][0]}' AND auth_value=2 AND client IN ({','.join(repr(c) for c, _ in who)});")
+    if (left != "0") != on and tries:                                   # tccd has written down what it still knew
+        switch(what, on, who, tries - 1)
+        return
     subprocess.run(["notifyutil", "-p", "com.apple.tcc.access.changed"], check=False)
     time.sleep(0.5)
 

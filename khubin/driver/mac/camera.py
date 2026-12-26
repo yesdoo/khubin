@@ -45,7 +45,7 @@ FORGETS = 1.0                   # seconds
 LINGERS = 4.0                   # seconds that a stream stays open without a question, while nobody is at work
 LOOKS = 0.25                    # seconds between two looks whether the display and our own windows are still the same
 SILENT = 20.0                   # seconds without a word of a stream after which it is compared with a single picture: some fall silent for good
-SHADE = 10                      # of 255 in one colour: a single picture may mix what is translucent a little differently
+SHADE = 40                      # of 255 in one colour: a single picture mixes what is translucent a little differently, by 10 to 40 in a few pixels
 FEW = 60                        # pixels: a blinking caret is no sign that the stream is dead
 HICCUP = 1.0                    # seconds; nobody reads a question and answers it as quickly, so such a no is one of macOS's own
 WHY = {-3801: "permission", -3817: "stopped"}           # SCStreamErrorUserDeclined, SCStreamErrorUserStopped
@@ -458,7 +458,7 @@ class Camera:
 
     def _look_apart(self) -> bool:
         """What the stream does not show. Now and then the last of several changes is missing in it until something else moves: 34 of 40 on macOS 15.8, 1 of
-        40 on 26.7. A single picture has it, is the same to the last bit on a still screen, and takes no longer than waiting for the stream would."""
+        40 on 26.7. A single picture has it, is the same but for the shade of what is translucent, and takes no longer than waiting for the stream would."""
         try:
             seen, stream = self._latest(), self._ready()
             n = stream.n

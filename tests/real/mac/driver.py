@@ -589,9 +589,13 @@ def terminal():
     file = OUT / "from-the-terminal.txt"
     file.unlink(missing_ok=True)
     _open(["open", "-a", "Terminal"])
-    time.sleep(5)
-    d.core.new_gen()
-    r = d.core.look(save=str(OUT / "terminal.jpg"))
+    for _ in range(30):
+        time.sleep(2)
+        d.core.new_gen()
+        r = d.core.look(save=str(OUT / "terminal.jpg"))
+        if r["active"] and r["active"]["app"] == "Terminal":
+            break
+    time.sleep(3)
     for speed in ("normal", "fast"):
         d.core.act("type", text=f"cat > {file.resolve()}\n", speed=speed)
         time.sleep(0.5)
