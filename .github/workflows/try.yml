@@ -1,0 +1,41 @@
+# .github/workflows/mac-input-probe.yml: the first run of the Mac's mouse and keyboard on GitHub's machines.
+# xcode-27 is the only label with macOS 27 (27.0.1 on 16 December 2026); nothing there has 27.3 yet.
+name: mac input probe
+on: { push: { branches: [try-mac-input] } }
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyobjc-core==13.1 pyobjc-framework-Cocoa==13.1 pyobjc-framework-Quartz==13.1 pyobjc-framework-ApplicationServices==13.1
+      - name: as the machine comes
+        run: python probe/probe.py rights taps | tee before.jsonl
+        env: { PYTHONPATH: "${{ github.workspace }}" }
+      - name: allow the runner's agent to listen as well
+        # The image allows it to post events and to see the screen, but nobody to listen. These machines are thrown away after the job.
+        run: |
+          now=$(date +%s)
+          for who in /opt/hca/hosted-compute-agent /bin/bash /usr/local/opt/runner/provisioner/provisioner; do
+            for what in kTCCServiceListenEvent kTCCServicePostEvent; do
+              sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" \
+                "INSERT OR IGNORE INTO access VALUES('$what','$who',1,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$now,NULL,NULL,'UNUSED',$now);" || true
+            done
+          done
+          sudo pkill -x tccd || true
+      - name: everything
+        run: python probe/probe.py | tee probe.jsonl
+        env: { PYTHONPATH: "${{ github.workspace }}" }
+      - if: always()
+        run: |
+          screencapture -x screen.png || true
+          /usr/bin/log show --last 15m --style compact --predicate 'eventMessage CONTAINS "synthesizing events" OR subsystem == "com.apple.accessibility.per-app-access"' > log.txt || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "probe-${{ matrix.os }}", path: "before.jsonl\nprobe.jsonl\nscreen.png\nlog.txt" }
