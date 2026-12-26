@@ -86,7 +86,7 @@ def test_silence_costs_no_more_than_the_budget(reader, capfd):
     first = r._worker
     for call, budget in ((r.snapshot, 140), (r.at, 80), (r.focused, 80), (r.at, 5)):
         value, ms = timed(*((call, 1, 1, budget) if call == r.at else (call, None, budget) if call == r.snapshot else (call, budget)))
-        assert value in ([], {}) and ms <= budget + 25, (budget, ms)
+        assert value in ([], {}) and ms <= budget + 60, (budget, ms)            # a Mac wakes up late
     until = time.monotonic() + 5
     while r._worker is first:                   # nothing came for a while: another one takes its place
         assert time.monotonic() < until

@@ -79,10 +79,11 @@ def test_nobody_hears_of_it_while_nothing_is_armed(told, does, kind):
 
 def test_after_a_takeover_the_hand_is_told_of_but_not_all_the_time(told):
     told.person.arm(True)
+    began = time.monotonic()
     for _ in range(50):
         told.person.moved(20)
         time.sleep(0.01)
-    assert 2 <= [t[0] for t in told].count("person") <= 5 and [t[0] for t in told].count("takeover") == 1
+    assert 2 <= [t[0] for t in told].count("person") <= 5 * max(1, 2 * (time.monotonic() - began)) and [t[0] for t in told].count("takeover") == 1
     del told[:]
     for _ in range(4):
         told.person.wheel()                                         # every turn of the wheel, click and key

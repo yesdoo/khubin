@@ -18,7 +18,7 @@ def address_of(path) -> str:
 
 @pytest.fixture
 def home(tmp_path, monkeypatch, request):
-    if sys.platform == "win32":                         # its folder for such things lies in a hidden one, and what lies there stays closed
+    if sys.platform != "linux":                         # there the folder for such things lies in a hidden one, and what lies there stays closed
         tmp_path = Path(tempfile.mkdtemp(prefix="khubin-test-", dir=Path.home()))
         request.addfinalizer(lambda: shutil.rmtree(tmp_path, ignore_errors=True))
     h = (tmp_path / "home").resolve()

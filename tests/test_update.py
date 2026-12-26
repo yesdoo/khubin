@@ -216,7 +216,7 @@ async def test_once_a_day_and_never_when_switched_off(khubin, page, monkeypatch)
 
 async def test_without_internet_nobody_is_told_unless_they_have_asked(khubin, page):
     u = updates.Updates(khubin)
-    await watched(u)
+    await watched(u, 1)
     assert khubin.states() == ["looking", ""] * (len(page.asked)) and len(page.asked) > 1, "it goes on trying"
     u.wish("look")
     await khubin.jobs[0]

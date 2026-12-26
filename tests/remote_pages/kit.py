@@ -231,6 +231,15 @@ async def paired(remote: Remote, **headers: str) -> Phone:
     return phone
 
 
+async def at_rest(where, seconds=5):
+    """What `where` finds as soon as it finds the same twice in a row: a page glides, and on a busy computer it takes its time."""
+    before, end = object(), time.monotonic() + seconds
+    while (now := await where()) != before and time.monotonic() < end:
+        before = now
+        await asyncio.sleep(0.12)
+    return now
+
+
 async def until(what, seconds: float = 3) -> None:
     end = time.monotonic() + seconds
     while not what():
