@@ -73,7 +73,7 @@ Requests (answers may fail with the codes in brackets):
   `{suggestions}`: programs with a name like that), `no_window` (keys that were written for the same picture as the `open` before
   them, and the window of that program has not come), `out_of_reach` (a program with more rights than we have), `not_allowed`
   (details `{what:"control"}`), `locked` (the screen is locked, details `{by}`), `blind` (the
-  person would not be noticed)]. `a` is an Action of `core/actions.py` as a dict: verb, x, y,
+  person would not be noticed), `garbled` (something else stands in the field than what was typed; the message says what, for the AI)]. `a` is an Action of `core/actions.py` as a dict: verb, x, y,
   x2, y2, n, text, direction, mods. `key`, `type`, `hold`, `open`, `url` and `focus` need no frame. `scroll` without x and y
   scrolls in the middle of the front window. `aim` goes to the place of a click that is about to follow, after the same
   check as the click itself; the click then comes with `aimed:true` and is not compared with the picture again, because a
