@@ -68,6 +68,8 @@ def test_files_of_the_person(here, home):
 @pytest.mark.parametrize("name", ["/../../etc/passwd", "/.ssh/id_rsa", "/Documents/.git/config", "/Documents/outside/x.txt", "/Documents/keys/id_rsa", "/nothing", "2/x.txt", "/%2e%2e/%2e%2e/etc/passwd",
                                   "/Documents/run.desktop", "/Documents/x.AppImage"])
 def test_files_that_stay_closed(here, home, name):
+    if sys.platform != "linux" and name.endswith((".desktop", ".AppImage")) and not here.runs_code(str(home) + name):
+        pytest.skip("this is no program here")
     with pytest.raises(BadAddress):
         checked(address_of(home) + name, here)
 

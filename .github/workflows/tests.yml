@@ -63,15 +63,9 @@ jobs:
       - name: The models
         run: python tools/fetch_ears_model.py && python tools/fetch_eyes_model.py
       - name: All tests that need no screen
-        # Many tests here are about time, and three at once are too much for these machines now and then. A file in which something has failed gets a
-        # second chance alone; what fails again is wrong.
         run: |
-          tests() {
-            python -m pytest -m "not desk" --timeout 300 -ra --durations 15 --ignore=tests/driver/linux --ignore=tests/ui/linux --ignore=tests/test_ui_bar.py \
-              --ignore=tests/test_attack_ui.py --ignore=tests/test_bench_desk.py --ignore=tests/real "$@"
-          }
-          tests -n 3 --dist loadfile && exit
-          tests $(python -c "import json; print(*sorted({t.split('::')[0] for t in json.load(open('.pytest_cache/v/cache/lastfailed'))}))")
+          python tests/twice.py -m "not desk" --timeout 300 -ra --durations 15 -- -n 3 --dist loadfile --ignore=tests/driver/linux --ignore=tests/ui/linux \
+            --ignore=tests/test_ui_bar.py --ignore=tests/test_attack_ui.py --ignore=tests/test_bench_desk.py --ignore=tests/real
 
   desktop:
     name: desktop (${{ matrix.part }})
@@ -105,4 +99,4 @@ jobs:
           for _ in $(seq 50); do systemctl --user is-system-running --quiet && break; sleep 0.2; done; systemctl --user status --no-pager | head -5
       - name: The tests with a desktop of their own
         env: {WHAT: "${{ matrix.tests }}"}
-        run: '"$RUNNER_TEMP/venv/bin/python" -m pytest $WHAT --timeout 300 -ra --durations 15'
+        run: '"$RUNNER_TEMP/venv/bin/python" tests/twice.py --timeout 300 -ra --durations 15 -- $WHAT'
