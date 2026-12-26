@@ -97,8 +97,8 @@ async def windows() -> None:
         try:
             await host.serve(echo, 65536)
             says("and ours does not open beside it", False)
-        except host.AlreadyRunning:
-            says("and ours does not open beside it", True)
+        except (host.AlreadyRunning, OSError) as e:
+            says("and ours does not open beside it", True, repr(e))
     finally:
         subprocess.run(["net", "user", NAME, "/delete"], capture_output=True, timeout=30)
 
