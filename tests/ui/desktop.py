@@ -73,7 +73,7 @@ class View:
         desktop.views.append(self)
 
     async def _run(self) -> None:
-        self.page = await self._desktop.context.new_page()
+        self.page = await self._desktop.new_page()
         self.page.on("pageerror", lambda e: self._desktop.problems.append(f"{self.name}: {e}"))
         await self.page.route("**/*", serve)
         await self.page.expose_function("python", self._said)
@@ -199,8 +199,6 @@ class Desktop:
         self._cast: list[str] = []
 
     async def __aenter__(self) -> Desktop:
-        self.context = await self._browser.new_context(viewport={"width": 900, "height": 700}, device_scale_factor=self._scale,
-                                                       reduced_motion="reduce" if self._calm else "no-preference", **self._more)
         asyncio.get_running_loop().set_exception_handler(lambda _loop, c: self.problems.append(f"{c['message']}: {c.get('exception')!r}"))
         self.kit = Kit(self)
         self.kit.moves = not self._calm
@@ -210,10 +208,16 @@ class Desktop:
         await self.until(lambda: self.core.got("ready") and self.app.glass.page._waiting is None)
         return self
 
+    async def new_page(self) -> Any:
+        """In a window of its own: of several tabs in one window Chrome draws only the one in front, and a mouse move in another takes a second."""
+        return await self._browser.new_page(viewport={"width": 900, "height": 700}, device_scale_factor=self._scale,
+                                            reduced_motion="reduce" if self._calm else "no-preference", **self._more)
+
     async def __aexit__(self, *_: object) -> None:
         for view in self.views:
             view.work.cancel()
-        await self.context.close()
+            if view.page:
+                await view.page.close()
         asyncio.get_running_loop().set_exception_handler(None)
 
     # ---- as the core
