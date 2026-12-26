@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from khubin.driver.a11y import A11y
-from khubin.driver.mac import reader as reader_module
 
 HERE = Path(__file__).resolve().parent
 PAGE = (HERE / "page.html").as_uri()
@@ -163,6 +162,7 @@ def places_hold(a: A11y, found: list[dict], share: float = 0.85) -> None:
 
 @check
 def on_system() -> None:
+    from khubin.driver.mac import reader as reader_module
     said = subprocess.run(["/usr/bin/sw_vers"], capture_output=True, text=True).stdout.split()
     holds("allowed to look into other programs", reader_module.allowed(), " ".join(said))
     a = reader()
@@ -577,6 +577,7 @@ def main() -> int:
         del words[n:n + 2]
     OUT.mkdir(parents=True, exist_ok=True)
     if words[:1] == ["--here"]:
+        from khubin.driver.mac import reader as reader_module
         reader_module.not_in_the_dock()
         faulthandler.enable()
         faulthandler.dump_traceback_later(LIMIT - 5)            # where it hangs, before it is ended

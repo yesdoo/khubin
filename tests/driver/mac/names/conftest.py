@@ -29,6 +29,7 @@ def mac(modules, monkeypatch):
     world.reset()
     modules.a11y_windows._program.cache_clear()
     monkeypatch.setattr(modules.terminals, "path", lambda pid: world.paths.get(pid, ""))
+    monkeypatch.setattr(modules.a11y_windows, "_function", lambda *a: None)          # on a real Mac the real window server would answer
     modules.front = 1
     monkeypatch.setattr(modules.a11y_windows, "front_pid", lambda: modules.front)
     monkeypatch.setattr(modules.a11y_windows, "keyboard_pid", lambda: modules.front)
