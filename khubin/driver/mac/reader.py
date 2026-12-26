@@ -124,11 +124,11 @@ class Worker:
             if ax.get(ax.app(pid), "AXRole"):
                 self.tries = 0                          # it knows now that somebody wants to know
         elif not self.ahead and now - self.since > A_MOMENT:
-            ax.patience(3 * PATIENCE)
-            self.ahead = True                           # the first reading of a window takes the longest: programs keep what they have made
+            ax.patience(3 * PATIENCE)                   # the first reading of a window takes the longest: programs keep what they have made
             shown = windows.on_screen()
             front = next((s for s in shown if s.pid == pid and s.layer == 0 and min(s.rect[2:]) >= windows.SMALL), None)
             self.snapshot(Clock(now + AHEAD, self.asked), front.number if front else 0, 60, [])
+            self.ahead = True
 
     # ---------------------------------------------------------------- everything useful in a window
 
@@ -151,6 +151,7 @@ class Worker:
         if any(s.layer == MENU_BAR and s.rect[3] < 60 for s in shown) and (bar := r.ask(ax.get, r.app, "AXMenuBar")) is not None:
             tops.append(Top(bar, everywhere))
         r.walk(tops)
+        self.ahead &= not r.cut                         # what there was no time for is read afterwards, so that the next answer is complete
         return [as_element(i) for i in self._told(r, limit, popups, covered if front else [])]
 
     def _desktop(self, r: Reader, shown: list[Shown]) -> Iterator[Any]:

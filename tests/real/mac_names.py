@@ -170,6 +170,21 @@ def on_system() -> None:
 
 
 @check
+def on_chrome_for_the_first_time() -> None:
+    """Nobody reads yet. On these machines macOS and Chrome take up to a minute over the very first start."""
+    from khubin.driver.mac import a11y_api as ax
+    window = opened("com.google.Chrome", seconds=60)
+
+    def answers() -> bool:
+        try:
+            return ax.get(ax.app(window.pid), "AXRole") is not None
+        except ax.NoAnswer:
+            return False
+    ms = until(answers, 30) if window else None
+    holds("it answers", ms is not None, f"{ms} ms after we stopped waiting for it to come to the front")
+
+
+@check
 def on_finder() -> None:
     folder = Path.home() / "Khubin files"
     folder.mkdir(exist_ok=True)
@@ -269,6 +284,8 @@ def on_settings() -> None:
     if e:
         click(e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
         time.sleep(3)
+        look(a, windows_of("com.apple.systempreferences")[0], "settings first look at the page")
+        time.sleep(1.5)                             # what there was no time for is read in between
         found = look(a, windows_of("com.apple.systempreferences")[0], "settings appearance")
         holds("a click there opens the page", the(found, "Dark") or the(found, "Auto"), sorted(names(found)))
     a.stop()
@@ -287,6 +304,9 @@ def on_calculator() -> None:
 
 
 def web(id_: str) -> None:
+    from khubin.driver.mac import apps_files
+    subprocess.run(["/usr/bin/killall", apps_files.read(installed(id_).exec).name], capture_output=True)
+    time.sleep(2)
     a = reader()                                    # first, as it is with us: the reader is there when the browser starts
     began = time.perf_counter()
     window = opened(id_, PAGE, seconds=40)
@@ -523,6 +543,7 @@ def on_spotlight_and_the_desktop() -> None:
     press("escape")
     press("escape")
     time.sleep(0.5)
+    until(lambda: the(a.snapshot(None, 300, 200), "Finder", "icon"), 5)
     found = look(a, None, "desktop", 300, 200)
     holds("the Dock, when no window is in front", the(found, "Finder", "icon"), [f"{e['role']} {e['name']}" for e in found][:30])
     e = the(found, "Safari", "icon")

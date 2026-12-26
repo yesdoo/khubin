@@ -340,6 +340,30 @@ def test_the_time_is_kept(ask, large, seconds, enough):
     assert time.monotonic() - began < seconds + 0.02 and len(ask.found) >= enough, "and what there is by then is handed over"
 
 
+def test_what_there_was_no_time_for_is_read_afterwards(ask, large):
+    ask.worker.idle(), ask.worker.idle()
+    ask.worker.ahead = True
+    world.LATENCY = 0.0004
+    ask.list(2, seconds=0.06)
+    assert not ask.worker.ahead
+    ask.list(2)
+    ask.worker.ahead = True
+    ask.list(2)
+    assert ask.worker.ahead
+
+
+def test_a_line_that_was_only_half_read_is_asked_again(ask, files, monkeypatch, mac):
+    """The time was up between its cells. It must not be called after what is known by chance: "Today"."""
+    plain = mac.a11y_tree.Reader.walk
+
+    def walk(self, tops):
+        plain(self, tops)
+        line = next(n for n in self.nodes if n.role == "AXRow")
+        line.kids, line.waiting = line.kids[1:], 1
+    monkeypatch.setattr(mac.a11y_tree.Reader, "walk", walk)
+    assert "row:file 0.txt Today" in ask.list(11)
+
+
 def test_a_program_that_hangs(ask, large, mac):
     large.hangs = True
     mac.a11y_api.patience(0.05)

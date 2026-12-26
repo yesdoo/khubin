@@ -63,7 +63,7 @@ class Namer:
             return ""
         level = [n]
         for _ in range(3):
-            below = [k for m in level for k in m.kids or self._kids(m)]
+            below = [k for m in level for k in (m.kids if m.kids and not m.waiting else self._kids(m))]
             found: list[str] = []
             for k in below[:8]:
                 if len(found) < 3 and k.role != "AXImage" and (
@@ -76,6 +76,7 @@ class Namer:
         return ""
 
     def _kids(self, n: Node) -> list[Node]:
+        n.kids, n.waiting = [], 0
         found = self.ask(api.some, n.el, "AXChildren", 0, 4) or []
         return [k for el in found if (k := self.r.look(el, n, n.seen, n.popup, n.page))]
 

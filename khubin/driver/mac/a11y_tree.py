@@ -64,6 +64,7 @@ class Node:
     focused: bool = False
     selected: bool = False
     kids: "list[Node]" = field(default_factory=list, repr=False)
+    waiting: int = 0            # so many things in it have not been looked at yet, so `kids` are not all
 
     def above(self) -> "Iterator[Node]":
         n = self.up
@@ -82,6 +83,7 @@ class Reader:
     def __init__(self, clock: Clock, pid: int, sort: str = ""):
         self.clock, self.pid, self.app, self.sort = clock, pid, api.app(pid), sort
         self.silent = False             # the program has stopped answering
+        self.cut = False                # the time was too short for all of it
         self.asked = 0                  # how many questions it took
         self.nodes: list[Node] = []
         self._known: set[Any] = set()   # a menu may hang in the tree and be found at its place as well
@@ -132,10 +134,13 @@ class Reader:
             if el is None:                      # it has been looked at, and now it is the turn of what is inside of it
                 if up.role != "AXWebArea" or not self._page(up):
                     kids, free = list(self.new(self.inside(up))), AT_ONCE if up.role == "AXWindow" else 0
+                    up.waiting = len(kids)
                     for place, kid in enumerate(kids):
                         # One thing that holds only one other is a wrapping. Electron and SwiftUI have many, one in the other.
                         heapq.heappush(todo, (cost + max(0, place - free) / PLACES - 0.75 * (len(kids) == 1), next(count), kid, up, top))
                 continue
+            if up:
+                up.waiting -= 1
             n = self.look(el, up, up.seen if up else top.clip, up.popup if up else top.popup)
             if n is None or n.role in LEAVES:
                 continue
@@ -147,6 +152,8 @@ class Reader:
             elif n.role == "AXWindow" and up is None and sheet and min(overlap(n.box, sheet.box)[2:]) > 0:
                 blocked[id(n)] = sheet          # it is known already and will not be found in here once more
             heapq.heappush(todo, (cost + (INSIDE_A_ROW if n.role == "AXRow" else 1), next(count), None, n, top))
+
+        self.cut = bool(todo)
 
     def inside(self, n: Node) -> list[Any]:
         """Some lists know the word for what can be seen of them and have nothing to say to it, so an empty answer is not the last."""
