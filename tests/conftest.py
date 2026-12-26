@@ -10,6 +10,7 @@ import pytest
 from khubin import host
 from khubin.host import secret_service
 
+collect_ignore = [] if os.environ.get("KHUBIN_REAL_DESKTOP") == "yes" else ["real"]     # they would take the mouse and the keyboard of this computer
 SHORT = None if sys.platform == "win32" else "/tmp"     # the path of a socket may have some hundred letters; on a Mac pytest's own folder has more
 if not sys.platform.startswith("linux"):
     collect_ignore_glob = ["test_bench_*.py", "test_install.py", "test_ears_microphone.py"]     # the bench, install.sh and PipeWire belong to Linux
