@@ -84,7 +84,7 @@ def _brain(kind: str, address: str, model: str) -> type[LocalModel]:
 
 
 class Local(Way):
-    id, name, maker, takes = "local", ("โมเดลในเครื่องนี้ (ทดลอง)", "A model on this computer (experimental)"), "Qwen", "nothing"
+    id, name, maker, takes = "local", ("AI ในเครื่องนี้ (ทดลอง)", "An AI on this computer (experimental)"), "Qwen", "nothing"
     costs = ("ฟรี ไม่ต้องมีคีย์หรือบัญชี เหมาะกับงานสั้นทีละขั้น เช่น เปิดหน้า กดปุ่ม กรอกช่องเดียว ในการทดสอบทำได้ราวครึ่งหนึ่งกว่า ๆ ของงานสั้น 20 งาน "
              "เข้าใจภาษาอังกฤษดีกว่าภาษาไทย ต้องใช้พื้นที่ 3.4 GB และการ์ดจอที่มีหน่วยความจำว่าง 4.5 GB หรือ Mac ที่มีแรม 16 GB",
              "Free, without key or account. Good for one small step at a time: open something, press a button, fill in a field. In our test it managed a little more than half "

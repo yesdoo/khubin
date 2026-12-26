@@ -12,7 +12,7 @@ header .back { fill: var(--accent); }
 h1 { margin: 36px 0 8px; font-size: clamp(30px, 6vw, 44px); line-height: 1.35; }
 h2 { margin: 44px 0 10px; font-size: 21px; }
 .lead { margin: 0 0 24px; font-size: 19px; }
-video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; background: #1E222C; }
+#demo { display: block; width: 100%; height: auto; border-radius: 16px; background: #1E222C; }
 #get { margin-top: 28px; text-align: center; }
 .button { display: inline-block; padding: 14px 34px; border: 0; border-radius: 28px; background: var(--accent); color: var(--solid); font: inherit; font-weight: 600; font-size: 19px; text-decoration: none; cursor: pointer; }
 .button:hover { filter: brightness(1.12); }

@@ -816,7 +816,7 @@ def _switched(old: str, new: str, why: str) -> None:
 
 
 class Gemini(Way):
-    id, name, maker, takes = "gemini", ("Google Gemini", "Google Gemini"), "Google", "key"
+    id, name, maker, takes = "gemini", ("คีย์ของ Google Gemini", "Google Gemini key"), "Google", "key"
     paid = True
     page = "https://aistudio.google.com/apikey"
     costs = ("คีย์แบบจ่ายเงินราว 1 ถึง 3 บาทต่องาน จ่ายตรงกับ Google คีย์ฟรีมีไว้ลองใช้: โหมดประหยัดได้ราว 125 ถึง 250 งานต่อวัน โหมดมาตรฐาน 5 ถึง 10 งาน และบางช่วงช้า",

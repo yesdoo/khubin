@@ -91,6 +91,16 @@ def test_what_stops_a_release(project, tmp_path):
     assert "tells about 0.1" in release(key=key)
 
 
+def test_the_page_for_the_download_shows_only_what_lies_beside_it(project):
+    from tools.check_release import site, unfinished
+    shutil.copytree(PROJECT / "site", project / "site", dirs_exist_ok=True)
+    assert site(project) == [] and not [x for x in unfinished(project) if x.startswith("site")]
+    (project / "site/demo.th.gif").unlink()
+    assert site(project) == ["site: demo.th.gif is not there"]
+    (project / "README.md").write_text("There is a banner: there is nothing to download yet.")
+    assert any("README.md" in x for x in unfinished(project)), "a release does not say that there is none"
+
+
 def test_the_project_itself():
     from khubin import update
     from tools.release_key import public_keys

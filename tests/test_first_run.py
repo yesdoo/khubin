@@ -319,6 +319,17 @@ def test_what_is_kept_comes_back():
     assert first.now(Facts(ai=True, mic="missing")) == "try", "they have agreed already"
 
 
+def test_nobody_pays_by_accident():
+    """Before the click it stands there who can use this way and what it costs, in the money of those who read it."""
+    ways = {w.id: w for w in WAYS}
+    for i, (plan, free, ahead) in enumerate((("จ่าย Plus หรือ Pro", "บัญชีฟรีใช้ไม่ได้", "เติมเงินก่อน"), ("paid Plus or Pro", "Only with", "in advance"))):
+        assert plan in ways["chatgpt"].sub[i] and free in ways["chatgpt"].sub[i]
+        for id in ("claude", "openai"):
+            assert ahead in ways[id].sub[i] and "5 " in ways[id].sub[i], id
+    assert not [w.id for w in WAYS if re.search("เซนต์|US cent", " ".join([w.sub[0], *(s[0] for s in w.steps), *(w.note or ("",))[:1]]))], "nobody in Thailand counts in cents"
+    assert "ChatGPT" in ways["openai"].steps[0][0] and "Claude Pro" in ways["claude"].steps[1][0], "a subscription is no key"
+
+
 def test_all_words_are_used():
     used = {"watch", "next", "not_worked", "fetching_ai", "fetching_ears", "no_ears", "pane_screen", "pane_273", "pane_27", "pane_26",
             "ai_key", "ai_other", "ai_local", "privacy", "paste", "connect", "agree", "more_ways", "some_ai", "connected", "own_model", "running", "no_browser",

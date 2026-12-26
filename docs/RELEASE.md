@@ -19,6 +19,8 @@ is the key, the decision, and a last look.
 3. The certificates for [Mac](../packaging/mac/README.md) and Windows (the top of `.github/workflows/windows.yml`), if there are any. Without them both systems warn people, and a Mac asks
    for all permissions again after every update.
 4. Settings > Rules: only you may make tags `v*`.
+5. Switch on Settings > General > *Discussions* and Settings > Advanced Security > *Private vulnerability reporting*. README, SECURITY.md and the site send people there, and both links lead
+   nowhere as long as they are off.
 
 ## Each time
 

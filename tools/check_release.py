@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
-UNFINISHED = re.compile(r"\bOWNER\b|\bCONTACT\b|<!-- CHECK|\bTODO\b|\bFIXME\b")
+UNFINISHED = re.compile(r"\bOWNER\b|\bCONTACT\b|<!-- CHECK|\bTODO\b|\bFIXME\b|there is nothing to download yet|ยังไม่มีให้ดาวน์โหลด")
 LINK = re.compile(r"(?<!\\)\]\(([^()\s]+(?:\([^()]*\))?)\)")
 DOWNLOAD = re.compile(r"/releases/latest/download/([\w.-]+)")
 FREE = re.compile(r"\b(?:0BSD|Apache|BSD|CC0|HPND|ISC|MIT|MIT-0|MIT-CMU|MPL-2\.0|PSF|Python Software Foundation|Unlicense|Zlib|ZPL)\b", re.I)
@@ -66,6 +66,12 @@ def broken_links(root: Path) -> list[str]:
             elif anchor and target.suffix == ".md" and anchor not in map(slug, headings(target)):
                 out.append(f"{p.relative_to(root)}: {link}: no such heading")
     return out
+
+
+def site(root: Path) -> list[str]:
+    """What the download page shows has to lie beside it."""
+    text = "".join(p.read_text("utf-8") for p in root.glob("site/*") if p.suffix in (".html", ".js"))
+    return [f"site: {n} is not there" for n in sorted(set(re.findall(r"""["']([\w.-]+\.(?:gif|jpg|png|mp4|webm|css|js))["']""", text))) if not (root / "site" / n).is_file()]
 
 
 def two_languages(root: Path) -> list[str]:
@@ -128,7 +134,7 @@ def packages() -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    wrong = unfinished(ROOT) + broken_links(ROOT) + two_languages(ROOT) + forms(ROOT) + promises(ROOT)
+    wrong = unfinished(ROOT) + broken_links(ROOT) + site(ROOT) + two_languages(ROOT) + forms(ROOT) + promises(ROOT)
     if "--files" in argv:
         wrong += files(ROOT, Path(argv[argv.index("--files") + 1]))
     if "--packages" in argv:
