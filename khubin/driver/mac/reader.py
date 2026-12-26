@@ -256,7 +256,7 @@ class Lists:
 
     def send(self, message: dict) -> None:
         now = time.monotonic()
-        if any(now > due + STUCK for due in self.due.values()):
+        if any(now > due + STUCK for due in list(self.due.values())):          # the other thread takes away what has come
             leave("the second process does not answer any more")
         if "id" in message:
             self.due[message["id"]] = message["until"]
