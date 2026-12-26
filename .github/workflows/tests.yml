@@ -73,8 +73,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {part: driver, tests: tests/driver/linux}
-          - {part: windows, tests: tests/test_bench_desk.py tests/ui tests/test_ui_bar.py tests/test_attack_ui.py tests/test_ui_pages.py}        # the first one wants to see no other desktop
+          - {part: names, tests: "tests/driver/linux/test_*a11y*.py"}
+          - {part: driver, tests: "tests/driver/linux --ignore-glob=*a11y*"}
+          - {part: windows, tests: tests/test_bench_desk.py tests/ui/linux tests/ui/test_real.py tests/test_ui_bar.py tests/test_attack_ui.py tests/test_ui_pages.py}        # the first one wants to see no other desktop
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
