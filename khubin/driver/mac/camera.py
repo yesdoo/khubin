@@ -40,12 +40,12 @@ FIRST = 2.0                     # seconds until the first picture; after that ma
 GIVEN_UP = 60.0                 # when it never comes; after that a new stream is worth another try
 ANSWER = 6.0                    # seconds for an answer of the system to anything else
 LATE = 0.05                     # seconds until what a program has drawn is in a picture
-KEEPS_UP = (26,)                # up to macOS 15 the last of several changes is sometimes missing in the stream until something else moves: 7 of 40 on 15.8.3
 AT_ONCE = 0.02                  # seconds in which a click asks for several places one after the other, and need not wait each time
 LINGERS = 4.0                   # seconds that a stream stays open without a question, while nobody is at work
 LOOKS = 0.25                    # seconds between two looks whether the display and our own windows are still the same
 SILENT = 20.0                   # seconds without a word of a stream after which it is compared with a single picture: some fall silent for good
-LOUD, FEW = 40, 60              # of 255 in one colour, and pixels: a single picture mixes what is translucent a little differently
+SHADE = 10                      # of 255 in one colour: a single picture may mix what is translucent a little differently
+FEW = 60                        # pixels: a blinking caret is no sign that the stream is dead
 HICCUP = 1.0                    # seconds; nobody reads a question and answers it as quickly, so such a no is one of macOS's own
 WHY = {-3801: "permission", -3817: "stopped"}           # SCStreamErrorUserDeclined, SCStreamErrorUserStopped
 
@@ -127,7 +127,7 @@ def _apart(a: np.ndarray, b: np.ndarray) -> int:
     x, y, most = a[a != b], b[a != b], 0
     for shift in (16, 8, 0):
         most = np.maximum(most, np.abs((x >> shift & 255).astype(np.int16) - (y >> shift & 255).astype(np.int16)))
-    return int(np.count_nonzero(most > LOUD))
+    return int(np.count_nonzero(most > SHADE))
 
 
 def _settings(w: int, h: int) -> Any:
@@ -445,12 +445,13 @@ class Camera:
 
     def catch_up(self) -> None:
         """What has been drawn by now is on its way for some milliseconds more."""
-        if rights.version() >= KEEPS_UP or not self._look_apart():
+        if not self._look_apart():
             quartz.nap(LATE)
         self._caught_up = time.monotonic()
 
     def _look_apart(self) -> bool:
-        """Has the stream left something out? A single picture tells, and takes no longer than waiting for the stream."""
+        """What the stream does not show. Now and then the last of several changes is missing in it until something else moves: 7 of 40 on macOS 15.8, 1 of
+        40 on 26.7. A single picture has it, is the same to the last bit on a still screen, and takes no longer than waiting for the stream would."""
         try:
             seen, stream = self.picture(), self._ready()
             n = stream.n

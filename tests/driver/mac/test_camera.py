@@ -160,12 +160,11 @@ def test_a_stream_that_has_fallen_silent(cam, now):
     assert (cam.picture() == RED).all() and standin.P.opened == 2
 
 
-def test_a_change_that_the_stream_leaves_out(m, cam, monkeypatch):
+def test_a_change_that_the_stream_leaves_out(cam):
     cam.picture()
     standin.P.silent = True
     standin.P.paint(RED)
     assert (cam.picture() == 0).all()
-    monkeypatch.setattr(m.camera.rights, "version", lambda: (15, 8, 3))
     cam.catch_up()
     assert (cam.picture() == RED).all() and (cam.picture() == RED).all()
     standin.P.silent = False
