@@ -1,0 +1,75 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>New quotation</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>
+:root { --accent: #0f766e; --soft: #e2f4f1 } .bar { position: sticky; top: 0; z-index: 30 } .steps { position: sticky; top: 55px; z-index: 29; background: #fff; border-bottom: 1px solid var(--line); display: flex; justify-content: center; gap: 46px; padding: 15px }
+.steps span { display: flex; align-items: center; gap: 10px; color: var(--quiet) } .steps i { font-style: normal; width: 27px; height: 27px; border-radius: 50%; background: #e7eaef; display: grid; place-items: center; font-size: 13px } .steps .now { color: var(--ink); font-weight: 600 } .steps .now i, .steps .past i { background: var(--accent); color: #fff }
+.page { max-width: 820px } .card { padding: 26px 30px; display: grid; gap: 20px } .half { display: grid; grid-template-columns: 1fr 1fr; gap: 20px } .line { display: grid; grid-template-columns: 1fr 150px 110px 34px; gap: 14px; align-items: center } .num { display: flex; border: 1px solid #cdd3dd; border-radius: 8px; overflow: hidden }
+.num button { border: 0; border-radius: 0; width: 38px; background: #f4f6f8; font-size: 17px; padding: 6px 0 } .num input { border: 0 !important; border-radius: 0 !important; text-align: center; padding: 7px 0 !important } .pay { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px } .pay > div { border: 1.5px solid var(--line); border-radius: 11px; padding: 13px 15px; cursor: pointer; display: flex; gap: 11px; align-items: center }
+.pay > div:hover { border-color: #aab3c0 } .pay .chosen { border-color: var(--accent); background: var(--soft) } .total { display: flex; justify-content: flex-end; gap: 26px; font-size: 16px } .slide { height: 30px; position: relative; cursor: pointer; touch-action: none; user-select: none } .slide::before { content: ""; position: absolute; left: 0; right: 0; top: 13px; height: 5px; border-radius: 3px; background: #dbe0e7 }
+.slide u { position: absolute; left: 0; top: 13px; height: 5px; border-radius: 3px; background: var(--accent) } .slide b { position: absolute; top: 5px; width: 21px; height: 21px; margin-left: -10px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .25) }
+.foot { display: flex; gap: 12px; margin-top: 22px } dl { display: grid; grid-template-columns: 150px 1fr; gap: 10px; margin: 0 } dt { color: var(--quiet) } dd { margin: 0 }
+</style></head><body>
+<header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ข</span><span id="brand"></span></span><span class="space"></span><span class="quiet small" id="saved" role="status"></span><button id="draft"></button></header><div class="steps" id="steps"></div><div class="page" id="page"></div>
+<script>
+const STEPS = [t("ลูกค้า", "Customer"), t("สินค้า", "Items"), t("ส่งของและชำระเงิน", "Delivery and payment"), t("ตรวจทาน", "Review")], PAY = { cash: t("เงินสด", "Cash"), credit30: t("เครดิต 30 วัน", "30 days credit"), credit60: t("เครดิต 60 วัน", "60 days credit") };
+const NEEDS = [["customer", "person"], ["lines"], ["district", "date", "pay"], []], SAYS = { customer: "เลือกลูกค้า", person: "เลือกผู้ติดต่อ", lines: "ใส่สินค้าอย่างน้อยหนึ่งรายการ", district: "เลือกอำเภอ", date: "เลือกวันส่งของ", pay: "เลือกวิธีชำระเงิน" };
+let S, Q, step, wrong = [];
+document.title = t("ใบเสนอราคาใหม่ – บ้านเรา ออโตเมชัน", "New quotation – Baanrao Automation"); $("#brand").textContent = t("ใบเสนอราคาใหม่", "New quotation"); $("#draft").textContent = t("บันทึกร่าง", "Save draft");
+const customer = () => S.customers.find(c => c.id === Q.customer), product = id => S.products.find(p => p.id === id);
+const sum = () => Q.lines.reduce((n, l) => n + (product(l.product)?.price || 0) * l.qty, 0), f = (key, label, inside) => `<div class="f ${wrong.includes(key) ? "bad" : ""}" data-f="${key}"><b>${label}</b>${inside}${wrong.includes(key) ? `<span class="error">${SAYS[key]}</span>` : ""}</div>`;
+const pick = (id, text, none) => `<div class="pick" id="${id}">${text ? `<span>${text}</span>` : `<span class="none">${none}</span>`}${icon("down")}</div>`;
+const VIEWS = [
+  () => `<div class="card"><h2>${t("เสนอให้ใคร", "Who is it for?")}</h2>${f("customer", t("ลูกค้า", "Customer"), `<input id="customer" autocomplete="off" placeholder="${t("พิมพ์ชื่อลูกค้า", "Type a name")}" value="${esc(customer()?.name || "")}">`)}
+    <div class="half">${f("person", t("ผู้ติดต่อ", "Contact"), `<select id="person" ${Q.customer ? "" : "disabled"}><option value="">${t("– เลือก –", "– choose –")}</option>${(customer()?.people || []).map(p => `<option ${p === Q.person ? "selected" : ""}>${p}</option>`).join("")}</select>`)}
+    ${f("subject", t("ชื่องาน", "Subject"), `<input id="subject" value="${esc(Q.subject)}">`)}</div></div>`,
+  () => `<div class="card"><h2>${t("รายการสินค้า", "Items")}</h2>${f("lines", "", Q.lines.map((l, i) => `<div class="line"><div class="pick" data-product="${i}">${l.product ? `<span>${product(l.product).name}</span>` : `<span class="none">${t("เลือกสินค้า", "Choose an item")}</span>`}${icon("down")}</div>
+      <div class="num"><button data-less="${i}">−</button><input data-qty="${i}" value="${l.qty}" readonly><button data-plus="${i}">+</button></div><span class="right">${money((product(l.product)?.price || 0) * l.qty)}</span><button class="icon" data-gone="${i}" title="${t("เอาออก", "Remove")}">${icon("close")}</button></div>`).join(""))}
+    <div><button id="add">${icon("plus")}${t("เพิ่มรายการ", "Add item")}</button></div>
+    <div class="f"><b>${t("ส่วนลดท้ายบิล", "Discount")} <span id="percent">${Q.discount}%</span></b><div class="slide" id="slide"><u></u><b></b></div></div><div class="total"><span>${t("รวม", "Total")}</span><b id="sum"></b></div></div>`,
+  () => `<div class="card"><h2>${t("ส่งของ", "Delivery")}</h2><div class="half">${f("province", t("จังหวัด", "Province"), `<select id="province"><option value="">${t("– เลือก –", "– choose –")}</option>${Object.keys(S.places).map(p => `<option ${p === Q.province ? "selected" : ""}>${p}</option>`).join("")}</select>`)}
+      ${f("district", t("อำเภอ/เขต", "District"), `<select id="district" ${Q.province ? "" : "disabled"}><option value="">${Q.province ? t("– เลือก –", "– choose –") : t("เลือกจังหวัดก่อน", "Choose the province first")}</option>${(S.places[Q.province] || []).map(p => `<option ${p === Q.district ? "selected" : ""}>${p}</option>`).join("")}</select>`)}</div>
+    <div class="half">${f("date", t("วันส่งของ", "Delivery date"), pick("date", thaiDate(Q.date), t("เลือกวันที่", "Choose a date")))}</div></div><div class="card" style="margin-top:18px"><h2>${t("การชำระเงิน", "Payment")}</h2>
+    ${f("pay", "", `<div class="pay">${Object.entries(PAY).map(([k, v]) => `<div data-pay="${k}" class="${Q.pay === k ? "chosen" : ""}"><span class="round"></span>${v}</div>`).join("")}</div>`)}<div class="row">${tick(Q.invoice, `id="invoice"`)}<span>${t("ขอใบกำกับภาษีเต็มรูป", "Full tax invoice")}</span></div>
+    ${f("remark", t("หมายเหตุ", "Remark"), `<textarea id="remark" rows="3">${esc(Q.remark)}</textarea>`)}</div>`,
+  () => `<div class="card"><h2>${t("ตรวจทานก่อนส่ง", "Check before you send it")}</h2><dl>${[[t("ลูกค้า", "Customer"), customer()?.name], [t("ผู้ติดต่อ", "Contact"), Q.person], [t("สินค้า", "Items"), Q.lines.map(l => `${product(l.product)?.name} × ${l.qty}`).join("<br>")], [t("ส่วนลด", "Discount"), Q.discount + "%"],
+    [t("ส่งที่", "Delivery to"), `${Q.district} ${Q.province}`], [t("วันส่งของ", "Date"), thaiDate(Q.date)], [t("ชำระเงิน", "Payment"), PAY[Q.pay]], [t("ยอดรวม", "Total"), `<b>${money(Math.round(sum() * (1 - Q.discount / 100)))}</b>`]].map(([a, b]) => `<dt>${a}</dt><dd>${b || `<span class="error">${t("ยังไม่ได้ใส่", "missing")}</span>`}</dd>`).join("")}</dl></div>`,
+];
+function draw() {
+  $("#steps").innerHTML = STEPS.map((s, i) => `<span class="${i + 1 === step ? "now" : i + 1 < step ? "past" : ""}"><i>${i + 1}</i>${s}</span>`).join("");
+  $("#page").innerHTML = `${VIEWS[step - 1]()}<div class="foot">${step > 1 ? `<button id="back">${t("ย้อนกลับ", "Back")}</button>` : ""}<span class="space"></span>${step < 4 ? `<button class="main" id="next">${t("ถัดไป", "Next")}</button>` : `<button class="main" id="send">${icon("send")}${t("ส่งให้ลูกค้า", "Send to the customer")}</button>`}</div>`;
+  if ($("#back")) $("#back").onclick = () => go(step - 1); if ($("#next")) $("#next").onclick = () => { wrong = NEEDS[step - 1].filter(k => !Q[k] || !Q[k].length || k === "lines" && Q.lines.some(l => !l.product)); if (wrong.length) { draw(); $(`[data-f=${wrong[0]}]`).scrollIntoView({ block: "center" }); } else go(step + 1); };
+  if ($("#send")) $("#send").onclick = async () => { const r = await act("send", Q); if (r.errors) { wrong = Object.keys(r.errors); return go(NEEDS.findIndex(n => n.some(k => wrong.includes(k))) + 1, true); } $("#page").innerHTML = `<div class="card" style="text-align:center;padding:60px"><h1>${t("ส่งใบเสนอราคาแล้ว", "Quotation sent")}</h1><p class="quiet">${r.id}</p></div>`; $("#draft").remove(); };
+  [bindCustomer, bindLines, bindDelivery, () => { }][step - 1]();
+}
+const go = (n, keep) => { step = n; if (!keep) wrong = []; draw(); scrollTo(0, 0); }, right = k => { if (wrong.includes(k)) wrong = wrong.filter(x => x !== k); };
+function bindCustomer() {
+  const box = $("#customer"); let asked = 0;
+  // The list takes a moment, as when a server is asked; whoever is quicker finds only the offer to make a new customer.
+  const show = later(120, () => {
+    const q = box.value.trim(), mine = ++asked, make = q ? [["+", `${t("สร้างลูกค้าใหม่", "Create")} “${esc(q)}”`, "make"]] : [];
+    const list = all => choose(box, [...all, ...make], async v => { if (v === "+") { const n = await act("customer", { name: q }); S.customers.push(n); v = n.id; } Q.customer = v; Q.person = ""; right("customer"); draw(); });
+    if (q) list([]);
+    setTimeout(() => { if (mine === asked && box.isConnected && document.activeElement === box) list(S.customers.filter(c => c.name.replace(/\s/g, "").includes(q.replace(/\s/g, ""))).map(c => [c.id, esc(c.name)])); }, 650);
+  });
+  box.oninput = () => { Q.customer = ""; show(); }; box.onfocus = show; box.onkeydown = e => { if (e.key === "Enter") $(".pop .opt")?.click(); };
+  box.onblur = () => setTimeout(() => { if (box.isConnected && !Q.customer && !$(".pop")) box.value = ""; }, 300);
+  $("#person").onchange = e => { Q.person = e.target.value; right("person"); }; $("#subject").oninput = e => Q.subject = e.target.value;
+}
+function bindLines() {
+  $("#add").onclick = () => { Q.lines.push({ product: "", qty: 1 }); draw(); };
+  $$("[data-product]").forEach(b => b.onclick = () => choose(b, S.products.map(p => [p.id, `<span class="space">${p.name}</span><span class="quiet">${money(p.price)}/${p.unit}</span>`]), v => { Q.lines[b.dataset.product].product = v; right("lines"); draw(); }));
+  $$("[data-less]").forEach(b => b.onclick = () => { const l = Q.lines[b.dataset.less]; l.qty = Math.max(1, l.qty - 1); draw(); }); $$("[data-plus]").forEach(b => b.onclick = () => { Q.lines[b.dataset.plus].qty++; draw(); });
+  $$("[data-gone]").forEach(b => b.onclick = () => { Q.lines.splice(b.dataset.gone, 1); draw(); });
+  const bar = $("#slide"), show = () => { $("u", bar).style.width = $("b", bar).style.left = Q.discount / 30 * 100 + "%"; $("#percent").textContent = Q.discount + "%"; $("#sum").textContent = money(Math.round(sum() * (1 - Q.discount / 100))); };
+  const to = e => { const r = bar.getBoundingClientRect(); Q.discount = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 30); show(); };
+  bar.onpointerdown = e => { e.preventDefault(); getSelection().removeAllRanges(); bar.setPointerCapture(e.pointerId); to(e); bar.onpointermove = to; }; bar.ondragstart = () => false; bar.onpointerup = bar.onpointercancel = () => bar.onpointermove = null; show();
+}
+function bindDelivery() {
+  $("#province").onchange = e => { Q.province = e.target.value; Q.district = ""; const d = $("#district"); d.disabled = true; d.innerHTML = `<option>${t("กำลังโหลด…", "Loading…")}</option>`; setTimeout(draw, 700); };
+  $("#district").onchange = e => { Q.district = e.target.value; right("district"); draw(); }; $("#date").onclick = () => calendar($("#date"), { value: Q.date, show: "2027-01-01", first: "2027-01-04" }, v => { Q.date = v; right("date"); draw(); });
+  $$("[data-pay]").forEach(b => b.onclick = () => { Q.pay = b.dataset.pay; right("pay"); draw(); }); $("#invoice").onclick = () => { Q.invoice = !Q.invoice; draw(); }; $("#remark").oninput = e => Q.remark = e.target.value;
+}
+$("#draft").onclick = async () => { await act("draft", Q); $("#saved").textContent = t("บันทึกร่างแล้ว ", "Draft saved ") + new Date().toTimeString().slice(0, 5); };
+get().then(s => { S = s; Q = { customer: "", person: "", subject: "", lines: [], discount: 0, province: "", district: "", date: "", pay: "", invoice: false, remark: "", ...s.prefill }; step = s.step; draw(); });
+</script></body></html>
