@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Khubin probe page</title>
+<style>body{font:16px sans-serif;margin:20px}section{margin:12px 0}#far{margin-top:3000px}[role=button]{display:inline-block;padding:6px;border:1px solid}</style>
+<h1>Probe page</h1>
+<section><label>Your name <input id=name value="Somchai"></label> <label>Password <input type=password value="hunter2"></label> <input placeholder="Search here" aria-label="Search box"></section>
+<section><button onclick="this.textContent='Pressed'">Send it</button> <div role=button tabindex=0>Painted button</div> <a href="#far">Link to the end</a> <button disabled>Not now</button></section>
+<section><label><input type=checkbox checked> Agree</label> <label><input type=radio name=r checked> Red</label> <label><input type=radio name=r> Blue</label> <button role=switch aria-checked=true>Dark mode</button></section>
+<section><select aria-label="Colour"><option>Green</option><option selected>Yellow</option></select> <textarea aria-label="Notes">two
+lines</textarea> <div contenteditable aria-label="Rich text" style="border:1px solid;display:inline-block;width:150px">written here</div></section>
+<section><div role=tablist><button role=tab aria-selected=true>First tab</button><button role=tab>Second tab</button></div> <input type=range aria-label="Volume" value=30> <input type=number aria-label="Count" value=4></section>
+<section><table><tr><th>Item<th>Price</tr><tr><td><input aria-label="Field in a table" value="x"></td><td>10</td></tr></table></section>
+<iframe title="Inner frame" style="width:300px;height:60px" srcdoc="<button>Button in the frame</button>"></iframe>
+<div id=far><button>Far below</button></div>
+<p id=ผล>ปุ่มภาษาไทย <button>บันทึก</button></p></html>

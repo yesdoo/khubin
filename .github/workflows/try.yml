@@ -1,0 +1,25 @@
+name: mac names probe
+on: { push: { branches: [try-mac-names-probe] } }
+jobs:
+  probe:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, xcode-27, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: >
+          pip install pyobjc-core==13.1 pyobjc-framework-ApplicationServices==13.1 pyobjc-framework-Quartz==13.1 pyobjc-framework-Cocoa==13.1
+          pyobjc-framework-ServiceManagement==13.1 pyobjc-framework-UserNotifications==13.1 pyobjc-framework-UniformTypeIdentifiers==13.1
+      - run: |
+          find /System/Applications /Applications -maxdepth 2 -name '*.app' | sort > apps.txt
+          plutil -p "/System/Applications/Calculator.app/Contents/Resources/InfoPlist.loctable" | grep -A4 '"th"' >> apps.txt || true
+          sdef /System/Applications/Utilities/Terminal.app | grep -i tty >> apps.txt || true
+      - run: python -X faulthandler probe.py --out probe.json
+        timeout-minutes: 15
+      - if: always()
+        run: screencapture -x screen.png || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "ax-${{ matrix.os }}", path: "probe.json\ntrees\nscreen.png\napps.txt" }
