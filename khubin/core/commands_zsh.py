@@ -57,4 +57,4 @@ WHOLE: dict[str, str] = {
 
 # A pattern for files may carry a command in round brackets here, *(e:'rm x':), and so may ${(e)x}. Between quotes a bracket is only a letter.
 _BRACKETS = r"\$\{|" + UNQUOTED + r"\("
-ZSH = Rules(SHOWS, ARGUMENTS, WHOLE, MOST_WORDS, NOWHERE, re.compile(f"{TRICKS}|{_BRACKETS}"), re.compile(PRIVATE.pattern + r"|keychain", re.I))
+ZSH = Rules(SHOWS, ARGUMENTS, WHOLE, MOST_WORDS, NOWHERE, re.compile(f"{TRICKS}|{_BRACKETS}"), re.compile(PRIVATE.pattern + r"|keychain|library/(?:messages|mail|safari|cookies|accounts)\b", re.I))

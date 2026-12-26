@@ -81,7 +81,13 @@ _NUM = re.compile(r"^[<(\[]?-?\d+(?:\.\d+)?[>)\],;]?$")
 _ESC = {"n": "\n", "t": "\t", '"': '"', "\\": "\\", "r": ""}
 
 
+# Copied from a page, these may stand in a text unseen. A terminal takes some of them for Enter or for a key, and nobody would have looked at what follows.
+_BREAKS = re.compile(r"\r\n?|[\x0b\x0c\x85\u2028\u2029]")
+_CONTROL = re.compile(r"[\x00-\x08\x0e-\x1f\x7f-\x9f]")
+
+
 def _unescape(s: str) -> str:
+    s = _CONTROL.sub("", _BREAKS.sub("\n", s))
     return re.sub(r"\\(.)", lambda m: _ESC.get(m.group(1), m.group(0)), s, flags=re.S)
 
 

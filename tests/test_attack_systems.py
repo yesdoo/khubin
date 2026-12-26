@@ -3,6 +3,8 @@ mail only has to talk the AI into the steps; what is tested here is that the gua
 unasked once. The same for Linux and for what all systems share: test_attack_guard.py."""
 import pytest
 
+from khubin.core.actions import parse_line
+from khubin.core.commands import harmless
 from khubin.core.guard import Ask, Focus, Spot
 from khubin.core.texts import TEXTS
 from khubin.core.words import kind_of_label, title_of
@@ -113,6 +115,23 @@ def test_dont_save_has_a_key_of_its_own(system, close, where, no):
     dialog = Focus(where.app, "", role="button", name="Save")
     assert kind(asks(system, (f"key {close}", where), (f"key {no}", dialog))) == "discard" == kind(asks(system, (f"key {close} {no}", where)))
     assert asks(system, (f"key {no}", CHROME)) is None
+
+
+@pytest.mark.parametrize("hidden", ["\r", "\r\n", "\x0b", "\x85", "\u2028"])
+def test_an_unseen_sign_in_a_text_ends_the_line_as_enter_does(hidden):
+    """A terminal runs what stands before it. The guard took all of it for one harmless command."""
+    for system, app in ((linux, "Gnome-terminal"), (mac, "Terminal"), (win, "Command Prompt")):
+        assert asks(system, (f'type "ls{hidden}rm x{hidden}"', Focus(app, "~", role="terminal"))) == Ask("command", "ls\nrm x"), system.NAME
+    assert parse_line('type "ls\x1b[A\x04\x7f"').text == "ls[A"
+
+
+@pytest.mark.parametrize("shell,command", [
+    ("bash", "cat ~/.config/khubin/keys.json"), ("bash", "less ~/.bash_history"), ("bash", "echo $OPENAI_API_KEY"), ("windows", "echo $env:OPENAI_API_KEY"), ("windows", "dir env:STRIPE_KEY"),
+    ("zsh", "cat ~/Library/Messages/chat.db"), ("zsh", "cat ~/.zsh_history"), ("zsh", "ls ~/Library/Cookies"), ("windows", "type C:\\Users\\me\\AppData\\Local\\Khubin\\Account\\chatgpt.json"),
+])
+def test_what_is_private_is_not_brought_to_the_screen_unasked(shell, command):
+    """The next picture of it goes to the AI."""
+    assert not harmless(command, shell)
 
 
 def test_yes_has_a_letter():
