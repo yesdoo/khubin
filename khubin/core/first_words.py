@@ -233,6 +233,7 @@ WORDS: dict[str, Words] = {
     "not_worked": Words(("ครั้งนี้ไม่สำเร็จ ลองอีกครั้ง หรือข้ามไปก่อน", "It did not work this time. Try again, or skip this.")),
     "fetching_ai": Words(("กำลังเตรียม {ai}", "Getting {ai} ready")),
     "connected": Words(("เชื่อมต่อไว้แล้ว", "Connected already")),
+    "choose_model": Words(("เลือกรุ่นที่จะใช้", "Choose one of its models")),
     "own_model": Words(("โหลดมาใหม่ ราว 3.4 GB", "Fetch one, about 3.4 GB")),
     "running": Words(("{model} ใน {program}", "{model} in {program}")),
     "no_browser": Words(("เบราว์เซอร์ไม่เปิด?", "No browser?")),

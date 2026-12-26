@@ -319,7 +319,7 @@ def choose(names: str, tags: str) -> list[Task]:
 
 def under_test(a: argparse.Namespace) -> AppUnderTest:
     # The bar speaks Thai, as it does for the person this is made for; listening is off because a desktop has no microphone.
-    settings = {"language": a.language, "model": a.model, "listen_on_open": False, "debug_log": True}
+    settings = {"language": a.language, "model": a.model, "listen_on_open": False, "debug_log": True, "first": {"agreed": 1, "past": [], "done": True}}
     env = {k: os.environ[k] for k in PASSED_ON if os.environ.get(k)} | dict(pair.split("=", 1) for pair in a.env)
     if a.picture:
         env["KHUBIN_PICTURE"] = a.picture

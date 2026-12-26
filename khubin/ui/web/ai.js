@@ -12,6 +12,7 @@ function money(change, explain) {
     if (document.activeElement !== field) field.value = value ? String(value) : "";
   };
   const take = () => {
+    if (field.gone) return;                                     // another one has taken its place, with the same text
     const typed = field.value.trim().replace(/^\$/, "").replace(",", "."), usd = typed === "" ? 0 : Number(typed);
     const good = Number.isFinite(usd) && usd >= 0 && usd <= 10000;
     explain(good ? "" : t("ai_budget_wrong"));
@@ -58,7 +59,13 @@ function aiSection() {
       parts.push(el("h2", { text: t("ai_others") }), group(...others.map((w) => el("div.row", {}, name(w, w.model || w.costs),
         el("div.how.two", {}, small(t("ai_use"), () => tell("choose", { way: w.id })), leave(w))))));
     }
+    const field = document.activeElement, typed = top.contains(field) && field.matches("input") ? field.value : null;
+    if (typed !== null) field.gone = true;
     top.replaceChildren(...parts);
+    if (typed !== null && budget) {                             // news must not take away what somebody is writing
+      $("input", top).value = typed;
+      $("input", top).focus();
+    }
   }
 
   /** Connecting: open as long as there is no AI, or something is going on; else behind a button. */

@@ -14,6 +14,7 @@ function cardParts(p, act, main) {
     p.ways ? ways(p, act) : null,
     p.field ? secret(p, act, main) : null,
     ...(p.fields ? fields(p, act, main) : []),
+    p.choices?.length && p.choose ? el("p.choose", { text: p.choose }) : null,
     p.choices?.length ? choices(p, act) : null,
     p.request ? wish(p, act) : null,
     p.trouble && p.request ? el("p.trouble", { role: "alert", lines: p.trouble }) : null,
@@ -88,7 +89,7 @@ function fields(p, act, main) {
     look();
     give();
   };
-  setTimeout(() => { if (!p.choices.length) boxes[0][1].focus({ preventScroll: true }); look(); });
+  setTimeout(() => { if (p.choices.length) $(".few button").focus(); else boxes[0][1].focus({ preventScroll: true }); look(); });
   return boxes.map(([, box]) => el("div.wish", {}, box));
 }
 

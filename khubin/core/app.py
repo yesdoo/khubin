@@ -99,6 +99,7 @@ class App:
         self.ai = AI(self.settings, self._tell_ai, self.change, self.later)
         self.choosing = First(self.settings["language"], AGREED, ways=WAYS)         # the page of the AI in the settings
         self.welcome = self._new_welcome()
+        self._fetching_ai = False                       # a model for this computer is on its way
         self._report = ("", "")                         # what "Report a problem" would tell, and of which system
         self._watching: asyncio.Task | None = None      # the AI keeps an eye on its own way, see _watch_brain
         self.session = Session(self.driver, self.ui, self.ears, self.mind, self.settings, picture=self.picture, emit=self.emit, log=log.warning)
@@ -501,6 +502,9 @@ class App:
     def _tell_ai(self, **told: Any) -> None:
         if told["said"] and told["said"]["ok"]:
             self.choosing.way, self.choosing.elsewhere = "", False
+            if self._fetching_ai and not self.welcome.shown:
+                self.ui.cast("say", text=self.tr("ai_ready"))           # gigabytes take a while, and they have long gone on with something else
+        self._fetching_ai = bool(told["busy"] and told["busy"]["share"] is not None or told["busy"] and self._fetching_ai)
         self.ui.cast("ai", **told, page=self.choosing.view(self._ai_facts(), "ai"))
         self.welcome.news()
 

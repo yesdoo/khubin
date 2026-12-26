@@ -405,3 +405,17 @@ async def test_a_problem_can_be_read_before_it_is_told(newcomer, monkeypatch):
     await n.press("Open the page")
     await n.d.until(lambda: n.pages and n.start is None)
     assert n.pages[0].startswith("https://github.com/yesdoo/khubin/issues/new?template=problem.yml&system=Ubuntu") and "idle" in n.pages[0]
+
+
+async def test_the_model_on_this_computer_says_when_it_is_there(newcomer):
+    n = newcomer()
+    n.app.welcome.first.done = True
+    busy = {"way": "local", "says": "", "share": 0.4, "address": ""}
+    said = {"way": "local", "ok": True, "says": "It works", "fix": "", "code": "", "choices": []}
+    more = {"chosen": "local", "own": False, "ways": []}
+    n.app._tell_ai(busy=busy, said=None, **more)
+    n.app._tell_ai(busy=busy | {"share": None}, said=None, **more)          # and now it is tried
+    n.app._tell_ai(busy=None, said=said, **more)
+    n.app._tell_ai(busy=None, said=said, **more)
+    bar = n.d.app.bar.page.view.page
+    await bar.wait_for_selector("#bubble.on:has-text('The AI on this computer is ready')", state="attached")

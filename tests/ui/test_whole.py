@@ -126,7 +126,7 @@ async def test_the_settings_window(d):
     await d.until(lambda: d.got("recording") == [{"on": True}])
     d.app.panel._keys.press("super", "k")
     await d.until(lambda: d.got("set") == [{"key": "hotkey", "value": "super+k"}])
-    await d.click(left + 120, top + 81)                                                 # how it works
+    await d.click(left + 120, top + 123)                                                # how it works
     await d.rest()
     await d.click(left + 560, top + 440)
     await d.type("always use chrome")

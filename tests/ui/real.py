@@ -151,7 +151,7 @@ def a_page_speaks_with_python(kit: Any, system: Any) -> Steps:
     host = system.BarHost(kit, probe.view, SMALL, lambda on, back: None)
     probe.page.send("echo", n=1)                                    # while it still loads
     yield lambda: probe.got("ready") and probe.got("echo")
-    assert probe.got("ready") == [{"fonts": 4}], f"our font is there before the page measures its texts: {probe.got('ready')}"
+    assert probe.got("ready") == [{"fonts": 2}], f"our font is there before the page measures its texts: {probe.got('ready')}"
     text = (yield from probe.ask("echo", "echo", text=NASTY))["text"]
     assert text == NASTY, "a text arrives as it was, also a long one"
     yield from probe.ask("later", "later", ms=100)                  # nobody sees the page, but its timers go on

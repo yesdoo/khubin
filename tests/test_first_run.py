@@ -322,7 +322,7 @@ def test_what_is_kept_comes_back():
 def test_all_words_are_used():
     used = {"watch", "next", "not_worked", "fetching_ai", "fetching_ears", "no_ears", "pane_screen", "pane_273", "pane_27", "pane_26",
             "ai_key", "ai_other", "ai_local", "privacy", "paste", "connect", "agree", "more_ways", "some_ai", "connected", "own_model", "running", "no_browser",
-            "no_browser_how", "paste_address", "start_over", "wrong_address", "collecting", "copy", "copy_again", "no_ears_network", "no_ears_no_room", "has_voice_soon"}
+            "no_browser_how", "paste_address", "start_over", "wrong_address", "collecting", "copy", "copy_again", "choose_model", "no_ears_network", "no_ears_no_room", "has_voice_soon"}
     used |= {f"has_{x}" for x in ("ai", "screen", "control", "voice")}
     for step, f in every_page():
         used.add(First()._which(step, f))

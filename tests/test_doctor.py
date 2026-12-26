@@ -58,7 +58,7 @@ async def test_what_the_system_does_not_allow_yet_is_told(monkeypatch, allowed):
 
 
 def test_a_file_of_ones_own_is_named_and_what_it_says_is_believed(home, monkeypatch):
-    (home / "config").mkdir()
+    (home / "config").mkdir(exist_ok=True)
     file = home / "config/brain.py"
     file.write_text("from khubin.core.brain import Check\n"
                     "class Brain:\n    models = {'standard': 'mine'}\n"

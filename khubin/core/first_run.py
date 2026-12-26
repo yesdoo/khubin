@@ -167,7 +167,7 @@ class First:
                     "field": self._say("paste"), "send": self._say("agree" if way.agree else "connect")}        # what they agree to stands first, never below the edge
         elif which == "ai_other" and way:
             out |= {"fields": [{"id": id, "text": self._t(name, {}), "hidden": id == "key", "need": id == "address"} for id, name in way.fields], "send": self._say("connect"),
-                    "choices": [{"id": m, "text": m} for m in f.choices]}
+                    "choices": [{"id": m, "text": m} for m in f.choices], "choose": self._say("choose_model")}
         elif which == "ai_local" and f.offers:                  # it is on this computer already: one click instead of gigabytes
             out["choices"] = [{"id": json.dumps({"address": address, "model": model}), "text": self._say("running", model=model, program=program)} for address, program, model in f.offers]
             out["main"]["text"] = self._say("own_model")

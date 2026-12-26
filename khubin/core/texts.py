@@ -101,6 +101,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "ears_coming": ("กำลังโหลดระบบฟังเสียง {0}% ระหว่างนี้พิมพ์สั่งได้", "Fetching the speech recognition: {0}%. Until then you can type"),
     "ears_off": ("ยังไม่ได้โหลดระบบฟังเสียง โหลดได้ในการตั้งค่า > เสียง", "The speech recognition has not been fetched yet. You can do that in Settings > Voice"),
     "ears_failed": ("โหลดระบบฟังเสียงยังไม่สำเร็จ คู่บินจะลองใหม่เอง ระหว่างนี้พิมพ์สั่งได้", "The speech recognition could not be fetched yet. Khubin tries again by itself. Until then you can type"),
+    "ai_ready": ("AI ในเครื่องนี้พร้อมแล้ว สั่งงานได้เลย", "The AI on this computer is ready. Tell me what to do"),
     "ears_ready": ("ฟังเสียงได้แล้ว กดไมโครโฟนที่แถบแล้วพูดได้เลย", "Khubin can listen now. Press the microphone in the bar and talk"),
     "hotkey_taken": ("ปุ่มลัดเปิดแถบมีโปรแกรมอื่นใช้อยู่ เลือกปุ่มอื่นในการตั้งค่า", "Another program uses the shortcut for this bar. Pick another in Settings"),
     "too_long": ("บทสนทนายาวเกินไปแล้ว กด “ลองใหม่” ได้เลย", "This conversation has become too long. Press “Try again”"),

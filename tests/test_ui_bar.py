@@ -610,7 +610,7 @@ async def test_closing_the_settings_loses_nothing_that_was_typed(ui):
     ui.cast("settings", values={**VALUES, "language": "en"}, options=OPTIONS, open=True)
     await asyncio.sleep(1.2)
     w = ui.panel()
-    await ui.click(w["x"] + 120, w["y"] + 76 + 42)                               # how it works
+    await ui.click(w["x"] + 120, w["y"] + 76 + 2 * 42)                           # how it works
     await ui.click(w["x"] + 560, w["y"] + 480)                                   # the big field
     ui.person(["type", "always use chrome"])
     ui.desk.probe("window", "close", ui.ids["settings"])

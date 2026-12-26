@@ -45,6 +45,7 @@
 .card .keys kbd { font-size: 16px; line-height: 38px; min-width: 42px; padding: 0 12px; }
 
 .card [hidden] { display: none; }
+.card .choose { margin: 20px 0 0; font-weight: 600; }
 .few { margin-top: 10px; }
 .few button { padding: 10px 18px; }
 .few b { font-weight: 400; overflow-wrap: anywhere; }
