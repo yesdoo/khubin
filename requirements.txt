@@ -4,5 +4,7 @@ numpy==2.5.5
 # the page for phone and Mac, and the signature of updates
 aiohttp==3.14.5
 cryptography==51.0.1
+# the certificates that Ubuntu trusts, also those of a company
+truststore==0.10.5
 # hearing speech and reading buttons
 onnxruntime==1.32.0
