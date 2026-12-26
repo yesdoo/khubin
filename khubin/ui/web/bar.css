@@ -83,6 +83,8 @@ body { --anchor: .5; --edge: 12px; }
 #words > span { display: block; overflow: hidden; padding-block: 5px; margin-block: -5px; }
 /* Only for words that stay too long: in a capsule that is still growing the dots would run along behind the letters. */
 .cut #words > span, .cut #sub { text-overflow: ellipsis; }
+/* WebKit shows cut words whole in a tooltip, which stays while the mouse rests: it lay on the answer long after that step. */
+#words > span, #sub { pointer-events: none; }
 #words > .tail { display: flex; justify-content: flex-end; }
 #words > .tail.short { justify-content: flex-start; }
 #words > .tail:not(.short) { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
