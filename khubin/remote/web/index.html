@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="{language}" data-build="{build}">
+<head>
+<meta charset="utf-8">
+<title>Khubin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0B0D12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#E9EBEF" media="(prefers-color-scheme: light)">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Khubin">
+<link rel="icon" type="image/svg+xml" href="/v/{build}/icons/icon.svg">
+<link rel="apple-touch-icon" href="/v/{build}/icons/icon-180.png">
+<link rel="manifest" href="/v/{build}/khubin.webmanifest">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/v/{build}/fonts/plex-thai-400.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/v/{build}/fonts/plex-latin-400.woff2">
+<link rel="stylesheet" href="/v/{build}/look.css">
+<link rel="stylesheet" href="/v/{build}/page.css">
+<link rel="stylesheet" href="/v/{build}/sheets.css">
+<!-- all at once: found one after another they would cost a phone several round trips -->
+<link rel="modulepreload" href="/v/{build}/app.js">
+<link rel="modulepreload" href="/v/{build}/awake.js">
+<link rel="modulepreload" href="/v/{build}/cards.js">
+<link rel="modulepreload" href="/v/{build}/dom.js">
+<link rel="modulepreload" href="/v/{build}/field.js">
+<link rel="modulepreload" href="/v/{build}/half.js">
+<link rel="modulepreload" href="/v/{build}/keys.js">
+<link rel="modulepreload" href="/v/{build}/layout.js">
+<link rel="modulepreload" href="/v/{build}/link.js">
+<link rel="modulepreload" href="/v/{build}/menu.js">
+<link rel="modulepreload" href="/v/{build}/mic.js">
+<link rel="modulepreload" href="/v/{build}/now.js">
+<link rel="modulepreload" href="/v/{build}/pairing.js">
+<link rel="modulepreload" href="/v/{build}/screen.js">
+<link rel="modulepreload" href="/v/{build}/stage.js">
+<link rel="modulepreload" href="/v/{build}/story.js">
+<link rel="modulepreload" href="/v/{build}/talk.js">
+<link rel="modulepreload" href="/v/{build}/uplink.js">
+<link rel="modulepreload" href="/v/{build}/voice.js">
+<link rel="modulepreload" href="/v/{build}/words.js">
+<script type="module" src="/v/{build}/app.js"></script>
+</head>
+<body>
+<div id="app" class="tall off">
+  <header id="now">
+    <button id="more" class="round" type="button" data-icon="menu" data-label="menu" aria-expanded="false" aria-controls="sheet"></button>
+  </header>
+
+  <section id="stage" data-label="picture">
+    <canvas id="film" width="1920" height="1080" role="img" data-label="picture"></canvas>
+    <div id="spot" hidden><i></i></div>
+    <div id="cover" role="status"></div>
+    <p id="subtitle" hidden></p>
+    <div id="tools">
+      <button id="fit" class="round" type="button" data-icon="fit" data-label="fit"></button>
+      <button id="follow" class="round" type="button" data-icon="follow" data-label="follow" aria-pressed="false"></button>
+      <button id="turn" class="round" type="button" data-icon="turn" data-label="turn"></button>
+      <button id="large" class="round" type="button" data-icon="expand" data-label="large"></button>
+    </div>
+  </section>
+
+  <main id="story" data-label="conversation"><ol role="log"></ol></main>
+  <button id="latest" type="button" hidden><span data-t="latest"></span></button>
+
+  <section id="sheet" hidden></section>
+  <section id="card" role="alert" hidden></section>
+  <p id="note" role="status" hidden></p>
+
+  <footer id="dock">
+    <div id="field">
+      <textarea id="text" rows="1" maxlength="4000" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" spellcheck="false" data-hint="write" data-label="write"></textarea>
+      <button id="send" class="round accent" type="button" data-icon="send" data-label="send" disabled></button>
+    </div>
+    <button id="write" class="round" type="button" data-icon="keyboard" data-label="keyboard"></button>
+    <button id="talk" type="button"><span class="wave"></span><span class="words"><b></b><small></small></span></button>
+    <button id="again" class="word" type="button" hidden></button>
+    <button id="stop" type="button" data-icon="stop" data-size="24"><small data-t="stop"></small></button>
+  </footer>
+
+  <section id="pairing" hidden>
+    <div class="signet"></div>
+    <h1 data-t="pair_title"></h1>
+    <p data-t="pair_where"></p>
+    <p data-t="pair_how"></p>
+    <!-- email: phones then show Latin letters, also when their keyboard is Thai -->
+    <input id="code" type="text" inputmode="email" enterkeyhint="go" maxlength="80" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false"
+      placeholder="XXXX XXXX" data-label="pair_code">
+    <p class="problem" role="alert"></p>
+    <button id="pair" class="word accent" type="button" data-t="pair" disabled></button>
+    <p class="hint" data-t="pair_once"></p>
+  </section>
+</div>
+<noscript>Khubin needs JavaScript. / คู่บินต้องใช้ JavaScript</noscript>
+</body>
+</html>

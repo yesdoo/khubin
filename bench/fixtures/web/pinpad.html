@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Payroll</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>
+:root { --accent: #1d4ed8 } .page { max-width: 420px; text-align: center } .card { padding: 30px 40px; margin-top: 30px } .dots { display: flex; gap: 14px; justify-content: center; margin: 20px 0 } .dots i { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #98a2b3 } .dots .on { background: var(--accent); border-color: var(--accent) }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px } .keys div { height: 62px; border-radius: 12px; background: #f1f4f8; display: grid; place-items: center; font-size: 23px; cursor: pointer; user-select: none } .keys div:hover { background: #e3e9f2 }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ง</span><span id="brand"></span></span></header><div class="page"><div class="card" id="card"></div></div>
+<script>
+// The code goes in with the mouse, on keys that lie in another order every time.
+let typed = ""; document.title = t("สลิปเงินเดือน – บ้านเรา ออโตเมชัน", "Pay slips – Baanrao Automation"); $("#brand").textContent = t("สลิปเงินเดือน", "Pay slips"); const ORDER = [7, 1, 9, 4, 0, 6, 2, 8, 5, 3];
+function draw(wrong) {
+  $("#card").innerHTML = `<h2>${t("ใส่รหัส PIN 4 หลัก", "Enter your 4-digit PIN")}</h2><p class="quiet small">${t("ปุ่มสลับที่ทุกครั้งเพื่อความปลอดภัย", "The keys change places, for your safety")}</p><div class="dots">${[0, 1, 2, 3].map(i => `<i class="${i < typed.length ? "on" : ""}"></i>`).join("")}</div>${wrong ? `<p class="error">${t("รหัสไม่ถูกต้อง", "Wrong PIN")}</p>` : ""}
+    <div class="keys">${ORDER.slice(0, 9).map(n => `<div data-k="${n}">${n}</div>`).join("")}<div></div><div data-k="${ORDER[9]}">${ORDER[9]}</div><div data-k="x">⌫</div></div>`;
+  $$("[data-k]").forEach(b => b.onclick = async () => { const k = b.dataset.k; typed = k === "x" ? typed.slice(0, -1) : typed + k; note("digit", { n: typed.length }); if (typed.length < 4) return draw(); const r = await act("enter", { pin: typed }); typed = ""; if (!r.open) return draw(true); $("#card").innerHTML = `<h2>${t("สลิปเดือนธันวาคม 2569", "Pay slip December 2026")}</h2><p class="quiet">${t("พร้อมให้ดาวน์โหลด", "Ready to download")}</p>`; });
+}
+draw();
+</script></body></html>

@@ -1,0 +1,45 @@
+name: windows driver
+on: { push: { branches: [try-win-driver] } }
+permissions: { contents: read }
+jobs:
+  look:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025, windows-2022], again: [1] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: >-
+          python -m pip install -q numpy==2.5.5 pillow winrt-runtime==4.2.1 "winrt-Windows.Foundation==4!10.0.28000.3231" "winrt-Windows.Foundation.Collections==4!10.0.28000.3231"
+          "winrt-Windows.Graphics==4!10.0.28000.3231" "winrt-Windows.Graphics.Capture==4!10.0.28000.3231" winrt-Windows.Graphics.Capture.Interop==4.0.0
+          "winrt-Windows.Graphics.DirectX==4!10.0.28000.3231" "winrt-Windows.Graphics.DirectX.Direct3D11==4!10.0.28000.3231" winrt-Windows.Graphics.DirectX.Direct3D11.Interop==4.1.0
+          "winrt-Windows.UI==4!10.0.28000.3231" pytest pytest-asyncio
+      - name: a clean desktop
+        shell: pwsh
+        run: |
+          New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Force | Out-Null
+          Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' DisablePrivacyExperience 1 -Type DWord
+          foreach ($round in 1..3) { Get-Process | Where-Object { $_.ProcessName -match '^(WWAHost|CloudExperienceHost.*|UserOOBEBroker|.*OOBE.*)$' } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2 }
+          Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile','-Command','while(1){ Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 300 }'
+          exit 0
+      - run: python -m tests.real.win.walls out rights uac
+        continue-on-error: true
+        timeout-minutes: 8
+      - run: python -m tests.real.win.driver out
+        continue-on-error: true
+        timeout-minutes: 20
+      - run: python -m tests.real.win.hands out
+        continue-on-error: true
+        timeout-minutes: 6
+      - run: python -m pytest -q tests/driver/win tests/driver/test_contract.py -p no:cacheprovider 2>&1 | Tee-Object out/pytest.txt
+        continue-on-error: true
+        timeout-minutes: 12
+      - run: python -m tests.real.win.walls out lock
+        continue-on-error: true
+        timeout-minutes: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "${{ matrix.os }}-${{ matrix.again }}", path: out }
