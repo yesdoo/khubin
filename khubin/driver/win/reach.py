@@ -19,6 +19,7 @@ from .api import (BOOL, DWORD, ERROR_ACCESS_DENIED, GA_ROOT, HANDLE, PROCESS_QUE
 
 ABOVE = 0x10000                 # more than any level: a process that we may not even ask
 LOCK_ANSWER = 0.2               # seconds that the answer to "is it locked?" serves: it comes from a service of Windows, and Chrome found it slow
+LOCKS = 0.6                     # seconds in which Windows says so after our desktop has lost the keyboard. Once 0.2 were too few
 
 # ---- rights
 
@@ -111,7 +112,7 @@ def locked() -> str:
     that is known."""
     if _is_locked():
         return "lock"
-    until = time.monotonic() + LOCK_ANSWER
+    until = time.monotonic() + LOCKS
     while not _has_input():
         if _is_locked(at_once=True):
             return "lock"
