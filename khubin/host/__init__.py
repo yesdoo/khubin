@@ -22,6 +22,8 @@ Starting:
     prepare()           the first thing that every process of ours does, helpers too: khubin/__init__.py calls it. What this system needs before anything
                         else is imported. It may be called twice, takes no time, and never raises
     trouble()           -> str: "" or why Khubin cannot run here: no_screen, wayland, too_old. TEXTS has the words for it, also those of `khubin doctor`
+    away()              -> bool: we run from a place where nothing lasts, neither what the person allows nor an update: a Mac does that with a download that
+                        nobody has moved to Applications. They have to do that first
     our_age()           -> float: seconds since somebody started this program
     desktop_is_gone()   -> bool: the person has logged out
     on_end(loop, f)     call f when the system wants us to leave: Ctrl+C, logout, shutdown. Always in the thread of the loop, whoever brings the news
@@ -32,7 +34,7 @@ Helpers:
     spawn()             -> dict: options for asyncio.create_subprocess_exec: a group of its own, no black window, low chance to outlive us
     kill_tree(process)  end a helper and all that it has started, at once, and do not wait for it. process: what asyncio returned for one that was
                         started with spawn(). It may have ended already; what it had started may still run then, and has to end too
-    python()            -> str: the program that runs `-m khubin.driver` and the like (inside an app this is not always sys.executable)
+    python()            -> str: the program that runs `-m khubin.driver` and the like (inside an app this is the app itself, and it runs nothing else)
 The channel (same framing as wire.py):
     await serve(handler, limit) -> an object with close(). Raises AlreadyRunning when another Khubin answers. handler(reader, writer) as asyncio
                         has it; limit: bytes in the longest line. Nobody but this person gets in, also when several are logged in. What a Khubin that
@@ -59,7 +61,7 @@ import os
 import sys
 from pathlib import Path
 
-NAMES = """config_dir state_dir cache_dir models_dir runtime_dir NAME DEFAULTS TEXTS PROMPT COMMAND KEYS SHELL prepare trouble our_age desktop_is_gone on_end
+NAMES = """config_dir state_dir cache_dir models_dir runtime_dir NAME DEFAULTS TEXTS PROMPT COMMAND KEYS SHELL prepare trouble away our_age desktop_is_gone on_end
     raised give_back_memory fast_processors spawn kill_tree python serve connect notify open_page open_folder tailscale login_is_on login_switch secret_get secret_put
     secret_delete SECRET_PLACE""".split()
 

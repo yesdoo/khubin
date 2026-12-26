@@ -122,6 +122,10 @@ def trouble() -> str:
     return "too_old" if sys.getwindowsversion().build < OLDEST else ""
 
 
+def away() -> bool:
+    return False                                        # there is an installer
+
+
 def our_age() -> float:
     raise NotImplementedError("GetProcessTimes(GetCurrentProcess()): now minus the time of its creation. When a launcher has started us, that of the launcher")
 

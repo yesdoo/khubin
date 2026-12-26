@@ -91,6 +91,10 @@ def trouble() -> str:
     return "wayland" if os.environ.get("XDG_SESSION_TYPE") == "wayland" else ""      # there we would see and reach only some of the windows
 
 
+def away() -> bool:
+    return False
+
+
 def our_age() -> float:
     with open("/proc/self/stat", encoding="utf-8") as f:
         ticks = int(f.read().rpartition(")")[2].split()[19])

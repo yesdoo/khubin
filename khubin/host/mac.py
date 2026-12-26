@@ -113,6 +113,12 @@ def trouble() -> str:
     raise NotImplementedError("no_screen when nobody is logged in at the screen: CGSessionCopyCurrentDictionary() is None")
 
 
+def away() -> bool:
+    """macOS runs an app that has been downloaded and not moved from a folder with a random name ("translocation"), on a volume that cannot be
+    written to. The window of the disk image is one too."""
+    return Path(sys.executable).name == "Khubin" and bool(os.statvfs(sys.executable).f_flag & os.ST_RDONLY)
+
+
 def our_age() -> float:
     raise NotImplementedError("seconds since this process was started, or the app that started it: sysctl KERN_PROC_PID, kp_proc.p_starttime")
 
@@ -144,7 +150,9 @@ def fast_processors() -> int:
 
 
 def python() -> str:
-    return sys.executable                               # to check in the finished app: there it may be the app itself
+    """In the app this is the app itself, Khubin.app/Contents/MacOS/Khubin (packaging/mac/launcher.c). So every helper is the program that the
+    person has allowed. It runs nothing but `-m khubin.…`: no -c, no script, no multiprocessing."""
+    return sys.executable
 
 
 # ------------------------------------------------------------------ the channel
