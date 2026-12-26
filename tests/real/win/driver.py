@@ -315,8 +315,10 @@ def notepad(r: Report) -> None:
     with driver(r) as d:
         d.call("hello")
         subprocess.Popen(["notepad.exe"])
-        window = until(lambda: next((h for h in windows.clients() if h not in before and "Notepad" in windows.class_of(h)), 0), 25)
+        window = until(lambda: next((h for h in windows.clients() if h not in before and "Notepad" in windows.class_of(h)), 0), 40)
         r("its window", window and in_front(d, window), windows.class_of(window))
+        if not window:
+            return
         time.sleep(2)
         d.new()
         read = _box(window)
@@ -553,7 +555,7 @@ def nobody_watches(r: Report) -> None:
 
 
 CHECKS = {
-    "hello": (hello, 60), "ours": (ours, 90), "mouse": (mouse, 120), "person": (person, 90), "notepad": (notepad, 100), "after_pasting": (after_pasting, 120),
+    "hello": (hello, 60), "ours": (ours, 90), "mouse": (mouse, 120), "person": (person, 90), "notepad": (notepad, 120), "after_pasting": (after_pasting, 120),
     "tk": (tk, 90), "edge": (edge, 150), "chrome": (chrome, 150), "firefox": (firefox, 150), "console": (console, 90), "programs": (programs, 90),
     "monitors": (monitors, 60), "nobody_watches": (nobody_watches, 60)}
 

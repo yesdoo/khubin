@@ -172,13 +172,20 @@ def test_notepad_gets_it_over_the_clipboard(d, monkeypatch):
     assert d.keys() == ["+Control_L", "+v", "-v", "-Control_L"] and time.monotonic() - began < 1            # it is seen to have come: nobody waits
 
 
-@pytest.mark.parametrize("why", ["somebody has the clipboard", "ctrl+v does nothing"])
-def test_notepad_without_a_clipboard(d, why, monkeypatch):
-    monkeypatch.setattr(keyboard_, "PASTES", 0.05)
+def test_notepad_without_a_clipboard(d, monkeypatch):
     monkeypatch.setattr(clipboard, "PAUSE", 0.001)
-    d.w.clip_open = why.startswith("somebody")
-    assert in_box(d, "RichEditD2DPT", fake.Box(change=lambda c: "%", pastes=False), LINES) == LINES
+    d.w.clip_open = True
+    assert in_box(d, "RichEditD2DPT", fake.Box(change=lambda c: "%"), LINES) == LINES
     assert not any(e.get("flags", 0) & 4 for batch in d.w.sent for e in batch)              # none without a key
+
+
+def test_notepad_that_does_not_paste(d, monkeypatch):
+    """It may do so later: typed after that, the text would stand there twice."""
+    monkeypatch.setattr(keyboard_, "PASTES", 0.05)
+    box = fake.Box(pastes=False)
+    with pytest.raises(Refused) as e:
+        in_box(d, "RichEditD2DPT", box, LINES)
+    assert e.value.code == "garbled" and not box.text
 
 
 def test_notepad_that_has_only_just_started(d, monkeypatch):
@@ -247,18 +254,18 @@ def test_combinations(d):
     assert d.after() == []
 
 
-def test_ctrl_is_held_until_a_new_program_has_seen_it(d, monkeypatch):
-    """The first text in a Notepad that had just started, then ctrl+a: half a second later it asked whether Ctrl was down."""
-    took = {}
-    for age in (1.0, 60.0):
-        d.program(kind="RichEditD2DPT")
-        d.w.program, d.w.age, began = fake.Program(False), age, time.monotonic()
-        d.w.program.box = fake.Box("abc")
-        threading.Timer(0.25, lambda box=d.w.program.box: setattr(box, "marked", (0, 3))).start()
+def test_ctrl_is_held_until_a_new_program_has_seen_it(d):
+    """The first text in a new Notepad, then ctrl+a: half a second later it asked whether Ctrl was down."""
+    d.program(kind="RichEditD2DPT")
+    d.w.program = fake.Program(False)
+    box = d.w.program.box = fake.Box("abc")
+    for i in range(keyboard_.FIRST + 1):
+        box.marked, began = (i, i), time.monotonic()
+        threading.Timer(0.25, lambda: setattr(box, "marked", (0, 3))).start()
         combo(d, "ctrl+a")
-        took[age] = time.monotonic() - began
-        time.sleep(0.25)
-    assert 0.25 <= took[1.0] < 0.4 and took[60.0] < 0.15
+        took = time.monotonic() - began
+        time.sleep(max(0, 0.3 - took))
+        assert 0.25 <= took < 0.4 or i == keyboard_.FIRST and took < 0.15
 
 
 def test_every_name_has_a_key_or_is_known_to_have_none():
