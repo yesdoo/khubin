@@ -252,3 +252,15 @@ async def test_a_key_goes_to_where_it_is_kept_and_nowhere_else(caplog, made):
     assert p.page()["trouble"] and p.page()["field"], "the page stays, and says what is wrong"
     w.on_page({"do": "back"})
     assert p.did("ai") == [("ai", {"do": "cancel"})] and "hunter2" not in str(w.first)
+
+
+async def test_the_page_and_the_request_do_not_chase_each_other(quick, made):
+    """macOS says that we may see the screen, and gives no picture: its second question is open, or was answered with no. The page came, found nothing missing,
+    went and let the request go on, which failed again, every two seconds over the question that the person has to answer."""
+    p, w = made(First("en", AGREED, done=True), screen=True, control=True)
+    assert w.lacks("see")
+    await asyncio.sleep(0.05)
+    assert not w.shown and p.did("goes_on") == [("goes_on",)]
+    assert not w.lacks("see") and not w.shown, "now the bar says it, with a button to try again"
+    w._gone_on = ("see", w._gone_on[1] - 3600)
+    assert w.lacks("see"), "much later it is another matter"
