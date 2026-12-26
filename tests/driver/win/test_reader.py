@@ -26,6 +26,7 @@ def desktop(monkeypatch):
     d = types.SimpleNamespace(cls={WINDOW: "Notepad", POPUP: "#32768", OURS: "Khubin"}, rect={WINDOW: (0, 0, 1000, 800), POPUP: (300, 100, 200, 300)}, popups=[], above=[],
                               top=WINDOW, front=WINDOW, sent=[], count=0)
     monkeypatch.setattr(com, "OS", fw.OS)
+    monkeypatch.setattr(reader, "Hands", lambda: hands.append(names_tree.Hands()) or hands[-1])
     monkeypatch.setattr(names_windows, "class_of", lambda h: d.cls.get(h, ""))
     monkeypatch.setattr(names_windows, "visible_rect", lambda h: d.rect.get(h))
     monkeypatch.setattr(names_windows, "popups", lambda h, skip=(): d.popups)
@@ -42,11 +43,14 @@ def desktop(monkeypatch):
     for module in (reader, names_tree):
         monkeypatch.setattr(module, "user32", user32)
     monkeypatch.setattr(reader, "_is_ours", lambda h: False)
+    hands: list[names_tree.Hands] = []
     names_tree.Reader.tired.clear()
     names_tree.Reader.anchors.clear()
     fw.failures.clear()
     Control.trips = 0
     yield d
+    for h in hands:                     # some still ask a window that takes its time. On Windows they would give our strings to the real SysFreeString, and that ends Python
+        h._pool.shutdown()
     gc.collect()
     assert not fw.failures
 
