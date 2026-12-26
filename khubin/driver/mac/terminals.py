@@ -18,6 +18,7 @@ LOOKS = re.compile(r"terminal|iterm|ghostty|alacritty|kitty|wezterm|warp|hyper|t
 # iTerm hands its shells to servers that live on when iTerm ends, and which are not its children. Their name has a version behind it.
 SERVERS = {"iTerm2": "iTermServer"}
 
+IN_AN_APP = re.compile(r"\.app/", re.I)
 KERN, PROC, EVERY, ARGUMENTS = 1, 14, 0, 49     # CTL_KERN, KERN_PROC, KERN_PROC_ALL, KERN_PROCARGS2 of sys/sysctl.h
 SIZE = 648                      # struct kinfo_proc on 64 bits
 AT_PID, AT_NAME, AT_PARENT, AT_GROUP, AT_TTY, AT_FRONT, AT_FLAGS = 40, 243, 560, 564, 572, 576, 612
@@ -57,10 +58,15 @@ def _system() -> C.CDLL:
 
 
 def path(pid: int) -> str:
-    """The file it runs from, "" when it has ended."""
+    """The file it runs from, "" when it has ended. Some seconds after its start Chrome makes a copy of itself (code_sign_clone), so that an update
+    cannot disturb it, and from then on the kernel names that one. It still knows what the process was started with."""
     buffer = C.create_string_buffer(LONGEST_PATH)
     length = _system().proc_pidpath(pid, buffer, LONGEST_PATH) if pid > 0 else 0
-    return buffer.raw[:length].decode(errors="replace") if length > 0 else ""
+    now = buffer.raw[:length].decode(errors="replace") if length > 0 else ""
+    if IN_AN_APP.search(now):
+        return now
+    first = started_as(_arguments(pid))
+    return first if not now or IN_AN_APP.search(first) else now
 
 
 def cpu_seconds(pid: int) -> float:
@@ -79,12 +85,14 @@ def _tick() -> float:
     return base.numer / base.denom / 1e9
 
 
-def _words(pid: int) -> list[str]:
-    """Its command line; [] for a process of somebody else."""
+def _arguments(pid: int) -> bytes:
+    """b"" for a process of somebody else."""
     buffer, size = C.create_string_buffer(LONGEST_LINE), C.c_size_t(LONGEST_LINE)
-    if _system().sysctl((C.c_int * 3)(KERN, ARGUMENTS, pid), 3, buffer, C.byref(size), None, 0):
-        return []
-    return arguments(buffer.raw[:size.value])
+    return b"" if pid <= 0 or _system().sysctl((C.c_int * 3)(KERN, ARGUMENTS, pid), 3, buffer, C.byref(size), None, 0) else buffer.raw[:size.value]
+
+
+def started_as(raw: bytes) -> str:
+    return raw[4:].partition(b"\0")[0].decode(errors="replace")
 
 
 def arguments(raw: bytes) -> list[str]:
@@ -146,5 +154,5 @@ def in_front(window: int) -> str | None:
     names = {k.pid: k.name for k in found}
 
     def name(pid: int) -> str:
-        return terminals.called(os.path.basename(path(pid)) or names[pid].lstrip("-"), _words(pid))
+        return terminals.called(os.path.basename(path(pid)) or names[pid].lstrip("-"), arguments(_arguments(pid)))
     return terminals.in_front(window, arranged(found, window, names.get(window, "")), name)

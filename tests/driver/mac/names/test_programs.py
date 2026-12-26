@@ -149,4 +149,4 @@ def test_iterm_hands_its_shells_to_a_server(mac):
 def test_the_words_of_a_process(mac):
     raw = struct.pack("<i", 3) + b"/bin/bash\0\0\0\0\0bash\0deploy.sh\0--now\0SECRET=1\0"
     assert mac.terminals.arguments(raw) == ["bash", "deploy.sh", "--now"], "and nothing of what follows: that is the environment"
-    assert mac.terminals.arguments(b"") == []
+    assert mac.terminals.arguments(b"") == [] and mac.terminals.started_as(b"") == "" and mac.terminals.started_as(raw) == "/bin/bash"

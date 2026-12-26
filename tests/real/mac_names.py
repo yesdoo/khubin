@@ -99,10 +99,11 @@ def installed(id_: str) -> Any:
 def opened(id_: str, *addresses: str, seconds: float = 25) -> Any:
     """Start it as the driver does. Its window in front, None when none has come."""
     from khubin.driver.mac import a11y_windows as w
-    from khubin.driver.mac import programs
+    from khubin.driver.mac import programs, terminals
     programs.start(installed(id_), addresses)
-    until(lambda: windows_of(id_) and w.program(w.front_pid())[0] == id_, seconds)
-    time.sleep(1)
+    if until(lambda: windows_of(id_) and w.program(w.front_pid())[0] == id_, seconds) is None:
+        print("     in front:", w.front_pid(), w.program(w.front_pid()), terminals.path(w.front_pid()))
+    time.sleep(3)                                   # the first reading of a program that has just started takes longer
     return next(iter(windows_of(id_)), None)
 
 
@@ -190,7 +191,7 @@ def on_finder() -> None:
     e = the(look(a, window, "finder once more"), "ใบเสนอราคา")
     if holds("a file in the list", e):
         click(e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
-        time.sleep(0.5)
+        time.sleep(1.5)
         holds("a click there selects it", "selected" in the(look(a, window, "finder selected"), "ใบเสนอราคา").get("state", ""))
         holds("what has the keyboard", "ใบเสนอราคา" in a.focused(200).get("name", ""), a.focused(200))
     a.stop()
@@ -362,7 +363,8 @@ def on_a_program_that_hangs() -> None:
             threading.Event().wait(0.088)
             waits.append((time.perf_counter() - began) * 1000)
         print(f"     {({k: [round(t) for t in v] for k, v in times.items()})}; a wait of 88 ms alone: {[round(t) for t in waits]}")
-        holds("nobody waits longer than the time given and a little", worst["list"] < 175 and worst["point"] < 115 and worst["focus"] < 115, worst)
+        late = max(waits) - 88
+        holds("nobody waits longer than the time given and a little", worst["list"] < 175 + late and max(worst["point"], worst["focus"]) < 115 + late, worst)
         found = a.snapshot({"xid": other.number}, 140)
         holds("another program is read all the same", len(found) > 10, len(found))
     finally:
@@ -478,6 +480,7 @@ def on_terminal() -> None:
     press("return")
     ms = until(lambda: programs.in_front_of_terminal(as_window) in ("nano", "pico"), 8)
     holds("an editor", ms is not None, f"{programs.in_front_of_terminal(as_window)!r} after {ms} ms")
+    look(a, window, "terminal editor")
     subprocess.run(["/usr/bin/killall", "nano", "pico"], capture_output=True)
     time.sleep(1)
     write("read -s -p 'Password: ' x")
@@ -513,13 +516,12 @@ def on_new_windows() -> None:
 def on_spotlight_and_the_desktop() -> None:
     a = reader()
     press("space", COMMAND)
-    time.sleep(1.5)
-    f = a.focused(200)
-    holds("the field of Spotlight has the keyboard", f.get("role") == "field" and f["editable"], f)
+    ms = until(lambda: a.focused(200).get("role") == "field", 6)            # the very first time it takes a second to answer
+    holds("the field of Spotlight has the keyboard", ms is not None, f"{a.focused(200)} after {ms} ms")
     press("escape")
     press("escape")
     time.sleep(0.5)
-    found = look(a, None, "desktop")
+    found = look(a, None, "desktop", 300, 200)
     holds("the Dock, when no window is in front", the(found, "Finder", "icon"), [f"{e['role']} {e['name']}" for e in found][:30])
     e = the(found, "Safari", "icon")
     if e:

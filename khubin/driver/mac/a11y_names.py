@@ -45,7 +45,7 @@ class Namer:
             return name
         if (role in FIELDS or role in TICKS or role == R.SLIDER) and (label := beside(n, labels)):
             return self.words(label.el)
-        return ""
+        return "Search" if n.kind == "AXSearchField" else ""
 
     def words(self, el: object) -> str:
         """What a label says. It is the only thing whose value is read without a second thought."""
