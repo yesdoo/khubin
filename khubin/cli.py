@@ -113,6 +113,11 @@ def run(show: bool) -> int:
         return 0
     except NotRunning:
         pass
+    except OSError as e:                        # it hangs, or another person of this computer sits where ours should be
+        text = complain("no_start")
+        print(f"Khubin: {e}", file=sys.stderr)
+        host.notify(text)
+        return 1
     if why := host.trouble():
         text = complain(why)
         if why != "no_screen":                  # then nobody could see it either

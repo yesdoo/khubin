@@ -28,8 +28,8 @@ LIMIT = 100                     # seconds for one check
 CHECKS: dict[str, Callable[[], None]] = {}
 OUT = Path("out")
 # The keys as they lie on every layout; Command-N is the key that writes an N on Latin ones.
-KEYS = {"space": 49, "escape": 53, "return": 36, "s": 1, "o": 31, "t": 17, "n": 45}
-COMMAND = 1 << 20
+KEYS = {"space": 49, "escape": 53, "return": 36, "s": 1, "o": 31, "t": 17, "n": 45, "w": 13, "backspace": 51}
+COMMAND, SHIFT = 1 << 20, 1 << 17
 ON_THE_PAGE = {"Your name", "Password", "Search box", "Send it", "Painted button", "Link to the end", "Not now", "Agree", "Red", "Blue", "Dark mode",
                "Delete the account", "Colour", "Notes", "Rich text", "First tab", "Second tab", "Volume", "Count", "Field in a table", "Button in the frame",
                "บันทึก"}
@@ -271,6 +271,41 @@ def on_textedit() -> None:
     print("     windows:", now)
     found = look(a, now[0], "textedit open")
     holds("the question what to open", the(found, "Cancel", "button"), [f"{e['role']} {e['name']}" for e in found][:20])
+    press("escape")
+    a.stop()
+
+
+@check
+def on_what_return_presses() -> None:
+    """The guard has to hear which button Return presses: a Mac never says of a button that it has the keyboard."""
+    from khubin.core.actions import parse_line
+    from khubin.core.guard import Ask, Focus, Guard
+    from khubin.host import mac
+
+    def verdict(found: dict) -> Any:
+        return Guard(mac).before_key(parse_line("key enter"), Focus("Program", "", found.get("role", ""), found.get("name", ""), default=found.get("default", "")))
+    opened("com.apple.TextEdit")
+    a = reader()
+    press("escape")
+    press("n", COMMAND)
+    time.sleep(2)
+    write("Dear Somchai")
+    f = a.focused(200)
+    holds("while one writes there is none", not f.get("default") and f.get("editable"), f)
+    press("w", COMMAND)
+    time.sleep(2)
+    f = a.focused(200)
+    look(a, windows_of("com.apple.TextEdit")[0], "save or not")
+    holds("the question whether to keep it", f.get("default") and verdict(f) is None, (f, verdict(f)))
+    press("escape")
+    (Path.home() / ".Trash/khubin.txt").write_text("x")
+    opened("com.apple.finder", Path.home().as_uri())
+    press("backspace", COMMAND | SHIFT)
+    time.sleep(2)
+    f = a.focused(200)
+    subprocess.run(["/usr/sbin/screencapture", "-x", str(OUT / "empty the trash.png")], timeout=20)
+    said = verdict(f)
+    holds("the question whether to empty the trash", isinstance(said, Ask) and said.kind == "delete", (f, said))
     press("escape")
     a.stop()
 

@@ -11,7 +11,7 @@ import types
 import pytest
 
 from khubin.driver.a11y_roles import R, S
-from khubin.driver.win import names_com as com, names_tree, names_uia as uia, names_windows, programs_list, reader
+from khubin.driver.win import names_com as com, names_tree, names_uia as uia, names_files, names_windows, programs_list, reader
 from khubin.driver.win.names_uia import T
 
 from . import fake_windows as fw
@@ -412,3 +412,38 @@ def test_text_is_only_asked_of_terminals(desktop):
         Automation(Control(T.WINDOW, ""), element)
         got = reader.Worker().focused(soon(), [])
         assert (got["role"], got["password"], got["editable"]) == (role, secret, True)
+
+
+# ------------------------------------------------------------------ what the guard has to know
+
+
+def test_a_file_whose_name_windows_does_not_show_to_its_end(desktop, monkeypatch, tmp_path):
+    for name in ("invoice.pdf.exe", "Plan.txt", "Plan.scr", "letter.docx", "Chrome.lnk"):
+        (tmp_path / name).touch()
+    monkeypatch.setattr(names_files, "folders_of", lambda h: [str(tmp_path)])
+    monkeypatch.setattr(names_files, "runs_code", lambda n: n.endswith((".exe", ".scr", ".lnk")))
+    items = [Control(T.LIST_ITEM, n, (0, 100 + 20 * i, 400, 20)) for i, n in enumerate(("invoice.pdf", "Plan", "letter", "letter.docx", "Chrome", "gone"))]
+    Automation(Control(T.WINDOW, "", (0, 0, 1000, 800), [Control(T.LIST, "", (0, 100, 400, 200), items)]))
+    worker = reader.Worker()
+
+    def files():
+        return [worker.at(soon(), 50, 110 + 20 * i, [OURS]).get("file") for i in range(len(items))]
+    desktop.cls[WINDOW] = "CabinetWClass"
+    assert files() == ["invoice.pdf.exe", "Plan.scr", "letter.docx", None, "Chrome.lnk", None], "of two that look the same, the one that runs"
+    desktop.cls[WINDOW] = "Progman"
+    assert files()[4] is None, "a shortcut on the desktop is what it is called"
+
+
+def test_the_address_of_a_folder():
+    assert names_files.path_in("https://example.com/x") == "" == names_files.path_in("")
+    assert names_files.path_in("file:///C:/My%20files").endswith("My files") and names_files.path_in("file://nas/scans").startswith("\\\\nas")
+
+
+def test_the_window_for_commands_in_any_language(desktop, monkeypatch):
+    field = Control(T.EDIT, "Öffnen:", (10, 10, 100, 20), READ_ONLY=False)
+    Automation(Control(T.WINDOW, "Ausführen", (0, 0, 1000, 800), [field]), field)
+    monkeypatch.setattr(names_files, "user32", types.SimpleNamespace(GetDlgItem=lambda h, n: 7 if n == 12298 else 0))
+    worker = reader.Worker()
+    assert "commands" not in worker.focused(soon(), [OURS]), "this one is of another kind"
+    desktop.cls[WINDOW] = "#32770"
+    assert worker.focused(soon(), [OURS])["commands"] is True

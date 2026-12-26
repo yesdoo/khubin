@@ -169,6 +169,14 @@ def test_one_line_in_a_terminal_installs_the_newest_release(computer, github):
     assert r.returncode == 0 and computer.version() == "Khubin 8.0", r.stdout + r.stderr
 
 
+def test_what_lies_in_the_folder_of_the_downloads_is_not_run(computer, github, tmp_path):
+    """People open a terminal there and paste the line. A page can put a file there without a question, and Python would take it for its own json."""
+    for name in ("json", "base64", "hashlib", "tarfile", "gi", "dbus", "PIL"):
+        (tmp_path / f"{name}.py").write_text(f"open({str(tmp_path / 'caught')!r}, 'w')\nraise SystemExit('somebody else')\n")
+    r = subprocess.run(["bash"], input=github.script(), env=computer.env, cwd=tmp_path, capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0 and not (tmp_path / "caught").exists(), r.stdout + r.stderr
+
+
 def test_half_a_script_does_nothing(computer, github):
     script = github.script()
     for share in (0.3, 0.6, 0.97):

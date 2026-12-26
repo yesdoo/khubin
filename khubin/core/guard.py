@@ -311,7 +311,7 @@ class Guard:
         called = _names(a, spot)
         names = [n for n in called if spot.role not in PICKED or not FILE_NAME.fullmatch(clean(n))]
         shown = next((n for n in called if sum(map(str.isalnum, n)) > 1), called[0] if called else "")      # one letter is what a reader sees in an icon
-        if (file := next((n for n in (spot.file, *called) if is_program(self.keys.shell, n)), "")) and (a.verb == "double" or BROWSERS.search(spot.app) and spot.role != "link"):
+        if (file := self._runs_if_opened(spot.role, spot.file, *called)) and (a.verb == "double" or BROWSERS.search(spot.app) and spot.role != "link"):
             return self._worst([("account", file, "")])
         if spot.role in TOGGLES and (n := next((n for n in called if SAFETY_SWITCH.search(n)), "")):
             return self._worst([("account", n, "")], a.label, spot, a)
@@ -505,7 +505,7 @@ class Guard:
         if combo in self.keys.leaves or combo in self.keys.ends and (not focus.app or focus.title == ONLY_ICONS):
             return [("power", (self.keys.leaves | self.keys.ends)[combo], "")]
         if combo in self.keys.opens and not focus.editable and TAKES_BACK.search(focus.app) and not DOCUMENTS.search(focus.app) \
-                and (file := next((n for n in (focus.file, focus.name, self.last_label) if is_program(self.keys.shell, n)), "")):
+                and (file := self._runs_if_opened(focus.role, focus.file, focus.name, self.last_label)):
             return [("account", file, "")]
         if focus.role in BUTTONS and key == "y" and not held - {"Alt"} and not focus.editable and not BROWSERS.search(focus.app):
             return [("step", "Y", focus.title)]                             # "Yes" in a window whose question nobody has read
@@ -648,6 +648,15 @@ class Guard:
         if all(fine for _, fine in ran):
             return None
         return Ask("command", "\n".join(line for line, _ in ran).strip() or "↵")
+
+    def _runs_if_opened(self, role: str, *names: str) -> str:
+        """The first of these names that is one of a file that runs. On a Mac the name of a row goes on: "x.command Today 4 KB"."""
+        for name in names:
+            words = name.split() if role == "row" else []
+            for s in (name, *(" ".join(words[:i]) for i in range(1, len(words)))):
+                if is_program(self.keys.shell, s):
+                    return s
+        return ""
 
     def _may_run(self, focus: Focus, text: str = "…") -> bool:
         """Enter goes to the desktop's own search, to the box for commands (on some desktops that is a window like others), or to another

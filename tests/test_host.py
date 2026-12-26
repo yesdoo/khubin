@@ -178,6 +178,33 @@ async def test_the_socket_is_private_and_one_that_a_crash_has_left_is_replaced(h
     assert not path.exists()
 
 
+@on_unix
+async def test_a_folder_that_somebody_else_has_made_is_not_ours(home, monkeypatch):
+    """Without a folder for the session ours lies in /tmp: another person can make one of the same name first, and wait there for our `khubin`."""
+    around = host.runtime_dir().parent
+    around.mkdir(parents=True, exist_ok=True)
+    around.chmod(0o777)                                 # as theirs would have to be, or we could make nothing in it
+    host.runtime_dir().mkdir(mode=0o700)
+    for ask in (lambda: host.serve(None, MAX_LINE), lambda: asyncio.to_thread(host.connect, 1)):
+        with pytest.raises(PermissionError, match="another person"):
+            await ask()
+    around.chmod(0o755)
+    server = await host.serve(None, MAX_LINE)
+    server.close()
+    monkeypatch.setattr(os, "getuid", lambda: 4711)
+    with pytest.raises(PermissionError, match="another person"):
+        await host.serve(None, MAX_LINE)
+
+
+@on_unix
+def test_a_place_that_is_not_ours_is_said_and_not_a_crash(home, monkeypatch, capsys):
+    from khubin import cli
+    told = []
+    monkeypatch.setattr(host, "notify", told.append)
+    monkeypatch.setattr(cli, "Line", lambda: (_ for _ in ()).throw(PermissionError("belongs to another person")))
+    assert cli.run(True) == 1 and told and "another person" in capsys.readouterr().err
+
+
 def test_a_pipe_of_windows_says_whose_it_is(monkeypatch):
     monkeypatch.setenv("USERNAME", "Somebody")
     monkeypatch.delenv("KHUBIN_HOME", raising=False)
