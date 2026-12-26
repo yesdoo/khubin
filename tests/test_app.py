@@ -758,3 +758,19 @@ async def test_a_bar_that_dies_does_not_keep_the_keyboard(running):
     await until(lambda: [p["on"] for p in seen(running, "driver", "keyboard")] == [True, False])
     running._on_driver("hotkey", {"name": "open"}, None)
     assert running.visible, "and the shortcut is no longer one that is being chosen"
+
+
+async def test_what_was_said_to_the_window_of_the_start_is_no_request(running):
+    """They try whether it hears them. The words belong to the page, but at the first short silence a request had begun with them, and five seconds later it
+    counted as complete: the AI took "hello can you hear me" for something to do."""
+    w = running.welcome
+    w.first.done, w.first.past = False, ["try", "ai", "see", "show", "control", "do"]
+    (running.tmp / "log.headset").touch()
+    await running._count_mics()
+    running.listen_here(True)
+    w.open()
+    for event, text in (("speech_start", ""), ("partial", "hello can you"), ("pause", "hello can you hear me"), ("final", "hello can you hear me")):
+        running._on_ears(event, {"text": text}, None)
+    assert "voice" in w.first.past, "it was heard"
+    await asyncio.sleep(0.1)
+    assert not running.session.busy and not running.session.log, running.session.log

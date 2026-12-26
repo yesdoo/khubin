@@ -380,6 +380,8 @@ class App:
         elif event == "speech_start":
             s.speech("start")
         elif event in ("partial", "pause", "final"):
+            if event == "pause" and self.welcome.listens:           # those words are for the window: nothing may begin with them
+                event = "partial"
             s.speech(event, p.get("text", ""), cut=bool(p.get("cut")))
         elif event == "trouble":
             log.warning("ears: %s %s", p.get("code"), p.get("msg"))

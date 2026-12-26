@@ -240,11 +240,16 @@ class Welcome:
 
     # ---------------------------------------------------------------- what happens elsewhere
 
+    @property
+    def listens(self) -> bool:
+        """The page is open on which they try whether we hear them, and whatever they say is for it."""
+        return self.shown and not self.only and self.first.now(self.facts) == "voice"
+
     def heard(self, text: str) -> bool:
         """A finished sentence from the microphone. True: it was meant for the window, and nobody else has to act on it."""
         if not self.shown or self.only or not text.strip():
             return False
-        if self.first.now(self.facts) == "voice":
+        if self.listens:
             self.first.heard()
             self._do.save(self.first.kept())
             self._tell()
