@@ -164,6 +164,17 @@ def remove() -> None:
     until(lambda: not APP.exists(), 30, "the folder has gone")        # the uninstaller ends in a copy of itself
 
 
+def nothing_is_left() -> None:
+    data, began = LOCAL / "Khubin", time.monotonic()
+    while data.exists() and time.monotonic() - began < 40:
+        time.sleep(0.1)
+    say(f"its data have gone {time.monotonic() - began:.1f} s after the program")
+    if data.exists():
+        ask = "Get-CimInstance Win32_Process | Where-Object CommandLine -like '*Khubin*' | ForEach-Object { \"$($_.CreationDate) $($_.ProcessId) $($_.CommandLine)\" }"
+        raise AssertionError("\n".join(["still there:", *(str(p) for p in list(data.rglob("*"))[:40]), run("powershell", "-NoProfile", "-Command", ask).stdout[:3000]]))
+    assert not ours_in_path() and not entry() and not list(MENU.glob("*Khubin*"))
+
+
 def persons_path() -> str:
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
@@ -251,7 +262,7 @@ def remove_with_eyes(everything: bool, picture: str):
     assert (ROAMING / "Khubin").exists() is not everything
     assert ("Khubin/test" in said) is not everything, said
     assert "KhubinsNeighbour" in said
-    assert not LOCAL.joinpath("Khubin").exists() and not ours_in_path() and not entry() and not list(MENU.glob("*Khubin*"))
+    nothing_is_left()
 
 
 def in_thai():
@@ -380,16 +391,18 @@ def remove_silently():
         (folder / "x").write_text("x")
     with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN) as k:
         winreg.SetValueEx(k, "Khubin", 0, winreg.REG_SZ, "x")
-    sleeper = subprocess.Popen([str(APP / "khubinw.exe"), "-m", "khubin.check", "sleep", "600"])
-    time.sleep(2)
+    subprocess.run([str(APP / "bin/khubin.exe")], timeout=20, check=True)
+    time.sleep(8)
+    assert alive()
     remove()
-    assert sleeper.wait(2) is not None
+    assert not alive()
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN) as k:
         try:
             raise AssertionError(f"it would still start with Windows: {winreg.QueryValueEx(k, 'Khubin')}")
         except FileNotFoundError:
             pass
-    assert not (LOCAL / "Khubin").exists() and (ROAMING / "Khubin/x").exists() and not ours_in_path() and not entry() and not list(MENU.glob("*Khubin*"))
+    nothing_is_left()
+    assert (ROAMING / "Khubin/x").exists()
     shutil.rmtree(ROAMING / "Khubin")
 
 

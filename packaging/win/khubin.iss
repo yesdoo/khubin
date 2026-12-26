@@ -311,7 +311,7 @@ procedure RemoveFolder(const Name: String);
 var
   I: Integer;
 begin
-  for I := 1 to 25 do begin
+  for I := 1 to 100 do begin
     if not DirExists(Name) or DelTree(Name, True, True, True) then
       break;
     Sleep(200);
