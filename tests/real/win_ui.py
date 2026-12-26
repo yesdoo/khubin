@@ -2,7 +2,7 @@
 
     set KHUBIN_REAL_DESKTOP=yes
     python tools/fetch_webview2.py
-    python -m tests.real.win_ui            (some three minutes; pictures go to the folder pictures/)
+    python -m tests.real.win_ui [PART...]  (some three minutes; pictures go to the folder pictures/)
 
 What a system has to do in general stands in tests/ui/real.py. Here is what that has no hands for, and what only Windows does.
 """
@@ -374,6 +374,8 @@ class Look:
 
     def the_icon(self) -> None:
         """A person looks for it beside the clock, or behind the small arrow, where Windows 11 puts it."""
+        if not until(3, self._icon):                            # Windows 10 only says where it is when it can be seen
+            self._open_the_arrow()
         at = until(3, self._icon)                               # the windows may change their order while we go through them
         if not check("our icon is beside the clock, or behind the small arrow", at, at):
             return
@@ -395,6 +397,15 @@ class Look:
         d.press("enter")
         check("its menu opens the settings", self.ui.wait("open_settings", 2))
         self.program.come()
+
+    @staticmethod
+    def _open_the_arrow() -> None:
+        find, r = w.C.WinDLL("user32").FindWindowExW, w.RECT()
+        find.argtypes, find.restype = [w.C.c_void_p, w.C.c_void_p, w.C.c_wchar_p, w.C.c_wchar_p], w.C.c_void_p
+        w.GetWindowRect(find(find(find(None, None, "Shell_TrayWnd", None), None, "TrayNotifyWnd", None), None, "Button", None), w.C.byref(r))
+        d.click((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+        time.sleep(1)
+        picture("behind-the-arrow")
 
     def _icon(self) -> Rect | None:
         class Which(w.C.Structure):                             # NOTIFYICONIDENTIFIER
@@ -518,10 +529,11 @@ def main() -> int:
     ui.fill()
     look = Look(program, ui, ready)
     check("one can see through the drawings", until(15, lambda: any("see through the drawings" in line for line in ui.log)))
-    for part in (look.the_bar_is_there_and_only_where_it_shows_something, look.its_buttons_take_no_keyboard, look.the_text_field_takes_it_and_gives_it_back,
-                 look.the_shortcut_opens_it_ready_to_type, look.nothing_of_a_web_browser, look.a_question, look.dragging, look.aside, look.drawings, look.above_a_menu,
-                 look.the_pointer_of_the_ai, look.the_settings, look.a_new_shortcut, look.the_icon, look.on_every_desktop, look.another_resolution, look.it_costs_nothing,
-                 look.a_page_that_dies_comes_back, look.without_the_browser_it_leaves, leaving):
+    parts = (look.the_bar_is_there_and_only_where_it_shows_something, look.its_buttons_take_no_keyboard, look.the_text_field_takes_it_and_gives_it_back,
+             look.the_shortcut_opens_it_ready_to_type, look.nothing_of_a_web_browser, look.a_question, look.dragging, look.aside, look.drawings, look.above_a_menu,
+             look.the_pointer_of_the_ai, look.the_settings, look.a_new_shortcut, look.the_icon, look.on_every_desktop, look.another_resolution, look.it_costs_nothing,
+             look.a_page_that_dies_comes_back, look.without_the_browser_it_leaves, leaving)
+    for part in [p for p in parts if p.__name__ in sys.argv[1:]] or parts:
         print(f"---   {part.__name__.replace('_', ' ')}", flush=True)
         try:
             part()
