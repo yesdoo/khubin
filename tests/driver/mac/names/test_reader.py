@@ -1,4 +1,5 @@
 """What the reader tells about windows, fields and pages, and what it must never ask."""
+import sys
 import time
 
 import pytest
@@ -332,6 +333,7 @@ def large(ask):
     return world.program(1, "/x/Large.app/Contents/MacOS/Large", [El("AXWindow", deep, at=(0, 24, 1512, 950), number=2)])
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="its shortest sleep is 15 ms")
 @pytest.mark.parametrize("seconds, enough", [(0.13, 30), (0.06, 10)])
 def test_the_time_is_kept(ask, large, seconds, enough):
     world.LATENCY = 0.0004

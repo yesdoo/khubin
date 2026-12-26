@@ -61,9 +61,6 @@ class OS:
         return 0
 
 
-com.OS = OS
-
-
 class Fake:
     """One COM object that implements the methods of one interface class of ours. What a method returns becomes its result; an int
     in `raises` becomes its error."""

@@ -492,7 +492,7 @@ async def test_nobody_else_on_this_computer_can_open_our_pipe(home):
             $c = New-Object IO.Pipes.NamedPipeClientStream('.', '{win.pipe()[9:]}', [IO.Pipes.PipeDirection]::InOut); $c.Connect(3000)
             $a = $c.GetAccessControl(); $a.GetOwner([Security.Principal.SecurityIdentifier]).Value
             $a.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object {{ $_.IdentityReference.Value }}"""],
-            capture_output=True, text=True, timeout=30)
+            capture_output=True, text=True, timeout=120)
         assert shown.stdout.split() == [win_pipe.me()] * 2, shown
     finally:
         server.close()

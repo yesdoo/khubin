@@ -25,6 +25,7 @@ def desktop(monkeypatch):
     """One program window, whose place and class can be changed."""
     d = types.SimpleNamespace(cls={WINDOW: "Notepad", POPUP: "#32768", OURS: "Khubin"}, rect={WINDOW: (0, 0, 1000, 800), POPUP: (300, 100, 200, 300)}, popups=[], above=[],
                               top=WINDOW, front=WINDOW, sent=[], count=0)
+    monkeypatch.setattr(com, "OS", fw.OS)
     monkeypatch.setattr(names_windows, "class_of", lambda h: d.cls.get(h, ""))
     monkeypatch.setattr(names_windows, "visible_rect", lambda h: d.rect.get(h))
     monkeypatch.setattr(names_windows, "popups", lambda h, skip=(): d.popups)

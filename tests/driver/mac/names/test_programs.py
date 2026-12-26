@@ -97,9 +97,9 @@ def test_what_open_is_told(mac, installed, bundle, tmp_path):
     for name, id_ in (("Google Chrome", "com.google.Chrome"), ("Safari", "com.apple.Safari")):
         bundle(name, id_)
     chrome, safari = (installed.programs()[id_] for id_ in ("com.google.Chrome", "com.apple.Safari"))
-    assert mac.programs.order(chrome, ("https://a.th/",)) == ["-a", f"{tmp_path}/Google Chrome.app", "https://a.th/"]
-    assert mac.programs.order(chrome, new=True) == ["-n", "-a", f"{tmp_path}/Google Chrome.app", "--args", "--new-window"]
-    assert mac.programs.order(safari, new=True) == ["-a", f"{tmp_path}/Safari.app"]
+    assert mac.programs.order(chrome, ("https://a.th/",)) == ["-a", str(tmp_path / "Google Chrome.app"), "https://a.th/"]
+    assert mac.programs.order(chrome, new=True) == ["-n", "-a", str(tmp_path / "Google Chrome.app"), "--args", "--new-window"]
+    assert mac.programs.order(safari, new=True) == ["-a", str(tmp_path / "Safari.app")]
     with pytest.raises(OSError):
         mac.programs.start(safari._replace(exec=f"{tmp_path}/Gone.app"))
     kept = ("HOME", "LANG", "PATH", "PYTHONPATH", "VIRTUAL_ENV", "DYLD_LIBRARY_PATH", "__CFBundleIdentifier", "KHUBIN_HOME")

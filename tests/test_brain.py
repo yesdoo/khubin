@@ -22,7 +22,7 @@ class Brain:
 
 
 def test_a_file_in_the_settings_folder_takes_the_place_of_the_ai(home):
-    (home / "config").mkdir()
+    (home / "config").mkdir(exist_ok=True)
     (home / "config/brain.py").write_text(OWN % 1)
     assert load().n == 1 and load() is load(), "it is read once"
     (home / "config/brain.py").write_text(OWN % 2 + "# another version\n")
@@ -32,7 +32,7 @@ def test_a_file_in_the_settings_folder_takes_the_place_of_the_ai(home):
 @pytest.mark.parametrize("text,says", [("import nothing_like_that", "nothing_like_that"), ("class Brain(", "SyntaxError"), ("x = 1", "no class Brain"),
                                         ("class Brain: pass", "which models"), ("class Brain: models = {}", "which models")])
 def test_a_file_that_does_not_work_is_a_problem_with_words(home, text, says):
-    (home / "config").mkdir()
+    (home / "config").mkdir(exist_ok=True)
     (home / "config/brain.py").write_text(text)
     with pytest.raises(BrainError) as e:
         load()

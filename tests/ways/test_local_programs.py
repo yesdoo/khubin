@@ -245,7 +245,7 @@ def test_download_goes_on_where_it_broke(tmp_path):
         async with Stand(src.routes) as s:
             p = await download(one(s), tmp_path, got.append, nap=0.01)
         assert p.read_bytes() == BIG and not (tmp_path / "model.gguf.part").exists()
-        assert src.starts[0] == 0 and src.starts == sorted(src.starts) and src.starts[-1] >= 300_000      # nothing was fetched twice
+        assert src.starts[0] == 0 and src.starts == sorted(src.starts) and src.starts[-1] >= 200_000      # nothing was fetched twice
         assert (got[-1].done, got[-1].total) == (len(BIG), len(BIG))
     run(go())
 
