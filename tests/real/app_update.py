@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.stdout.reconfigure(encoding="utf-8")
 RELEASES, KEY = ROOT / "releases", ROOT.parent / "khubin-trial-key"
 PORT = 8765
 SITE = f"http://127.0.0.1:{PORT}/releases"

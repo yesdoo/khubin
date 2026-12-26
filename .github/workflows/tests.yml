@@ -63,14 +63,15 @@ jobs:
       - name: The models
         run: python tools/fetch_ears_model.py && python tools/fetch_eyes_model.py
       - name: All tests that need no screen
-        # Many tests here are about time, and three at once are too much for these machines now and then. What has failed gets a second chance alone;
-        # what fails again is wrong.
+        # Many tests here are about time, and three at once are too much for these machines now and then. A file in which something has failed gets a
+        # second chance alone; what fails again is wrong.
         run: |
           tests() {
             python -m pytest -m "not desk" --timeout 300 -ra --durations 15 --ignore=tests/driver/linux --ignore=tests/ui/linux --ignore=tests/test_ui_bar.py \
               --ignore=tests/test_attack_ui.py --ignore=tests/test_bench_desk.py --ignore=tests/real "$@"
           }
-          tests -n 3 --dist loadfile || tests --last-failed
+          tests -n 3 --dist loadfile && exit
+          tests $(python -c "import json; print(*sorted({t.split('::')[0] for t in json.load(open('.pytest_cache/v/cache/lastfailed'))}))")
 
   desktop:
     name: desktop (${{ matrix.part }})
@@ -94,8 +95,8 @@ jobs:
           [ "$XDG_RUNTIME_DIR" = "/run/user/$(id -u)" ]
           sudo loginctl enable-linger "$USER"               # the virtual desktops are groups of processes of systemd --user
           sudo apt-get update -q
-          sudo apt-get install -q -y --no-install-recommends ubuntu-session gnome-shell gnome-shell-extension-ubuntu-dock gnome-shell-extension-desktop-icons-ng \
-            gnome-settings-daemon gnome-control-center nautilus gnome-terminal gnome-text-editor gnome-calculator evince eog libreoffice-calc libreoffice-gtk3 zenity \
+          sudo apt-get install -q -y --no-install-recommends ubuntu-session ubuntu-settings gnome-shell gnome-shell-extension-ubuntu-dock gnome-shell-extension-desktop-icons-ng \
+            gnome-settings-daemon gnome-control-center nautilus gnome-terminal gnome-text-editor gnome-calculator evince eog yelp libreoffice-calc libreoffice-writer libreoffice-gtk3 zenity \
             dconf-cli gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-x xvfb openbox x11-utils x11-xserver-utils xauth ibus ibus-gtk3 ibus-gtk4 at-spi2-core dbus-x11 yaru-theme-gtk yaru-theme-icon fonts-ubuntu fonts-noto-core \
             python3-venv python3-gi python3-dbus python3-pil gir1.2-gtk-3.0 gir1.2-gtk-4.0 gir1.2-webkit2-4.1 gir1.2-atspi-2.0
           /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
