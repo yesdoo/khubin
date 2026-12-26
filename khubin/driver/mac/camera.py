@@ -53,8 +53,7 @@ WHY = {-3801: "permission", -3817: "stopped"}           # SCStreamErrorUserDecli
 
 class NoPicture(OSError):
     """why: permission; asking (macOS asks the person at this moment); stopped (by the person, in the menu bar: only new work opens it again);
-    asleep; late; closed;
-    failed."""
+    asleep; late; closed; failed."""
 
     def __init__(self, why: str, message: str = ""):
         super().__init__(f"{why}: {message}" if message else why)
