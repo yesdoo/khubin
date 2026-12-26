@@ -1,0 +1,13 @@
+name: Mac stand-in
+on:
+  workflow_call:
+    inputs:
+      sign: { type: boolean, default: false }
+permissions: { contents: read }
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "no Mac was free, this stands for its disk image" > Khubin-mac.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: Khubin-mac, path: Khubin-mac.dmg, if-no-files-found: error }

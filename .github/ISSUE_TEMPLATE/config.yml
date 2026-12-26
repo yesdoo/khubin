@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: ถามวิธีใช้ / Ask how something works
+    url: https://github.com/yesdoo/khubin/discussions/categories/q-a
+    about: ถามภาษาไทยได้ / Any language is fine
+  - name: แจ้งช่องโหว่แบบส่วนตัว / Report a security problem privately
+    url: https://github.com/yesdoo/khubin/security/advisories/new
+    about: เห็นเฉพาะผู้ดูแล / Only the maintainers see it
