@@ -1,0 +1,8 @@
+# Installed into Khubin's own Python environment by install.sh. Ubuntu itself provides GTK, WebKit, AT-SPI, D-Bus and Pillow.
+numpy==2.5.5
+# the page for phone and Mac
+aiohttp==3.14.5
+av==19.1.0
+cryptography==51.0.1
+# hearing speech and reading buttons
+onnxruntime==1.32.0
