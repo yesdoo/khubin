@@ -13,7 +13,7 @@ import objc
 import Quartz as Q
 
 from . import ax, skylight, whose
-from .whose import DOCK, NO_PROGRAMS
+from .whose import DOCK, NO_PROGRAMS, ONLY_FOR_THE_PERSON
 
 Rect = tuple[float, float, float, float]
 NORMAL, FLOATING, QUESTION = 0, 3, 8            # CGWindowLevel.h: ordinary windows, palettes, questions of a whole program
@@ -86,8 +86,9 @@ def of_whole(s: Shown, among: Iterable[Shown]) -> Shown:
 
 
 def front_pid() -> int:
-    """The program that the menu bar belongs to."""
-    return whose.drawn_for(skylight.front_pid())
+    """The program that the menu bar belongs to. When macOS itself asks the person something, that has the keys."""
+    asks = skylight.key_pid()
+    return asks if asks and whose.program(asks).id in ONLY_FOR_THE_PERSON else whose.drawn_for(skylight.front_pid())
 
 
 def active() -> int:
@@ -203,5 +204,5 @@ def spotlight() -> bool:
     """Or anything else of macOS that has taken the keys and floats above the windows of a program that is still the one in front: the overview of all
     programs, which is a part of Spotlight since macOS 26, and Siri, of which Spotlight is a part since 27."""
     keys = skylight.key_pid()
-    return bool(keys) and keys != skylight.front_pid() and whose.path(keys).startswith("/System/") and any(
+    return bool(keys) and keys != front_pid() and whose.path(keys).startswith("/System/") and any(
         s.pid == keys and s.layer > NORMAL and s.rect[2] > 200 and s.alpha > 0 for s in on_screen())

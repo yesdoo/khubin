@@ -93,11 +93,25 @@ def test_not_allowed(m, cam):
     assert e.value.what == "screen" and not standin.P.opened
 
 
-def test_while_macos_asks_nothing_is_started(m, cam, monkeypatch):
+def test_while_macos_asks_nothing_is_started(m, cam, now, monkeypatch):
+    """The stream has been started, no picture comes, and every new one could put one more question on the screen."""
+    asks = [True]
+    monkeypatch.setattr(m.camera.rights, "question_is_open", lambda: asks[0])
+    monkeypatch.setattr(m.camera, "FIRST", 0.02)
+    standin.P.silent = True
+    for _ in range(3):
+        with pytest.raises(NotAllowed):
+            cam.picture()
+        now(100)
+    assert standin.P.opened == 1
+    standin.P.silent = False
+    standin.P.paint(RED)
+    assert (cam.picture() == RED).all() and standin.P.opened == 1
+
+
+def test_a_question_about_something_else_can_be_seen(m, cam, monkeypatch):
     monkeypatch.setattr(m.camera.rights, "question_is_open", lambda: True)
-    with pytest.raises(NotAllowed):
-        cam.picture()
-    assert not standin.P.opened
+    assert cam.picture().shape == (60, 100)
 
 
 def test_who_ends_it_in_the_menu_bar_has_ended_it(cam, now):

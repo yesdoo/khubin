@@ -42,7 +42,7 @@ class Server:
         self.pointer, self.flags, self.buttons, self.counted = (500.0, 400.0), 0, set(), {}
         self.taps, self.secure, self.control = [], False, True
         self.windows: list[dict] = []
-        self.front = 0
+        self.front = self.keys = 0              # the program in front; the one that has the keys, when that is another
 
     def comes(self, e: Event, pid: int) -> None:
         """Into the session."""
@@ -263,7 +263,7 @@ def macos():
     vars(whose).update(DOCK="dock", FINDER="finder", WINDOW_MANAGER="manager", NO_PROGRAMS={"dock"}, ONLY_FOR_THE_PERSON={"asks"}, drawn_for=lambda pid: pid, siblings=lambda pids: {p for p in pids if p >= 90},
                        program=lambda pid: types.SimpleNamespace(id=APPS[pid], name=APPS[pid].title(), folder=f"/{APPS[pid]}.app"))
     skylight = types.ModuleType("khubin.driver.mac.skylight")
-    vars(skylight).update(front_pid=lambda: S.front, key_pid=lambda: S.front, window_at=lambda x, y, below=0: None)
+    vars(skylight).update(front_pid=lambda: S.front, key_pid=lambda: S.keys or S.front, window_at=lambda x, y, below=0: None)
     ax = types.ModuleType("khubin.driver.mac.ax")
     apart = {n: m for n, m in sys.modules.items() if not n.startswith("khubin.driver.mac")}
     new = {"Quartz": (q := _quartz()), **_capture(q), "objc": objc, "AppKit": appkit, "PyObjCTools": tools, whose.__name__: whose, skylight.__name__: skylight, ax.__name__: ax}

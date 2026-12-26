@@ -302,7 +302,7 @@ class Camera:
         if self._stopped and now - self._asked_at > LINGERS:
             self.forgive()                              # whoever asks now wants something new
         self._asked_at = now
-        if stream and not stream.over and (stream.waiting and now - stream.asked_at < GIVEN_UP or not stream.waiting and self._fits(stream, now)):
+        if stream and not stream.over and (now - stream.asked_at < GIVEN_UP or rights.question_is_open() if stream.waiting else self._fits(stream, now)):
             stream.unwanted = False
             return stream
         with self._lock, objc.autorelease_pool():
@@ -320,8 +320,6 @@ class Camera:
                 raise NoPicture("permission")
             if _dark():
                 raise NoPicture("asleep")
-            if rights.question_is_open():
-                raise NoPicture("asking")
             display = monitors.display_of(self.monitor)
             shown, without = self._filter(display, fresh=True)
             self._stream = _Stream(shown, monitors.as_it_is(self.monitor), display, without)

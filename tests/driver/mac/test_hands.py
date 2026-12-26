@@ -426,3 +426,5 @@ def test_our_bar_has_to_let_the_click_through(m, screen, monkeypatch):
 def test_what_macos_asks_is_for_the_person(s, screen):
     s.windows.insert(0, window(9, 12, "", (300, 300, 300, 200), 8))
     assert not screen.reachable(9) and screen.reachable(3)
+    s.keys = 12                                         # it takes the keys, and the program behind it stays the one in front
+    assert screen.active() == 9

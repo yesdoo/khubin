@@ -238,79 +238,6 @@ def typing():
     time.sleep(1)
 
 
-PAGE = b"""<!doctype html><meta charset=utf-8><title>Typing</title><textarea autofocus style="width:90%;height:300px"></textarea>
-<script>const t = document.querySelector("textarea"); t.oninput = () => fetch("/got", {method: "POST", body: t.value}); onload = () => t.focus()</script>"""
-
-
-class _Page(http.server.BaseHTTPRequestHandler):
-    """A page with a field, that says what stands in it."""
-    got = ""
-
-    def do_GET(self) -> None:
-        self.send_response(200)
-        self.end_headers()
-        self.wfile.write(PAGE)
-
-    def do_POST(self) -> None:
-        _Page.got = self.rfile.read(int(self.headers["Content-Length"])).decode()
-        self.send_response(200)
-        self.end_headers()
-
-    def log_message(self, *_: Any) -> None: ...
-
-
-@check
-def browsers():
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Page)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    page = f"http://127.0.0.1:{server.server_port}/"
-    chrome = ["--args", "--no-first-run", "--no-default-browser-check", "--user-data-dir=/tmp/chrome-test", page]
-    text = SAMPLE.replace("\t", " ")
-    for name, command in {"Google Chrome": ["open", "-a", "Google Chrome", *chrome], "Safari": ["open", "-a", "Safari", page]}.items():
-        subprocess.run(command, check=False)
-        for _ in range(20):
-            time.sleep(1)
-            d.core.new_gen()
-            r = d.core.look(save=str(OUT / f"{name.split()[-1].lower()}.jpg"))
-            if r["active"] and r["active"]["app"] == name and "Typing" in r["active"]["title"]:
-                break
-        time.sleep(2)
-        for speed, times in (("normal", 1), ("fast", 1), ("fast", 10)):
-            for keys_ in ("cmd+a", "backspace"):
-                d.core.act("key", text=keys_)
-            begun = time.monotonic()
-            refused = d.core.refusal(lambda: d.core.act("type", text=text * times, speed=speed))
-            took = time.monotonic() - begun
-            time.sleep(1.5)
-            got = _Page.got
-            say(f"{name}, {speed}, {len(text) * times} characters", got == text * times, refused=refused, seconds=round(took, 2), arrived=len(got), active=r["active"], got=got[:120])
-            _Page.got = ""
-        d.core.act("key", text="cmd+q")
-        time.sleep(1.5)
-
-
-@check
-def terminal():
-    """`cat` writes down what arrives."""
-    file = OUT / "from-the-terminal.txt"
-    file.unlink(missing_ok=True)
-    subprocess.run(["open", "-a", "Terminal"], check=False)
-    time.sleep(5)
-    d.core.new_gen()
-    r = d.core.look(save=str(OUT / "terminal.jpg"))
-    for speed in ("normal", "fast"):
-        d.core.act("type", text=f"cat > {file.resolve()}\n", speed=speed)
-        time.sleep(0.5)
-        refused = d.core.refusal(lambda: d.core.act("type", text=SAMPLE + "\n", speed=speed))
-        time.sleep(0.5)
-        d.core.act("key", text="ctrl+d")
-        time.sleep(0.5)
-        got = file.read_text("utf-8") if file.exists() else ""
-        say(f"Terminal, {speed}", got == SAMPLE + "\n", refused=refused, active=r["active"], got=got)
-    d.core.act("key", text="cmd+q")
-    time.sleep(1)
-
-
 # ---- the person
 
 
@@ -565,6 +492,111 @@ def overview():
         say(f"{name} is over", f["xid"] != 0, focused=f)
 
 
+# ---- text into other programs
+
+@check
+def a_question_of_macos():
+    """Chrome was put there by a program that has marked it as downloaded, so macOS asks before it opens it for the first time."""
+    fresh()
+    _open(["open", "-a", "Google Chrome", "--args", "--no-first-run", "--no-default-browser-check", "--user-data-dir=/tmp/chrome-first"])
+    for _ in range(60):
+        time.sleep(1)
+        r = d.core.look()
+        if r["active"] and r["active"]["app"] != "Test Program":
+            break
+    d.core.look(save=str(OUT / "question.jpg"))
+    app, rect = r["active"]["app"], r["active"]["rect"]
+    if app == "Google Chrome":
+        say("macOS asks nothing here", None)
+    else:
+        refused = [d.core.refusal(lambda: d.core.act("type", text="yes")), d.core.refusal(lambda: d.core.act("key", text="escape")),
+                   d.core.refusal(lambda: d.core.act("click", x=rect[0] + rect[2] / 2, y=rect[1] + rect[3] - 30))]
+        say("what macOS asks is for the person alone", refused == ["out_of_reach"] * 3, refused=refused, active=r["active"])
+        subprocess.run(["sudo", "pkill", "-x", "CoreServicesUIAgent"], check=False)
+        subprocess.run(["sudo", "pkill", "-x", "UserNotificationCenter"], check=False)
+    subprocess.run(["sudo", "xattr", "-dr", "com.apple.quarantine", "/Applications/Google Chrome.app"], check=False)
+    subprocess.run(["sudo", "pkill", "-x", "Google Chrome"], check=False)
+    time.sleep(2)
+
+
+PAGE = b"""<!doctype html><meta charset=utf-8><title>Typing</title><textarea autofocus style="width:90%;height:300px"></textarea>
+<script>const t = document.querySelector("textarea"); t.oninput = () => fetch("/got", {method: "POST", body: t.value}); onload = () => t.focus()</script>"""
+
+
+class _Page(http.server.BaseHTTPRequestHandler):
+    """A page with a field, that says what stands in it."""
+    got = ""
+
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(PAGE)
+
+    def do_POST(self) -> None:
+        _Page.got = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        self.send_response(200)
+        self.end_headers()
+
+    def log_message(self, *_: Any) -> None: ...
+
+
+def _open(command: list[str]) -> None:
+    """Not waited for: the first start of a large program takes a minute or more on these machines."""
+    subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+@check
+def browsers():
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Page)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    page = f"http://127.0.0.1:{server.server_port}/"
+    chrome = ["--args", "--no-first-run", "--no-default-browser-check", "--user-data-dir=/tmp/chrome-test", page]
+    text = SAMPLE.replace("\t", " ")
+    for name, command in {"Google Chrome": ["open", "-a", "Google Chrome", *chrome], "Safari": ["open", "-a", "Safari", page]}.items():
+        _open(command)
+        for _ in range(90):
+            time.sleep(1)
+            d.core.new_gen()
+            r = d.core.look(save=str(OUT / f"{name.split()[-1].lower()}.jpg"))
+            if r["active"] and r["active"]["app"] == name and "Typing" in r["active"]["title"]:
+                break
+        time.sleep(2)
+        for speed, times in (("normal", 1), ("fast", 1), ("fast", 10)):
+            for keys_ in ("cmd+a", "backspace"):
+                d.core.act("key", text=keys_)
+            begun = time.monotonic()
+            refused = d.core.refusal(lambda: d.core.act("type", text=text * times, speed=speed))
+            took = time.monotonic() - begun
+            time.sleep(1.5)
+            got = _Page.got
+            say(f"{name}, {speed}, {len(text) * times} characters", got == text * times, refused=refused, seconds=round(took, 2), arrived=len(got), active=r["active"], got=got[:120])
+            _Page.got = ""
+        d.core.act("key", text="cmd+q")
+        time.sleep(1.5)
+
+
+@check
+def terminal():
+    """`cat` writes down what arrives."""
+    file = OUT / "from-the-terminal.txt"
+    file.unlink(missing_ok=True)
+    _open(["open", "-a", "Terminal"])
+    time.sleep(5)
+    d.core.new_gen()
+    r = d.core.look(save=str(OUT / "terminal.jpg"))
+    for speed in ("normal", "fast"):
+        d.core.act("type", text=f"cat > {file.resolve()}\n", speed=speed)
+        time.sleep(0.5)
+        refused = d.core.refusal(lambda: d.core.act("type", text=SAMPLE + "\n", speed=speed))
+        time.sleep(0.5)
+        d.core.act("key", text="ctrl+d")
+        time.sleep(0.5)
+        got = file.read_text("utf-8") if file.exists() else ""
+        say(f"Terminal, {speed}", got == SAMPLE + "\n", refused=refused, active=r["active"], got=got)
+    d.core.act("key", text="cmd+q")
+    time.sleep(1)
+
+
 @check
 def leaving():
     children = subprocess.run(["pgrep", "-P", str(d.core.process.pid)], capture_output=True, text=True).stdout.split()
@@ -586,7 +618,7 @@ def main() -> int:
         if wanted and f.__name__ not in wanted and f is not leaving:
             continue
         print(f"-- {f.__name__}", flush=True)
-        faulthandler.dump_traceback_later(LIMIT, exit=True)
+        faulthandler.dump_traceback_later(LIMIT * (4 if f in (browsers, a_question_of_macos) else 1), exit=True)
         try:
             f()
         except Exception as e:

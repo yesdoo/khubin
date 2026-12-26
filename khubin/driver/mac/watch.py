@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ctypes
 import math
+import sys
 import time
 import traceback
 from typing import TYPE_CHECKING, Any, Callable
@@ -72,7 +73,7 @@ class Watch:
         self._person, self._own, self._tell_layout = person, own, layout_changed
         self._layout = Layout(lambda: carbon.translate_layout(STATES, TYPING))
         self._tap: tuple[Any, Any] | None = None
-        self._resting, self._heard_before = True, False
+        self._resting, self._heard_before, self._refused = True, False, False
         self._at: quartz.Point | None = None            # where the mouse was last, whoever moved it
         self._scrolled = -math.inf                      # when our own scrolling came by
         self._hot: HotKeys | None = None
@@ -136,8 +137,12 @@ class Watch:
 
     def _open(self) -> None:
         tap = Q.CGEventTapCreate(Q.kCGSessionEventTap, Q.kCGHeadInsertEventTap, Q.kCGEventTapOptionListenOnly, sum(1 << k for k in HEARD), self._came, None)
-        if tap is None:
+        if tap is None:                                 # macOS says that we may, and gives us none all the same
+            if not self._refused:
+                print("watch: macOS gives us no tap", file=sys.stderr, flush=True)
+            self._refused = True
             return
+        self._refused = False
         source = Q.CFMachPortCreateRunLoopSource(None, tap, 0)
         Q.CFRunLoopAddSource(Q.CFRunLoopGetMain(), source, Q.kCFRunLoopCommonModes)
         self._at = None
