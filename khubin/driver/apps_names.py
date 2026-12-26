@@ -47,29 +47,38 @@ KINDS = (
     Kind("settings, setting, system settings, system setting, system preferences, control panel, control center, control centre, "
          "computer settings, ubuntu settings, ตั้งค่า, การตั้งค่า, ตั้งค่าเครื่อง, การตั้งค่าเครื่อง, ตั้งค่าระบบ, การตั้งค่าระบบ, ตั้งค่าคอม, "
          "ตั้งค่าคอมพิวเตอร์, แผงควบคุม, เซตติ้ง, เซตติ้งส์, คอนโทรลพาเนล, คอนโทรลพาแนล",
-         ids="org.gnome.Settings, gnome-control-center, org.gnome.ControlCenter"),
+         ids="org.gnome.Settings, gnome-control-center, org.gnome.ControlCenter, "
+         "com.apple.systempreferences"),
     Kind("system monitor, task manager, activity monitor, resource monitor, ทาสก์แมเนเจอร์, ทาสก์เมเนเจอร์, ตัวจัดการงาน",
-         ids="org.gnome.SystemMonitor, gnome-system-monitor, org.gnome.Usage"),
+         ids="org.gnome.SystemMonitor, gnome-system-monitor, org.gnome.Usage, "
+         "com.apple.ActivityMonitor"),
     Kind("calendar, ปฏิทิน, คาเลนดาร์", "", "Calendar", opens="text/calendar"),
     Kind("clock, clocks, alarm clock, นาฬิกา, นาฬิกาปลุก", "alarm, timer, จับเวลา, ตั้งปลุก", "Clock"),
-    Kind("camera, webcam, กล้อง, กล้องถ่ายรูป, เว็บแคม", "ถ่ายรูป", ids="org.gnome.Snapshot, org.gnome.Cheese"),
+    Kind("camera, webcam, กล้อง, กล้องถ่ายรูป, เว็บแคม", "ถ่ายรูป", ids="org.gnome.Snapshot, org.gnome.Cheese, "
+         "com.apple.PhotoBooth"),
     Kind("mail client, email client, mail reader", "mail, email, e-mail, เมล, อีเมล, อ่านเมล, อ่านอีเมล", "Email",
          opens="mailto"),
     Kind("music player, audio player, เครื่องเล่นเพลง", "music, เพลง, ฟังเพลง, เล่นเพลง", "Audio, Player"),
     Kind("video player, movie player, media player, เครื่องเล่นวิดีโอ", "video, videos, movie, movies, วิดีโอ, ดูวิดีโอ, เล่นวิดีโอ, ดูหนัง",
          "Video, Player", opens="video/mp4"),
     Kind("image viewer, picture viewer, photo viewer", "image, picture, photo, รูป, รูปภาพ, ดูรูป, ดูภาพ, ดูรูปภาพ",
-         ids="org.gnome.eog, org.gnome.Loupe", opens="image/png"),
+         ids="org.gnome.eog, org.gnome.Loupe, "
+         "com.apple.Preview", opens="image/png"),
     Kind("photo editor, image editor, picture editor", "แต่งรูป, แต่งภาพ, ตกแต่งรูป, ตกแต่งภาพ, แก้ไขรูป, แก้ไขภาพ",
-         ids="gimp, gimp_gimp, org.gimp.GIMP, org.kde.krita, krita_krita, com.github.PintaProject.Pinta, pinta_pinta, org.gnome.Shotwell"),
+         ids="gimp, gimp_gimp, org.gimp.GIMP, org.kde.krita, krita_krita, com.github.PintaProject.Pinta, pinta_pinta, org.gnome.Shotwell, "
+         "com.apple.Photos, com.apple.pixelmator, com.pixelmatorteam.pixelmator.x"),
     Kind("pdf viewer, pdf reader, document viewer, acrobat reader, adobe reader", "pdf, อ่าน pdf, ดู pdf, เปิด pdf",
-         ids="org.gnome.Evince, org.gnome.Papers", opens="application/pdf"),
+         ids="org.gnome.Evince, org.gnome.Papers, "
+         "com.apple.Preview", opens="application/pdf"),
     Kind("app store, software store, software center, software centre, ubuntu software, app center, app centre, แอปสโตร์, แอพสโตร์, "
-         "ศูนย์แอป, ศูนย์ซอฟต์แวร์", "store, สโตร์", ids="snap-store_snap-store, snap-store_ubuntu-software, org.gnome.Software"),
+         "ศูนย์แอป, ศูนย์ซอฟต์แวร์", "store, สโตร์", ids="snap-store_snap-store, snap-store_ubuntu-software, org.gnome.Software, "
+         "com.apple.AppStore"),
     Kind("libreoffice, libre office, openoffice, microsoft office, ms office, ลิเบรออฟฟิศ, ไมโครซอฟต์ออฟฟิศ", "office, ออฟฟิศ",
-         ids="libreoffice-startcenter, libreoffice_libreoffice, org.libreoffice.LibreOffice"),
+         ids="libreoffice-startcenter, libreoffice_libreoffice, org.libreoffice.LibreOffice, "
+         "org.libreoffice.script"),
     Kind("document scanner", "scanner, scan, สแกนเนอร์, สแกน, สแกนเอกสาร", "Scanning"),
-    Kind("disk utility, disk manager", "", ids="org.gnome.DiskUtility"),
+    Kind("disk utility, disk manager", "", ids="org.gnome.DiskUtility, "
+         "com.apple.DiskUtility"),
 )
 
 # Other names of single programs: the menu's name -> what people say. They count only when the program is installed.
@@ -87,6 +96,7 @@ NICKNAMES = {
     "spotify": "สปอติฟาย", "discord": "ดิสคอร์ด", "slack": "สแล็ก, สแล็ค", "telegram": "เทเลแกรม", "telegram desktop": "เทเลแกรม",
     "zoom": "ซูม", "zoom workplace": "zoom, ซูม", "skype": "สไกป์", "steam": "สตีม", "line": "ไลน์", "microsoft teams": "teams, ทีมส์",
     "whatsapp": "วอตส์แอปป์, วอทส์แอพ", "blender": "เบลนเดอร์", "rhythmbox": "ริทึมบ็อกซ์", "libreoffice draw": "libre draw",
+    "safari": "ซาฟารี", "finder": "ไฟน์เดอร์, ไฟเดอร์", "textedit": "text edit, เท็กซ์เอดิต", "facetime": "เฟซไทม์", "podcasts": "พอดแคสต์", "iterm": "iterm2, ไอเทอม",
 }
 
 # Words around the name. What is left when they are gone still has to be the whole name.
