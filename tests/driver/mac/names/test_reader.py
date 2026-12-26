@@ -294,6 +294,7 @@ def test_a_page_is_searched_and_not_walked(ask, page):
     assert e["field:Search the web"]["state"] == "empty" and e["field:Address and search bar"]["state"] == '"example.com"'
     assert {"list item:Second choice", "link:Result 3"} <= set(e) and "link:Result 40" not in e, "scrolled out of sight"
     assert "AXStartElement" not in world.search
+    assert (1, "AXApplication") == world.log[0], "it describes its pages only when somebody has asked the program itself for its role"
 
 
 def test_firefox_begins_with_what_can_be_seen(ask, page):

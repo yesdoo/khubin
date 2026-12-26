@@ -112,7 +112,7 @@ class Namer:
     # ---------------------------------------------------------------- values
 
     def read_values(self, items: list[Item]) -> None:
-        """What is ticked, chosen and typed in."""
+        """What is ticked, chosen and typed in. Chrome does not say what is ticked: that is a part of its mode for screen readers."""
         for i in sorted(items, key=lambda i: (i.role not in FIELDS, i.role not in TICKS)):
             if i.secret:
                 continue

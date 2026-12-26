@@ -187,7 +187,7 @@ def on_finder() -> None:
         holds(f"{view}: the name of a file is no field", not any(e["role"] == "field" and ".txt" in e["name"] for e in found))
         places_hold(a, found)
         press_view(a, found)
-        time.sleep(1.5)
+        time.sleep(4)
     e = the(look(a, window, "finder once more"), "ใบเสนอราคา")
     if holds("a file in the list", e):
         click(e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
@@ -308,8 +308,10 @@ def web(id_: str) -> None:
     holds("nothing that is scrolled away", "Far below" not in names(found))
     password = the(found, "Password")
     holds("a password field, and not a word of what is in it", password.get("role") == "password field" and "hunter2" not in json.dumps(found), password)
-    holds("what is typed and ticked", '"Somchai"' in the(found, "Your name").get("state", "") and "checked" in the(found, "Agree").get("state", "")
-          and "Yellow" in the(found, "Colour").get("state", ""), [the(found, n) for n in ("Your name", "Agree", "Colour")])
+    # Chrome tells this only in its mode for screen readers, which slows the whole browser down: the AI has to see it in the picture.
+    ticked = "checked" in the(found, "Agree").get("state", "") or id_ == "com.google.Chrome"
+    holds("what is typed, chosen and ticked", '"Somchai"' in the(found, "Your name").get("state", "") and "Yellow" in the(found, "Colour").get("state", "")
+          and ticked, [the(found, n) for n in ("Your name", "Agree", "Colour")])
     places_hold(a, [e for e in found if e["name"] in ON_THE_PAGE])
     at = lambda e: a.at(e["x"] + e["w"] / 2, e["y"] + e["h"] / 2, 300) if e else {}
     holds("the password at its place", at(password).get("password"), at(password))

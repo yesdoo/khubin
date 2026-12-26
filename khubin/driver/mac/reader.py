@@ -40,7 +40,7 @@ from Foundation import NSBundle
 from ...wire import Conn, encode
 from ..a11y_items import Item, as_element, choose, find_secrets, merge, uncovered
 from ..a11y_roles import ITEMS, R, S
-from ..system import Rect
+from ..system import Rect, inside
 from . import a11y_api as ax
 from . import a11y_one as one
 from . import a11y_windows as windows
@@ -141,6 +141,8 @@ class Worker:
         x, y = min(m[0] for m in monitors), min(m[1] for m in monitors)
         everywhere = x, y, max(m[0] + m[2] for m in monitors) - x, max(m[1] + m[3] for m in monitors) - y
         tops = [top for box in popups if (top := r.popup(box))]
+        if r.sort in ("chromium", "gecko"):
+            r.ask(ax.get, r.app, "AXRole")              # wakes up its pages, if `idle` has not had the time
         window = r.ask(ax.window, r.app, xid, front.rect) if front else None
         if window is not None:
             tops.append(Top(window, everywhere))
@@ -193,7 +195,7 @@ class Worker:
         hit = next((s for s in shown if s.number == number), None)
         if hit and hit.layer != MENU_BAR and ((found := one.at(r := self._reader(clock, hit.pid), x, y)) or r.silent):
             return found
-        if hit and hit.layer == MENU_BAR:               # drawn by the window server, but it belongs to the program in front
+        if any(s.layer == MENU_BAR and inside(s.rect, x, y) for s in shown):             # drawn by the window server, but it belongs to the program in front
             r = self._reader(clock, windows.front_pid())
             if (bar := r.ask(ax.get, r.app, "AXMenuBar")) is not None and (found := one.under(r, bar, x, y)):
                 return found
