@@ -67,6 +67,7 @@ class App:
         self.deaths: dict[str, list[float]] = {}
         self.given_up: set[str] = set()                 # helpers that died too often; tried again when somebody needs them
         self.starting: set[str] = set()                 # helpers that have not said hello yet
+        self._one = {name: asyncio.Lock() for name in ("driver", "ui", "ears")}         # of each there is never more than one
         self.eyes = Eyes()
         self.scale = 0.0                                # screen px per css px of our own windows, once the bar has told us
         self.watchers: set[asyncio.StreamWriter] = set()
@@ -81,6 +82,7 @@ class App:
         self._greet = False                             # the person has just started us: show the bar as soon as there is one
         self.windows: dict[str, Any] = {}               # ids of our own windows, for the driver
         self.other_windows: list[int] = []              # and of further ones that some systems need
+        self._writing = False                           # the bar has the keyboard, as far as it says so
         self.mics: list[dict] = []
         self.ears_ready = False
         self.ears_error = ""
@@ -219,24 +221,30 @@ class App:
     def helper_command(self, name: str) -> list[str]:
         return [host.python(), "-m", f"khubin.{name}"]
 
-    async def _start(self, name: str) -> None:
-        if self.quitting.is_set():                      # it died just before the end: nobody needs another one
-            return
-        c = Child(name, self.helper_command(name), on_event=getattr(self, f"_on_{name}"),
-                  on_exit=lambda code: self._died(name, code), on_log=lambda t: log.info("[%s] %s", name, t))
-        self.children[name] = c
-        self.starting.add(name)
-        try:
-            await c.start()
-            r = await c.call("hello", timeout=25)
-        except (WireError, OSError) as e:
-            log.error("%s did not start: %s", name, e)
-            c.kill()
-            if name == "ears":
-                self._ears_state(False, "engine")
-            return
-        finally:
-            self.starting.discard(name)
+    async def _start(self, name: str, old: Child | None = None) -> None:
+        """old: the one that has to go first. Any other that lives is good enough: a permission, a crash and somebody who needs it may come together."""
+        async with self._one[name]:
+            now = self.children.get(name)
+            if self.quitting.is_set() or now and now.alive and now is not old:          # when it died just before the end, nobody needs another one
+                self.starting.discard(name)
+                return
+            self.starting.add(name)
+            if now:
+                await now.stop()
+            c = Child(name, self.helper_command(name), on_event=getattr(self, f"_on_{name}"),
+                      on_exit=lambda code: self._died(name, code), on_log=lambda t: log.info("[%s] %s", name, t))
+            self.children[name] = c
+            try:
+                await c.start()
+                r = await c.call("hello", timeout=25)
+            except (WireError, OSError) as e:
+                log.error("%s did not start: %s", name, e)
+                c.kill()
+                if name == "ears":
+                    self._ears_state(False, "engine")
+                return
+            finally:
+                self.starting.discard(name)
         log.info("%s is ready", name)
         if name == "driver":
             self.session.scale = self.scale or r.get("scale", 1)
@@ -245,6 +253,8 @@ class App:
             await self._grab_hotkey()
             if (ui := self.children.get("ui")) and ui.alive:
                 self._tell_driver_about_windows()
+                if self._writing:
+                    self.driver.cast("keyboard", on=True)
             await self._find_screen()
         elif name == "ears":
             self.mics, self.mic_denied = r.get("mics") or [], bool(r.get("denied"))
@@ -262,6 +272,9 @@ class App:
             log.info("%s ended with the desktop", name)
             self.quitting.set()
             return
+        if name == "ui" and self._writing:              # nobody else would say that this is over
+            self._writing = False
+            self.driver.cast("keyboard", on=False)
         now = time.monotonic()
         seen = [t for t in self.deaths.get(name, []) if now - t < 60] + [now]
         self.deaths[name] = seen
@@ -284,9 +297,9 @@ class App:
     async def restart(self, name: str) -> None:
         """There is something new that it only notices when it starts: a permission, a model."""
         self.starting.add(name)                         # whoever asks it something now waits for the new one
-        if old := self.children.get(name):
-            await old.stop()
-        await self._start(name)
+        self.given_up.discard(name)
+        self.deaths.pop(name, None)
+        await self._start(name, self.children.get(name))
 
     async def revive(self, name: str) -> None:
         """Somebody needs the helper that we have given up on, so it gets another chance."""
@@ -404,7 +417,8 @@ class App:
         elif event == "aside_done":
             self.driver.cast("aside_done", n=p.get("n"))
         elif event == "keyboard":                       # not every system lets the driver see that the person writes into our bar
-            self.driver.cast("keyboard", on=bool(p.get("on")))
+            self._writing = bool(p.get("on"))
+            self.driver.cast("keyboard", on=self._writing)
         elif event == "scale":
             self._scaled(p.get("scale", 0))
         elif event == "submit":

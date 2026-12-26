@@ -702,3 +702,56 @@ async def test_who_logs_in_does_not_get_the_bar_and_who_opens_it_does(home, monk
     assert app.visible
     leave()
     assert await asyncio.wait_for(task, 10) == 0
+
+
+def alive_ones(monkeypatch):
+    """Every helper that is started from now on."""
+    started, start = [], A.Child.start
+
+    async def noted(child):
+        started.append(child)
+        await start(child)
+    monkeypatch.setattr(A.Child, "start", noted)
+    return lambda: [c.name for c in started if c.alive]
+
+
+@pytest.mark.parametrize("when", ["two permissions at once", "it has just died", "it was given up"])
+async def test_there_is_never_a_second_one_of_a_helper(running, monkeypatch, when):
+    """Both would press the mouse, or hear the shortcut, and nobody would ever end the first one."""
+    alive = alive_ones(monkeypatch)
+    if when == "it was given up":
+        await give_up(running, "driver", monkeypatch)
+        monkeypatch.setattr(A, "RESTARTS", 3)
+        await running.restart("driver")
+    elif when == "it has just died":
+        running.children["driver"].cast("die")
+        await until(lambda: running.deaths.get("driver"))
+        await running.restart("driver")
+    else:
+        await asyncio.gather(running.restart("driver"), running.restart("driver"))
+    assert (await running.driver.call("look"))["frame"] and "driver" not in running.given_up
+    await asyncio.sleep(0.6)                            # as long as the one that has died would have been waited with
+    assert alive() == ["driver"] and running.children["driver"].alive
+
+
+async def test_a_new_driver_hears_who_has_the_keyboard_and_that_the_ai_is_at_work(running):
+    """The bar says it only once, and nobody else can see it on a Mac: what the person writes there would have counted as their hand on the keyboard,
+    and a hand on the mouse while the AI thinks as nobody's."""
+    running._on_ui("keyboard", {"on": True}, None)
+    running.session.arm(moves=False)
+    await until(lambda: seen(running, "driver", "keyboard") and seen(running, "driver", "arm"))
+    running.children["driver"].cast("die")
+    await until(lambda: len(seen(running, "driver", "keyboard")) == 2)
+    assert seen(running, "driver", "keyboard")[-1] == {"on": True} and seen(running, "driver", "arm") == [{"on": True, "moves": False}] * 2
+    order = [e for e, _ in map(json.loads, open(running.tmp / "log.driver"))]
+    assert order[::-1].index("keyboard") < order[::-1].index("own"), "it has to know the bar first"
+    running.session.arm(False)
+    running.children["driver"].cast("die")
+    await until(lambda: len(seen(running, "driver", "keyboard")) == 3)
+    assert len(seen(running, "driver", "arm")) == 3, "and nothing about a request that is over"
+
+
+async def test_a_bar_that_dies_does_not_keep_the_keyboard(running):
+    running._on_ui("keyboard", {"on": True}, None)
+    running.children["ui"].cast("die")
+    await until(lambda: [p["on"] for p in seen(running, "driver", "keyboard")] == [True, False])

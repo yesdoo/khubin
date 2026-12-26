@@ -87,6 +87,7 @@ class Session:
         self._deaf_to_rest = False                      # they have pressed stop in the middle of it: the rest is over too
         self._fold: asyncio.TimerHandle | None = None
         self._marks = False
+        self._armed = (False, True)                     # what arm() has said last
 
     # ================================================================ small helpers
 
@@ -157,12 +158,15 @@ class Session:
     def driver_is_new(self) -> None:
         """The driver was started again: it knows nothing of what we had asked of the old one."""
         self.driver.cast("gen", n=self.gen)
+        if self._armed[0]:
+            self.arm(*self._armed)
         if self._marks:
             guide = self._question_kind == "guide"
             self.driver.cast("watch", clicks=guide, changes=not guide)
 
     def arm(self, on: bool = True, moves: bool = True) -> None:
         """While armed, the person's own hand ends whatever we do. They may move the mouse while the AI only thinks."""
+        self._armed = on, moves
         self.driver.cast("arm", on=on, moves=moves)
 
     # ================================================================ what the person says
