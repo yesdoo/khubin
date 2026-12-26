@@ -1,13 +1,32 @@
-"""install.sh, run for real in a home folder that is made up, without the network. The packages and the models are stand-ins."""
+"""install.sh, run for real in a home folder that is made up, without the network. The packages and the models are stand-ins, and GitHub is a
+folder with a small server in front of it."""
+import functools
+import hashlib
+import http.server
+import io
+import json
 import os
+import re
 import shutil
 import subprocess
+import tarfile
+import threading
+import time
 from pathlib import Path
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from khubin.host import installer_linux
 
 PROJECT = Path(__file__).resolve().parents[1]
 FETCH = "import sys\nprint('fetching')\nsys.exit({})\n"
+OURS, THEIRS = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
+PIP = next(iter(sorted(Path("/usr/share/python-wheels").glob("pip-*.whl"))), None)          # Ubuntu's own
+
+
+def public(key):
+    return key.public_key().public_bytes_raw().hex()
 
 
 class Computer:
@@ -15,7 +34,7 @@ class Computer:
 
     def __init__(self, folder: Path):
         self.project, self.home = folder / "โปรเจกต์ ของ ฉัน", folder / "บ้าน ของฉัน"
-        for d in (self.project / "tools", self.home, folder / "run"):
+        for d in (self.project / "tools", self.project / "packaging/linux", self.home, folder / "run"):
             d.mkdir(parents=True)
         shutil.copytree(PROJECT / "khubin", self.project / "khubin", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy(PROJECT / "install.sh", self.project)
@@ -27,18 +46,27 @@ class Computer:
         self.env = {"PATH": "/usr/bin:/bin", "HOME": str(self.home), "XDG_RUNTIME_DIR": str(folder / "run"), "PIP_NO_INDEX": "1", "LC_ALL": "C.UTF-8"}
 
     def needs(self, packages: str) -> None:
-        (self.project / "requirements.txt").write_text(packages + "\n")
+        (self.project / "packaging/linux/requirements.txt").write_text(packages + "\n")
 
     def models(self, there: bool) -> None:
         for name in ("fetch_ears_model.py", "fetch_eyes_model.py"):
             (self.project / "tools" / name).write_text(FETCH.format(0 if there else 1))
 
-    def install(self, *options: str) -> subprocess.CompletedProcess:
-        return subprocess.run([self.project / "install.sh", *options], env=self.env, cwd="/", capture_output=True, text=True, timeout=120)
+    def is_now(self, version: str) -> None:
+        """What the project's folder holds."""
+        f = self.project / "khubin/__init__.py"
+        f.write_text(re.sub(r'__version__ = "[^"]*"', f'__version__ = "{version}"', f.read_text()))
+
+    def install(self, *options: str, script: Path | None = None, stdin: str | None = None) -> subprocess.CompletedProcess:
+        command = ["bash", "-s", "--", *options] if stdin else [script or self.project / "install.sh", *options]
+        return subprocess.run(command, input=stdin, env=self.env, cwd="/", capture_output=True, text=True, timeout=120)
 
     def version(self) -> str:
         """Asked for in the project's folder, where one is after the installation. It holds a version of its own."""
         return subprocess.run([self.command, "--version"], env=self.env, cwd=self.project, capture_output=True, text=True, timeout=30).stdout.strip()
+
+    def versions(self) -> list[str]:
+        return sorted(p.name.rpartition("-")[0] for p in (self.app / "versions").iterdir())
 
 
 @pytest.fixture(scope="module")
@@ -57,37 +85,171 @@ def test_an_unknown_option_installs_nothing(computer):
 
 
 def test_without_the_models_one_can_type_already(computer):
-    """The installation broke off before the last step: no command, no entry in the menu. python3-venv had been missing at the
-    first try; what that leaves behind was taken for a finished environment for ever after."""
-    subprocess.run(["/usr/bin/python3", "-m", "venv", "--without-pip", "--system-site-packages", computer.app / "venv"], check=True)
-    site = next((computer.app / "venv/lib").glob("python3*")) / "site-packages"
-    (site / "pip.py").write_text("raise ImportError('No module named pip')\n")       # as on a computer without python3-pip
+    """The installation broke off before the last step: no command, no entry in the menu."""
     computer.models(there=False)
     r = computer.install()
     assert r.returncode == 1 and "a model is still missing" in r.stdout and "ยังขาดโมเดล" in r.stdout, r.stderr
-    assert computer.version().startswith("Khubin ") and f'Exec="{computer.command}"' in computer.menu.read_text()
+    assert "Not finished" not in r.stderr and computer.version().startswith("Khubin ") and f'Exec="{computer.command}"' in computer.menu.read_text()
 
 
 def test_the_second_time_it_is_complete(computer):
     computer.models(there=True)
     r = computer.install()
     assert r.returncode == 0 and "Done." in r.stdout, r.stderr
+    assert len(computer.versions()) == 1, "the older one has gone"
 
 
 def test_an_update_that_fails_leaves_the_older_version_alone(computer):
     """There was no internet when the packages of the new version were to be fetched, and the older one had gone already."""
-    (computer.app / "app/khubin/__init__.py").write_text('__version__ = "0.9"\n')
-    computer.needs("a-package-that-only-the-new-version-needs==1.0")
+    before = computer.version()
+    computer.is_now("7.7")
+    computer.needs("a-package-that-only-the-new-version-needs==1.0 --hash=sha256:" + "0" * 64)
     r = computer.install()
-    assert r.returncode and "Run ./install.sh again" in r.stdout and computer.version() == "Khubin 0.9"
+    assert r.returncode and "Not finished" in r.stderr and computer.version() == before and len(computer.versions()) == 1
     computer.needs("")
-    assert computer.install().returncode == 0 and computer.version() != "Khubin 0.9"
+    assert computer.install().returncode == 0 and computer.version() == "Khubin 7.7" and computer.versions() == ["7.7"]
 
 
-def test_it_can_be_removed_again(computer):
-    settings = computer.home / ".config/khubin/settings.json"
+def test_packages_without_a_checksum_are_not_installed(computer):
+    computer.needs(f"pip @ file://{PIP}")
+    r = computer.install()
+    computer.needs("")
+    assert r.returncode and "hash" in r.stderr and len(computer.versions()) == 1
+
+
+# ---------------------------------------------------------------- from a release
+
+
+class GitHub:
+    """The page with the releases: `releases` is a folder."""
+
+    def __init__(self, folder: Path):
+        self.folder = folder
+        quiet = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None})
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(quiet, directory=str(folder)))
+        self.site = f"http://127.0.0.1:{self.server.server_port}/releases"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def release(self, computer: Computer, version: str, key=OURS) -> Path:
+        """What the project's folder holds now, as tools/release.py and packaging/linux/build.py would publish it."""
+        computer.is_now(version)
+        packed = io.BytesIO()
+        with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+            tar.add(computer.project, "khubin")
+            tar.add(PIP, f"khubin/{PIP.name}")
+        data = packed.getvalue()
+        text = json.dumps({"version": version, "files": {"linux": {"name": "Khubin-linux.tar.gz", "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}}})
+        for d in (latest := self.folder / "releases/latest/download", own := self.folder / f"releases/download/v{version}"):
+            d.mkdir(parents=True, exist_ok=True)
+        (latest / "latest.json").write_text(json.dumps({"release": text, "signatures": [key.sign(text.encode()).hex()]}))
+        (own / "Khubin-linux.tar.gz").write_bytes(data)
+        return own / "Khubin-linux.tar.gz"
+
+    def script(self) -> str:
+        """install.sh as it would be on that page."""
+        text = (PROJECT / "install.sh").read_text()
+        for old, new in (("SITE=https://github.com/yesdoo/khubin/releases", f"SITE={self.site}"), ('KEYS=""', f'KEYS="{public(THEIRS)[::-1]} {public(OURS)}"')):
+            text = re.sub(r'^KEYS="[^"]*"', new, text, flags=re.M) if old.startswith("KEYS") else text.replace(old, new)
+        return text
+
+
+@pytest.fixture(scope="module")
+def github(tmp_path_factory):
+    if not PIP:
+        pytest.skip("needs python3-pip-whl")
+    g = GitHub(tmp_path_factory.mktemp("github"))
+    yield g
+    g.server.shutdown()
+
+
+def test_one_line_in_a_terminal_installs_the_newest_release(computer, github):
+    github.release(computer, "8.0")
+    computer.is_now("0.1")
+    r = computer.install(stdin=github.script())
+    assert r.returncode == 0 and computer.version() == "Khubin 8.0", r.stdout + r.stderr
+
+
+def test_half_a_script_does_nothing(computer, github):
+    script = github.script()
+    for share in (0.3, 0.6, 0.97):
+        computer.install(stdin=script[:int(len(script) * share)])
+    assert computer.version() == "Khubin 8.0"
+
+
+@pytest.mark.parametrize("wrong", ["foreign", "changed", "cut", "text"])
+def test_what_is_not_ours_is_not_installed(computer, github, wrong):
+    file = github.release(computer, "9.0", THEIRS if wrong == "foreign" else OURS)
+    latest = github.folder / "releases/latest/download/latest.json"
+    if wrong == "changed":
+        file.write_bytes(file.read_bytes()[:-1] + b"x")
+    elif wrong == "cut":
+        file.write_bytes(file.read_bytes()[:-1])
+    elif wrong == "text":
+        latest.write_text(latest.read_text().replace("9.0", "9.1"))
+    r = computer.install(stdin=github.script())
+    assert r.returncode == 1 and ("signature" if wrong in ("foreign", "text") else "damaged") in r.stderr, r.stdout + r.stderr
+    assert computer.version() == "Khubin 8.0" and computer.versions() == ["8.0"]
+
+
+def test_khubin_brings_a_new_version_of_itself(computer, github, monkeypatch):
+    """khubin/host/installer_linux.py, as the running version calls it. While the new one is made ready the old one goes on."""
+    file = github.release(computer, "9.0")
+    running = (computer.app / "current").resolve()
+    monkeypatch.setattr(installer_linux, "__file__", str(running / "app/khubin/host/installer_linux.py"))
+    monkeypatch.setenv("KHUBIN_HOME", str(computer.home / "kept"))
+    for name, value in computer.env.items():
+        monkeypatch.setenv(name, value)
+    assert installer_linux.kind() == "linux" and installer_linux.hindrance() == ""
+    ready = installer_linux.prepare(file, "9.0")
+    assert computer.version() == "Khubin 8.0" and computer.versions() == ["8.0", "9.0"]
+    installer_linux.replace(ready)
+    for _ in range(100):
+        if computer.version() == "Khubin 9.0" and computer.versions() == ["9.0"]:
+            break
+        time.sleep(0.1)
+    assert computer.version() == "Khubin 9.0" and computer.versions() == ["9.0"]
+
+
+def test_what_runs_is_ended_before_the_new_version_takes_its_place(computer, github):
+    """It is asked, and waited for; one that does not listen is ended."""
+    listens = subprocess.Popen(["sleep", "60"])
+    deaf = subprocess.Popen(["sleep", "60"])
+    said = computer.home / "said"
+    for p, on_quit in ((listens, f"kill {listens.pid}"), (deaf, "true")):
+        threading.Thread(target=p.wait, daemon=True).start()            # or it would stay a zombie, which counts as running
+        computer.command.write_text(f'#!/bin/sh\necho "$1" >> "{said}"\n[ "$1" = status ] && echo "pid      {p.pid}"\n[ "$1" = quit ] && {on_quit}\nexit 0\n')
+        assert computer.install().returncode == 0
+        assert p.poll() is not None and said.read_text().split() == ["status", "quit"]
+        said.unlink()
+    assert computer.version() == "Khubin 9.0"
+
+
+def test_two_at_the_same_time(computer):
+    with (computer.app / "lock").open("w") as f:
+        import fcntl
+        fcntl.flock(f, fcntl.LOCK_EX)
+        r = computer.install()
+    assert r.returncode == 1 and "already" in r.stderr and computer.version() == "Khubin 9.0"
+
+
+# ---------------------------------------------------------------- beside others
+
+
+def test_it_can_be_removed_again_and_leaves_its_neighbour_alone(computer):
+    """The program that Khubin was made from is installed in the same places under its own name."""
+    theirs = [computer.home / p for p in (".local/bin/tandem", ".local/share/tandem/app/x.py", ".local/share/applications/tandem.desktop", ".config/tandem/settings.json",
+                                          ".config/autostart/tandem.desktop", ".local/share/icons/hicolor/scalable/apps/tandem.svg", ".cache/tandem/x", ".local/state/tandem/tandem.log")]
+    for p in theirs:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(str(p))
+    settings, login = computer.home / ".config/khubin/settings.json", computer.home / ".config/autostart/khubin.desktop"
     settings.parent.mkdir(parents=True)
     settings.write_text("{}")
-    assert computer.install("--uninstall").returncode == 0
-    assert not computer.app.exists() and not computer.command.exists() and not computer.menu.exists() and settings.exists()
+    login.write_text("")
+    assert computer.install().returncode == 0
+    own = (computer.app / "current/app/install.sh").resolve()
+    assert computer.install("--uninstall", script=own).returncode == 0, "the script that comes along can do it too"
+    assert not any(p.exists() for p in (computer.app, computer.command, computer.menu, login)) and settings.exists()
     assert computer.install("--uninstall", "--all").returncode == 0 and not settings.exists()
+    assert all(p.read_text() == str(p) for p in theirs)
+    assert not [p for p in computer.home.rglob("*khubin*") if "kept" not in p.parts]

@@ -52,6 +52,14 @@ seconds to answer: call these in a thread. Never do they show a question for a p
     secret_put(name, value)   raises OSError with a text for the log, never with the value
     secret_delete(name)       afterwards secret_get says None, also when the place where it was cannot be opened just now
     SECRET_PLACE        where that is, for the person, (Thai, English)
+
+And a module of its own for each system, `installer`: how a new version takes the place of this one. khubin/update.py fetches and checks it before.
+    installer.kind()        -> str: which file of a release belongs on this computer: linux, mac, win-x64, win-arm64. "" when we run from a source folder
+    installer.system()      -> str: the version of the system, like "15.8.3", or "" when the installer itself looks whether it is new enough
+    installer.hindrance()   -> str: "" or why it cannot be done here: place (nobody has moved the download to where programs belong), rights
+    installer.prepare(file, version) -> Path: all that can be done while we go on running. May take minutes. Raises OSError; nothing has changed then
+    installer.replace(ready)    begins what has to happen without us and returns at once; ready: what prepare has returned. Then we have to leave, and
+                            Khubin comes back by itself
 """
 from __future__ import annotations
 
@@ -89,8 +97,11 @@ def moved(folder: str) -> Path | None:
 
 # Each module takes NAMES as its __all__: one that lacks something cannot be loaded.
 if sys.platform == "darwin":
+    from . import installer_mac as installer  # noqa: F401
     from .mac import *  # noqa: F401,F403
 elif sys.platform == "win32":
+    from . import installer_win as installer  # noqa: F401
     from .win import *  # noqa: F401,F403
 else:
+    from . import installer_linux as installer  # noqa: F401
     from .linux import *  # noqa: F401,F403

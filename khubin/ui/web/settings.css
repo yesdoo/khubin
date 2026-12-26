@@ -103,6 +103,7 @@ kbd { display: inline-block; min-width: 30px; padding: 0 9px; border-radius: 8px
 
 .word { height: 40px; padding: 0 20px; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--fill); white-space: nowrap; transition: background-color .1s linear; }
 .word:hover { background: var(--fill-more); }
+.word[hidden] { display: none; }
 .word.small { height: 34px; padding: 0 14px; border-radius: 17px; font-size: 14px; font-weight: 400; }
 .word.accent { background: var(--accent); color: var(--on-accent); }
 .word.accent:hover { background: color-mix(in srgb, var(--accent), white 16%); }

@@ -11,7 +11,7 @@ const S = {
   typing: false,                        // the field is in use, whatever else is going on
   heard: null,                          // what was said last: {text, settled}
   bubble: "", card: null, menu: false, hover: false,
-  anchor: 0.5, usage: null, hotkey: "",
+  anchor: 0.5, usage: null, update: null, hotkey: "",
 };
 
 const { body } = document;
@@ -59,7 +59,7 @@ function render() {
   body.className = Object.entries({
     [now]: true, arriving, busy: (S.state === "thinking" || S.state === "acting") && !theirs(), waiting: theirs(), hearing: S.mic,
     good: S.state === "done" && S.text !== t("stopped"), bad: S.state === "error",
-    typing: S.typing, focused: S.focused, draft: draft && S.typing, menu: S.menu, warned: S.usage?.warning,
+    typing: S.typing, focused: S.focused, draft: draft && S.typing, menu: S.menu, warned: S.usage?.warning, newer: S.update?.possible && S.update.state === "new",
   }).filter(([, on]) => on).map(([name]) => name).join(" ");
   const inField = now === "field";
   if (inField) field.box.placeholder = t(busy ? "placeholder_more" : "placeholder");
@@ -266,10 +266,11 @@ document.documentElement.addEventListener("pointerleave", () => {
 function toggleMenu(on) {
   S.menu = on;
   if (on) {
-    menu.replaceChildren(...menuParts(S.usage, S.hotkey, {
+    menu.replaceChildren(...menuParts(S.usage, S.hotkey, S.update, {
       settings: () => { toggleMenu(false); T.send("open_settings"); },
       hide: close,
       quit: () => T.send("quit"),
+      renew: () => { toggleMenu(false); T.send("update", { do: "install" }); },
     }));
   }
   render();
@@ -335,6 +336,7 @@ T.on("words", ({ words: all, language, keys }) => {
 T.on("colours", (theme) => setColours(theme));
 T.on("anchor", ({ at }) => { S.anchor = at; render(); });
 T.on("usage", (usage) => { S.usage = usage; render(); });
+T.on("update", (update) => { S.update = update; render(); });
 T.on("hotkey", ({ text }) => { S.hotkey = text; });
 // In silence the disc is as large as the mark: any smaller, it looks like a stain between the arrowheads.
 T.on("level", ({ v }) => capsule.style.setProperty("--level", (1 + 0.3 * Math.min(1, Math.max(0, v))).toFixed(3)));

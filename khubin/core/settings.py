@@ -31,6 +31,7 @@ DEFAULTS: dict[str, Any] = {
     "remote": {"on": False, "devices": []},
     "start_early": True,
     "blocked_apps": ["1Password", "Bitwarden", "KeePassXC", "KeePass", "LastPass", "Dashlane", "Proton Pass", *host.DEFAULTS["blocked_apps"]],
+    "updates": True,
     "debug_log": False,
 }
 
@@ -64,6 +65,7 @@ VALID: dict[str, Callable[[Any], bool]] = {
     "remote": _remote,
     "start_early": lambda v: isinstance(v, bool),
     "blocked_apps": lambda v: isinstance(v, list) and len(v) <= 200 and all(isinstance(a, str) and 0 < len(a) <= 100 for a in v),
+    "updates": lambda v: isinstance(v, bool),
     "debug_log": lambda v: isinstance(v, bool),
     "at_login": lambda v: isinstance(v, bool),          # not in our file: the system knows it
 }

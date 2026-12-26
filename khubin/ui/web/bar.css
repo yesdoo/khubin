@@ -113,7 +113,8 @@ body { --anchor: .5; --edge: 12px; }
 #more:is(:hover, .hover), .menu #more { color: var(--text); }
 #mic.on { color: var(--accent); }
 #mic.deaf { color: var(--quiet); }
-.warned #more::after { content: ""; position: absolute; width: 7px; height: 7px; margin: -16px 0 0 12px; border-radius: 50%; background: var(--warn); }
+.newer #more::after, .warned #more::after { content: ""; position: absolute; width: 7px; height: 7px; margin: -16px 0 0 12px; border-radius: 50%; background: var(--accent); }
+.warned #more::after { background: var(--warn); }
 
 #fold {
   position: absolute; top: 18px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--text); background: var(--solid);

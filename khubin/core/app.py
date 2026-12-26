@@ -22,6 +22,7 @@ from .prompt import system_prompt
 from .session import PICTURE, Session
 from .settings import Settings
 from .texts import tr
+from .updates import Updates
 
 log = logging.getLogger("khubin")
 HUNG = 5.0                      # a helper that leaves a question open for this long will not answer the next one either
@@ -86,6 +87,7 @@ class App:
         self.ui = Proxy(self, "ui")
         self.ears = Proxy(self, "ears")
         self.picture = picture_size()
+        self.updates = Updates(self)
         self.mind = self._new_mind()
         self.session = Session(self.driver, self.ui, self.ears, self.mind, self.settings, picture=self.picture, emit=self.emit, log=log.warning)
 
@@ -120,7 +122,7 @@ class App:
                 print(self.tr("no_start"), file=sys.stderr)
                 await asyncio.to_thread(host.notify, self.tr("no_start"))
                 return 2
-            for work in (self._tick(), self._watch_brain(), self._warm()):
+            for work in (self._tick(), self._watch_brain(), self._warm(), self.updates.watch()):
                 self.later(work)
             if self.settings["remote"]["on"]:
                 self.later(self.remote_switch(True))
@@ -382,6 +384,8 @@ class App:
             self._tell_remote(new_code=True)
         elif event == "revoke" and self.remote:
             self.remote.revoke(p.get("device", ""))
+        elif event == "update":
+            self.updates.wish(p.get("do", ""))
         elif event == "quit":
             self.quitting.set()
 
@@ -401,6 +405,7 @@ class App:
         self.ui.cast("theme", **self.settings["theme"])
         self._tell_settings()
         self._tell_usage()
+        self.updates.tell()
         self.session.refresh()
         if self.visible:
             self.ui.cast("show", focus=False)
@@ -662,6 +667,8 @@ class App:
             self.change(p["key"], p["value"])
         elif method == "quit":
             self.quitting.set()
+        elif method == "update":
+            self.updates.wish("install")
         elif method == "watch":
             self.watchers.add(w)
         elif method == "history":
@@ -669,7 +676,7 @@ class App:
         elif method == "status":
             return {"ready": self.ready.is_set(), "state": s.state, "text": s.text, "task": s.task.n if s.busy else None, "gen": s.gen, "model": self.model_name(), "pid": os.getpid(),
                     "version": __version__, "parts": {n: c.alive for n, c in self.children.items()}, "trouble": s.trouble_code, "ears": self.ears_error,
-                    "mics": len(self.mics), "remote": self.remote is not None}
+                    "mics": len(self.mics), "remote": self.remote is not None, "update": self.updates.now}
         else:
             raise KeyError(method)
         return {}

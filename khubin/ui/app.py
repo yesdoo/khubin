@@ -16,8 +16,8 @@ from .words import say, words
 MOVING = {"thinking", "acting"}             # the AI has its hands on the mouse
 BUSY = MOVING | {"confirm", "ask"}          # its drawings are still part of the work
 # What the pages say that the core has to know, unchanged.
-FROM_BAR = {"submit", "mic", "stop", "resume", "close", "open", "quit", "answer", "reply", "drafting", "open_settings"}
-FROM_PANEL = {"set", "want_history", "remote_on", "remote_code", "revoke", "recording"}
+FROM_BAR = {"submit", "mic", "stop", "resume", "close", "open", "quit", "answer", "reply", "drafting", "open_settings", "update"}
+FROM_PANEL = {"set", "want_history", "remote_on", "remote_code", "revoke", "recording", "update"}
 ASIDE = 10_000                              # ms: no click of the AI, and no drag, takes longer
 
 
@@ -151,6 +151,10 @@ class App:
         self._keep("usage", p)
         self.panel.send("usage", **p)
 
+    def on_update(self, p: dict) -> None:
+        self._keep("update", p)
+        self.panel.send("update", **p)
+
     def on_settings(self, p: dict) -> None:
         self.values = dict(p["values"])
         self.options = p.get("options") or self.options
@@ -238,7 +242,7 @@ class App:
     def _tell_bar_everything(self) -> None:
         self.bar.page.send("words", **self._all_words())
         self.bar.page.send("hotkey", text=self.values.get("hotkey", ""))
-        for name in ("theme", "usage", "state", "mic", "confirm", "ask"):
+        for name in ("theme", "usage", "update", "state", "mic", "confirm", "ask"):
             if name in self.last:
                 self.bar.page.send("colours" if name == "theme" else name, **self.last[name])
         if self.opened:
@@ -253,7 +257,7 @@ class App:
     def _tell_panel_everything(self) -> None:
         self.panel.send("words", **self._all_words())
         self._tell_panel_settings()
-        for name in ("usage", "remote"):
+        for name in ("usage", "remote", "update"):
             if name in self.last:
                 self.panel.send(name, **self.last[name])
 
