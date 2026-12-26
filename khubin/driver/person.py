@@ -121,13 +121,13 @@ class Person:
             self.shortcut()
             return
         now = time.monotonic()
-        if kind == "escape" and not repeated:
-            if now - self._escaped <= TWICE:
+        if kind == "escape":
+            if not repeated and now - self._escaped <= TWICE:
                 self._escaped = 0.0
                 self._stop.person()
                 self._tell("esc2")
                 return
-            self._escaped = now
+            self._escaped = self._escaped if repeated else now          # while it is held it comes again and again on some systems
         elif kind in ("modifier", "super"):
             self.modifier_at = self.modifier_at if repeated else now
             return                                      # it does nothing yet: the beginning of a shortcut, perhaps of ours
