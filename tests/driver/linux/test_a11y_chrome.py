@@ -1,6 +1,7 @@
 """Web pages in Chrome: true places, and nothing that a click in its middle would miss."""
 import json
 import time
+import warnings
 
 import pytest
 
@@ -42,9 +43,15 @@ def open_page(b, name, html):
 
 
 def test_every_place_is_right_to_the_pixel(on):
-    window, items, picture = on.window(title=on.title), on.items(on.title), on.picture()
-    wrong = [bad for name, colour in COLOURS.items() if (bad := same_box(item(items, name), coloured(picture, colour, window), 1))]
-    assert not wrong, "\n".join(wrong)
+    def wrong():
+        window, items, picture = on.window(title=on.title), on.items(on.title), on.picture()
+        return [bad for name, colour in COLOURS.items() if (bad := same_box(item(items, name), coloured(picture, colour, window), 1))]
+    began, first = time.monotonic(), wrong()
+    if first:           # Once in five runs on GitHub the place of the last button was not yet the one in the picture. Chrome seems to tell of a layout after it has drawn it
+        while (left := wrong()) and time.monotonic() - began < 3:
+            time.sleep(0.1)
+        assert not left, "\n".join(left)
+        warnings.warn(f"right only after {time.monotonic() - began:.1f} s; before: {first}")
 
 
 def test_what_they_are_called_and_how_they_are(on):

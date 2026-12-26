@@ -259,16 +259,31 @@ def test_combinations(d):
     assert d.after() == []
 
 
-def test_a_program_that_is_too_busy_to_answer_has_not_done_it_yet(d, monkeypatch):
-    """While the first text goes into a new Notepad, it says nothing for up to a second. That was taken for a caret that had moved."""
+@pytest.mark.parametrize("answers_at_first", [0, 1])
+def test_a_program_that_is_too_busy_to_answer_has_not_done_it_yet(d, monkeypatch, answers_at_first):
+    """While the first text goes into a new Notepad, it says nothing for up to a second. That was taken for a caret that had moved; and when it said nothing
+    from the beginning, its first answer was."""
     d.program(kind="RichEditD2DPT")
     d.w.program = fake.Program(False)
     box = d.w.program.box = fake.Box("abc")
-    real, quiet = boxes.caret, time.monotonic() + 0.2
-    monkeypatch.setattr(boxes, "caret", lambda h: None if 0.02 < quiet - time.monotonic() < 0.17 else real(h))
-    threading.Timer(0.3, lambda: setattr(box, "marked", (0, 3))).start()
+    real, asked = boxes.caret, []
+    monkeypatch.setattr(boxes, "caret", lambda h: asked.append(h) or (None if answers_at_first < len(asked) < 8 else real(h)))
+
+    def does_it() -> None:
+        while len(asked) < 10:
+            time.sleep(0.005)
+        time.sleep(0.05)
+        box.marked = (0, 3)
+    threading.Thread(target=does_it, daemon=True).start()
     combo(d, "ctrl+a")
     assert box.marked == (0, 3)
+
+
+def test_a_new_program_without_such_a_text_box_is_not_waited_for(d):
+    d.program(kind="Windows.UI.Input.InputSite.WindowClass")
+    began = time.monotonic()
+    combo(d, "ctrl+a")
+    assert time.monotonic() - began < 1
 
 
 def test_ctrl_is_held_until_a_new_program_has_seen_it(d):
