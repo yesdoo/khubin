@@ -1,0 +1,107 @@
+"""tools/release_key.py and tools/release.py: what they make has to be what programs out there accept."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+PROJECT = Path(__file__).resolve().parents[1]
+CHECK = """import sys
+from khubin import host, update
+for kind in ("mac", "win-x64", "win-arm64", "linux"):
+    host.installer.kind = lambda: kind
+    update.__version__ = "0.1"
+    print(update.read(open(sys.argv[1], "rb").read()))
+"""
+
+
+@pytest.fixture
+def project(tmp_path):
+    """A copy, because the key is written into it."""
+    p = tmp_path / "project"
+    shutil.copytree(PROJECT / "khubin", p / "khubin", ignore=shutil.ignore_patterns("__pycache__", "web", "fonts"))
+    shutil.copytree(PROJECT / "tools", p / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+    (p / "packaging").mkdir()
+    shutil.copy(PROJECT / "packaging/news.json", p / "packaging")
+    shutil.copy(PROJECT / "install.sh", p)
+    dist = p / "dist"
+    dist.mkdir()
+    for name in ("Khubin-mac.dmg", "Khubin-Setup.exe", "Khubin-Setup-arm64.exe", "Khubin-linux.tar.gz", "install.sh"):
+        (dist / name).write_bytes(name.encode())
+    return p
+
+
+def run(project, *command, **env):
+    e = {k: v for k, v in os.environ.items() if k != "UPDATE_KEY"} | {"PYTHONPATH": str(project), "PYTHONUTF8": "1"} | env
+    return subprocess.run([sys.executable, *map(str, command)], cwd=project, env=e, capture_output=True, text=True, encoding="utf-8", timeout=60)
+
+
+def version():
+    from khubin import __version__
+    return __version__
+
+
+def test_from_the_key_to_what_a_program_believes(project, tmp_path):
+    secret = tmp_path / "key of mine"
+    made = run(project, "tools/release_key.py", secret)
+    assert made.returncode == 0 and secret.read_text().strip() not in made.stdout, made.stderr
+    assert os.name == "nt" or secret.stat().st_mode & 0o777 == 0o600
+    done = run(project, "tools/release.py", "dist", "--tag", f"v{version()}", UPDATE_KEY=secret.read_text())
+    assert done.returncode == 0, done.stderr
+    seen = run(project, "-c", CHECK, "dist/latest.json").stdout
+    assert all(name in seen for name in ("Khubin-mac.dmg", "Khubin-Setup.exe", "Khubin-Setup-arm64.exe", "Khubin-linux.tar.gz")), seen
+    assert len((project / "dist/SHA256SUMS").read_text().splitlines()) == 6
+    if shutil.which("bash") and os.name != "nt":
+        assert subprocess.run(["bash", "-n", project / "install.sh"]).returncode == 0
+
+    second = tmp_path / "second"                                # a change of keys: both count
+    assert run(project, "tools/release_key.py", second).returncode == 0
+    for key in (secret, second):
+        assert run(project, "tools/release.py", "dist", "--tag", f"v{version()}", UPDATE_KEY=key.read_text()).returncode == 0
+        assert "Khubin-mac.dmg" in run(project, "-c", CHECK, "dist/latest.json").stdout
+
+
+def test_a_key_is_never_written_over_nor_into_the_project(project, tmp_path):
+    before = (project / "khubin/update.py").read_text("utf-8")
+    (tmp_path / "there").write_text("x")
+    for place in (tmp_path / "there", project / "key", project / "tools/key"):
+        assert run(project, "tools/release_key.py", place).returncode
+    assert (tmp_path / "there").read_text() == "x" and not (project / "key").exists() and (project / "khubin/update.py").read_text("utf-8") == before
+
+
+def test_what_stops_a_release(project, tmp_path):
+    def release(tag=f"v{version()}", key=None):
+        r = run(project, "tools/release.py", "dist", "--tag", tag, **({"UPDATE_KEY": key} if key else {}))
+        assert r.returncode and not (project / "dist/latest.json").exists()
+        return r.stderr
+    assert "no UPDATE_KEY" in release()
+    assert "does not belong" in release(key="ab" * 32), "a key that no program knows"
+    assert "the tag is" in release(tag="v0.0.1")
+    run(project, "tools/release_key.py", tmp_path / "key")
+    key = (tmp_path / "key").read_text()
+    (project / "dist/Khubin-mac.dmg").unlink()
+    assert "Khubin-mac.dmg" in release(key=key)
+    (project / "dist/Khubin-mac.dmg").touch()
+    news = json.loads((project / "packaging/news.json").read_text("utf-8"))
+    (project / "packaging/news.json").write_text(json.dumps(news | {"version": "0.1"}))
+    assert "tells about 0.1" in release(key=key)
+
+
+def test_the_project_itself():
+    from khubin import update
+    from tools.release_key import public_keys
+    assert public_keys((PROJECT / "install.sh").read_text("utf-8")) == list(update.KEYS) == public_keys((PROJECT / "khubin/update.py").read_text("utf-8"))
+    assert json.loads((PROJECT / "packaging/news.json").read_text("utf-8"))["version"] == version(), "say what is new"
+
+
+def test_what_a_file_needs_is_what_its_installer_asks_for():
+    """Or people would leave a Khubin that works for one that does not start."""
+    from tools.release import FILES
+    for file, line, kinds in ((PROJECT / "packaging/mac/build.py", r'^OLDEST_MACOS = "([\d.]+)"', ("mac",)), (PROJECT / "packaging/win/khubin.iss", r"^MinVersion=([\d.]+)", ("win-x64", "win-arm64"))):
+        if file.exists():
+            asks = re.search(line, file.read_text("utf-8"), re.M)[1]
+            assert all(FILES[k][1] == asks for k in kinds), f"{file.name} asks for {asks}"
