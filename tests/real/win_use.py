@@ -861,7 +861,7 @@ class Walk:
         until(10, lambda: not setup.alive())
         time.sleep(1)
         said = Path(os.environ["PUBLIC"], "khubin-said.txt")
-script = said.with_suffix(".cmd")
+        script = said.with_suffix(".cmd")
         script.write_text(f'@chcp 65001 >nul\r\nwhoami /groups > "{said}"\r\n"{APP}\\bin\\khubin.exe" doctor >> "{said}" 2>&1\r\n"{APP}\\bin\\khubin.exe" >> "{said}" 2>&1\r\n', "utf-8")
         desk.start_as_people_do(["cmd.exe", "/c", str(script)])
         time.sleep(8)
