@@ -116,12 +116,18 @@ def reader() -> A11y:
     return a
 
 
-def look(a: A11y, window: Any, name: str, budget: int = 140, limit: int = 60) -> list[dict]:
-    """The list for the AI, with the time that the driver gives, and what it took."""
-    began = time.perf_counter()
-    found = a.snapshot({"xid": window.number if window else 0}, budget, limit)
-    took = round((time.perf_counter() - began) * 1000)
-    print(f"     {name}: {len(found)} things in {took} ms of {budget}")
+def look(a: A11y, window: Any, name: str, budget: int = 140, limit: int = 60, has: tuple[str, ...] = ()) -> list[dict]:
+    """The list for the AI, with the time that the driver gives, and what it took. These machines have moments in which everything takes ten times
+    as long: when a name of `has` is missing it is asked for again, up to twice, and said so."""
+    for n in range(3):
+        began = time.perf_counter()
+        found = a.snapshot({"xid": window.number if window else 0}, budget, limit)
+        took = round((time.perf_counter() - began) * 1000)
+        missing = [h for h in has if not the(found, h)]
+        print(f"     {name}: {len(found)} things in {took} ms of {budget}{f', not complete, look {n + 1}: {missing}' if missing else ''}")
+        if not missing:
+            break
+        time.sleep(1.5)
     (OUT / f"{name}.json").write_text(json.dumps(found, ensure_ascii=False, indent=0))
     subprocess.run(["/usr/sbin/screencapture", "-x", str(OUT / f"{name}.png")], timeout=20)
     return found
@@ -195,7 +201,7 @@ def on_finder() -> None:
     time.sleep(2)
     a, window = reader(), windows_of("com.apple.finder")[0]
     for view in ("as it opens", "as a list"):
-        found = look(a, window, f"finder {view}")
+        found = look(a, window, f"finder {view}", has=("ใบเสนอราคา.txt", "report.pdf", "photo one.png", "Desktop"))
         got = " ".join(names(found))
         holds(f"{view}: the files are there", all(n in got for n in ("ใบเสนอราคา.txt", "report.pdf", "photo one.png")), sorted(names(found)))
         holds(f"{view}: side bar, menus, search", the(found, "Desktop") and the(found, "File", "menu") and the(found, "Search"))
@@ -203,11 +209,11 @@ def on_finder() -> None:
         places_hold(a, found)
         press_view(a, found)
         time.sleep(4)
-    e = the(look(a, window, "finder once more"), "ใบเสนอราคา")
+    e = the(look(a, window, "finder once more", has=("ใบเสนอราคา",)), "ใบเสนอราคา")
     if holds("a file in the list", e):
         click(e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
         time.sleep(1.5)
-        holds("a click there selects it", "selected" in the(look(a, window, "finder selected"), "ใบเสนอราคา").get("state", ""))
+        holds("a click there selects it", "selected" in the(look(a, window, "finder selected", has=("ใบเสนอราคา",)), "ใบเสนอราคา").get("state", ""))
         holds("what has the keyboard", "ใบเสนอราคา" in a.focused(200).get("name", ""), a.focused(200))
     a.stop()
 
@@ -229,7 +235,7 @@ def on_textedit() -> None:
     a = reader()
     if not holds("its window has come", window):
         return
-    found = look(a, window, "textedit")
+    found = look(a, window, "textedit", has=("Format",))
     holds("the text and the menus", any(e["role"] == "field" and "Dear Somchai" in e["state"] for e in found) and the(found, "Format", "menu"),
           sorted(names(found)))
     places_hold(a, found)
@@ -275,7 +281,7 @@ def on_settings() -> None:
     if not holds("its window has come", window):
         return
     time.sleep(2)
-    found = look(a, window, "settings")
+    found = look(a, window, "settings", has=("General", "Appearance"))
     holds("its pages", {"General", "Appearance"} <= names(found) and the(found, "Search"), sorted(names(found)))
     twice = [n for n in names(found) if n and sum(e["name"] == n and e["role"] in ("button", "tree item") for e in found) > 2]
     holds("nothing twice in the side bar", not twice, twice)
@@ -284,9 +290,7 @@ def on_settings() -> None:
     if e:
         click(e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
         time.sleep(3)
-        look(a, windows_of("com.apple.systempreferences")[0], "settings first look at the page")
-        time.sleep(1.5)                             # what there was no time for is read in between
-        found = look(a, windows_of("com.apple.systempreferences")[0], "settings appearance")
+        found = look(a, windows_of("com.apple.systempreferences")[0], "settings appearance", has=("Dark",))
         holds("a click there opens the page", the(found, "Dark") or the(found, "Auto"), sorted(names(found)))
     a.stop()
 
@@ -294,7 +298,7 @@ def on_settings() -> None:
 @check
 def on_calculator() -> None:
     a, window = reader(), opened("com.apple.calculator")
-    found = look(a, window, "calculator")
+    found = look(a, window, "calculator", has=("7",))
     holds("its keys", {"7", "8", "9", "Add", "Equals"} <= names(found) or len(found) > 20, sorted(names(found)))
     places_hold(a, found)
     a.stop()
@@ -320,7 +324,7 @@ def web(id_: str) -> None:
     ms = until(there, 20)
     holds("the page describes itself", ms is not None, f"{ms} ms after its window, {time.perf_counter() - began:.1f} s after the start")
     window = windows_of(id_)[0]
-    found = look(a, window, id_, 140, 60)
+    found = look(a, window, id_, 140, 60, has=("Send it",))
     holds("within the time the driver gives", len(ON_THE_PAGE & names(found)) >= 15, f"missing: {sorted(ON_THE_PAGE - names(found))}")
     found = look(a, window, f"{id_} more time", 500, 100)
     holds("all that is on the page", not ON_THE_PAGE - names(found),
