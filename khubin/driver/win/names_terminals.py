@@ -53,27 +53,35 @@ def processes() -> dict[int, Process]:
 
 
 def shells_of(window: int) -> list[int]:
-    """The first process of every tab and pane in a window. An old console window belongs to it by itself. Windows Terminal keeps an
-    invisible window for each of its tabs that belongs to that process, and says whose tab it is by being its owner."""
+    """The first process of every tab and pane in a window, now and then its OpenConsole.exe instead."""
+    return [pid for _, pid in tabs_of(window)]
+
+
+def tabs_of(window: int) -> list[tuple[int, int]]:
+    """The console window of every tab and pane, and the process that it belongs to. An old console window belongs to its shell by itself. Windows Terminal
+    keeps an invisible one for each of its tabs, and says whose tab it is by being its owner. That one belongs to the shell too, but for
+    every tenth or so that is started from Start: there Windows has asked before the shell was in it, and stays with OpenConsole.exe."""
     if windows.class_of(window) == CONSOLE:
-        return [windows.process_of(window)]
-    found: list[int] = []
+        return [(window, windows.process_of(window))]
+    found: list[tuple[int, int]] = []
 
     def look(h: int, _: int) -> int:
         if windows.class_of(h) == TAB and (owner := windows.owner_of(h)) and user32.GetAncestor(owner, windows.ROOT) == window:
-            found.append(windows.process_of(h))
+            found.append((h, windows.process_of(h)))
         return 1
 
     user32.EnumWindows(EnumProc(look), 0)
     return found
 
 
-def join(pid: int) -> Console | None:
-    """What the console of this process holds. None when we may not look, as with an administrator's."""
+def join(pid: int, window: int = 0) -> Console | None:
+    """What the console of this process holds. None when we may not look, as with an administrator's, or when it has another window than this one."""
     kernel32.FreeConsole()                                  # one can only be in one console
     if not kernel32.AttachConsole(pid):
         return None
     try:
+        if window and kernel32.GetConsoleWindow() != window:
+            return None
         ids = (UINT * 256)()
         count = kernel32.GetConsoleProcessList(ids, 256)
         return Console([p for p in ids[:min(count, 256)] if p != os.getpid()], text_from(kernel32.GetConsoleTitleW, room=1024), _line()) if count else None
@@ -107,11 +115,18 @@ def _line() -> str:
 def in_front(window: int) -> str | None:
     """The programs that have the keyboard in this window, such as "python" or "more". "" when its shell waits at the prompt. None when that is
     not certain."""
-    looks = [c for s in shells_of(window) if (c := join(s))]
+    all_ = processes()
+    looks = [c for tab, pid in tabs_of(window) if (c := _look_into(tab, pid, all_))]
     if len(looks) > 1:                                      # several tabs: the one in front has given the window its title
         title = windows.title_of(window)
         looks = [c for c in looks if c.title == title]
-    return judge(looks[0].attached, processes(), looks[0].line) if len(looks) == 1 else None
+    return judge(looks[0].attached, all_, looks[0].line) if len(looks) == 1 else None
+
+
+def _look_into(tab: int, pid: int, all_: dict[int, Process]) -> Console | None:
+    if pid in all_ and all_[pid].name != "openconsole":
+        return join(pid)
+    return next((c for p in sorted(all_, reverse=True) if all_[p].name in SHELLS and (c := join(p, tab))), None)
 
 
 def judge(attached: list[int], all_: dict[int, Process], line: str) -> str | None:

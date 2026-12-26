@@ -133,6 +133,9 @@ def test_what_runs_in_a_tab_belongs_to_two(windows):
     windows.cls[7], windows.tabs[7] = "CASCADIA_HOSTING_WINDOW_CLASS", [SYSTEM + r"\cmd.exe", r"C:\x\nu.exe"]
     w = of(FILES + r"\WindowsApps\y\WindowsTerminal.exe", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", id=7)
     assert programs.owners(w, ALL) == {BY_NAME["Terminal"].id, BY_NAME["Command Prompt"].id} and programs.is_terminal(w)
+    windows.tabs[7] = [r"C:\Program Files\WindowsApps\y\OpenConsole.exe"]
+    assert programs.owners(w, ALL) == {BY_NAME["Terminal"].id}
+    assert programs.owners(w._replace(title="ผู้ดูแลระบบ: Command Prompt"), ALL) == {BY_NAME["Terminal"].id, BY_NAME["Command Prompt"].id}
 
 
 # ------------------------------------------------------------------ starting
@@ -181,10 +184,17 @@ def test_what_runs_in_a_terminal(attached, line, expected):
 
 
 def test_of_several_tabs_the_title_tells_which(monkeypatch):
-    monkeypatch.setattr(terminals, "shells_of", lambda h: [51, 52])
+    monkeypatch.setattr(terminals, "tabs_of", lambda h: [(1, 51), (2, 52)])
     monkeypatch.setattr(terminals.windows, "title_of", lambda h: "second")
     monkeypatch.setattr(terminals, "processes", lambda: {51: Process(5, "python"), 52: Process(5, "powershell")})
     monkeypatch.setattr(terminals, "join", lambda pid: terminals.Console([pid], {51: "first", 52: "second"}[pid], "PS C:\\> "))
     assert terminals.in_front(7) == ""
     monkeypatch.setattr(terminals, "join", lambda pid: terminals.Console([pid], "second", "PS C:\\> "))
     assert terminals.in_front(7) is None, "two with one title: nobody can tell"
+
+
+def test_a_tab_whose_window_belongs_to_the_terminal_itself(monkeypatch):
+    monkeypatch.setattr(terminals, "tabs_of", lambda h: [(7, 50)])
+    monkeypatch.setattr(terminals, "processes", lambda: {50: Process(1, "openconsole"), 60: Process(1, "cmd"), 61: Process(1, "cmd"), 62: Process(61, "python")})
+    monkeypatch.setattr(terminals, "join", lambda pid, window=0: terminals.Console([61, 62], "x", ">>> ") if (pid, window) == (61, 7) else None)
+    assert terminals.in_front(9) == "python"

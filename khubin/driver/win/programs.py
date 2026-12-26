@@ -65,7 +65,11 @@ def owners(w: Window, all_: dict[str, Program]) -> set[str]:
     app_id, path = w.names if len(w.names) == 2 else called(w.id)[1]
     found = [owner(path, app_id, all_.values(), w.title)]
     if is_terminal(w):
-        found += [owner(path_of(pid), "", all_.values()) for pid in shells_of(w.id)]
+        for path in map(path_of, shells_of(w.id)):
+            if path.lower().endswith("\\openconsole.exe"):     # see names_terminals.tabs_of: then only the title tells, "Administrator: Command Prompt"
+                found += [p for p in all_.values() if "TerminalEmulator" in p.categories and w.title.rpartition(": ")[2] in p.names]
+            else:
+                found.append(owner(path, "", all_.values()))
     return {p.id for p in found if p}
 
 

@@ -432,6 +432,23 @@ def test_what_runs_in_a_terminal(here, reader, opens, which):
     assert until(lambda: (f := reader.focused(300)) and f["role"] == "terminal" and f["editable"], 5)
 
 
+def test_ten_times_the_command_prompt(here):
+    """In every tenth tab or so the window belongs to OpenConsole.exe, and not to the shell."""
+    p = next(p for p in here.programs().values() if p.english == "Command Prompt")
+    of_the_host = 0
+    for _ in range(10):
+        before = set(windows.clients())
+        here.start(p)
+        h = desk.comes(before)
+        try:
+            assert until(lambda: p.id in here.owners(desk.describe(h), here.programs()), 5)
+            assert until(lambda: here.in_front_of_terminal(desk.describe(h)) == "", 5)
+            of_the_host += any(names_terminals.processes()[s].name == "openconsole" for s in names_terminals.shells_of(h))
+        finally:
+            desk.close(h)
+    print(f"\n   {of_the_host} of 10 belonged to OpenConsole.exe")
+
+
 def test_a_terminal_that_asks_for_a_password(reader, opens):
     h = opens(["conhost.exe", "cmd.exe", "/k", "set /p x=Password: "])
     desk.activate(h)

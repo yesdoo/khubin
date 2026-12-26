@@ -74,6 +74,7 @@ FUNCTIONS: dict[str, dict[str, tuple[Any, list]]] = {
         "AttachConsole": (INT, [UINT]),
         "FreeConsole": (INT, []),
         "GetConsoleProcessList": (UINT, [PTR, UINT]),
+        "GetConsoleWindow": (PTR, []),
         "GetConsoleTitleW": (UINT, [PTR, UINT]),
         "CreateFileW": (PTR, [WSTR, UINT, UINT, PTR, UINT, UINT, PTR]),
         "GetConsoleScreenBufferInfo": (INT, [PTR, PTR]),
