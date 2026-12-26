@@ -1,0 +1,30 @@
+name: seams mac
+on: { push: { branches: [try-seams-mac] } }
+permissions: { contents: read }
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { os: [xcode-27] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults: { run: { shell: bash } }
+    env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements-dev.txt -r packaging/mac/requirements.in
+      - name: as it was
+        continue-on-error: true
+        timeout-minutes: 5
+        run: cd old && python -m tests.real.mac_ui ../seen/old the_shortcut_on_a_french_keyboard the_settings_beside_the_start
+      - name: as it is now
+        timeout-minutes: 10
+        run: python -m tests.real.mac_ui seen/new
+      - name: tests near it
+        if: always()
+        timeout-minutes: 6
+        run: python -m pytest -q --timeout 120 tests/test_app.py tests/test_welcome.py tests/ui/mac tests/ui/test_app.py tests/ui/test_contract.py tests/driver/mac tests/driver/test_contract.py tests/test_session.py
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: { name: "seen-${{ matrix.os }}", path: seen, if-no-files-found: ignore }
