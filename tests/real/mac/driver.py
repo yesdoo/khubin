@@ -176,8 +176,11 @@ def keys():
     d.core.act("type", text="abc def")
     d.core.act("key", text="cmd+a")
     d.core.act("type", text="over")
-    time.sleep(0.2)
-    say("select all and write over it", d.window.tell("read")["text"] == "over", text=d.window.now["text"])
+    for _ in range(20):                                                 # the program works it off in its own time
+        time.sleep(0.2)
+        if d.window.tell("read")["text"] == "over":
+            break
+    say("select all and write over it", d.window.now["text"] == "over", text=d.window.now["text"])
     since = time.monotonic()
     d.window.tell("pad")
     d.core.act("hold", text="Right", n=1200)
