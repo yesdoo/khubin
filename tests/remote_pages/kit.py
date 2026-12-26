@@ -314,7 +314,8 @@ async def tailscale(to: int, **headers: str) -> AsyncIterator[int]:
         except aiohttp.ClientConnectionError:
             return web.Response(status=502)
 
-    client, port = aiohttp.ClientSession(auto_decompress=False), free_port()
+    # Windows tries for two seconds when nobody is there
+    client, port = aiohttp.ClientSession(auto_decompress=False, timeout=aiohttp.ClientTimeout(total=None, sock_connect=0.3)), free_port()
     app = web.Application()
     app.router.add_route("*", "/{path:.*}", pass_on)
     runner = web.AppRunner(app, access_log=None, shutdown_timeout=0.2)

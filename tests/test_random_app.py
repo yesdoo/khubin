@@ -87,6 +87,7 @@ from khubin import host  # noqa: E402
 from khubin.core import app as A  # noqa: E402
 from khubin.core.brain import ScriptedBrain  # noqa: E402
 from khubin.remote import address, server  # noqa: E402
+from tests.alive import alive
 from tests.dial import dial  # noqa: E402
 
 
@@ -153,15 +154,7 @@ class Place:
 
     def alive(self):
         """Which helper processes there are now."""
-        out = []
-        for helper in ("driver", "ui", "ears"):
-            for p in self.told(helper, "pid"):
-                try:
-                    os.kill(p, 0)
-                    out.append((helper, p))
-                except ProcessLookupError:
-                    pass
-        return out
+        return [(helper, p) for helper in ("driver", "ui", "ears") for p in self.told(helper, "pid") if alive(p)]
 
     def behave(self, helper, **how):
         self.app.children[helper].cast("behave", **how)
