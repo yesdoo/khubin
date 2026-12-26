@@ -139,6 +139,7 @@ class Local(Way):
             tell(Step(FETCHING, p.share))
 
         about: dict[str, Any] = {"kind": "", "address": "", "model": ""}
+        ran, taken = self.own.running, None
         try:
             if address := given.get("address", "").strip():
                 if not programs.is_here(address) or not (r := await programs.look(address)):
@@ -152,11 +153,15 @@ class Local(Way):
             else:
                 await self.own.fetch(MODEL, fetched)
             tell(Step(STARTING))
-            return await self._try(about, tell)
+            taken = await self._try(about, tell)
         except LocalError as e:
-            return refused(_as_brain(e))
+            taken = refused(_as_brain(e))
         except BrainError as e:
-            return refused(e)
+            taken = refused(e)
+        finally:
+            if not ran and not (taken and taken.kept):          # also when they have given up: it holds 4 GB of memory
+                await self.close()
+        return taken
 
     async def _try(self, about: dict[str, Any], tell: Tell) -> Taken:
         """The name of a computer does not tell how quick it is: time one picture."""

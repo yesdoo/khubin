@@ -981,6 +981,8 @@ class OpenAIBrain:
             if self.purse:
                 self.purse.add(dollars)
                 self.purse.show(u)
+        elif self.purse and self.service.needs_key:
+            self.purse.guessed = True           # it has cost something, and nobody tells us how much
 
 
 # ---------------------------------------------------------------- for the settings

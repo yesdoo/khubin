@@ -8,8 +8,8 @@
   python -m bench.run --tasks mail-send-th,board-drag --parallel 2 --model light --record
   python -m bench.run --app fake --tasks scroll-down-th        no AI: tests the bench itself (see fake_app.py)
 
-KHUBIN_BRAIN names a brain.py of your own (see docs/PLATFORMS.md): it is put into the settings folder of the desktop's Khubin. Without it,
-Khubin uses its own. KHUBIN_MODELS of the environment is handed to Khubin, and so is every --env NAME=VALUE.
+Which AI: KHUBIN_AI="claude" (or openai, gemini, chatgpt, other, local) with KHUBIN_KEY_FILE=/a/file/with/the/key, see khubin/core/ways/keys.py. Or
+KHUBIN_BRAIN names a brain.py of your own (see docs/PLATFORMS.md), which is put into the settings folder of the desktop's Khubin. KHUBIN_MODELS of the environment is handed to Khubin, and so is every --env NAME=VALUE.
 
 Every run writes a folder in bench/results (or --out) with results.jsonl, one line per task, and for each task a picture of
 the end, a text that tells what happened (stories/), everything Khubin reported, and its log when something went wrong.

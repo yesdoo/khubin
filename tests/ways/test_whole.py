@@ -116,7 +116,9 @@ class Services:
 
     async def openai(self):
         s = await self.enter(fake_openai.StandIn(["ok", PIXELS, DONE]))
-        self.m.setattr(openai_key.OpenAIKey, "service_used", replace(openai_protocol.OPENAI, base=s.address))
+        here = replace(openai_protocol.OPENAI, base=s.address)
+        self.m.setattr(openai_protocol, "OPENAI", here)
+        self.m.setattr(openai_key.OpenAIKey, "service_used", here)
         return {"key": "sk-test"}, lambda: json.dumps([a.body for a in s.asked])
 
     async def gemini(self):
@@ -262,12 +264,12 @@ async def test_a_budget_stops_before_the_question_and_says_so(person, services, 
         await person.agrees(way)
     person.app.ai.do({"do": "budget", "way": way, "usd": 0.001})
     await person.settles()
-    await person.asks()                                 # this one goes past it: the first step is taken, the next question is not asked any more
-    assert person.ui.last("usage")["limit"] == "budget" and {"text": TEXTS["budget_near"][1]} in [p for e, p in person.ui.events if e == "say"]
+    await person.asks()                                 # this one goes past it. What it has cost comes with its last bytes, after the work is done
+    await person.until(lambda: (person.ui.last("usage") or {}).get("limit") == "budget")
+    assert {"text": TEXTS["budget_near"][1]} in [p for e, p in person.ui.events if e == "say"]
     asked = len(json.loads(sent()))
     await person.asks()
     assert len(json.loads(sent())) == asked and person.ui.last("state")["text"] == TEXTS["budget"][1]
-    spent = next(w for w in person.sees["ways"] if w["id"] == way)["spent"]
     person.app.ai.tell()
     spent = next(w for w in person.sees["ways"] if w["id"] == way)["spent"]
     assert spent["month"] > 0.001 and spent["budget"] == 0.001

@@ -32,7 +32,7 @@ MOST_TASKS = 60
 MOST_MEMORY = 1.5e9         # bytes that the desktop itself may hold when no other program is running
 # Why the AI cannot be reached at all, as Khubin names it in `status`: every further task would end the same way. The last two are those of a
 # brain that works with a sign-in.
-NO_AI = {"no_key", "bad_key", "limit", "own_brain", "signed_out", "no_program"}
+NO_AI = {"no_key", "bad_key", "limit", "own_brain", "signed_out", "not_allowed", "consent"}
 OWN_PROGRAMS = ("python", "claude", "node", "WebKit")          # what Khubin and its brain consist of, by the names of their processes
 
 
