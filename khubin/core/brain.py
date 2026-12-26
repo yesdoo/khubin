@@ -102,13 +102,14 @@ def own_file() -> Path:
     return host.config_dir() / "brain.py"
 
 
-_loaded: dict[tuple[Path, int], ModuleType] = {}
+_loaded: dict[tuple[Path, tuple[int, int]], ModuleType] = {}
 
 
 def load() -> type[Brain]:
     """The class to use, by the settings as they are now. Raises BrainError when there is none."""
     try:
-        file, changed = own_file(), own_file().stat().st_mtime_ns
+        file, there = own_file(), own_file().stat()
+        changed = there.st_mtime_ns, there.st_size      # the clock of Windows has ticks of 15 ms
     except OSError:
         from . import ways
         return ways.brain()

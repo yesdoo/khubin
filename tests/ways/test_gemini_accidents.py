@@ -308,9 +308,9 @@ async def test_the_key_never_follows_a_redirect():
         return web.json_response({"name": "models/x"})
 
     async def first(req):
-        raise web.HTTPFound(f"http://127.0.0.2:{port}/v1/models/x")
+        raise web.HTTPFound(f"http://localhost:{port}/v1/models/x")
     runners = []
-    for host, handler in (("127.0.0.2", other), ("127.0.0.1", first)):
+    for host, handler in (("127.0.0.1", other), ("127.0.0.1", first)):
         r = web.AppRunner(web.Application())
         r.app.router.add_route("*", "/{x:.*}", handler)
         await r.setup()

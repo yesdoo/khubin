@@ -326,6 +326,7 @@ def test_a_checked_file_is_not_read_again_but_a_changed_one_is(tmp_path, monkeyp
     assert local.is_right(tmp_path / "m", f)
     monkeypatch.undo()
     (tmp_path / "m").write_bytes(b"?" * len(BIG))
+    os.utime(tmp_path / "m", (1, 1))                        # the clock of Windows has ticks of 15 ms
     assert not local.is_right(tmp_path / "m", f)
     assert not local.is_right(tmp_path / "nowhere", f)
 
@@ -403,6 +404,7 @@ def alive(pid: int) -> bool:
         return False
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="there the program has another name; tests/real/ways.py fetches the real one")
 def test_fetch_everything_and_only_once(tmp_path):
     async def go():
         prog, text, eyes = fake_program(), BIG, BIG[::-1]

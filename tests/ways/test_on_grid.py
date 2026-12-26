@@ -21,6 +21,7 @@ async def test_the_program_stays_in_pixels_and_the_model_in_its_own_numbers(size
     async with StandIn(["done\n", Answer('click 750 250 "Save 750 250"\ndrag 0 0 1000 1000\nlook', size=size), "done\n"], key="") as s:
         m = Mind(lambda: model(s))
         await m.start()
+        await asyncio.wait(m._main._chores)             # the model has been loaded
         text = "SCREEN: a. Mouse at 728 410."
         got = "".join([p async for p in m.ask(lambda: text, lambda: text, [b"\xff\xd8"])])
         assert got == 'click 1092 205 "Save 750 250"\ndrag 0 0 1455 818\nlook'
@@ -36,6 +37,7 @@ async def test_half_a_line_of_a_stopped_answer_is_not_handed_on():
     async with StandIn(["done\n", Answer("look\nclick 75", end="hang")], key="") as s:
         b = model(s)
         await b.start()
+        await asyncio.wait(b._chores)
         got = []
         async for p in b.ask("go", [b"\xff\xd8"]):
             got.append(p)

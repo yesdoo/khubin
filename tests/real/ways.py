@@ -29,17 +29,25 @@ TINY = Choice("tiny", "Tiny", File("tinygemma3-Q8_0.gguf", REPO + "tinygemma3-Q8
 
 async def trust() -> str:
     """The services are trusted, and somebody whose certificate has run out is not."""
-    found = []
+    found, t0 = [], time.monotonic()
+    net.way_out(DOORS[0])
+    slow = time.monotonic() - t0
+    assert slow < 0.1, f"looking for a proxy holds up everything for {slow:.2f} s"
     async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=net.trusted()), timeout=aiohttp.ClientTimeout(total=20)) as s:
         for door in DOORS:
             async with s.get(door, proxy=net.way_out(door), allow_redirects=False) as r:
                 found.append(r.status)
-        try:
-            async with s.get("https://expired.badssl.com/") as r:
-                raise AssertionError(f"trusted although it has expired: {r.status}")
-        except aiohttp.ClientSSLError:
-            pass
-    return f"{type(net.trusted()).__module__}, answers {found}"
+        for _ in range(3):
+            try:
+                async with s.get("https://expired.badssl.com/") as r:
+                    raise AssertionError(f"trusted although it has expired: {r.status}")
+            except aiohttp.ClientSSLError:
+                break
+            except aiohttp.ClientConnectorError:        # the line to this small server breaks now and then
+                await asyncio.sleep(2)
+        else:
+            raise AssertionError("nobody could be asked")
+    return f"{type(net.trusted()).__module__}, answers {found}, proxy looked up in {slow * 1000:.1f} ms"
 
 
 async def kept() -> str:

@@ -3,7 +3,7 @@ import asyncio
 import random
 import time
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pytest
 
@@ -411,7 +411,10 @@ async def test_the_person_hears_before_the_free_requests_run_out(g):
 
 
 def test_midnight_in_california_without_time_zone_files():
-    zone, rnd = ZoneInfo("America/Los_Angeles"), random.Random(1)
+    try:
+        zone, rnd = ZoneInfo("America/Los_Angeles"), random.Random(1)
+    except ZoneInfoNotFoundError:
+        pytest.skip("this computer has none, and that is why we count for ourselves")
     for _ in range(4000):
         now = rnd.uniform(1735689600, 1893456000)       # 2025 to 2029
         m = pacific_midnight(now)
