@@ -82,8 +82,8 @@ NOT_FROM_PYTHON = ("python.exe", "pythonw.exe", "python.cat", "_wmi.pyd", "_remo
 NOT_FROM_PACKAGES = (
     "bin/*", "Scripts/*", "*/__pycache__/*", "*.pyi", "*.pxd", "*.pyx", "*.h", "*.hpp", "*.lib", "*.a", "*.c", "*.cpp",
     "*/tests/*", "*/test/*", "*/testing/tests/*",
-    # Pillow: only JPEG, PNG, resizing and drawing are used
-    "PIL/_avif*", "PIL/_webp*", "PIL/_imagingft*", "PIL/_imagingcms*", "PIL/_imagingtk*",
+    # Pillow: only JPEG, PNG, resizing, drawing and writing (the test picture for a new AI, core/ways/look_test.py) are used
+    "PIL/_avif*", "PIL/_webp*", "PIL/_imagingcms*", "PIL/_imagingtk*",
     # NumPy and ONNX Runtime: tools for building and for making models
     "numpy/f2py/*", "numpy/_core/include/*", "numpy/_pyinstaller/*", "numpy/_core/*_tests.*.pyd", "multidict/_testcapi*",
     "onnxruntime/transformers/*", "onnxruntime/tools/*", "onnxruntime/quantization/*", "onnxruntime/datasets/*",
