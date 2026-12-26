@@ -1,0 +1,26 @@
+name: mac names
+on: { push: { branches: [try-mac-names] } }
+jobs:
+  names:
+    strategy: { fail-fast: false, matrix: { os: [macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: pip install pyobjc-core==13.1 pyobjc-framework-ApplicationServices==13.1 pyobjc-framework-Quartz==13.1 pyobjc-framework-Cocoa==13.1 numpy pillow pytest pytest-asyncio
+      - name: programs that GitHub has installed would ask whether they may be opened
+        run: |
+          sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app" /Applications/Firefox.app || true
+          defaults write com.google.Chrome DefaultBrowserSettingEnabled -bool false || true
+          mkdir -p "$HOME/Library/Application Support/Google/Chrome"; touch "$HOME/Library/Application Support/Google/Chrome/First Run"
+      - run: python -m pytest -q tests/driver/mac
+        timeout-minutes: 3
+        continue-on-error: true
+      - run: python -m tests.real.mac_names --out out system chrome | tee out.txt
+        timeout-minutes: 20
+        env: { KHUBIN_REAL_DESKTOP: "yes" }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "names-${{ matrix.os }}", path: "out.txt\nout" }
