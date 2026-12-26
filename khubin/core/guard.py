@@ -426,7 +426,7 @@ class Guard:
         elif re.match(r"\s*(?:javascript|vbscript)\s*:|\s*data:[\w+./-]*[;,]", text, re.I):
             return Refuse("address")
         elif re.match(r"\s*https?://\S+\s*\Z", text, re.I) and (text.endswith("\n") or SEARCH_FIELD.search(f"{focus.name} {self.last_label}")) and tells_somebody(text):
-            ask = self._worst([("send", text.strip(), "")])
+            ask = self._worst([("step", text.strip(), "")])
         elif "\n" in text and self._may_run(focus, self._shell_text + text):
             ask = self._shell_runs(self._shell_text + text.split("\n")[0], focus)
         elif ("\n" in text and CHATS.search(f"{focus.app} {focus.title}") or text.endswith("\n") and self._enter_sends(focus)) \
@@ -518,7 +518,8 @@ class Guard:
             return []
         if focus.default and key in ENTER and not held:
             ask = self.before_click(Action("click"), Spot(name=focus.default, role="button"))
-            return [(ask.kind, ask.name, ask.note)] if isinstance(ask, Ask) else []
+            if isinstance(ask, Ask):
+                return [(ask.kind, ask.name, ask.note)]
         if focus.role in BUTTONS and not focus.editable and not held:       # it presses the button that has the focus
             ask = self.before_click(Action("click"), Spot(name=focus.name, role=focus.role, unread=True))
             return [(ask.kind, ask.name, ask.note)] if isinstance(ask, Ask) else []
@@ -639,7 +640,7 @@ class Guard:
         host = re.match(r"(?:[\wั-๎-]+\.)+[^\W\d_]{2,}(?::\d+)?(?:[/?#]\S*)?\Z", s) or re.match(r"(?:localhost|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?:/\S*)?\Z", s, re.I)
         if not web and not host:
             return Refuse("address")
-        return self._worst([("send" if tells_somebody(s) else "step", s, "")]) if serious or tells_somebody(s) else None
+        return self._worst([("step", s, "")]) if serious or tells_somebody(s) else None
 
     def before_other(self, a: Action) -> Ask | None:
         return self._worst([("step", a.label or a.text or a.raw, "")]) if a.serious else None

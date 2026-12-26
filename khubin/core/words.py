@@ -385,6 +385,8 @@ _TITLES = [
 def title_of(kind: str, words: str) -> str:
     """The name of the text above the card."""
     s = clean(words)
+    if kind == "step" and re.match(r"\S+[/?#]\S+$", s) and tells_somebody(s):
+        return "takes_words"
     return next((title for k, title, rx in _TITLES if k == kind and rx.search(s)), "ask_" + kind)
 
 
