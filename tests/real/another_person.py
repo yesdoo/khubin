@@ -65,7 +65,9 @@ async def windows() -> None:
             return "in" if handle != nothing else str(C.get_last_error())
     try:
         with as_stranger(password):
-            says("we can be somebody else", win_pipe.me() != "" and os.environ["USERNAME"] != NAME and (k.CreateFileW("C:\\", 0, 7, None, 3, 0x02000000, None) != nothing))
+            who, size = C.create_unicode_buffer(256), C.c_uint32(256)
+            C.WinDLL("advapi32").GetUserNameW(who, C.byref(size))
+        says("we can be somebody else", who.value == NAME, who.value)
         server = await host.serve(echo, 65536)
         for name, access in (("read and write", 0xC0000000), ("read", 0x80000000), ("write", 0x40000000), ("change who may", 0x00040000)):
             says(f"another person cannot open the pipe to {name}", (told := await asyncio.to_thread(knock, access)) == "5", f"error {told}, 5 is: access denied")
