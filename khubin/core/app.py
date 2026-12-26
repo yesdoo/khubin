@@ -272,9 +272,11 @@ class App:
             log.info("%s ended with the desktop", name)
             self.quitting.set()
             return
-        if name == "ui" and self._writing:              # nobody else would say that this is over
-            self._writing = False
-            self.driver.cast("keyboard", on=False)
+        if name == "ui":                                # nobody else would say that these are over
+            self._recording = False
+            if self._writing:
+                self._writing = False
+                self.driver.cast("keyboard", on=False)
         now = time.monotonic()
         seen = [t for t in self.deaths.get(name, []) if now - t < 60] + [now]
         self.deaths[name] = seen

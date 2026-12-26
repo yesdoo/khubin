@@ -753,5 +753,8 @@ async def test_a_new_driver_hears_who_has_the_keyboard_and_that_the_ai_is_at_wor
 
 async def test_a_bar_that_dies_does_not_keep_the_keyboard(running):
     running._on_ui("keyboard", {"on": True}, None)
+    running._on_ui("recording", {"on": True}, None)
     running.children["ui"].cast("die")
     await until(lambda: [p["on"] for p in seen(running, "driver", "keyboard")] == [True, False])
+    running._on_driver("hotkey", {"name": "open"}, None)
+    assert running.visible, "and the shortcut is no longer one that is being chosen"
