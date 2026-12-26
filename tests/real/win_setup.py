@@ -103,6 +103,10 @@ def clear_the_screen() -> None:
     """windows-11-arm: the first sign-in lies over everything, and the Start menu is open after it. Everywhere: the window of GitHub's agent."""
     with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Policies\Microsoft\Windows\OOBE") as k:
         winreg.SetValueEx(k, "DisablePrivacyExperience", 0, winreg.REG_DWORD, 1)
+    if sys.getwindowsversion().product_type == 1:                    # 1: no server. There GitHub's agent opens a terminal with wsl.exe every 90 seconds:
+        stub = str(Path(os.environ["SystemRoot"], "System32/systray.exe"))                   # now a small program that leaves at once is started instead
+        with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe") as k:
+            winreg.SetValueEx(k, "Debugger", 0, winreg.REG_SZ, stub)
     ended = [run("taskkill", "/F", "/IM", name).returncode == 0 for name in ("UserOOBEBroker.exe", "WWAHost.exe", "wsl.exe")]
     if any(ended[:2]):
         time.sleep(4)
@@ -134,7 +138,7 @@ class Consoles(threading.Thread):
     def run(self):
         while not self.over.wait(0.004):
             for h, cls, title in windows():
-                if h not in self.before and cls in ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS") and "wsl" not in title:
+                if h not in self.before and cls in ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS"):
                     self.seen[h] = title
 
     def __enter__(self):
