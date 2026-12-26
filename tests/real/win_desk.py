@@ -212,13 +212,22 @@ def shown(hwnd: int) -> bool:
 # ---------------------------------------------------------------- processes
 
 
+def born(pid: int) -> int:
+    handle = win_processes.k.OpenProcess(win_processes.QUERY, False, pid)
+    try:
+        return win_processes._born(handle) if handle else 0
+    finally:
+        win_processes.k.CloseHandle(handle)
+
+
 def below(pid: int) -> dict[int, str]:
-    """All that this process has started, and what those have started."""
+    """All that this process has started, and what those have started. Windows gives the numbers of the dead to others, so whoever is older than its
+    parent is no child of it."""
     everybody, out, new = win_processes._all(), {}, [pid]
     while new:
         parent = new.pop()
         for p, its_parent, name in everybody:
-            if its_parent == parent and p not in out and p != pid:
+            if its_parent == parent and p not in out and p != pid and born(p) >= born(parent):
                 out[p] = name
                 new.append(p)
     return out

@@ -75,7 +75,7 @@ async def test_everything_starts_and_knows_each_other(running):
     assert running.session.scale == 2
     own = seen(running, "driver", "own")[-1]
     assert own["bar"] == [11] and own["overlay"] == 12 and 11 in own["windows"]
-    assert seen(running, "driver", "hotkey")[-1] == {"open": "super+j"}
+    assert seen(running, "driver", "hotkey")[-1] == {"open": host.DEFAULTS["hotkey"]}
     assert seen(running, "ui", "mic")[-1] == {"on": False, "available": False}
 
 
