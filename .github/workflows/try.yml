@@ -1,0 +1,23 @@
+name: ui
+on: { push: { branches: [try-win-ui-real] } }
+permissions: { contents: read }
+jobs:
+  ui:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025, windows-2022] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 14
+    env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: python -m pip install pytest pytest-asyncio pytest-timeout numpy pillow psutil
+      - run: python tools/fetch_webview2.py
+      - run: ./clean.ps1
+        shell: pwsh
+      - run: python -m pytest -q --timeout 60 tests/test_host.py
+        if: always()
+        timeout-minutes: 3
+      - run: python -X faulthandler -m tests.ui.real
+        if: always()
+        timeout-minutes: 4

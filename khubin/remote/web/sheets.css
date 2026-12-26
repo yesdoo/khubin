@@ -1,0 +1,129 @@
+/* What lies over the conversation for a while: questions, the menu, short notes. And the page before it is paired. */
+
+#card, #sheet {
+  z-index: 5; align-self: end; justify-self: center; width: calc(100% - 20px); max-width: 660px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 16px; border-radius: 24px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); animation: rise .2s var(--ease);
+}
+#card { grid-area: card; max-height: calc(var(--h, 100dvh) - var(--up) - var(--dock, 140px) - 72px - var(--least)); margin-top: 8px; }
+.keyboard #card { max-height: calc(var(--h, 100dvh) - var(--up) - var(--dock, 64px) - 76px); }
+/* When even that is not enough, the card scrolls; its answers stay in view. */
+#card.more .choices { position: sticky; bottom: -16px; margin: -10px -16px -16px; padding: 10px 16px 16px; background: var(--solid); box-shadow: 0 -10px 12px var(--solid); }
+#card.more:not(:has(.choices))::after { content: ""; position: sticky; bottom: -16px; flex: none; height: 40px; margin: -54px -16px -16px; background: linear-gradient(transparent, var(--solid)); pointer-events: none; }
+.wide #card { max-height: calc(var(--h, 100dvh) - var(--dock, 140px) - 80px); }
+/* When it does not fit and there is little room (a small phone, or above the keyboard), it gets all there is. */
+#app.tight:not(.wide) { grid-template: "now" auto "stage" 0 "card" minmax(0, 1fr) "dock" auto / minmax(0, 1fr); }
+.tight #now, .tight:not(.wide) :is(#stage, #story, #latest) { display: none; }
+.tight #card { max-height: calc(var(--h, 100dvh) - var(--up) - var(--dock, 140px) - 16px); }
+/* The menu lies over the conversation; it is asked for and gone again. */
+#sheet { grid-column: 1; grid-row: stage-start / card-end; max-height: calc(100% - 4px); box-shadow: inset 0 0 0 1px var(--line), 0 -10px 36px rgb(0 0 0 / .3); }
+.wide #sheet { grid-area: now-start / now-start / card-end / now-end; }
+.wide #card, .wide #sheet { width: calc(100% - 32px); }
+.flat #card, .flat #sheet { grid-area: stage; justify-self: end; width: min(440px, 64%); max-height: calc(100% - var(--up) - var(--down) - 16px); margin: 0 4px calc(var(--down) + 8px); box-shadow: inset 0 0 0 1px var(--line), var(--shade); }
+.flat #sheet { max-height: calc(100% - var(--up) - var(--down) - 72px); }
+.flat.keyboard :is(#card, #sheet) { display: none; }      /* its question stands in the capsule, see now.js */
+.flat #card.left { justify-self: start; margin-left: calc(var(--left) + 8px); }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+
+#card { position: relative; display: flex; flex-direction: column; gap: 14px; }
+.title { display: flex; gap: 12px; align-items: flex-start; }
+.title h2 { flex: 1; min-width: 0; font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
+.title .sign { flex: none; width: 36px; height: 36px; margin: -4px 0 -4px -2px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-fill); color: var(--accent-text); }
+.title.careful .sign { background: var(--warn-fill); color: var(--warn); }
+.title.wrong .sign { background: var(--stop-fill); color: var(--stop-text); }
+.hint { color: var(--quiet); font-size: 15px; }
+
+/* What a yes is about. When there is no room for all of it, this part gets smaller and has to be read to its end. */
+.read { position: relative; flex: 0 1 auto; min-height: 44px; display: flex; border-radius: 14px; overflow: hidden; }
+.read > div { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-user-select: text; user-select: text; }
+.note { font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.note + .thing { margin-top: 14px; }
+.thing { padding: 10px 14px; border-radius: 14px; background: var(--fill); }
+.thing p { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.5; }
+.thing p + p { margin-top: 4px; }
+.thing .where { font-size: 14px; color: var(--quiet); }
+.thing.code { font: 14px/1.55 var(--mono); }
+.thing.code p { min-height: 1.55em; padding-left: 14px; text-indent: -14px; margin: 0; }
+.thing.code span { display: inline-block; max-width: 100%; text-indent: 0; vertical-align: top; }
+.thing.many { counter-reset: line; }
+.thing.many p { position: relative; counter-increment: line; padding-left: 40px; }
+.thing.many p::before { content: counter(line); position: absolute; left: 0; width: 18px; text-align: right; text-indent: 0; color: var(--quiet); }
+#card mark { padding: 0 3px; border-radius: 4px; background: var(--warn); color: var(--ground); }
+.read::after { content: ""; position: absolute; inset: auto 0 0; height: 36px; background: linear-gradient(transparent, var(--solid)); opacity: 0; pointer-events: none; transition: opacity .12s linear; }
+.read.more::after { opacity: .92; }
+
+.tick { min-height: 48px; margin-block: -4px; display: flex; align-items: center; gap: 12px; font-size: 15px; line-height: 1.45; cursor: pointer; }
+.tick input { appearance: none; -webkit-appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border: 2px solid var(--quiet); border-radius: 8px; display: grid; place-items: center; cursor: pointer; }
+.tick input:checked { background: var(--accent); border-color: var(--accent); }
+.tick input:checked::after { content: ""; width: 12px; height: 6px; margin-top: -3px; border: solid var(--on-accent); border-width: 0 0 2.4px 2.4px; transform: rotate(-45deg); }
+
+#card .time { align-self: stretch; padding: 0; display: grid; gap: 6px; font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+#card .run { height: 4px; border-radius: 2px; overflow: hidden; background: var(--fill-more); }
+#card .run i { display: block; height: 100%; border-radius: 2px; background: var(--accent); transform-origin: 0 50%; transition: transform .2s linear; }
+
+.choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; flex: none; }
+.choices .word { padding: 0 12px; }
+/* A new question cannot be answered with yes at once: the colour runs in while it is not ready. */
+.fresh { background: linear-gradient(90deg, var(--accent) 50%, color-mix(in srgb, var(--accent), var(--solid) 62%) 50%) 0 0 / 200% 100% var(--accent); animation: fill .7s linear both; }
+@keyframes fill { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.answered .word { opacity: .5; }
+
+/* ---------------------------------------------------------------- the menu, and help with the microphone */
+
+#sheet.menu { padding: 8px; }
+.row { width: 100%; min-height: 52px; padding: 6px 12px; border-radius: 16px; display: flex; align-items: center; gap: 14px; text-align: left; line-height: 1.4; }
+.row > .icon { color: var(--quiet); }
+.lines { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+button.row:active { background: var(--fill); }
+@media (hover: hover) { button.row:hover { background: var(--fill); } }
+.switch { flex: none; position: relative; width: 48px; height: 28px; border-radius: 14px; background: rgb(var(--ink) / .28); transition: background-color .16s linear; }
+.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform var(--morph); }
+[aria-checked="true"] .switch { background: var(--accent); }
+[aria-checked="true"] .switch::after { transform: translateX(20px); }
+.meter { height: 4px; margin: 6px 0 4px; border-radius: 2px; overflow: hidden; background: var(--fill-more); }
+.meter i { display: block; height: 100%; border-radius: 2px; background: var(--quiet); }
+.near .meter i { background: var(--warn); }
+.risky > .icon, .risky .lines > span { color: var(--stop-text); }
+
+#sheet.help { display: flex; flex-direction: column; gap: 14px; }
+ol.help { counter-reset: step; display: grid; gap: 12px; }
+ol.help li { counter-increment: step; position: relative; padding-left: 40px; }
+ol.help li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--fill-more); font-size: 14px; font-weight: 600; }
+
+/* ---------------------------------------------------------------- short notes */
+
+#note {
+  grid-column: 1; grid-row: stage-start / card-end; z-index: 6; align-self: end; justify-self: center; max-width: min(520px, calc(100% - 28px)); margin-bottom: 8px; padding: 10px 18px; border-radius: 22px; cursor: pointer;
+  background: var(--text); color: var(--ground); font-size: 15px; line-height: 1.45; text-align: center; text-wrap: balance; box-shadow: var(--shade); animation: rise .2s var(--ease);
+}
+.wide #note { grid-area: now-start / now-start / card-end / now-end; }
+.flat #note { grid-area: stage; }
+/* Never on the answers of a question, which are at its lower end. */
+.asking #note { align-self: start; margin-top: 8px; }
+.wide.asking #note { margin-top: calc(var(--up) + 76px); }
+
+/* ---------------------------------------------------------------- pairing */
+
+#pairing {
+  position: absolute; inset: 0; z-index: 9; overflow-y: auto; padding: calc(var(--up) + 24px) 24px calc(var(--down) + 24px); background: var(--ground);
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px;
+}
+#pairing::before, #pairing::after { content: ""; flex: 1; }
+#pairing > * { flex: none; width: 100%; max-width: 380px; }
+#pairing .signet { width: 104px; height: 104px; border-radius: 30px; display: grid; place-items: center; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 8px; }
+#pairing h1 { font-size: 24px; line-height: 1.4; text-wrap: balance; }
+#pairing p { color: var(--quiet); text-wrap: balance; }
+#code {
+  height: 64px; margin-top: 12px; padding: 0 12px; border: 0; border-radius: 20px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 26px; font-weight: 600; letter-spacing: .16em; text-align: center; text-transform: uppercase;
+}
+#code:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+#code::placeholder { color: var(--quiet); opacity: .45; }
+#pair { min-height: 56px; border-radius: 28px; font-size: 18px; }
+#pairing .problem { color: var(--stop-text); }
+#pairing .problem:empty { display: none; }
+#pairing .hint { font-size: 14px; }
+/* With little room the code and its button come first, and whoever is typing it has read the rest. */
+@media (max-height: 560px) { #pairing .signet { display: none; } }
+.keyboard #pairing { padding-top: calc(var(--up) + 12px); gap: 8px; }
+.keyboard #pairing h1 { font-size: 18px; }
+.keyboard #pairing :is(.signet, p:not(.problem)) { display: none; }

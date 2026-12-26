@@ -1,0 +1,97 @@
+"""The computer around the screen: folders, processes, the channel for the `khubin` command, secrets, the login, notifications, and
+the words in which the person and the AI speak of it.
+
+    from .. import host
+    host.config_dir()
+
+Each system has a module with all of these names (linux.py, mac.py, win.py); shared code uses them through here and never asks where it
+runs. What Linux and macOS share is in unix.py. Each of these modules can be imported on every computer, so that what it says and decides
+can be tested there: what only its own system has, it imports inside the function that needs it.
+
+Folders (KHUBIN_HOME moves all of them below one folder, for tests; see `moved`):
+    config_dir() state_dir() cache_dir() models_dir() runtime_dir()  -> Path
+Words and habits:
+    NAME                "linux", "mac" or "win": for the log and for reports, never for a decision
+    DEFAULTS            dict: hotkey; second_hotkey where another program may well have the first; and blocked_apps, programs of the system itself that
+                        keep passwords, in addition to those in core/settings.py
+    TEXTS               dict: sentences for the person that are different here, (Thai, English). They win over those in core/texts.py
+    PROMPT              dict: what the AI has to know about this system. It fills the gaps in core/prompt.py
+    COMMAND             "ctrl" or "super": the key that copies, pastes and closes a tab here (Super is Cmd on a Mac)
+    KEYS                dict: keys that are not the same everywhere, as the AI and people write them, see `KEYS` below
+    SHELL               "bash", "zsh" or "windows" (PowerShell and cmd): whose commands core/commands.py finds harmless in a terminal
+Starting:
+    prepare()           the first thing that every process of ours does, helpers too: khubin/__init__.py calls it. What this system needs before anything
+                        else is imported. It may be called twice, takes no time, and never raises
+    trouble()           -> str: "" or why Khubin cannot run here: no_screen, wayland, too_old, no_webview2. TEXTS has the words for it, also those of `khubin doctor`
+    our_age()           -> float: seconds since somebody started this program
+    desktop_is_gone()   -> bool: the person has logged out
+    on_end(loop, f)     call f when the system wants us to leave: Ctrl+C, logout, shutdown. Always in the thread of the loop, whoever brings the news
+    raised(make)        -> what make() returns. This thread and those that it starts meanwhile are served before ordinary programs, as far as the system lets us
+    give_back_memory()  hand what we have freed back to the system, not only to ourselves
+    fast_processors()   -> int: how many there are for long calculations: no second threads of the same processor, and not the slow ones of a Mac
+Helpers:
+    spawn()             -> dict: options for asyncio.create_subprocess_exec: a group of its own, no black window, low chance to outlive us
+    kill_tree(process)  end a helper and all that it has started for itself, at once, and do not wait for it. process: what asyncio returned for one that was
+                        started with spawn(). It may have ended already; what it had started may still run then, and has to end too
+    python()            -> str: the program that runs `-m khubin.driver` and the like (inside an app this is not always sys.executable)
+The channel (same framing as wire.py):
+    await serve(handler, limit) -> an object with close(). Raises AlreadyRunning when another Khubin answers. handler(reader, writer) as asyncio
+                        has it; limit: bytes in the longest line. Nobody but this person gets in, also when several are logged in. What a Khubin that
+                        has crashed left behind is no reason not to start
+    connect(timeout)    -> a binary stream (read, readline, write, flush, close, settimeout) to the running Khubin, for the command line. Raises NotRunning
+Telling and opening:
+    notify(text)        a notification of the desktop, for when there is no bar to say it with. Never raises. It may take seconds: call it in a thread
+    open_page(address)  one of our own pages ("where to get a key") in the person's browser
+    open_folder(path)
+    tailscale()         -> (program, typed): "" when it is not installed; and what a person types in a terminal to change its settings
+Starting with the login:
+    login_is_on()       -> bool
+    login_switch(on)    raises ValueError when Khubin is not installed, for instance when it runs from its source folder
+Secrets (the key for the AI). With KHUBIN_HOME they are in a file below it (keyfile.py), and never in the person's own keyring. A keyring may take
+seconds to answer: call these in a thread. Never do they show a question for a password:
+    secret_get(name)    -> str | None
+    secret_put(name, value)   raises OSError with a text for the log, never with the value
+    secret_delete(name)       afterwards secret_get says None, also when the place where it was cannot be opened just now
+    SECRET_PLACE        where that is, for the person, (Thai, English)
+"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+NAMES = """config_dir state_dir cache_dir models_dir runtime_dir NAME DEFAULTS TEXTS PROMPT COMMAND KEYS SHELL prepare trouble our_age desktop_is_gone on_end
+    raised give_back_memory fast_processors spawn kill_tree python serve connect notify open_page open_folder tailscale login_is_on login_switch secret_get secret_put
+    secret_delete SECRET_PLACE""".split()
+
+# What stands in KEYS. For the plain commands (core/quick.py) and the prompt: the word for COMMAND, and one combination each.
+WAYS = ("command", "top", "bottom", "back", "forward", "reload", "full_screen")
+# And for the guard, any number of them, separated by spaces: send a mail; delete without the trash; sign out or shut down, the second ones only
+# when no window is in front; open a box in which Enter runs a command; open the system's own search, which is no window.
+RISKS = ("sends", "deletes", "leaves", "ends", "runs", "searches")
+
+
+class AlreadyRunning(Exception):
+    """Another Khubin of this person is there."""
+
+
+class NotRunning(Exception):
+    """There is no Khubin to talk to."""
+
+
+def moved(folder: str) -> Path | None:
+    """Where KHUBIN_HOME, or KHUBIN_MODELS for the models alone, puts one of our folders: config, state, cache, models, run. None: where
+    this system usually has it."""
+    if folder == "models" and (models := os.environ.get("KHUBIN_MODELS")):
+        return Path(models)
+    home = os.environ.get("KHUBIN_HOME")
+    return Path(home) / folder if home else None
+
+
+# Each module takes NAMES as its __all__: one that lacks something cannot be loaded.
+if sys.platform == "darwin":
+    from .mac import *  # noqa: F401,F403
+elif sys.platform == "win32":
+    from .win import *  # noqa: F401,F403
+else:
+    from .linux import *  # noqa: F401,F403
