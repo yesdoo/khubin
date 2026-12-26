@@ -341,6 +341,11 @@ def web(id_: str) -> None:
         time.sleep(0.5)
         f = a.focused(200)
         holds("the password has the keyboard", f.get("password") and f.get("editable"), f)
+        # While a password field has the keyboard macOS lets no other program come to the front, and one that starts then does not even
+        # answer. A click on a button does not take the keyboard away from the field in Safari.
+        click(password["x"] - 150, password["y"] + password["h"] / 2)
+        time.sleep(0.5)
+        holds("and the field beside it", a.focused(200).get("name") == "Your name", a.focused(200))
     e = the(found, "Send it", "button")
     if e:
         click(e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
