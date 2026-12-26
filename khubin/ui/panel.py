@@ -51,6 +51,7 @@ class Panel:
         self.host = system.PanelHost(kit, self.SIZE, self.SMALLEST, self.close)
         self._keys = system.Keys(kit, self.host, self._heard)
         self.recording = False              # every key is ours now, until there is a shortcut
+        self.own = ""                       # the shortcut that is ours already: whoever looks which ones are taken finds it too
         self._held: set[str] = set()
         self._taken: set[str] = set()
 
@@ -98,7 +99,7 @@ class Panel:
 
     def _start(self) -> bool:
         """False when another program holds the keyboard at this moment."""
-        self._held, self._taken = set(), self._keys.taken()
+        self._held, self._taken = set(), self._keys.taken() - {self.own}
         self.recording = self._keys.start()
         return self.recording
 

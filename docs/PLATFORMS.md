@@ -261,6 +261,19 @@ New messages, in the way of DESIGN.md:
   because the AI and the ears have to wake up too.
 - from the ui: `ready` has `others:[id, ...]` too, see above.
 
+**On Windows** (`ui/win`) the pages are shown by WebView2, a part of Windows, through `ctypes` alone. What is special there:
+
+- `WebView2Loader.dll` (Microsoft's, BSD) has to lie in `ui/win`, for the processor of the Python that loads it. The build puts it there; from the source folder
+  `python tools/fetch_webview2.py` does. Pages come from `https://khubin.example`, a name that nobody can own; every request is answered in our own process
+  (`page.served`), with the policy and `sandbox` in its headers, so a page has no origin, no cookies and no storage. Crash reports of WebView2 to Microsoft are off.
+- The bar is cut into shape (`SetWindowRgn`); Windows decides about each click. The sheet of the drawings never takes the mouse; `Catcher`, a window that consists only of the
+  small x's, tells the page of them. WebView2 renews itself every few weeks, and see-through pages have broken before. So the sheet proves once, on 24 x 8 px in a corner of the
+  screen, that one can see through it (`glass.py`). As long as it has not, there are no drawings.
+- A missing or old WebView2 (below 120) is `host.trouble()` = `no_webview2`: words in the terminal and in a box that say where to get it, and a line of `khubin doctor`. When the ui
+  fails for another reason, the core tries again three times and then says `no_bar`, in a box too: a notification would go unseen into a list while "do not disturb" is on.
+- The driver asks for `Curtain` (`driver/win/curtain.py`) in our process where Windows cannot leave our windows out of its pictures.
+- The keyboard: `front.py` sends an empty mouse event marked `0x4B424D31` when Windows does not let us come forward. The driver knows it (`driver/win/send.py`).
+
 **Testing it.** On every computer, without a screen: `pytest tests/ui tests/test_ui_logic.py tests/test_ui_pages.py` (it needs `pytest`,
 `pytest-asyncio`, `playwright`, `pillow` and Chrome).
 
@@ -270,7 +283,8 @@ New messages, in the way of DESIGN.md:
   pictures of everything on it.
 - **A new folder is ready when `python -m tests.ui.real` says so on the system itself.** It opens the real windows and takes them through the
   contract, one line for each thing that holds or does not. `tests/ui/test_real.py` does it on Linux on a virtual desktop, elsewhere with
-  `KHUBIN_REAL_DESKTOP=yes`. It has no hands: whether clicks go through the bar belongs into the tests of each system.
+  `KHUBIN_REAL_DESKTOP=yes`. It has no hands: whether clicks go through the bar belongs into the tests of each system. For Windows those are
+  `python -m tests.real.win_ui` (the ui alone) and `python -m tests.real.win_whole` (all of Khubin, the `khubin` command, and what stays behind).
 
 ## The ears
 
@@ -299,7 +313,8 @@ contract: every name with its meaning. `NAMES` in it is the `__all__` of each mo
 
     linux.py    everything for Linux. secret_service.py is the keyring, over D-Bus
     mac.py      folders, words, keys and what can be tried elsewhere are there. The rest raises NotImplementedError and says what has to happen
-    win.py      the same
+    win.py      everything for Windows. win_pipe.py is the channel, win_processes.py helpers and leaving, win_secrets.py the Credential Manager,
+                win_api.py how functions of Windows are declared
     unix.py     what Linux and macOS share: socket, signals, groups of processes
     keyfile.py  keys in a file that nobody else may read: where there is no keyring, and below KHUBIN_HOME on every system
 
@@ -323,6 +338,15 @@ Four of its values are data for shared code:
 | models | `~/.local/share/khubin/models` | `~/Library/Application Support/Khubin/models` | `%LOCALAPPDATA%\Khubin\models` |
 | channel | unix socket, folder 700 | unix socket, folder 700 | named pipe that only this person may open |
 | key | Secret Service, else a file 600 | a file 600 | Credential Manager |
+
+**The shortcut.** `DEFAULTS["hotkey"]` is what everybody starts with: on Windows Win+Shift+J, because Win+J belongs to Windows itself on some computers (Recall). Another program may
+have it. The driver only says `taken`; the core decides (`App._grab_hotkey`): when the person has not chosen a shortcut themselves and the system names a
+`second_hotkey` (Windows: Ctrl+Alt+J), it asks once more after a second and then takes that one, for good, and shows it in the settings. If that is taken too, or
+the person's own choice is, the bar says so.
+
+**Helpers on Windows** go into a job object of whoever has started them, first thing (`host.prepare`), so they end with it, also when it crashes. What they start themselves is not in it:
+nobody has to say anything special when they open a program for the person, and that program stays when Khubin leaves. `kill_tree` ends a helper, our own programs below it
+and its browser, and nothing else.
 
 The keychain of a Mac recognises a program without a certificate from Apple only by the hash of one build: after every update it would ask for the
 password of the Mac. So the key is in a file there, as long as we have none.

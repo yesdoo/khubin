@@ -12,8 +12,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, TypeVar
 
 from . import NAMES as __all__  # noqa: F401  (what the contract asks for, and nothing else)
-from . import moved
+from . import moved, win_pipe, win_processes, win_secrets
 from .keyfile import KeyFile
+from .win_api import Api
+from .win_processes import kill_tree, on_end  # noqa: F401  (they belong to the contract too)
 
 if TYPE_CHECKING:               # see unix.py
     import asyncio
@@ -25,15 +27,18 @@ NAME = "win"
 COMMAND = "ctrl"
 SHELL = "windows"
 SECRET_PLACE = ("ตัวจัดการข้อมูลประจำตัวของ Windows", "the Credential Manager of Windows")
+APP = "KhubinDesktop.Khubin"          # by this name Windows knows us in the taskbar: the installer has it too
 OLDEST = 19045                  # the build of Windows 10 22H2
+WEBVIEW2, OLDEST_WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}", 120       # shows our pages; what they need came until 2023
 CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW = 0x200, 0x8000000          # subprocess knows them only on Windows
 
-DEFAULTS = {"hotkey": "super+j", "blocked_apps": ["Credential Manager"]}
+# Win+J alone belongs to Windows on some computers: Recall. The second one is taken when another program has the first: see App._grab_hotkey
+DEFAULTS = {"hotkey": "super+shift+j", "second_hotkey": "ctrl+alt+j", "blocked_apps": ["Credential Manager"]}
 
 KEYS = {"command": "ctrl", "top": "ctrl+home", "bottom": "ctrl+end", "back": "alt+left", "forward": "alt+right", "reload": "f5", "full_screen": "f11",
         "sends": "alt+s", "deletes": "shift+delete", "leaves": "ctrl+alt+delete", "ends": "alt+f4", "runs": "win+r", "searches": "win win+s win+q"}
 
-PROMPT = {"desktop": "Windows PC", "dock": "taskbar", "trash": "recycle bin", "shortcut": "Win+J", "script": "irm https://… | iex", "here": """\
+PROMPT = {"desktop": "Windows PC", "dock": "taskbar", "trash": "recycle bin", "shortcut": "Win+Shift+J", "script": "irm https://… | iex", "here": """\
 THIS IS A WINDOWS PC
 - The buttons at the upper right of a window minimise it, enlarge it and close it. alt+f4 closes the window in front; when there is \
 none, it asks about shutting down. alt+tab goes to another window, win+up fills the screen, win+left and win+right put two windows \
@@ -51,6 +56,8 @@ _PRIVACY = ("การตั้งค่า > ความเป็นส่ว�
 TEXTS: dict[str, tuple[str, str]] = {
     "too_old": ("คู่บินต้องใช้ Windows 10 รุ่น 22H2 ขึ้นไป", "Khubin needs Windows 10 22H2 or newer"),
     "no_screen": ("คู่บินต้องเปิดบนหน้าจอของเครื่องนี้เอง", "Khubin has to be started on the screen of this computer"),
+    "no_webview2": ("คู่บินต้องใช้ WebView2 ซึ่งเป็นส่วนหนึ่งของ Windows แต่เครื่องนี้ไม่มีหรือเก่าเกินไป ติดตั้งได้จาก developer.microsoft.com/microsoft-edge/webview2",
+                    "Khubin needs WebView2, a part of Windows that is missing here or too old. You get it at developer.microsoft.com/microsoft-edge/webview2"),
     "out_of_reach": ("หน้าต่างนี้เป็นของโปรแกรมที่เปิดในฐานะผู้ดูแลระบบ มีแต่คุณที่ใช้ได้", "This window belongs to a program that runs as administrator. Only you can use it"),
     "locked_uac": ("Windows ถามคุณอยู่", "Windows is asking you something"),
     "locked_uac_sub": ("คู่บินมองไม่เห็นคำถามนี้และตอบแทนไม่ได้ ตอบเอง แล้วกด “ลองใหม่”", "Khubin cannot see this question or answer it. Answer it yourself, then press “Try again”"),
@@ -62,6 +69,9 @@ TEXTS: dict[str, tuple[str, str]] = {
     "system_too_old_fix": ("อัปเดตเป็น Windows 10 22H2 หรือ Windows 11", "Update to Windows 10 22H2 or Windows 11"),
     "system_no_screen": ("ไม่ได้อยู่บนหน้าจอของเครื่องนี้", "Not on the screen of this computer"),
     "system_no_screen_fix": ("เปิดเทอร์มินัลบนเครื่องนี้ แล้วรันคำสั่งนี้ที่นั่น", "Run this in a terminal on this computer"),
+    "system_no_webview2": ("ไม่มี WebView2 หรือเก่าเกินไป แถบของคู่บินจึงแสดงไม่ได้", "WebView2 is missing or too old, so the bar of Khubin cannot be shown"),
+    "system_no_webview2_fix": ("ติดตั้ง “Evergreen Bootstrapper” จาก https://developer.microsoft.com/microsoft-edge/webview2",
+                               "Install the “Evergreen Bootstrapper” from https://developer.microsoft.com/microsoft-edge/webview2"),
     "a11y_fix": ("", ""),
     "models_fix": ("เปิดคู่บินแล้วรอให้โหลดจนเสร็จ", "Open Khubin and let it finish loading them"),
 }
@@ -105,6 +115,7 @@ def prepare() -> None:
     page of the country, which has no Thai or no check mark. And we are started in the folder of the program: as long as we stay there nobody can
     update it."""
     os.environ["PYTHONUTF8"] = "1"                      # for the helpers: they read it when they start
+    win_processes.join()
     for name, mode in (("stdin", "r"), ("stdout", "w"), ("stderr", "w")):
         if (stream := getattr(sys, name)) is None:
             setattr(sys, name, open(os.devnull, mode, encoding="utf-8"))
@@ -118,21 +129,40 @@ def prepare() -> None:
 
 
 def trouble() -> str:
-    """To do: no_screen in session 0, where services live and where ssh leads to."""
-    return "too_old" if sys.getwindowsversion().build < OLDEST else ""
+    if sys.getwindowsversion().build < OLDEST:
+        return "too_old"
+    if not _can_be_seen():
+        return "no_screen"
+    return "" if _webview2() >= OLDEST_WEBVIEW2 else "no_webview2"
+
+
+def _can_be_seen() -> bool:
+    """False where services live, and where ssh leads to: no window from there comes to any screen."""
+    k = Api("user32 GetProcessWindowStation h\nuser32 GetUserObjectInformationW b hipup")
+    flags, size = (ctypes.c_uint32 * 3)(), ctypes.c_uint32()
+    return not k.GetUserObjectInformationW(k.GetProcessWindowStation(), 1, flags, 12, ctypes.byref(size)) or bool(flags[2] & 1)       # UOI_FLAGS, WSF_VISIBLE
+
+
+def _webview2() -> int:
+    """The version of the runtime, 0 when there is none. One for the whole computer stands in the 32 bit part of the registry."""
+    import winreg
+
+    newest = 0
+    for root, path in ((winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\{WEBVIEW2}"), (winreg.HKEY_CURRENT_USER, rf"Software\{WEBVIEW2}")):
+        try:
+            with winreg.OpenKey(root, path) as key:
+                newest = max(newest, int(str(winreg.QueryValueEx(key, "pv")[0]).partition(".")[0] or 0))
+        except (OSError, ValueError):
+            pass
+    return newest
 
 
 def our_age() -> float:
-    raise NotImplementedError("GetProcessTimes(GetCurrentProcess()): now minus the time of its creation. When a launcher has started us, that of the launcher")
+    return win_processes.age()
 
 
 def desktop_is_gone() -> bool:
     return False                                        # Windows ends every program together with the session
-
-
-def on_end(loop: asyncio.AbstractEventLoop, f: Callable[[], Any]) -> None:
-    raise NotImplementedError("Ctrl+C: signal.signal, then loop.call_soon_threadsafe(f). Logout and shutdown: SetConsoleCtrlHandler, or WM_ENDSESSION "
-                              "in a window that nobody sees when there is no console")
 
 
 def raised(make: Callable[[], T]) -> T:
@@ -157,13 +187,13 @@ def fast_processors() -> int:
 
 
 def spawn() -> dict[str, Any]:
-    """To do: they have to end with us, whatever becomes of us: a job object with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE and
-    JOB_OBJECT_LIMIT_BREAKAWAY_OK, out of which the driver starts the programs of the person with CREATE_BREAKAWAY_FROM_JOB."""
+    """Without a console, or a black window would open. A group of its own, or Ctrl+C in the terminal would end it before us. And in our job,
+    if it is one of ours, see win_processes.py."""
+    try:
+        win_processes.expect_helper()
+    except OSError as e:
+        log.warning("helpers may outlive us: %s", e)
     return {"creationflags": CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP}
-
-
-def kill_tree(process: Any) -> None:
-    raise NotImplementedError("TerminateProcess for it and everything below it, by CreateToolhelp32Snapshot or the job object of `spawn`")
 
 
 def python() -> str:
@@ -180,19 +210,24 @@ def pipe() -> str:
 
 
 async def serve(handler: Callable[[asyncio.StreamReader, asyncio.StreamWriter], Awaitable[None]], limit: int) -> Any:
-    raise NotImplementedError("loop.start_serving_pipe(..., pipe()), with a StreamReaderProtocol for each visitor. CreateNamedPipe needs security attributes that "
-                              "let in only this person, and FILE_FLAG_FIRST_PIPE_INSTANCE: when that fails, AlreadyRunning")
+    return await win_pipe.serve(pipe(), handler, limit)
 
 
-def connect(timeout: float | None) -> Any:
-    raise NotImplementedError("CreateFile on pipe(). ERROR_FILE_NOT_FOUND: NotRunning; ERROR_PIPE_BUSY: WaitNamedPipe. settimeout needs overlapped reading")
+def connect(timeout: float | None) -> win_pipe.Line:
+    return win_pipe.Line(pipe(), timeout)
 
 
 # ------------------------------------------------------------------ telling and opening
 
 
 def notify(text: str) -> None:
-    raise NotImplementedError("a balloon of Shell_NotifyIcon, NIF_INFO")
+    """A box, and no notification: those vanish into a list while "do not disturb" is on or they are switched off, and who has just started Khubin would
+    see nothing happen. Windows itself shows it, so it stays when we have ended and nobody has to wait for it."""
+    k = Api("wtsapi32 WTSSendMessageW b hususuuupb\nuser32 MessageBoxW i hssu")
+    title, answer = "Khubin", ctypes.c_uint32()
+    size = [len(t.encode("utf-16-le")) for t in (title, text)]
+    if not k.WTSSendMessageW(None, 0xFFFFFFFF, title, size[0], text, size[1], 0x40, 0, ctypes.byref(answer), False):        # in this session, MB_ICONINFORMATION
+        k.MessageBoxW(None, text, title, 0x10040)       # without the service for that it is ours, in front, until somebody closes it
 
 
 def open_page(address: str) -> None:
@@ -214,17 +249,58 @@ def tailscale() -> tuple[str, str]:
 # ------------------------------------------------------------------ starting with the login
 
 
+# One value in the person's own part of the registry. It is the setting itself, because they may also switch it off in the settings of Windows or
+# in the Task Manager: Windows leaves it where it is and notes beside it that it is off.
+RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
+APPROVED = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"         # not documented; Electron and others go by it
+
+
+def _noted(where: str) -> Any:
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, where) as key:
+            return winreg.QueryValueEx(key, "Khubin")[0]
+    except OSError:
+        return None
+
+
+def _forget(where: str) -> None:
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, where, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.DeleteValue(key, "Khubin")
+    except FileNotFoundError:
+        pass
+
+
 def login_is_on() -> bool:
     if moved("config"):
         return False
-    raise NotImplementedError(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run has Khubin, and the person has not switched it off in the Task Manager: "
-                              r"then ...\Explorer\StartupApproved\Run has it with an odd first byte")
+    note = _noted(APPROVED)                             # twelve bytes; the first one is odd when it is off
+    return bool(_noted(RUN)) and not (isinstance(note, bytes) and note and note[0] & 1)
 
 
 def login_switch(on: bool) -> None:
     if moved("config"):
         raise ValueError("not below KHUBIN_HOME")
-    raise NotImplementedError("write or delete both. ValueError when Khubin is not installed")
+    import winreg
+
+    program = installed()
+    if on and not program:
+        raise ValueError("there is no installed Khubin that could be started")
+    _forget(APPROVED)                                   # also when it is switched on: they have just done that with their own hand
+    if not on:
+        _forget(RUN)
+        return
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN, 0, winreg.KEY_SET_VALUE) as key:
+        winreg.SetValueEx(key, "Khubin", 0, winreg.REG_SZ, f'"{program}" background')           # without the quotes a path with a space is cut in two
+
+
+def installed() -> str:
+    """The program that people start, when this Khubin has been installed: Windows shows its name and its icon in its lists. "" for a python.exe."""
+    me = Path(sys.executable)
+    program = {"khubinw.exe": me, "khubin.exe": me.parents[1] / "khubinw.exe"}.get(me.name.lower())             # see packaging/win/khubin.c
+    return str(program) if program and program.exists() else ""
 
 
 # ------------------------------------------------------------------ secrets
@@ -233,18 +309,22 @@ def login_switch(on: bool) -> None:
 def secret_get(name: str) -> str | None:
     if moved("config"):
         return KeyFile(config_dir()).get(name)
-    raise NotImplementedError("CredReadW: CRED_TYPE_GENERIC, target Khubin/name")
+    try:
+        return win_secrets.get(name)
+    except OSError as e:
+        log.warning("%s", e)
+        return None
 
 
 def secret_put(name: str, value: str) -> None:
     if moved("config"):
         KeyFile(config_dir()).put(name, value)
-        return
-    raise NotImplementedError("CredWriteW: CRED_PERSIST_LOCAL_MACHINE")
+    else:
+        win_secrets.put(name, value)
 
 
 def secret_delete(name: str) -> None:
     if moved("config"):
         KeyFile(config_dir()).delete(name)
-        return
-    raise NotImplementedError("CredDeleteW")
+    else:
+        win_secrets.delete(name)

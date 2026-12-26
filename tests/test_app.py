@@ -75,7 +75,7 @@ async def test_everything_starts_and_knows_each_other(running):
     assert running.session.scale == 2
     own = seen(running, "driver", "own")[-1]
     assert own["bar"] == [11] and own["overlay"] == 12 and 11 in own["windows"]
-    assert seen(running, "driver", "hotkey")[-1] == {"open": "super+j"}
+    assert seen(running, "driver", "hotkey")[-1] == {"open": host.DEFAULTS["hotkey"]}
     assert seen(running, "ui", "mic")[-1] == {"on": False, "available": False}
 
 
@@ -238,6 +238,16 @@ async def test_a_taken_shortcut_is_explained(running):
     running.change("hotkey", "ctrl+space")
     await until(lambda: seen(running, "ui", "say"))
     assert "ปุ่มลัด" in seen(running, "ui", "say")[-1]["text"]
+
+
+async def test_when_another_program_has_the_usual_shortcut_the_second_one_is_taken_for_good(running, monkeypatch):
+    monkeypatch.setitem(host.DEFAULTS, "hotkey", "ctrl+space")          # the stub says that this one is taken
+    monkeypatch.setitem(host.DEFAULTS, "second_hotkey", "ctrl+alt+j")
+    running.change("hotkey", "ctrl+space")
+    await until(lambda: running.settings["hotkey"] == "ctrl+alt+j")
+    assert seen(running, "driver", "hotkey")[-1] == {"open": "ctrl+alt+j"} and Settings()["hotkey"] == "ctrl+alt+j"
+    await until(lambda: seen(running, "ui", "settings")[-1]["values"]["hotkey"] == "ctrl+alt+j")
+    assert not seen(running, "ui", "say")
 
 
 async def test_wrong_settings_are_refused_and_good_ones_kept(running):

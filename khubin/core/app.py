@@ -267,11 +267,27 @@ class App:
             log.warning("the button reader is not installed; relying on accessibility and the AI's own words")
 
     async def _grab_hotkey(self) -> None:
-        try:
-            await self.driver.call("hotkey", open=self.settings["hotkey"])
-        except WireError as e:
-            log.warning("shortcut %s: %s", self.settings["hotkey"], e.code)
+        """Another program may have the shortcut that everybody starts with. Then it is the second one of this system, for good: a shortcut that
+        changes from day to day is none. Whoever has chosen one themselves is only told."""
+        wanted, second = self.settings["hotkey"], host.DEFAULTS.get("second_hotkey", "")
+        problem = await self._grab(wanted)
+        if problem == "taken" and second and wanted == host.DEFAULTS["hotkey"]:
+            await asyncio.sleep(1)                      # a driver that has just died may still hold it
+            problem = await self._grab(wanted)
+            if problem == "taken" and self.settings["hotkey"] == wanted and not (problem := await self._grab(second)):
+                self.settings.set("hotkey", second)
+                self._tell_settings()
+        if problem:
             self.ui.cast("say", text=self.tr("hotkey_taken"))
+
+    async def _grab(self, keys: str) -> str:
+        """"" or what is wrong with this shortcut."""
+        try:
+            await self.driver.call("hotkey", open=keys)
+            return ""
+        except WireError as e:
+            log.warning("shortcut %s: %s", keys, e.code)
+            return e.code
 
     def tr(self, key: str, *args) -> str:
         return tr(self.settings["language"], key, *args)

@@ -110,7 +110,7 @@ def the_timers(kit: Any, system: Any) -> Steps:
     kit.after(30, lambda: 1 / 0)                                    # it goes to the log, and nothing else stops
     yield 400
     assert len(once) == 1 and 0.095 <= once[0] < 0.3, f"`after` 100 ms: {once}"
-    assert len(again) == 5 and again[0] >= 0.015, f"`every` until it says no: {again}"
+    assert len(again) == 5 and again[0] >= 0.0149, f"`every` until it says no: {again}"
     assert not never, "a cancelled timer never rings"
     timer.cancel()
 

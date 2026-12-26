@@ -12,7 +12,8 @@ Folders (KHUBIN_HOME moves all of them below one folder, for tests; see `moved`)
     config_dir() state_dir() cache_dir() models_dir() runtime_dir()  -> Path
 Words and habits:
     NAME                "linux", "mac" or "win": for the log and for reports, never for a decision
-    DEFAULTS            dict: hotkey; and blocked_apps, programs of the system itself that keep passwords, in addition to those in core/settings.py
+    DEFAULTS            dict: hotkey; second_hotkey where another program may well have the first; and blocked_apps, programs of the system itself that
+                        keep passwords, in addition to those in core/settings.py
     TEXTS               dict: sentences for the person that are different here, (Thai, English). They win over those in core/texts.py
     PROMPT              dict: what the AI has to know about this system. It fills the gaps in core/prompt.py
     COMMAND             "ctrl" or "super": the key that copies, pastes and closes a tab here (Super is Cmd on a Mac)
@@ -21,7 +22,7 @@ Words and habits:
 Starting:
     prepare()           the first thing that every process of ours does, helpers too: khubin/__init__.py calls it. What this system needs before anything
                         else is imported. It may be called twice, takes no time, and never raises
-    trouble()           -> str: "" or why Khubin cannot run here: no_screen, wayland, too_old. TEXTS has the words for it, also those of `khubin doctor`
+    trouble()           -> str: "" or why Khubin cannot run here: no_screen, wayland, too_old, no_webview2. TEXTS has the words for it, also those of `khubin doctor`
     our_age()           -> float: seconds since somebody started this program
     desktop_is_gone()   -> bool: the person has logged out
     on_end(loop, f)     call f when the system wants us to leave: Ctrl+C, logout, shutdown. Always in the thread of the loop, whoever brings the news
@@ -30,7 +31,7 @@ Starting:
     fast_processors()   -> int: how many there are for long calculations: no second threads of the same processor, and not the slow ones of a Mac
 Helpers:
     spawn()             -> dict: options for asyncio.create_subprocess_exec: a group of its own, no black window, low chance to outlive us
-    kill_tree(process)  end a helper and all that it has started, at once, and do not wait for it. process: what asyncio returned for one that was
+    kill_tree(process)  end a helper and all that it has started for itself, at once, and do not wait for it. process: what asyncio returned for one that was
                         started with spawn(). It may have ended already; what it had started may still run then, and has to end too
     python()            -> str: the program that runs `-m khubin.driver` and the like (inside an app this is not always sys.executable)
 The channel (same framing as wire.py):
@@ -39,7 +40,7 @@ The channel (same framing as wire.py):
                         has crashed left behind is no reason not to start
     connect(timeout)    -> a binary stream (read, readline, write, flush, close, settimeout) to the running Khubin, for the command line. Raises NotRunning
 Telling and opening:
-    notify(text)        a notification of the desktop, for when there is no bar to say it with. Never raises. It may take seconds: call it in a thread
+    notify(text)        a notification of the desktop, or a box, for when there is no bar to say it with. Never raises. It may take seconds: call it in a thread
     open_page(address)  one of our own pages ("where to get a key") in the person's browser
     open_folder(path)
     tailscale()         -> (program, typed): "" when it is not installed; and what a person types in a terminal to change its settings
