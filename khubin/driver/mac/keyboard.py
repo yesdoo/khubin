@@ -109,8 +109,8 @@ class Keyboard:
                 same_place()
                 if check:
                     check()
-            if w and seen >= min(pace.ahead, AHEAD):
-                ax.get(ax.app(w.pid), "AXRole")         # it answers when it has worked off what came before
+            if w and most == 1 and seen >= min(pace.ahead, AHEAD):
+                ax.get(ax.app(w.pid), "AXRole")         # it answers when it has worked off what came before. Chrome has not needed that, and is slow to answer
                 seen = 0
             self._stop.check(generation)
             if isinstance(stroke, str):
