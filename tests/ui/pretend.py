@@ -49,6 +49,8 @@ class Kit:
         self.overviews_left = 0
         self.menu: dict[str, str] = {}      # of our icon
         self.act: Callable[[str], None] | None = None
+        self.foreign: set[str] = set()      # shortcuts that belong to other programs
+        self.shortcut = ""                  # ours
         self._soon: deque[Callable[[], None]] = deque()
         self._news = threading.Event()
         self._timers: list[Timer] = []
@@ -124,6 +126,12 @@ class Kit:
 
     def icon(self, words: dict[str, str], act: Callable[[str], None]) -> None:
         self.menu, self.act = words, act
+
+    def hotkey(self, text: str, pressed: Callable[[], None]) -> str:
+        if text in self.foreign:
+            return "taken"
+        self.shortcut, self.press_it = text, pressed
+        return ""
 
     # ---- for the tests
 

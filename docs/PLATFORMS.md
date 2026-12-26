@@ -110,7 +110,8 @@ decides. From the hand on the mouse to the stopped AI it may take 100 ms at most
   `Watch`, which must not take for granted that Hand and Keyboard are in its own process (`person.driver` is the number of theirs, and Windows has a
   mark on each event). In there `Screen` is only asked about windows and the pointer.
 - `Watch.sees()` says whether the person would be noticed. If not, no step is taken: `blind`.
-- macOS 27.3 shows a mark in the menu bar for as long as somebody listens. So the service says when nobody uses us (`rest`); the shortcut has to go on.
+- macOS 27.3 shows a mark in the menu bar for as long as somebody listens. So the service says when nobody uses us (`rest`); the shortcut has to go on, and does, because
+  on a Mac it is not the driver that hears it (see "The ui").
   What was typed meanwhile nobody knows, and then the core must not take a command line for ours (`person.gaps`).
 
 **The main thread** belongs to the system: `System.run(work)` gets what the driver does as a function. macOS tells about keyboards and programs only in the main
@@ -224,6 +225,12 @@ are ours. When it goes, the program that was in front before has to be there aga
 **Keys**: `COMMAND`, `FREE` and `HOLD` are for the advice about shortcuts, `NAMES` for the keys that the pages draw and speak of ("Hold Cmd or
 Ctrl together with it"). `taken()` lists what the system uses itself; on a Mac that is Cmd+Space, on Windows Super+L.
 
+**The shortcut that opens the bar has one owner on every system.** On Linux it is the driver, which hears every key anyway (`Watch.set_hotkey`). On a Mac it is the ui
+(`Kit.hotkey`, by RegisterEventHotKey): macOS tells only a program with windows, wants no permission for that, and so the shortcut works on the first day and while a password
+field hides the keyboard from everybody else. The ui learns it from the settings, registers it, and tells the core `hotkey {}`; when it is taken it says so itself. The driver of such a system is told
+the shortcut too, as everywhere, but only so that it does not take these keys for the person's hand on the keyboard: its `set_hotkey` answers "", it never calls `person.shortcut()`, and
+while nobody uses us (`rest`) it may be deaf. Were both to tell of it, the bar would open and close in the same moment. While a new shortcut is being chosen, `Keys.start` lets go of the old one.
+
 **An icon** in the menu bar (macOS) or the notification area (Windows) opens the bar and the settings and ends Khubin. GNOME has none. Nobody can
 rely on it: both systems may hide it. Through the same function comes what the system itself wants of us: to come up when they start Khubin
 once more, or to leave.
@@ -244,6 +251,7 @@ New messages, in the way of DESIGN.md:
   because `active` and `gets_keys` in its contract mean our windows too. The core has to pass it on there; on Linux nobody needs it.
 - from the ui: `wanted {}`: they want the bar, from our icon or by starting Khubin once more. The core opens it as with the shortcut (`show`),
   because the AI and the ears have to wake up too.
+- from the ui: `hotkey {}`: the shortcut was pressed, on a system where it belongs to the ui.
 - from the ui: `ready` has `others:[id, ...]` too, see above.
 
 **Testing it.** On every computer, without a screen: `pytest tests/ui tests/test_ui_logic.py tests/test_ui_pages.py` (it needs `pytest`,
@@ -283,8 +291,8 @@ the defaults that differ (shortcut, programs that stay closed), and the words by
 contract: every name with its meaning. `NAMES` in it is the `__all__` of each module, so one that lacks something cannot be loaded.
 
     linux.py    everything for Linux. secret_service.py is the keyring, over D-Bus
-    mac.py      folders, words, keys and what can be tried elsewhere are there. The rest raises NotImplementedError and says what has to happen
-    win.py      the same
+    mac.py      everything for macOS. mac_app.py is what macOS expects of a program that it has started, see below
+    win.py      folders, words, keys and what can be tried elsewhere are there. The rest raises NotImplementedError and says what has to happen
     unix.py     what Linux and macOS share: socket, signals, groups of processes
     keyfile.py  keys in a file that nobody else may read: where there is no keyring, and below KHUBIN_HOME on every system
 
@@ -308,6 +316,11 @@ Four of its values are data for shared code:
 | models | `~/.local/share/khubin/models` | `~/Library/Application Support/Khubin/models` | `%LOCALAPPDATA%\Khubin\models` |
 | channel | unix socket, folder 700 | unix socket, folder 700 | named pipe that only this person may open |
 | key | Secret Service, else a file 600 | a file 600 | Credential Manager |
+
+**Opened once more, and the end of the session.** macOS talks to the process that it has started, and that is the core: it wants to hear that we are open, says so when somebody
+opens Khubin a second time (it starts nothing then), and asks to go when the person logs out. A process that does not listen is "not responding". So the core calls
+`host.check_in(loop, again, leave)` once at its start. `mac_app.py` makes an application without a window of it, which looks for messages four times in a second beside asyncio. The answer says
+whether the login has started us: macOS opens the app then like a double click does, without "background" on the command line. The ui is an application too, with the same class.
 
 The keychain of a Mac recognises a program without a certificate from Apple only by the hash of one build: after every update it would ask for the
 password of the Mac. So the key is in a file there, as long as we have none.

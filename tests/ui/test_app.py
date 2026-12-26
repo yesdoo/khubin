@@ -358,3 +358,19 @@ def test_everything_comes_to_rest(app, bar, tell, kit):
     tell("hide")
     kit.turn(60_000)
     assert kit.waiting() == 0
+
+
+def test_a_shortcut_that_belongs_to_the_ui(app, core, bar, kit, tell):
+    """On a Mac. The core says all settings again whenever one of them has changed: the system is asked only for a new shortcut."""
+    tell("settings", values={"language": "en", "hotkey": "ctrl+super+j"}, options={}, open=True)
+    assert kit.shortcut == "ctrl+super+j" and not core.got("hotkey")
+    kit.press_it()
+    assert core.got("hotkey") == [{}]
+    kit.foreign = {"super+space"}
+    app.panel.page.view.says("ready")
+    app.panel.page.view.says("set", key="hotkey", value="super+space")
+    assert kit.shortcut == "ctrl+super+j" and bar.got("say") == [{"text": words("en")["hotkey_taken"]}] and app.panel.page.view.got("refused") == [{"key": "hotkey"}]
+    tell("settings", values={"language": "en", "hotkey": "super+space"}, options={}, open=False)
+    assert len(bar.got("say")) == 1
+    app.panel.page.view.says("set", key="hotkey", value="super+alt+k")
+    assert kit.shortcut == "super+alt+k" and len(bar.got("say")) == 1
