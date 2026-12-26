@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Tandem</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="bar.css">
+</head>
+<body class="away">
+<div id="capsule">
+  <div id="sign"><i id="halo"></i><i id="dot"></i></div>
+  <textarea id="field" rows="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+  <div id="line" role="status" aria-live="polite"><div id="words"></div><div id="step"></div><div id="sub"></div></div>
+  <div id="buttons">
+    <button id="go" class="round accent" data-icon="play" data-tip="continue"></button>
+    <button id="mic" class="round" data-icon="mic" data-tip="mic_on"></button>
+    <button id="more" class="round slim" data-icon="menu" data-tip="menu" aria-haspopup="menu"></button>
+    <button id="send" class="round accent" data-icon="send" data-tip="send"></button>
+    <button id="stop" class="round halt" data-icon="stop" data-tip="stop"></button>
+  </div>
+</div>
+<button id="fold" data-icon="close" data-tip="hide_bar"></button>
+<div id="bubble" class="sheet"></div>
+<div id="card" class="sheet"></div>
+<div id="menu" class="sheet" role="menu"></div>
+<span id="ruler" aria-hidden="true"></span>
+<script src="common.js"></script>
+<script src="field.js"></script>
+<script src="cards.js"></script>
+<script src="place.js"></script>
+<script src="bar.js"></script>
+</body>
+</html>

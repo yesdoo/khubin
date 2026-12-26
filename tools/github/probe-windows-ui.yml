@@ -1,0 +1,33 @@
+# Goes to .github/workflows/. Started by hand; the findings are in the log, the pictures in the artifact.
+name: Windows UI probe
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Server 2025 (the code of Windows 11 24H2), Server 2022 (stands for Windows 10: there Chromium paints the old way when
+        # there is no graphics card, and these machines have none), and a real Windows 11 25H2, on Arm.
+        os: [windows-latest, windows-2022, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7           # the version that Tandem ships
+        with:
+          python-version: "3.14"
+      - run: python -m pip install pillow psutil
+      - run: python tools/fetch_loader.py tandem_win
+      - name: Ask Windows
+        env:
+          TANDEM: ${{ github.workspace }}
+        run: python tools/probe.py probe
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: probe-${{ matrix.os }}
+          path: |
+            probe/report.json
+            probe/*.png

@@ -1,0 +1,82 @@
+"""What we ask of GNOME: is the lock screen there, please keep it away while somebody is at work, and is the overview open.
+
+When the screen is locked there is nothing to see, and whatever we typed would go into the field for the password.
+"""
+from __future__ import annotations
+
+import sys
+from typing import Any
+
+BUSES = (("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver"), ("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver"))
+
+
+IDLE = 8                        # for GNOME's session manager: do not call the session idle
+
+
+def _session_bus() -> Any:
+    from gi.repository import Gio
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    bus.set_exit_on_close(False)        # GLib's own habit is to end the process together with the bus
+    return bus
+
+
+class Awake:
+    """While somebody works through a phone, nobody touches the mouse here, and GNOME would lock the screen after a few
+    minutes. GNOME forgets the wish by itself when we end."""
+
+    def __init__(self) -> None:
+        self._cookie = 0
+
+    def set(self, on: bool) -> None:
+        from gi.repository import Gio, GLib
+        if on == bool(self._cookie):
+            return
+        try:
+            method, args = ("Inhibit", GLib.Variant("(susu)", ("tandem", 0, "Working for you", IDLE))) if on else ("Uninhibit", GLib.Variant("(u)", (self._cookie,)))
+            got = _session_bus().call_sync("org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager", method, args, None,
+                                           Gio.DBusCallFlags.NO_AUTO_START, 1000)
+            self._cookie = got.unpack()[0] if on else 0
+        except GLib.Error as e:
+            self._cookie = 0
+            print(f"driver: the screen may lock itself while we work: {e.message}", file=sys.stderr)
+
+
+def overview_is_open() -> bool:
+    """Takes about 0.3 ms. False when nobody can tell."""
+    from gi.repository import Gio, GLib
+    try:
+        got = _session_bus().call_sync("org.gnome.Shell", "/org/gnome/Shell", "org.freedesktop.DBus.Properties", "Get",
+                                       GLib.Variant("(ss)", ("org.gnome.Shell", "OverviewActive")), GLib.VariantType("(v)"),
+                                       Gio.DBusCallFlags.NO_AUTO_START, 500)
+    except GLib.Error:
+        return False
+    return bool(got.unpack()[0])
+
+
+class Lock:
+    def __init__(self) -> None:
+        self._bus: Any = None
+        self._where: tuple[str, str] | None = None
+        self._none = False              # nobody on this desktop locks a screen, or nobody tells
+
+    def is_on(self) -> bool:
+        """Asks the desktop; takes about a millisecond. False when nobody can tell."""
+        if self._none:
+            return False
+        from gi.repository import Gio, GLib
+        try:
+            self._bus = self._bus or _session_bus()
+        except GLib.Error:
+            self._none = True
+            return False
+        for where in (self._where,) if self._where else BUSES:
+            try:
+                got = self._bus.call_sync(*where, where[0], "GetActive", None, GLib.VariantType("(b)"), Gio.DBusCallFlags.NO_AUTO_START, 150)
+            except GLib.Error as e:
+                if self._where or not e.matches(Gio.dbus_error_quark(), Gio.DBusError.SERVICE_UNKNOWN):
+                    return False        # busy, or being restarted: ask again with the next picture
+                continue
+            self._where = where
+            return bool(got.unpack()[0])
+        self._none = True
+        return False

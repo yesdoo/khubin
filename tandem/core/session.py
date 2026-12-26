@@ -1,0 +1,749 @@
+"""The heart of Tandem: takes what the person wants, and sees it through, turn by turn.
+
+Everything the person does (typing, talking, stopping, taking the mouse) comes in through plain methods that return at
+once. They change the state and, where needed, break off the running turn. The work itself happens in one task per
+request; a turn (turn.py) is one picture for the AI and its answer carried out.
+
+Two rules keep this simple. First, whoever breaks off a turn raises the generation number, and the driver refuses every
+step with an older number. Second, a turn may be cancelled at any await; whatever it has to undo stands in a `finally`.
+"""
+from __future__ import annotations
+
+import asyncio
+import itertools
+import re
+import time
+from typing import Any, Callable
+
+from ..wire import WireError
+from . import quick
+from .actions import Action
+from .brain import BrainError
+from .guard import LEAVES, Ask, Guard
+from .hands import Hands
+from .mind import Mind
+from .prompt import Said, Step
+from .settings import Settings
+from .show import caption, recoloured, shape
+from .state import ACTING, ASK, CONFIRM, DONE, ERROR, IDLE, LISTENING, PAUSED, THINKING, Card, Frame, Task
+from .texts import tr
+from .turn import Turn
+from .words import clean, short, title_of
+
+# Measured with Opus 5.6: the first action comes after 1.9 s with a 1920 px wide picture, 1.6 s with 1456 px and no
+# sooner with a smaller one. At 1456 px a click still lands within about 1 px; for tiny text the AI can zoom.
+PICTURE = (1456, 819)
+ASK_AGAIN_AFTER = 40            # turns before the person is asked whether to go on
+ANSWER_TIME = 300               # seconds a question or a confirmation waits before the request is given up
+QUIET_HAND = 1.6                # seconds without mouse movement before the AI goes on after a mere nudge
+DRAFT_HOLD = 4.0                # while the person types into our bar, keep our hands still for this long after each letter
+MIC_OFF_AFTER = 60
+SENTENCE_LOST = 5               # seconds without a sound from the ears before half a sentence counts as a whole one
+# Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
+CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
+OFFER_ALL = {"send", "delete", "publish", "cancel", "answer"}
+ANSWER = "(answer to your question) "           # for the AI: these words are no new request
+BROWSER = re.compile(r"\s[-–—]\s(?:Google Chrome|Chromium|Mozilla Firefox|Microsoft\W+Edge|Brave|Vivaldi|Opera)$")      # the window's title ends with it
+# Of all that counts as sending only messages go by themselves: not an order, a request or a tax return. "Send (Ctrl+Enter)"
+MESSAGE = re.compile(r"(?:(?:re)?send(?: now| message| e?-?mail| reply)?|reply|ส่ง(?:เลย|ข้อความ|อีเมล|เมล|คำตอบ)?|ตอบ(?:กลับ)?)(?:\s*\([^)]*\)?)?", re.I)
+
+
+class Session:
+    def __init__(self, driver, ui, ears, mind: Mind, settings: Settings, *, eyes=None,
+                 picture: tuple[int, int] = PICTURE, emit: Callable[..., None] | None = None,
+                 log: Callable[[str], None] | None = None):
+        self.driver, self.ui, self.ears, self.mind, self.settings, self.eyes = driver, ui, ears, mind, settings, eyes
+        self.guard, self.picture, self.hands = Guard(), picture, Hands(self)
+        self.emit, self.trace = emit or (lambda *_a, **_k: None), log or (lambda _t: None)
+        self.state, self.text, self.sub = IDLE, "", ""
+        self.gen = 0
+        self.task: Task | None = None
+        self.paused = False
+        self.mic_on = False
+        self.muted = False                              # switched off on purpose, or because it was quiet: it does not open by itself then
+        self.mic_here = False                           # this computer has a microphone that can be used
+        self.scale = 1.0                                # css px to screen px, reported by the driver at the start
+        self.history: list[str] = []                    # finished requests, for a fresh AI session
+        self.log: list[dict] = []                       # the same with their steps, for the settings window
+        self.aside: list[str] = []                      # plain commands carried out without the AI, which has to hear of them
+        self.trouble_code = ""
+        self._broken: Task | None = None                # a request that met a problem and can be tried again
+        self._runner: asyncio.Task | None = None
+        self._turn: asyncio.Task | None = None
+        self._card: Card | None = None
+        self._resumed = asyncio.Event()
+        self._ids = itertools.count(1)
+        self._hand_at = 0.0                             # when the person last touched mouse or keyboard
+        self._soft_pause = False
+        self._draft_at = 0.0
+        self._submitted_at = 0.0
+        self._voice_at = 0.0                            # the last sound of a voice
+        self._sentence_at = 0.0                         # when the sentence that is being spoken began, 0 between two
+        self._half = ""                                 # what was heard so far of the sentence that is being spoken
+        self._heard_stop = False                        # that sentence began with "stop"
+        self._deaf_to_rest = False                      # they have pressed stop in the middle of it: the rest is over too
+        self._fold: asyncio.TimerHandle | None = None
+        self._marks = False
+
+    # ================================================================ small helpers
+
+    @property
+    def busy(self) -> bool:
+        return self.task is not None and self.task.outcome is None
+
+    @property
+    def card_info(self) -> dict | None:
+        """The open question, as the bar shows it."""
+        return {"card": self._card.kind, "id": self._card.id, **self._card.shown} if self._card else None
+
+    @property
+    def _question_kind(self) -> str:
+        """What the open card asks: send, delete, ..., long, or "ask" for a question of the AI. "" without one."""
+        c = self._card
+        return "" if not c else c.shown.get("kind", "") if c.kind == "confirm" else c.kind
+
+    @property
+    def _drafting(self) -> bool:
+        return bool(self._draft_at) and time.monotonic() - self._draft_at < DRAFT_HOLD
+
+    def tr(self, key: str, *args) -> str:
+        return tr(self.settings["language"], key, *args)
+
+    def caption(self, a: Action) -> str:
+        return caption(self.settings["language"], a)
+
+    def show(self, state: str, text: str = "", sub: str = "", fold: float = 0) -> None:
+        """Tell the bar (and whoever watches) what is going on. fold: go back to rest after so many seconds."""
+        if self._fold:
+            self._fold.cancel()
+            self._fold = None
+        self.state, self.text, self.sub = state, text, sub
+        self.ui.cast("state", state=state, text=text, sub=sub)
+        self.emit("state", state=state, text=text)
+        if fold:
+            self._fold = asyncio.get_running_loop().call_later(fold, self._rest)
+
+    def _rest(self) -> None:
+        if self.busy or self._card:
+            return
+        self.show(LISTENING if self.mic_on else IDLE, self.tr("listening") if self.mic_on else "")
+
+    def slow(self) -> None:
+        """The AI has been silent for longer than usual."""
+        if self.state == THINKING:
+            self.show(THINKING, self.tr("slow"))
+
+    def refresh(self) -> None:
+        """The bar was restarted: show it where we are."""
+        self.tell_mic()
+        self.ui.cast("state", state=self.state, text=self.text, sub=self.sub)
+        if self._card and self._card.kind in ("confirm", "ask"):
+            self.ui.cast(self._card.kind, id=self._card.id, **self._card.shown)
+
+    def driver_is_new(self) -> None:
+        """The driver was started again: it knows nothing of what we had asked of the old one."""
+        self.driver.cast("gen", n=self.gen)
+        if self._marks:
+            guide = self._question_kind == "guide"
+            self.driver.cast("watch", clicks=guide, changes=not guide)
+
+    def arm(self, on: bool = True, moves: bool = True) -> None:
+        """While armed, the person's own hand ends whatever we do. They may move the mouse while the AI only thinks."""
+        self.driver.cast("arm", on=on, moves=moves)
+
+    # ================================================================ what the person says
+
+    def submit(self, text: str, spoken: bool = False, cut: bool = False) -> None:
+        """Something the person has typed or said. Most of it is for the AI; some words we understand ourselves.
+        cut: the sound broke off, and they may have said more."""
+        text = text.strip()
+        if not text:
+            return
+        self._draft_at, self._submitted_at = 0.0, time.monotonic()
+        word = quick.word_for(text, self._question_kind)
+        if word == "murmur" or spoken and quick.only_polite(text) and self._question_kind != "ask":
+            return
+        if word == "mute" and self.mic_on:
+            self.mic(False)
+            return
+        if self._card and self._answered_with(text, word, spoken, cut):
+            return
+        if word == "stop":
+            if not self.busy and not self._card:
+                self.ui.cast("say", text=self.tr("nothing_to_do"))
+            self.stop()
+        elif word == "pause" and self.busy:
+            self.pause()
+        elif word == "clear" and self._marks and not self.busy:
+            self.unmark()
+        elif word == "resume" and (self.paused or self.state == ERROR):
+            self.resume()
+        elif word == "yes" and self.busy and not self.paused and not self._card:
+            pass                                        # "โอเค" while it works: nothing was asked, so nothing is interrupted
+        elif self.busy:
+            self._add(Said(text, spoken))
+        else:
+            self._begin(Said(text, spoken), plain=text)
+
+    def _answered_with(self, text: str, word: str | None, spoken: bool, cut: bool) -> bool:
+        """Whether these words were an answer to the open card, or at least meant for it."""
+        card, kind = self._card, self._question_kind
+        if card.answer.done() or not self.busy:
+            return False                                # it has its answer, or was stopped, and is about to close: this is something new
+        if card.kind == "ask" and word != "stop":
+            self.reply(card.id, text)
+            return True
+        if card.kind == "guide" and word in ("resume", "yes"):
+            self._settle_card(True)
+            return True
+        if card.kind != "confirm":
+            return False
+        if word == "no":
+            self.answer(card.id, False)
+            return True
+        to_all = bool(card.shown.get("offer_all")) and quick.yes_to_all(text, kind)
+        if word != "yes" and not to_all:
+            return False
+        if cut or spoken and 0 < self._sentence_at < card.opened:
+            return True                                 # "ส่งเลย ... เดี๋ยว" without its end, or begun before they could see the question
+        if spoken and kind in CLEAR_WORD and not quick.is_clear_yes(text, kind):
+            self.ui.cast("say", text=self.tr("say_clearly"))
+            return True
+        self.answer(card.id, True, all_=to_all)
+        return True
+
+    def _add(self, said: Said) -> None:
+        """Something new for the request that is running: the AI hears it at once."""
+        t = self.task
+        if self._question_kind == "long":
+            self._settle_card(True)                     # whatever they say now, they want it to go on
+        elif self._card and self._card.kind == "confirm":
+            t.notes.append("The step that was waiting for a yes was not carried out, because the person said something new. "
+                           "If they only asked something about it, answer with say and write the step again in the same answer.")
+        self.guard.new_instruction()
+        t.said.append(said)
+        t.committed.set()
+        self._unpause()
+        self._break_off()
+
+    def _begin(self, said: Said, plain: str = "") -> None:
+        self._broken = None
+        self._unpause()
+        self.unmark()
+        self.guard.new_request()
+        t = Task([said], n=next(self._ids), asked_again_at=ASK_AGAIN_AFTER, notes=list(self.aside))
+        if said.finished:
+            t.committed.set()
+        self.show(THINKING, self.tr("looking"))
+        self._run(t, plain)
+
+    def speech(self, kind: str, text: str = "", cut: bool = False) -> None:
+        """What the ears report: start, partial, pause (they may go on) and final. cut: the sound broke off before its end."""
+        self._voice_at = time.monotonic()
+        text = text.strip()
+        if kind == "start" or not self._sentence_at:
+            if kind == "start":
+                self._sentence_ends_here()              # the end of the one before got lost with ears that have crashed
+            self._heard_stop = self._deaf_to_rest = False
+            self._sentence_at, self._half = self._voice_at, ""
+        if kind == "start":
+            if self.mic_on and not self.busy and not self._card and self.state in (IDLE, DONE):
+                self.show(LISTENING, self.tr("listening"))
+            return
+        self._half = text or self._half
+        if text and not self._deaf_to_rest:
+            self.ui.cast("transcript", text=text, final=kind == "final")
+            self._heard(kind, text, cut)
+        if kind == "final":
+            self._sentence_at, self._half = 0.0, ""
+
+    def _heard(self, kind: str, text: str, cut: bool) -> None:
+        word = quick.word_for(text, self._question_kind)
+        if self._heard_stop:                            # the rest of a sentence that already stopped us
+            if kind == "final":
+                self._heard_stop = False
+                if word != "stop":
+                    self.submit(text, spoken=True, cut=cut)     # "หยุด เอาอันล่างแทน"
+        elif kind == "partial":
+            if (self.busy or self._card) and word == "stop":
+                self.stop(aloud=True)
+                self._heard_stop = True
+            elif self.busy and word in ("pause", "no"):
+                self._draft_at = time.monotonic()       # keep the hands still until the sentence is over
+        elif kind == "pause":
+            self._heard_part(text)
+        elif kind == "final":
+            self._heard_all(text, cut)
+
+    def _heard_part(self, text: str) -> None:
+        """A short silence. Begin with what is certain, unless this is a word we understand ourselves."""
+        t = self.task
+        if not self.settings["start_early"] or self._card or self.paused or quick.word_for(text) or quick.match(text) or quick.depends_on_program(text):
+            return
+        if not self.busy:
+            self._begin(Said(text, spoken=True, finished=False))
+        elif not t.committed.is_set() and t.said[-1].text != text:
+            t.said[-1] = Said(text, spoken=True, finished=False)
+            self._break_off()
+
+    def _heard_all(self, text: str, cut: bool) -> None:
+        t = self.task
+        if self.busy and not t.committed.is_set():
+            self._unpause()                             # they have pointed at something while they spoke; now it is for us to act
+            if quick.word_for(text) == "stop":
+                self.stop(aloud=True)
+            elif t.said[-1].text == text:               # the AI has these words already: as a new request it would do them again
+                self._complete_as_heard()
+            else:
+                t.said[-1] = Said(text, spoken=True)
+                t.committed.set()
+                self._break_off()
+            return
+        self.submit(text, spoken=True, cut=cut)
+
+    def drafting(self, on: bool) -> None:
+        """The person is writing in our bar. Word of it may arrive just after what they wrote; then it is old news."""
+        now = time.monotonic()
+        self._draft_at = now if on and now - self._submitted_at > 0.7 else 0.0
+
+    async def hands_off(self) -> None:
+        """Keep still while the person types into our bar, however long that takes: a step of ours would take the keyboard
+        away from them in the middle of a word. The same while they say "เดี๋ยว"."""
+        while self._drafting:
+            await asyncio.sleep(0.05)
+
+    def mic(self, on: bool, source: str = "mic", dropped: bool = False, broken: bool = False) -> None:
+        """dropped: the phone has gone away in the middle of whatever they were saying. broken: nobody wants this, but the
+        ears or the microphone have failed."""
+        self.mic_on = on
+        if not broken:
+            self.muted = not on
+        self._voice_at = time.monotonic()
+        self.ears.cast("listen", on=on, source=source, mic=self.settings["mic"], dropped=dropped)
+        self.tell_mic()
+        if not self.busy and not self._card and self.state in (IDLE, LISTENING, DONE):
+            self._rest()
+
+    def tell_mic(self) -> None:
+        self.ui.cast("mic", on=self.mic_on, available=self.mic_here)
+
+    def tick(self) -> None:
+        """Called about once a second: the microphone does not stay open for nobody."""
+        if self.mic_on and not self.busy and not self._card and time.monotonic() - self._voice_at > MIC_OFF_AFTER:
+            self.mic(False)
+            self.ui.cast("say", text=self.tr("mic_quiet"))
+        if time.monotonic() - self._voice_at > SENTENCE_LOST:
+            self._sentence_ends_here()
+
+    def _sentence_ends_here(self) -> None:
+        """The ears were restarted in the middle of it: what was heard counts."""
+        if self.busy and not self.task.committed.is_set():
+            self._complete_as_heard()
+
+    def _complete_as_heard(self) -> None:
+        t = self.task
+        t.said[-1].finished = True
+        t.notes.append("They have finished speaking: the request is complete as you heard it.")
+        t.committed.set()
+
+    # ================================================================ stopping, pausing, taking over
+
+    def stop(self, aloud: bool = False) -> None:
+        """Stop everything, now. aloud: they said so; whatever else they say in that sentence still counts."""
+        self._voice_at = time.monotonic()
+        self._deaf_to_rest = not aloud and bool(self._half or self._sentence_at and not self.mic_on)
+        t = self.task
+        was_busy = self.busy or self._card is not None
+        self._unpause()
+        if t and t.outcome is None:
+            t.outcome = ("stopped", "")
+        self._break_off()
+        self.arm(False)
+        if self._runner and not self._runner.done():
+            self._runner.cancel()
+        self._broken = None
+        self.unmark()
+        if was_busy:
+            self.show(DONE, self.tr("stopped"), fold=1.8)
+        else:
+            self._rest()
+
+    def pause(self) -> None:
+        """The person wants a moment, without giving up."""
+        if self._question_kind == "long":
+            self._settle_card(True)
+        if self.busy and not self.paused:
+            self._pause(soft=False)
+
+    def takeover(self, kind: str) -> None:
+        """The person's own hand moved the mouse or pressed a key; the driver has already stopped."""
+        self._hand_at = time.monotonic()
+        if kind == "key":
+            self.guard.person_typed()
+        if not self.busy or self._card:
+            self.gen += 1                               # the driver has ended the old one for good and would refuse every later step
+            self.driver.cast("gen", n=self.gen)
+            if self.busy:
+                self.task.gen = self.gen
+            return
+        soft = kind in ("move", "scroll") and (not self.paused or self._soft_pause)
+        if self.paused:
+            if self._soft_pause and not soft:
+                self._soft_pause = False                # from a nudge to real work: now wait to be told
+                self.show(PAUSED, self.tr("paused"), self.tr("paused_sub"))
+            return
+        self.task.notes.append("The person used the mouse or keyboard themselves in between; look at what is there now.")
+        self._pause(soft)
+
+    def hand(self, kind: str) -> None:
+        """More of the same while we are paused."""
+        self._hand_at = time.monotonic()
+        if kind != "move":
+            self.takeover(kind)
+
+    def _pause(self, soft: bool) -> None:
+        self.paused, self._soft_pause = True, soft
+        self._resumed.clear()
+        self.arm(False)
+        self._break_off()
+        self.show(PAUSED, self.tr("paused"), "" if soft else self.tr("paused_sub"))
+
+    def _unpause(self) -> None:
+        self.paused = self._soft_pause = False
+        self._resumed.set()
+
+    def resume(self) -> None:
+        if self.paused:
+            self._unpause()
+        elif self.state == ERROR and not self.busy:
+            t, self._broken = self._broken, None
+            if t is None:                               # no request was hurt, and what was wrong may be put right by now
+                self.trouble_code = ""
+                self._rest()
+                return
+            t.outcome, t.told_end = None, False
+            t.failures = t.same = t.empty_answers = 0
+            t.notes.append("The person asks you to try again.")
+            self._run(t)
+
+    def _break_off(self) -> None:
+        """End the running turn. The driver drops what is queued and lets go of every key and button."""
+        self.gen += 1
+        self.driver.cast("gen", n=self.gen)
+        if self._turn and not self._turn.done():
+            self._turn.cancel()                         # this also ends the AI's answer, see ClaudeBrain
+
+    # ================================================================ a request, from its first word to its end
+
+    def _run(self, t: Task, plain: str = "") -> None:
+        self.task, self.trouble_code = t, ""
+        self._runner = asyncio.create_task(self._work(t, plain), name=f"request-{t.n}")
+        # As a callback and not inside _work: a request that is stopped before it has begun must end properly too.
+        self._runner.add_done_callback(lambda _: self._finish(t))
+
+    async def _work(self, t: Task, plain: str) -> None:
+        try:
+            if self.paused:
+                await self._until_resumed()
+            if plain and await self._without_ai(t, plain):
+                return
+            await self.mind.start()
+            while t.outcome is None:
+                if self.paused:
+                    await self._until_resumed()
+                if t.turns >= t.asked_again_at:
+                    t.asked_again_at += ASK_AGAIN_AFTER
+                    if not await self.confirm(t, Ask("long", "")):
+                        t.outcome = t.outcome or ("stopped", "")
+                        break
+                    continue                            # they may have asked for a pause instead
+                turn = self._turn = asyncio.create_task(Turn(self, t).run(), name=f"turn-{t.n}.{t.turns + 1}")
+                try:
+                    await turn
+                except asyncio.CancelledError:
+                    if asyncio.current_task().cancelling():
+                        turn.cancel()
+                        raise                           # we ourselves were stopped, not only this turn
+        except asyncio.CancelledError:
+            if t.outcome is None:
+                t.outcome = ("stopped", "")
+        except BrainError as e:
+            self._trouble(t, e.code, str(e), e.resets_at)
+        except WireError as e:
+            self._trouble(t, {"gone": "driver_dead", "timeout": "driver_dead", "locked": "locked"}.get(e.code, "unknown"), f"{e.code}: {e}")
+        except Exception as e:                          # a bug of ours must not leave the bar saying "working" forever
+            self.trace(f"request failed: {e!r}")
+            self._trouble(t, "unknown", repr(e))
+        finally:
+            self.arm(False)
+
+    async def _until_resumed(self) -> None:
+        """Wait for the word to go on, or, after a mere nudge of the mouse, until the hand has left it."""
+        while self.paused:
+            rest = QUIET_HAND - (time.monotonic() - self._hand_at) if self._soft_pause else 3600
+            if rest <= 0:
+                self._unpause()
+                return
+            try:
+                await asyncio.wait_for(self._resumed.wait(), rest)
+            except asyncio.TimeoutError:
+                pass
+
+    async def _without_ai(self, t: Task, text: str) -> bool:
+        """Carry out a plain command directly. False when it has to go to the AI after all."""
+        t.gen = self.gen
+        q = quick.match(text)
+        if q is None and quick.depends_on_program(text):
+            try:
+                app = (await self.driver.call("focused", timeout=0.4)).get("app", "")
+            except WireError:
+                return False
+            q = quick.match(text, app)
+        if q is None:
+            return False
+        for a in q.actions:
+            try:
+                self.show(ACTING, self.caption(a))
+                await self.hands.act(a, None, t.gen)
+            except WireError as e:
+                if q.maybe and e.code == "no_app":
+                    return False
+                if e.code in ("person", "cancelled"):
+                    if len(t.said) > 1:
+                        return False                    # broken off by something new they said: the AI gets both
+                    t.outcome = ("stopped", "")
+                    return True
+                raise
+            t.actions += 1
+            t.first_action = t.first_action or time.monotonic()
+            t.steps.append(Step(a.raw, True))
+        if len(t.said) > 1:
+            t.notes.append(f"Already carried out for the first request, without you: {'; '.join(a.raw for a in q.actions)}")
+            return False
+        t.outcome = ("done", "")
+        self.aside = (self.aside + [f"Done since then without you, because it was a plain command: {text} "
+                                    f"({'; '.join(a.raw for a in q.actions)})."])[-5:]
+        return True
+
+    def _trouble(self, t: Task, code: str, detail: str, resets_at: int | None = None) -> None:
+        self._broken = t
+        t.outcome = ("fail", self.tr(code))
+        self.report(code, detail, resets_at)
+
+    def report(self, code: str, detail: str = "", resets_at: int | None = None) -> None:
+        """Say in the bar what is wrong and what to do about it. code: a key of texts.TEXTS."""
+        self.trace(f"problem {code}: {detail}")
+        self.trouble_code = code
+        if self.busy and (self._card or self.paused):
+            return                                      # the bar would take the question away; what is wrong shows with the next step
+        sub = ""
+        if code == "limit" and resets_at:
+            sub = self.tr("limit_sub", time.strftime("%H:%M" if resets_at - time.time() < 72_000 else "%d/%m %H:%M", time.localtime(resets_at)))
+        elif code in ("signed_out", "no_program"):
+            sub = self.tr(code + "_sub")
+        self.show(ERROR, self.tr(code), sub)
+
+    def _finish(self, t: Task) -> None:
+        """Exactly once per request: tell everyone how it ended and put the bar to rest."""
+        if t.told_end:
+            return
+        t.told_end = True
+        what, text = t.outcome = t.outcome or ("stopped", "")
+        seconds = round(time.monotonic() - t.started, 2)
+        asked = " / ".join(s.text.removeprefix(ANSWER) for s in t.said)
+        if self._broken is not t:
+            self.history.append(f"{asked} -> {what}" + (f": {text}" if text else ""))
+            del self.history[:-20]
+        self.log.append({"asked": asked, "result": what, "text": text, "seconds": seconds, "at": time.time(),
+                         "steps": [{"line": s.line, "ok": s.ok, "why": s.why} for s in t.steps[-200:]]})
+        del self.log[:-20]
+        self.emit("task", asked=asked, result=what, text=text, seconds=seconds, turns=t.turns, actions=t.actions,
+                  first_action_ms=round((t.first_action - t.started) * 1000) if t.first_action else None)
+        if self.task is not t:
+            return
+        self._unpause()
+        self._voice_at = time.monotonic()               # they may want to answer: keep listening for a while
+        if what == "done" and not text and not t.actions and t.said[-1].spoken:
+            self._rest()                                # the words were not meant for us
+        elif what == "done":
+            self.show(DONE, text or self.tr("done"), fold=6 if text else 1.5)
+        elif what == "stopped" and text or what == "fail" and self._broken is not t:
+            self._broken = t                            # nobody answered, or the AI itself gave up: it can be tried again,
+            self.show(ERROR, text or self.tr("unknown"))    # and that stays on the screen until they come back
+        elif what == "stopped" and self.state not in (DONE, IDLE, LISTENING):
+            self.show(DONE, self.tr("stopped"), fold=1.8)
+
+    # ================================================================ asking the person
+
+    def _open_card(self, what: str, /, **shown: Any) -> Card:
+        self._card = Card(f"c{next(self._ids)}", what, asyncio.get_running_loop().create_future(), shown, time.monotonic())
+        self.arm(False)                                 # they need the mouse to answer
+        if what != "guide":
+            self.ui.cast(what, id=self._card.id, **shown)
+        return self._card
+
+    def _close_card(self, card: Card) -> None:
+        if self._card is card:
+            self._card = None
+        self.ui.cast("close_card", id=card.id)
+
+    def answer(self, id_: str, yes: bool | None, all_: bool = False) -> None:
+        """yes: None when a phone showed the question and nobody answered it in time."""
+        if self._card and self._card.id == id_ and self._card.kind == "confirm":
+            self._settle_card("all" if yes and all_ else yes)
+
+    def reply(self, id_: str, text: str) -> None:
+        if self._card and self._card.id == id_ and self._card.kind == "ask":
+            self._settle_card(text.strip())
+
+    def shown(self, id_: str) -> None:
+        """Only now can they see this question, on a phone. What they began to say before is no answer to it."""
+        if self._card and self._card.id == id_:
+            self._card.opened = time.monotonic()
+
+    def person_click(self, x: int, y: int) -> None:
+        if self._card and self._card.kind == "guide":
+            self._settle_card((x, y))
+
+    def _settle_card(self, value: Any) -> None:
+        if not self._card.answer.done():
+            self._card.answer.set_result(value)
+
+    async def _answer_to(self, card: Card, countdown: float | None = None) -> Any:
+        """The person's answer, None when nobody gave one. A countdown ends in a yes by itself, but not once they have begun
+        to speak or to write: that may be "not yet"."""
+        until = card.opened + (countdown or ANSWER_TIME)
+        while True:
+            left = max(0.0, until - time.monotonic())
+            try:
+                return await asyncio.wait_for(asyncio.shield(card.answer), min(left, 0.1) if countdown else left)
+            except asyncio.TimeoutError:
+                if card.answer.done():
+                    return card.answer.result()         # a "no" in the last instant counts
+                if countdown and (self._drafting or self._voice_at > card.opened):
+                    countdown, until = None, card.opened + ANSWER_TIME
+                    card.shown["seconds"] = None
+                    self.ui.cast(card.kind, id=card.id, **card.shown)
+                elif time.monotonic() >= until:
+                    return True if countdown else None
+
+    async def confirm(self, t: Task, ask: Ask, a: Action | None = None, frame: Frame | None = None) -> bool:
+        """Show what is about to happen and wait for a yes."""
+        placed = a is not None and a.x is not None
+        if placed:
+            await self.hands.remember(a, frame, t.gen)
+        wait = None
+        if self.settings["confirm"] == "countdown" and ask.kind == "send" and (not placed or MESSAGE.fullmatch(clean(ask.name))):
+            wait = self.settings["countdown_s"]         # only for messages; the rest always needs a word
+        title, seen = self.tr(title_of(ask.kind, f"{ask.name} {ask.note}")), t.confirmed.get(ask.kind, 0)
+        detail, note = self._describe(t, ask, a, frame)
+        self.show(CONFIRM, title, detail)
+        if placed:
+            x, y = frame.css(a.x, a.y)
+            self.mark([{"op": "circle", "x": x, "y": y, "r": 34, "label": ""}])
+        card = self._open_card("confirm", title=title, detail=detail, note=note, kind=ask.kind, seconds=wait,
+                               offer_all=seen > 0 and ask.kind in OFFER_ALL)
+        self.emit("confirm", id=card.id, title=title, detail=detail, note=note, kind=ask.kind)
+        try:
+            yes = await self._answer_to(card, wait)
+        finally:
+            self._close_card(card)
+            self.unmark()
+        if yes is None:
+            t.outcome = ("stopped", self.tr("no_answer"))       # nobody is there; do not wait all night
+        elif yes:
+            t.confirmed[ask.kind] = seen + 1
+            ask.shown, ask.at = f"{detail}\n{note}", (a.x, a.y) if placed else None
+            self.guard.agree(ask, all_=yes == "all")
+            if not self.paused:
+                self.show(ACTING, self.caption(a) if a else self.tr("working"))
+        self.arm(a is not None, moves=False)            # they have pressed the button with the mouse, and their hand still moves
+        return bool(yes)
+
+    def _describe(self, t: Task, ask: Ask, a: Action | None, frame: Frame | None) -> tuple[str, str]:
+        """What stands on the card. First the facts as we read them ourselves: where (the bar shows this line quietly), the
+        question above the button or the amount, what was written and to whom; for a command only the command. Then, apart
+        from the facts because it may be wrong, what the AI says will happen."""
+        if a is None:
+            return "", f"“{short(t.said[0].text, 160)}”"
+        said = a.note or ("" if clean(a.label).lower() in ask.name.lower() else a.label)       # not once more what stands there already
+        note = [self.tr("ai_says", short(said, 200))] if said else []
+        front = frame.screen.active or {}
+        title = short(BROWSER.sub("", front.get("title") or ""), 80)        # never a program's id: nobody knows org.gnome.Nautilus
+        if ask.kind in ("command", "answer"):
+            if ask.kind == "answer" and ask.note:
+                note.append(self.tr("answers", ask.note))
+            if re.search(r"[@:/]", title) and self.guard.in_terminal:       # "anna@server: ~" says on which computer
+                note.append(self.tr("in_terminal", title))
+            if ask.name.startswith("…"):
+                note.append(self.tr("half_seen"))
+            return ask.name.replace("↵", self.tr("only_enter")), "\n".join(note)
+        if a.x is not None:
+            name = short(ask.name or a.label, 160)
+            lines = [self.tr("ask_detail", name, title) if title else f"“{name}”", ask.note]
+        else:
+            lines = [title, ask.name if ask.name != a.label else "", ask.note]
+        if ask.kind in LEAVES:
+            lines += self.guard.written(front.get("title") or "")
+        return "\n".join(dict.fromkeys(line for line in lines if line)), "\n".join(note)
+
+    async def question(self, t: Task, text: str) -> None:
+        """The AI wants to know something."""
+        self.show(ASK, text)
+        card = self._open_card("ask", text=text)
+        self.emit("ask", id=card.id, text=text)
+        try:
+            if await self._answer_to(card) is None:
+                t.outcome = ("stopped", self.tr("no_answer"))
+        finally:
+            self._close_card(card)
+            if card.answer.done():                      # also when something new has ended the turn in this very moment
+                t.said.append(Said(ANSWER + card.answer.result()))
+
+    async def guide(self, t: Task, a: Action, frame: Frame) -> None:
+        """Show the person where to click, and wait until they have."""
+        self.show(ACTING, a.label or self.tr("waiting_you"), self.tr("waiting_you"))
+        self.mark([shape(a, frame)], clicks=True)
+        card = self._open_card("guide", text=a.label)
+        self.emit("guide", x=a.x, y=a.y, r=a.n, ry=a.y2, label=a.label)
+        try:
+            got = await self._answer_to(card)
+            if isinstance(got, tuple):
+                inside = ((got[0] - a.x) / a.n) ** 2 + ((got[1] - a.y) / a.y2) ** 2 <= 1.4 ** 2
+                t.notes.append(f"The person clicked {'inside your circle' if inside else f'somewhere else, at {got[0]} {got[1]}'}.")
+                await self.hands.settle(Action("key", text="enter"), t.gen, final=True, person=True)    # it may open something
+            elif got:
+                t.notes.append("The person says this step is done.")
+            else:
+                t.outcome = ("stopped", self.tr("no_answer"))
+        finally:
+            self._close_card(card)
+            self.unmark()
+
+    # ================================================================ drawings and colours
+
+    def mark(self, ops: list[dict], *, clicks: bool = False) -> None:
+        """Draw over the screen. clicks: report where the person clicks; otherwise watch for the page changing below."""
+        self._marks = True
+        self.ui.cast("mark", ops=ops)
+        self.driver.cast("watch", clicks=clicks, changes=not clicks)
+
+    def unmark(self) -> None:
+        if self._marks:
+            self._marks = False
+            self.ui.cast("unmark")
+            self.driver.cast("watch", clicks=False, changes=False)
+
+    def screen_changed(self, share: float) -> None:
+        """Drawings point at things; when those are gone, so are the drawings."""
+        if self._marks and share > 0.25 and not self.busy:
+            self.unmark()
+
+    def recolour(self, pairs: str) -> None:
+        """The person asked for other colours: background=#102030 text=white."""
+        theme = recoloured(self.settings["theme"], pairs)
+        try:
+            self.settings.set("theme", theme)
+        except ValueError:
+            return                                      # a colour name nobody knows: keep the old one
+        self.ui.cast("theme", **theme)
