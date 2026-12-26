@@ -126,6 +126,7 @@ class GlassHost(Window):
         self.fit()
         view.into(self.id)
         kit.every(LOOK, self._prove)
+        kit.curtain(kit.bar, self.id)
 
     # ---------------------------------------------------------------- for the shared part
 

@@ -40,7 +40,7 @@ The channel (same framing as wire.py):
                         has crashed left behind is no reason not to start
     connect(timeout)    -> a binary stream (read, readline, write, flush, close, settimeout) to the running Khubin, for the command line. Raises NotRunning
 Telling and opening:
-    notify(text)        a notification of the desktop, for when there is no bar to say it with. Never raises. It may take seconds: call it in a thread
+    notify(text)        a notification of the desktop, or a box, for when there is no bar to say it with. Never raises. It may take seconds: call it in a thread
     open_page(address)  one of our own pages ("where to get a key") in the person's browser
     open_folder(path)
     tailscale()         -> (program, typed): "" when it is not installed; and what a person types in a terminal to change its settings

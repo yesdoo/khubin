@@ -28,6 +28,7 @@ class BarHost(Window):
         super().__init__("Khubin", w.WS_POPUP, w.WS_EX_TOPMOST | w.WS_EX_TOOLWINDOW | w.WS_EX_NOACTIVATE | w.WS_EX_NOREDIRECTIONBITMAP)
         self._kit, self._view, self._css, self._on_focus = kit, view, size, on_focus
         self.focused = False
+        kit.bar = self.id
         self._wish: Timer | None = None     # they want to write as soon as the window is there. Runs out
         self.look(w.DWMWA_TRANSITIONS_FORCEDISABLED, 1)
         self.look(w.DWMWA_WINDOW_CORNER_PREFERENCE, w.DWMWCP_DONOTROUND)

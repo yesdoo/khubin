@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, TypeVar
 
 from . import NAMES as __all__  # noqa: F401  (what the contract asks for, and nothing else)
-from . import moved, win_pipe, win_processes, win_secrets, win_toast
+from . import moved, win_pipe, win_processes, win_secrets
 from .keyfile import KeyFile
 from .win_api import Api
 from .win_processes import kill_tree, on_end  # noqa: F401  (they belong to the contract too)
@@ -27,7 +27,7 @@ NAME = "win"
 COMMAND = "ctrl"
 SHELL = "windows"
 SECRET_PLACE = ("ตัวจัดการข้อมูลประจำตัวของ Windows", "the Credential Manager of Windows")
-APP = "KhubinDesktop.Khubin"          # by this name Windows knows us in the taskbar and in notifications: the installer has it too
+APP = "KhubinDesktop.Khubin"          # by this name Windows knows us in the taskbar: the installer has it too
 OLDEST = 19045                  # the build of Windows 10 22H2
 WEBVIEW2, OLDEST_WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}", 120       # shows our pages; what they need came until 2023
 CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW = 0x200, 0x8000000          # subprocess knows them only on Windows
@@ -221,14 +221,13 @@ def connect(timeout: float | None) -> win_pipe.Line:
 
 
 def notify(text: str) -> None:
-    """Who has switched notifications off still has to learn why there is no bar."""
-    icon = str(Path(__file__).resolve().parents[1] / "ui/icons/khubin.ico")
-    for show in (lambda: win_toast.toast(APP, "Khubin", text, icon), lambda: win_toast.box("Khubin", text)):
-        try:
-            if show():
-                return
-        except OSError as e:
-            log.warning("no notification: %s", e)
+    """A box, and no notification: those vanish into a list while "do not disturb" is on or they are switched off, and who has just started Khubin would
+    see nothing happen. Windows itself shows it, so it stays when we have ended and nobody has to wait for it."""
+    k = Api("wtsapi32 WTSSendMessageW b hususuuupb\nuser32 MessageBoxW i hssu")
+    title, answer = "Khubin", ctypes.c_uint32()
+    size = [len(t.encode("utf-16-le")) for t in (title, text)]
+    if not k.WTSSendMessageW(None, 0xFFFFFFFF, title, size[0], text, size[1], 0x40, 0, ctypes.byref(answer), False):        # in this session, MB_ICONINFORMATION
+        k.MessageBoxW(None, text, title, 0x10040)       # without the service for that it is ours, in front, until somebody closes it
 
 
 def open_page(address: str) -> None:

@@ -60,6 +60,7 @@ class Kit(Window):
         self._changed: list[Callable[[], None]] = []
         self.listeners: list[Callable[[int, int, int], None]] = []         # they hear every message of this window
         self.others: list[int] = []
+        self.bar = 0                                                        # the window of the bar
         self._at: tuple[int, int] | None = None                             # a place on the monitor in use
         self._monitor: Monitor | None = None
         super().__init__("Khubin", w.WS_POPUP, w.WS_EX_TOOLWINDOW | w.WS_EX_NOACTIVATE)
@@ -213,6 +214,14 @@ class Kit(Window):
     def icon(self, words: dict[str, str], act: Callable[[str], None]) -> None:
         self._tray.words, self._tray.act = words, act
         self._tray.show()
+
+    def curtain(self, bar: int, drawings: int) -> None:
+        """Some Windows cannot leave our windows out of the driver's pictures. There the driver asks us to do it, through a window of its own in here."""
+        try:
+            from ...driver.win.curtain import BAR, Curtain
+        except ImportError as e:
+            return log(f"our windows stay in the pictures of the driver: {e}")
+        Curtain(lambda kind: [bar] if kind == BAR else [drawings]).start()
 
     def picture(self, metric: int) -> int:
         """Our icon in the size of this place, 0 when there is none."""
