@@ -1,0 +1,26 @@
+# What the Mac app contains besides Python itself. After a change here:
+#   MACOSX_DEPLOYMENT_TARGET=15.0 uv pip compile --python-platform aarch64-apple-darwin --python-version 3.12 \
+#       --only-binary :all: --generate-hashes --no-annotate -o requirements.txt requirements.in
+# Not av (it brings x264 and x265, which are under the GPL) and not claude-agent-sdk (it brings a program that is not ours to pass on).
+numpy==2.5.5
+aiohttp==3.14.5
+cryptography==51.0.1
+onnxruntime==1.32.0
+Pillow==13.0.0
+# the certificates that the Mac trusts, also those of a company
+truststore==0.10.5
+# windows, pages, keys and the clipboard
+pyobjc-framework-Cocoa==13.1
+pyobjc-framework-WebKit==13.1
+# mouse, keyboard, the list of windows; names of buttons
+pyobjc-framework-Quartz==13.1
+pyobjc-framework-ApplicationServices==13.1
+# pictures of the screen
+pyobjc-framework-ScreenCaptureKit==13.1
+pyobjc-framework-libdispatch==13.1
+# may we hear the microphone?
+pyobjc-framework-AVFoundation==13.1
+# starting with the login, notifications, which program opens a sort of file
+pyobjc-framework-ServiceManagement==13.1
+pyobjc-framework-UserNotifications==13.1
+pyobjc-framework-UniformTypeIdentifiers==13.1
