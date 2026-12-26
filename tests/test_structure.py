@@ -38,6 +38,7 @@ def code(path: Path) -> str:
 def test_shared_code_knows_no_system(path):
     text = code(path)
     assert path.relative_to(ROOT).as_posix() in PICKS or not ASKS.findall(text), "only four places ask which system this is"
+    assert "mode=448" not in text, "0o700 locks a Khubin out that was once started as administrator: host.PRIVATE"
     assert not DOES.findall(text), "this belongs to the folder of one system"
 
 

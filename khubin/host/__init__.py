@@ -88,6 +88,11 @@ WAYS = ("command", "top", "bottom", "back", "forward", "reload", "full_screen")
 RISKS = ("sends", "deletes", "leaves", "ends", "runs", "searches")
 
 
+# The mode for a new folder that only this person may open. On Windows theirs are private by themselves, and with 0o700 Python would lock them to
+# their owner: for a Khubin that was started once "as administrator" that is the group of administrators, and the ordinary one could never start again.
+PRIVATE = 0o777 if sys.platform == "win32" else 0o700
+
+
 class AlreadyRunning(Exception):
     """Another Khubin of this person is there."""
 

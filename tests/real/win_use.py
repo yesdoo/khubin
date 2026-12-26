@@ -113,7 +113,7 @@ def in_browser(program: str, address: str) -> Callable[[Seen], Play]:
         s = yield f'open {quoted(program)}\nlook\n'
         for n in range(14):                             # what a browser asks before its first page
             if at := s.find(*NOT_NOW):
-                s = yield 'click {} {} "Go on"\nlook\n'.format(*at)
+                s = yield 'click {} {} "Go on"\nwait {}\nlook\n'.format(*at, 600 + n)
             elif s.find("Address and search bar"):
                 break
             else:
@@ -143,6 +143,8 @@ def by_address(address: str) -> Callable[[Seen], Play]:
 
 def a_folder(s: Seen) -> Play:
     s = yield 'open "File Explorer"\nlook\n'
+    if not s.controls:
+        note("the Explorer is still empty in the picture after it was opened", s.front)
     s = yield from steps(s, lambda s: f'key ctrl+l\ntype {quoted(str(DOCUMENTS))}\nkey enter\n')
     s = yield from steps(s, lambda s: 'key ctrl+shift+n\ntype "งานใหม่"\nkey enter\n')
     s = yield from steps(s, lambda s: 'key f2\ntype "งานเสร็จแล้ว"\nkey enter "Rename the folder"\n')
@@ -158,8 +160,8 @@ def a_switch(s: Seen) -> Play:
         if name == "Transparency effects":
             break
         if name and name != last:
-            last = name
             s = yield 'click {} {} "{}"\nlook\n'.format(*s.find(name), name)
+            last = "" if s.undone else name
         elif name:                                      # it is open, and goes on further down
             s = yield f"scroll 640 560 down {5 + n % 3}\nlook\n"
         else:
@@ -613,6 +615,7 @@ class Walk:
         self.k.asks("open the form")
         until(5, lambda: self.form.got("loaded"))
         time.sleep(0.5)
+        self.form.came.clear()
 
     def drawing(self) -> None:
         self.with_form()
@@ -654,6 +657,7 @@ class Walk:
             end = k.ends(sent, 20)
             time.sleep(0.5)
             shot(f"f2-after-{yes}")
+            note("presses that reached the page", self.form.got("down"))
             check(f"after {'yes it is sent, once' if yes else 'no it is not sent'}", end["result"] == "done" and len(self.form.got("send")) == yes, {**end, "sent": self.form.got("send")})
 
     def speed(self) -> None:
@@ -762,22 +766,15 @@ class Walk:
     def ai_accidents(self) -> None:
         k = self.k
         self.with_form()
-        self.ai.mood = lambda s: Answer('done "late"\n', late=300)
-        start = time.monotonic()
+        self.ai.mood = lambda s: Answer('done "late"\n', late=300)         # one on this computer has 300 s: it may have to load its model
         sent = k.asks("tick the newsletter", wait=False)["sent"]
-        for i in range(60):
-            if k.state == "error":
-                break
-            time.sleep(1)
-            if i in (3, 8, 20):
-                shot(f"i1-silent-{i}")
-                note(f"the AI is silent, after {time.monotonic() - start:.0f} s", k.last("state"))
-        check("a silent AI ends in words", k.state == "error", {"after": f"{time.monotonic() - sent:.0f} s", **(k.last("state") or {})})
-        time.sleep(0.6)
-        shot("i2-silent-card")
+        until(20, lambda: "longer" in str(k.last("state")) or "นานกว่า" in str(k.last("state")))
+        time.sleep(1)
+        shot("i1-silent")
+        check("a silent AI: the bar says that it takes long", time.monotonic() - sent < 15, {"after": f"{time.monotonic() - sent:.0f} s", **(k.last("state") or {})})
+        at = k.presses("หยุด", "Stop")
+        check("and Stop stops at once", (end := k.ends(sent, 3))["result"] == "stopped", {**end, "after": f"{(k.when('task', sent) or 0) - at:.2f} s"})
         self.ai.mood = None
-        k.presses("ลองใหม่", "Try again")
-        check("and one click goes on when it answers again", (end := k.ends(time.monotonic(), 20))["result"] == "done", end)
         self.ai.go()
         sent = k.asks("tick the newsletter", wait=False)["sent"]
         until(60, lambda: k.state == "error")

@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from ... import host
 from ..brain import Usage
 
 log = logging.getLogger("khubin")
@@ -53,7 +54,7 @@ class Purse:
         if self.path is None:
             return
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            self.path.parent.mkdir(parents=True, exist_ok=True, mode=host.PRIVATE)
             fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".spent-")
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump({k: round(x, 6) if isinstance(x, float) else x for k, x in v.items()}, f)

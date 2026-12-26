@@ -104,7 +104,7 @@ class Updates:
 
     def _keep(self, kept: dict[str, Any]) -> None:
         try:
-            self._file.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            self._file.parent.mkdir(parents=True, exist_ok=True, mode=host.PRIVATE)
             self._file.write_text(json.dumps(kept, ensure_ascii=False), "utf-8")
         except OSError as e:
             log.warning("%s: %s", self._file, e)
