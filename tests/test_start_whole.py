@@ -344,6 +344,7 @@ async def test_an_ai_from_the_settings_its_budget_and_leaving_it(newcomer, servi
     await n.d.until(lambda: n.app.settings["ai"]["way"] == "openai")
     n.app.ai.do({"do": "connect", "way": "local", **other})
     await n.d.until(lambda: n.app.settings["ai"]["way"] == "local", 20)
+    await p.wait_for_selector(".money", state="detached")              # the page has heard of it too: this one costs nothing
     n.app.ai.do({"do": "choose", "way": "openai"})
     n.app.ai.do({"do": "look"})
     await p.wait_for_selector(".money input")
