@@ -1,0 +1,79 @@
+"""Bringing a window forward, and keeping the screen on.
+
+Windows lets a program in the background take the foreground only for a reason. One of the reasons that it accepts is that this
+program has had the last input, and who has sent the last input counts as such. So an event that says nothing goes out first.
+Microsoft's own PowerToys (FancyZones, Keyboard Manager, Run) do it the same way.
+
+What others do and we do not: pressing Alt (the menu bar of the program in front lights up), AttachThreadInput (when that
+program hangs, we hang with it), and changing ForegroundLockTimeout (a setting of the person).
+"""
+from __future__ import annotations
+
+import ctypes as C
+import sys
+import time
+
+from tandem.driver.stop import Refused
+
+from .api import (GUI_INMENUMODE, GUI_POPUPMENUMODE, GUI_SYSTEMMENUMODE, GUITHREADINFO, INVALID_HANDLE, POWER_REQUEST_CONTEXT_SIMPLE_STRING, REASON_CONTEXT,
+                  SMTO_ABORTIFHUNG, SW_RESTORE, ULONG_PTR, WM_NULL, PowerRequestDisplayRequired, PowerRequestSystemRequired, error, front, kernel32, root, user32)
+from .send import Sender, key
+from .strokes import NAMED
+
+
+def activate(window: int, sender: Sender, wait: float = 1.0) -> bool:
+    """Bring a window to the front and give it the keyboard. True once Windows has done it."""
+    if not user32.IsWindow(window):
+        return False
+    if user32.IsIconic(window):
+        user32.ShowWindowAsync(window, SW_RESTORE)          # the other one waits for a program that hangs
+    begun = time.monotonic()
+    # A window that has a question open is disabled itself; then the question is what has to come.
+    target = user32.GetLastActivePopup(window) or window
+    # The second is what Alt+Tab does. Microsoft does not mean it for everybody, so it comes second.
+    ways = (user32.SetForegroundWindow, lambda w: user32.SwitchToThisWindow(w, True))
+    for i, bring in enumerate(ways, 1):
+        try:
+            if _menu_open():
+                sender.send(key(NAMED["Escape"], True), key(NAMED["Escape"], False))      # while a menu is open nothing comes forward
+            sender.nudge()
+        except Refused:
+            pass                                            # a window beyond our reach is in front; it may work all the same
+        bring(target)
+        while front() != root(target) and time.monotonic() < begun + wait * i / len(ways):
+            time.sleep(0.005)
+        if front() == root(target):
+            # It has the foreground now, but it has yet to hear of it: keys that come before that go to the wrong part of it.
+            user32.SendMessageTimeoutW(target, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 250, C.byref(ULONG_PTR()))
+            return True
+    return False
+
+
+def _menu_open() -> bool:
+    info = GUITHREADINFO(C.sizeof(GUITHREADINFO))
+    return bool(user32.GetGUIThreadInfo(0, C.byref(info))) and bool(info.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE | GUI_SYSTEMMENUMODE))
+
+
+class Awake:
+    """While somebody works through a phone, nobody touches the mouse here, and Windows would switch the screen off and lock it.
+    Windows forgets the wish by itself when we end. `powercfg /requests` shows it, with this reason."""
+
+    def __init__(self) -> None:
+        self._wish = 0
+
+    def set(self, on: bool) -> None:
+        if on == bool(self._wish):
+            return
+        if on:
+            why = REASON_CONTEXT(0, POWER_REQUEST_CONTEXT_SIMPLE_STRING)
+            why.SimpleReasonString = "Tandem is working for you"
+            wish = kernel32.PowerCreateRequest(C.byref(why))
+            if wish in (None, INVALID_HANDLE):
+                print(f"driver: the screen may lock itself while we work (error {error()})", file=sys.stderr)
+                return
+            self._wish = wish
+        for kind in (PowerRequestDisplayRequired, PowerRequestSystemRequired):
+            (kernel32.PowerSetRequest if on else kernel32.PowerClearRequest)(self._wish, kind)
+        if not on:
+            kernel32.CloseHandle(self._wish)
+            self._wish = 0

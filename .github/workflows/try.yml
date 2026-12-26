@@ -1,0 +1,59 @@
+name: which experiment hangs windows-2025
+on: { push: { branches: [try-win-driver-hang] } }
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - name: basics
+        shell: cmd
+        timeout-minutes: 4
+        continue-on-error: true
+        run: |
+          set PYTHONPATH=%GITHUB_WORKSPACE%;%GITHUB_WORKSPACE%\research\win-input-code
+          set PYTHONUTF8=1
+          python -u -X faulthandler research\win-input-code\first_run.py basics.json basics
+      - name: foreground
+        shell: cmd
+        timeout-minutes: 4
+        continue-on-error: true
+        run: |
+          set PYTHONPATH=%GITHUB_WORKSPACE%;%GITHUB_WORKSPACE%\research\win-input-code
+          set PYTHONUTF8=1
+          python -u -X faulthandler research\win-input-code\first_run.py foreground.json foreground
+      - name: hotkeys
+        shell: cmd
+        timeout-minutes: 4
+        continue-on-error: true
+        run: |
+          set PYTHONPATH=%GITHUB_WORKSPACE%;%GITHUB_WORKSPACE%\research\win-input-code
+          set PYTHONUTF8=1
+          python -u -X faulthandler research\win-input-code\first_run.py hotkeys.json hotkeys
+      - name: paste
+        shell: cmd
+        timeout-minutes: 4
+        continue-on-error: true
+        run: |
+          set PYTHONPATH=%GITHUB_WORKSPACE%;%GITHUB_WORKSPACE%\research\win-input-code
+          set PYTHONUTF8=1
+          python -u -X faulthandler research\win-input-code\first_run.py paste.json paste
+      - name: rights
+        shell: cmd
+        timeout-minutes: 4
+        continue-on-error: true
+        run: |
+          set PYTHONPATH=%GITHUB_WORKSPACE%;%GITHUB_WORKSPACE%\research\win-input-code
+          set PYTHONUTF8=1
+          python -u -X faulthandler research\win-input-code\first_run.py rights.json rights
+      - name: typing
+        shell: cmd
+        timeout-minutes: 4
+        continue-on-error: true
+        run: |
+          set PYTHONPATH=%GITHUB_WORKSPACE%;%GITHUB_WORKSPACE%\research\win-input-code
+          set PYTHONUTF8=1
+          python -u -X faulthandler research\win-input-code\first_run.py typing.json typing
