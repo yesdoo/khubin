@@ -520,7 +520,7 @@ async def thai_typing(b):
 
 @check
 async def the_shortcut_on_a_french_keyboard(b):
-    """The A is where an American keyboard has its Q. The shortcut is meant by its letter, also when they change the keyboard later."""
+    """The Z is where an American keyboard has its W. (Not A and Q: Ctrl+Cmd+Q locks the screen.) The shortcut is meant by its letter, also when they change the keyboard later."""
     import objc
     from Foundation import NSBundle
     fn = {}
@@ -528,7 +528,7 @@ async def the_shortcut_on_a_french_keyboard(b):
         ("TISCreateInputSourceList", b"@@Z"), ("TISSelectInputSource", b"i@"), ("TISEnableInputSource", b"i@"), ("TISCopyCurrentKeyboardInputSource", b"@")])
     before, french = fn["TISCopyCurrentKeyboardInputSource"](), fn["TISCreateInputSourceList"]({"TISPropertyInputSourceID": "com.apple.keylayout.French"}, True)[0]
     await b.fresh()
-    b.settings(hotkey="ctrl+super+a")
+    b.settings(hotkey="ctrl+super+z")
     fn["TISEnableInputSource"](french)
 
     async def heard(key):
@@ -537,13 +537,13 @@ async def the_shortcut_on_a_french_keyboard(b):
         return len(b.said("hotkey"))
     try:
         await asyncio.sleep(0.5)
-        american = await heard("a"), await heard("q")
+        american = await heard("z"), await heard("w")
         fn["TISSelectInputSource"](french)
         await asyncio.sleep(1)
-        now = await heard("a"), await heard("q")
+        now = await heard("z"), await heard("w")
         fn["TISSelectInputSource"](before)
         await asyncio.sleep(1)
-        again = await heard("a"), await heard("q")
+        again = await heard("z"), await heard("w")
         report("the_shortcut_on_a_french_keyboard", (american, now, again) == ((1, 0), (0, 1), (1, 0)), american=american, french=now, american_again=again)
     finally:
         fn["TISSelectInputSource"](before)
