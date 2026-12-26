@@ -1,0 +1,123 @@
+/* Colours, type and the controls. The same identity as the bar on the desktop: ink, white, canopy orange. */
+
+@font-face { font-family: "Khubin"; font-weight: 400; font-display: swap; src: url("fonts/plex-thai-400.woff2") format("woff2"); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+@font-face { font-family: "Khubin"; font-weight: 600; font-display: swap; src: url("fonts/plex-thai-600.woff2") format("woff2"); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+@font-face { font-family: "Khubin"; font-weight: 400; font-display: swap; src: url("fonts/plex-latin-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-200B, U+200E-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Khubin"; font-weight: 600; font-display: swap; src: url("fonts/plex-latin-600.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-200B, U+200E-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+:root {
+  --ground: #0B0D12;                    /* behind everything */
+  --solid: #161A22;                     /* what lies on it */
+  --ink: 244 245 247;
+  --text: #F4F5F7;
+  --quiet: #9BA3B2;
+  --line: rgb(var(--ink) / .10);
+  --fill: rgb(var(--ink) / .08);
+  --fill-more: rgb(var(--ink) / .15);
+  --accent: #FF7A1A;
+  --on-accent: #12151C;
+  --accent-text: #FF9142;               /* orange that can be read as text */
+  --accent-fill: rgb(255 122 26 / .18);
+  --good: #3CCB7F;
+  --warn: #FFC247;
+  --warn-fill: rgb(255 194 71 / .16);
+  --stop: #FF4D4D;
+  --stop-text: #FF8080;
+  --stop-fill: rgb(255 77 77 / .18);
+  --shade: 0 12px 40px rgb(0 0 0 / .5);
+  --font: "Khubin", "IBM Plex Sans Thai", "Noto Sans Thai", "Thonburi", -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, "Ubuntu Sans Mono", "Noto Sans Mono", "Khubin", monospace;
+  --ease: cubic-bezier(.4, 0, .2, 1);
+  --morph: .22s var(--ease);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground: #E9EBEF;
+    --solid: #FFFFFF;
+    --ink: 18 21 28;
+    --text: #12151C;
+    --quiet: #5A6272;
+    --line: rgb(var(--ink) / .12);
+    --fill: rgb(var(--ink) / .06);
+    --fill-more: rgb(var(--ink) / .11);
+    --accent-text: #B14A00;
+    --accent-fill: rgb(255 122 26 / .16);
+    --good: #167A45;
+    --warn: #8A5B00;
+    --warn-fill: rgb(255 194 71 / .30);
+    --stop-text: #B3261E;
+    --stop-fill: rgb(255 77 77 / .16);
+    --shade: 0 12px 40px rgb(18 21 28 / .22);
+  }
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ground); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* 1.55 leaves room for Thai vowels and tone marks stacked above and below. */
+body {
+  position: fixed; inset: 0;
+  font: 400 16px/1.55 var(--font); color: var(--text);
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+  -webkit-user-select: none; user-select: none;
+}
+
+h1, h2, p, ol { margin: 0; padding: 0; font-weight: inherit; list-style: none; }
+b, h1, h2 { font-weight: 600; }
+small { font-size: 13px; line-height: 1.5; color: var(--quiet); }
+hr { width: 100%; height: 1px; margin: 6px 0; border: 0; background: var(--line); }
+
+.phrases { word-break: keep-all; }      /* a line of Thai ends where a phrase does, see lay() in dom.js; Chrome does not know how */
+
+button, input, textarea { font: inherit; color: inherit; }
+button { min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+button:disabled { cursor: default; }
+/* 16 px: with anything smaller iPhones enlarge the whole page as soon as somebody writes. */
+input, textarea { font-size: 16px; -webkit-user-select: text; user-select: text; caret-color: var(--accent); }
+::placeholder { color: var(--quiet); opacity: 1; }
+::selection { background: rgb(255 122 26 / .38); }
+
+:focus { outline: none; }
+:focus-visible:not(textarea, #code) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+
+.icon { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.icon.solid, .icon.play { fill: currentColor; }
+.icon.solid { stroke: none; }
+.icon.menu { stroke-width: 2.6; }
+.icon.check { stroke-width: 2; }
+
+.mark path { stroke-linejoin: round; }
+.mark .front path { fill: var(--text); stroke: var(--text); stroke-width: 1.7; }
+.mark .back path { fill: var(--accent); stroke: var(--accent); stroke-width: 2; }
+.head { flex: none; fill: var(--accent); stroke: var(--accent); stroke-width: 1.2; stroke-linejoin: round; overflow: visible; }
+
+/* a round button: 40 px to look at, 48 to hit */
+.round { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; transition: background-color .1s linear, opacity .12s linear, transform .16s var(--ease); }
+.round::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+.round:active { transform: scale(.92); }
+
+/* a button with words */
+.word { min-height: 52px; padding: 0 20px; border-radius: 26px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--fill-more); font-weight: 600; line-height: 1.35; transition: background-color .1s linear, opacity .16s linear, transform .16s var(--ease); }
+.word:active { transform: scale(.98); }
+.accent { background: var(--accent); color: var(--on-accent); }
+.accent:disabled { background: var(--fill-more); color: var(--quiet); }
+
+@media (hover: hover) {
+  .round:hover, .word:hover { background: var(--fill-more); }
+  .word:not(.accent):hover { background: rgb(var(--ink) / .22); }
+  .accent:not(:disabled):hover { background: color-mix(in srgb, var(--accent), white 16%); }
+}
+
+@media (pointer: fine) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 5px; background: rgb(var(--ink) / .28) content-box; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: .01s !important; animation-duration: .01s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
