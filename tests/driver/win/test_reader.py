@@ -42,11 +42,15 @@ def desktop(monkeypatch):
     for module in (reader, names_tree):
         monkeypatch.setattr(module, "user32", user32)
     monkeypatch.setattr(reader, "_is_ours", lambda h: False)
+    pools, usual = [], names_tree.ThreadPoolExecutor
+    monkeypatch.setattr(names_tree, "ThreadPoolExecutor", lambda *a: pools.append(usual(*a)) or pools[-1])
     names_tree.Reader.tired.clear()
     names_tree.Reader.anchors.clear()
     fw.failures.clear()
     Control.trips = 0
     yield d
+    for p in pools:                                         # one that is still busy would hand our strings to the real Windows afterwards, and that ends the process
+        p.shutdown()
     gc.collect()
     assert not fw.failures
 
