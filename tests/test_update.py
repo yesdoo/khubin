@@ -310,7 +310,9 @@ def test_the_right_file_for_windows(monkeypatch, tmp_path):
     (tmp_path / "unins000.exe").touch()
     for arm, kind in ((True, "win-arm64"), (False, "win-x64")):
         monkeypatch.setattr(installer_win, "_arm", lambda: arm)
-        assert installer_win.kind() == kind
+        for program in ("khubinw.exe", "bin/khubin.exe"):
+            monkeypatch.setattr(sys, "executable", str(tmp_path / program))
+            assert installer_win.kind() == kind
 
 
 def test_setup_leaves_our_job_or_goes_without(monkeypatch, tmp_path):

@@ -1,6 +1,7 @@
 """tools/release_key.py and tools/release.py: what they make has to be what programs out there accept."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -95,3 +96,12 @@ def test_the_project_itself():
     from tools.release_key import public_keys
     assert public_keys((PROJECT / "install.sh").read_text("utf-8")) == list(update.KEYS) == public_keys((PROJECT / "khubin/update.py").read_text("utf-8"))
     assert json.loads((PROJECT / "packaging/news.json").read_text("utf-8"))["version"] == version(), "say what is new"
+
+
+def test_what_a_file_needs_is_what_its_installer_asks_for():
+    """Or people would leave a Khubin that works for one that does not start."""
+    from tools.release import FILES
+    for file, line, kinds in ((PROJECT / "packaging/mac/build.py", r'^OLDEST_MACOS = "([\d.]+)"', ("mac",)), (PROJECT / "packaging/win/khubin.iss", r"^MinVersion=([\d.]+)", ("win-x64", "win-arm64"))):
+        if file.exists():
+            asks = re.search(line, file.read_text("utf-8"), re.M)[1]
+            assert all(FILES[k][1] == asks for k in kinds), f"{file.name} asks for {asks}"

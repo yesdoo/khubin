@@ -14,8 +14,8 @@ DETACHED_PROCESS, CREATE_NEW_PROCESS_GROUP, CREATE_BREAKAWAY_FROM_JOB = 0x8, 0x2
 
 
 def kind() -> str:
-    """Setup leaves its uninstaller beside our program."""
-    if not (Path(sys.executable).parent / "unins000.exe").is_file():
+    """Setup leaves its uninstaller in our folder. There khubinw.exe lies beside it, and khubin.exe, for terminals, in bin."""
+    if not any((folder / "unins000.exe").is_file() for folder in Path(sys.executable).parents[:2]):
         return ""
     return "win-arm64" if _arm() else "win-x64"
 

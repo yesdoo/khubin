@@ -62,6 +62,7 @@ jobs:
             --ignore=tests/driver/linux --ignore=tests/ui/linux --ignore=tests/test_ui_bar.py --ignore=tests/test_attack_ui.py --ignore=tests/test_bench_desk.py --ignore=tests/real
 
   desktop:
+    name: desktop (${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:

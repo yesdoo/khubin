@@ -21,7 +21,7 @@ from khubin import __version__, update  # noqa: E402  (found only after the line
 from tools.release_key import public_keys  # noqa: E402
 
 # Which computer gets which file (host.installer.kind), and the oldest system that it runs on: what the installers themselves ask for.
-FILES = {"mac": ("Khubin-mac.dmg", "15.0"), "win-x64": ("Khubin-Setup.exe", "10.0.19045"), "win-arm64": ("Khubin-Setup-arm64.exe", "10.0.22000"), "linux": ("Khubin-linux.tar.gz", "")}
+FILES = {"mac": ("Khubin-mac.dmg", "15.0"), "win-x64": ("Khubin-Setup.exe", "10.0.19045"), "win-arm64": ("Khubin-Setup-arm64.exe", "10.0.19045"), "linux": ("Khubin-linux.tar.gz", "")}
 OTHERS = ("install.sh",)
 NEWS = ROOT / "packaging/news.json"
 
