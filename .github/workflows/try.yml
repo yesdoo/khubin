@@ -1,0 +1,21 @@
+name: try
+on: { push: { branches: [try-faces] } }
+jobs:
+  faces:
+    strategy: { fail-fast: false, matrix: { os: [windows-2025] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults: { run: { shell: bash } }
+    env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: pip install -q -r requirements.txt pytest pytest-asyncio playwright cryptography pillow
+      - name: the system itself
+        timeout-minutes: 4
+        run: python -m tests.real.faces
+      - name: tests
+        if: always()
+        timeout-minutes: 9
+        run: python -m pytest -q -o faulthandler_timeout=100 tests/test_start_whole.py tests/test_welcome_page.py
