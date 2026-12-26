@@ -110,6 +110,8 @@ def main() -> None:
     switch("control", False, who)
     took = until_allowed(core, "control", False)
     core.new_gen()
+    if took is None:
+        print(sql("SELECT service, client, client_type, auth_value FROM access WHERE client LIKE '%ython%';"))
     say("taken away again", took is not None and core.refusal(lambda: core.act("key", text="a", frame=None)) == "not_allowed", seconds=took)
     code, took = core.close()
     say("the driver leaves", code == 0, code=code, seconds=round(took, 2))

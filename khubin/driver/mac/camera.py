@@ -41,6 +41,7 @@ GIVEN_UP = 60.0                 # when it never comes; after that a new stream i
 ANSWER = 6.0                    # seconds for an answer of the system to anything else
 LATE = 0.05                     # seconds until what a program has drawn is in a picture
 AT_ONCE = 0.02                  # seconds in which a click asks for several places one after the other, and need not wait each time
+FORGETS = 1.0                   # seconds
 LINGERS = 4.0                   # seconds that a stream stays open without a question, while nobody is at work
 LOOKS = 0.25                    # seconds between two looks whether the display and our own windows are still the same
 SILENT = 20.0                   # seconds without a word of a stream after which it is compared with a single picture: some fall silent for good
@@ -177,7 +178,7 @@ class _Stream:
     def __init__(self, shown: Any, monitor: Monitor, display: int, without: frozenset[int]):
         self.monitor, self.display, self.without = monitor, display, without        # without: the processes whose windows are left out
         self.n = 0
-        self.asked_at, self.heard_at, self.over_at = time.monotonic(), 0.0, 0.0
+        self.asked_at, self.heard_at, self.came_at, self.over_at = time.monotonic(), 0.0, 0.0, 0.0
         self.over: NoPicture | None = None
         self.unwanted = False                           # nobody needs it any more: it goes with its first picture
         self._pixels: np.ndarray | None = None
@@ -231,7 +232,7 @@ class _Stream:
             self.heard_at = now
             if pixels is not None and not self.over:    # without one: nothing has changed. That may come as often as the display draws, or never
                 self.n += 1
-                self._pixels = pixels
+                self._pixels, self.came_at = pixels, now
             self._came.notify_all()
         if self.unwanted and self.n:                    # not here and now: closing waits for an answer
             threading.Thread(target=self.close, name="closes the screen", daemon=True).start()
@@ -274,7 +275,7 @@ class Camera:
         self._lock = threading.RLock()                  # opening and closing. Nobody needs it to look at the latest picture
         self._stream: _Stream | None = None
         self._stopped: NoPicture | None = None          # by the person: until there is new work
-        self._caught_up = 0.0
+        self._caught_up = self._came_at = 0.0           # when we have last looked for what the stream has left out, and when its latest picture came
         self._newer: tuple[_Stream, int, np.ndarray] | None = None      # a single picture that shows what the stream has left out after so many of its own
         self._content: Any = None                       # what there was when we last asked: displays, windows, programs
         self._asked_at = self._looked_at = self._checked_at = 0.0
@@ -429,12 +430,18 @@ class Camera:
 
     def picture(self) -> np.ndarray:
         """The screen as it is now, 0xFFRRGGBB, read-only. Takes no time, except for the first one: 0.1 to 0.5 s."""
+        # The stream of macOS 15 forgets so often that whoever only looks, like the phone, would see an old picture for long.
+        if rights.version() < (26,) and time.monotonic() - max(self._caught_up, self._came_at) > FORGETS:
+            self.catch_up()
+        return self._latest()
+
+    def _latest(self) -> np.ndarray:
         until = time.monotonic() + ANSWER
         while True:
             stream = None
             try:
                 stream = self._ready()
-                latest, newer = stream.latest(), self._newer
+                latest, newer, self._came_at = stream.latest(), self._newer, stream.came_at
                 return newer[2] if newer and newer[:2] == (stream, stream.n) else latest
             except NoPicture as e:
                 if e.why == "asking" or e.why == "permission" and not stream:           # what a no to a stream means is for _learn to say
@@ -450,10 +457,10 @@ class Camera:
         self._caught_up = time.monotonic()
 
     def _look_apart(self) -> bool:
-        """What the stream does not show. Now and then the last of several changes is missing in it until something else moves: 7 of 40 on macOS 15.8, 1 of
+        """What the stream does not show. Now and then the last of several changes is missing in it until something else moves: 34 of 40 on macOS 15.8, 1 of
         40 on 26.7. A single picture has it, is the same to the last bit on a still screen, and takes no longer than waiting for the stream would."""
         try:
-            seen, stream = self.picture(), self._ready()
+            seen, stream = self._latest(), self._ready()
             n = stream.n
             single = self._single(self._filter(stream.display)[0], *monitors.pixels(stream.monitor))
         except NoPicture:

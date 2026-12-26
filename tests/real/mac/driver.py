@@ -524,20 +524,24 @@ def a_question_of_macos():
 
 
 PAGE = b"""<!doctype html><meta charset=utf-8><title>Typing</title><textarea autofocus style="width:90%;height:300px"></textarea>
-<script>const t = document.querySelector("textarea"); t.oninput = () => fetch("/got", {method: "POST", body: t.value}); onload = () => t.focus()</script>"""
+<script>const t = document.querySelector("textarea"); let n = 0;
+t.oninput = () => fetch("/" + ++n, {method: "POST", body: t.value}); onload = () => t.focus()</script>"""
 
 
 class _Page(http.server.BaseHTTPRequestHandler):
     """A page with a field, that says what stands in it."""
-    got = ""
+    got, n = "", 0
 
     def do_GET(self) -> None:
         self.send_response(200)
         self.end_headers()
         self.wfile.write(PAGE)
+        _Page.n = 0
 
     def do_POST(self) -> None:
-        _Page.got = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        said = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        if int(self.path[1:] or 0) > _Page.n:           # one may overtake the other
+            _Page.n, _Page.got = int(self.path[1:]), said
         self.send_response(200)
         self.end_headers()
 

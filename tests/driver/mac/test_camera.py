@@ -33,6 +33,7 @@ def cam(m, now, monkeypatch):
     standin.S.windows = [window(3, 10, "Inbox"), window(40, 90, "")]
     monkeypatch.setattr(m.windows, "AS_IT_IS", 0)
     monkeypatch.setattr(m.camera, "_rests", lambda: None)
+    monkeypatch.setattr(m.camera.rights, "version", lambda: (26, 0))
     m.may = {"screen": True, "control": True}
     monkeypatch.setattr(m.camera.rights, "allowed", lambda: m.may)
     c = m.camera.Camera(False)
@@ -158,6 +159,15 @@ def test_a_stream_that_has_fallen_silent(cam, now):
     now(30)
     standin.P.silent = False
     assert (cam.picture() == RED).all() and standin.P.opened == 2
+
+
+def test_on_macos_15_whoever_only_looks_sees_it_too(m, cam, now, monkeypatch):
+    monkeypatch.setattr(m.camera.rights, "version", lambda: (15, 8, 3))
+    cam.picture()
+    standin.P.silent = True
+    standin.P.paint(RED)
+    now(1.5)
+    assert (cam.picture() == RED).all()
 
 
 def test_a_change_that_the_stream_leaves_out(cam):
