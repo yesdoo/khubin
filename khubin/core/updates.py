@@ -142,6 +142,7 @@ class Updates:
     async def install(self) -> None:
         new = await self.look()                                 # what we know may be from yesterday
         if not new:
+            self._say_why()
             return
         self._app.ui.cast("say", text=self._app.tr("update_begins", new.version))
         try:
@@ -163,13 +164,18 @@ class Updates:
             log.error("the update to %s: %r", new.version, e)
             self._keep({k: v for k, v in self._kept().items() if k != "trying"})
             self._failed(e)
-            self._app.ui.cast("say", text=self._app.tr(f"update_{self.now['why']}"))
+            self._say_why()
             return
         log.info("leaving for %s", new.version)
         self._app.quitting.set()
 
     def _failed(self, e: Exception) -> None:
         self.tell("failed", why=e.code if isinstance(e, CannotUpdate) else "failed")
+
+    def _say_why(self) -> None:
+        """In the bar too: they may have pressed the button in its menu."""
+        if self.now["state"] == "failed":
+            self._app.ui.cast("say", text=self._app.tr(f"update_{self.now['why']}"))
 
     def _progress(self, share: float) -> None:
         if self.now["state"] == "fetching" and (share >= 1 or time.monotonic() - self._shown > 0.3):

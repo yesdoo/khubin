@@ -220,7 +220,9 @@ async def test_without_internet_nobody_is_told_unless_they_have_asked(khubin, pa
     assert khubin.states() == ["looking", ""] * (len(page.asked)) and len(page.asked) > 1, "it goes on trying"
     u.wish("look")
     await khubin.jobs[0]
-    assert khubin.told[-1]["state"] == "failed" and khubin.told[-1]["why"] == "network"
+    assert khubin.told[-1]["state"] == "failed" and khubin.told[-1]["why"] == "network" and not khubin.said
+    await u.install()                                                       # from the menu of the bar, where nobody sees the settings
+    assert khubin.said == [TEXTS["update_network"][1]]
 
 
 async def test_one_click(khubin, page, monkeypatch):
