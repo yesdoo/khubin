@@ -129,6 +129,8 @@ async def test_a_program_that_runs_already(home, monkeypatch):
         steps = []
         taken = await local.WAY.connect({"address": s.base, "model": "gemma4:9b"}, steps.append)       # it has to be fetched first
         assert taken.kept and taken.about["model"] == "gemma4:9b" and [x.share for x in steps if x.share] and ("POST", "/api/pull") in [a[:2] for a in s.asked]
+        taken = await local.WAY.connect({"address": s.base, "model": "gemma4:cloud"}, lambda s: None)
+        assert not taken.kept and "leave this computer" in taken.says[1]
     assert not (await local.WAY.connect({"address": s.base, "model": "x"}, lambda s: None)).kept
     assert not (await local.WAY.connect({"address": "http://192.168.1.5:11434", "model": "x"}, lambda s: None)).kept, "that is not this computer"
 

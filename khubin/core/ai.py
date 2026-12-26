@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import traceback
 from typing import Any, Callable, Coroutine
 
 from . import brain, ways
@@ -108,7 +109,7 @@ class AI:
         elif what == "agree" and isinstance(p.get("consent"), str):
             self._set(agreed=[*dict.fromkeys([*self.settings["ai"]["agreed"], p["consent"]])])
         elif what == "budget" and way and way.paid:
-            self._set(of={way.id: {"budget": p.get("usd")}})
+            self._allow(way, p.get("usd"))
         else:
             log.warning("the window wants something unknown of the AI: %s", what)
 
@@ -123,6 +124,18 @@ class AI:
         for id_, about in (of or {}).items():
             ai["of"][id_] = {**ai["of"].get(id_, {}), **about}
         self._change("ai", ai | ({} if way is None else {"way": way}) | ({} if agreed is None else {"agreed": agreed}))
+        self.tell()
+
+    def _allow(self, w: Way, usd: Any) -> None:
+        """Counts at once, also for the conversation that goes on: no reason to begin a new one."""
+        ai = json.loads(json.dumps(self.settings["ai"]))
+        ai["of"].setdefault(w.id, {})["budget"] = usd
+        try:
+            self.settings.set("ai", ai)
+        except ValueError as e:
+            log.warning("setting refused: %s", e)
+        else:
+            w.purse.budget = usd
         self.tell()
 
     async def _connect(self, w: Way, given: dict[str, str]) -> None:
@@ -140,7 +153,8 @@ class AI:
         except BrainError as e:                 # what a way has not turned into words itself
             taken = Taken(False, e.says or ("เชื่อมต่อไม่สำเร็จ", "It could not be connected"), e.fix or "", e.code)
         except Exception as e:                  # never leave the window waiting. Not the text: a key may stand in it
-            log.error("connecting %s failed: %s", w.id, type(e).__name__, exc_info=self.settings["debug_log"])
+            at = traceback.extract_tb(e.__traceback__)[-1]
+            log.error("connecting %s failed: %s in %s:%s", w.id, type(e).__name__, at.filename, at.lineno)
             taken = Taken(False, ("เชื่อมต่อไม่สำเร็จ", "It could not be connected"), code="unknown")
         if self._job is not me:
             return

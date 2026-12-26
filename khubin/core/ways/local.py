@@ -149,6 +149,10 @@ class Local(Way):
                     return Taken(False, ("เลือกโมเดล", "Choose a model"), code="model", choices=there or [TO_FETCH[r.kind]] if r.kind in TO_FETCH else there)
                 if not any(m.id == model for m in r.models):
                     model = await programs.pull(r, model, fetched)
+                    r = await programs.look(address) or r
+                if any(m.id == model and m.away for m in r.models):         # it looks like every other one in Ollama
+                    return Taken(False, ("โมเดลนี้รันบนเซิร์ฟเวอร์ของคนอื่น ภาพหน้าจอจะออกจากเครื่องนี้", "This model runs on somebody's server: the pictures of your screen would leave this computer"),
+                                 ("เลือกโมเดลอื่น", "Choose another model"), "unknown")
                 about = {"kind": r.kind, "address": r.base, "model": model}
             else:
                 await self.own.fetch(MODEL, fetched)

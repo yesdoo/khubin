@@ -547,7 +547,7 @@ class App:
         self.session.mind = self.mind
         await old.close()
         if other:
-            self.usage = None                           # the limits of the one before
+            self.usage, self.usage_told = None, {}      # the limits of the one before
             self.ui.cast("usage", limit="", used=None, resets_at=None, warning=False)
             await ways.close(but={ways.chosen(), self.ai.connecting})
             if self._watching:
