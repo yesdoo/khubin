@@ -169,8 +169,9 @@ def keys():
                           "page down": (121, 0)}.items():
         since = time.monotonic()
         refused = d.core.refusal(lambda: d.core.act("key", text=keys_))
-        time.sleep(0.12)
-        got = [e for e in d.window.got(since) if e["event"] == "key_down"]
+        end = time.monotonic() + 2
+        while not (got := [e for e in d.window.got(since) if e["event"] == "key_down"]) and time.monotonic() < end:
+            time.sleep(0.12)
         say(f"key {keys_}", bool(got) and len(got) == 1 and got[0]["code"] == wanted[0] and got[0]["flags"] & 0x1E0000 == wanted[1], refused=refused, got=got)
     d.window.tell("text")
     d.core.act("type", text="abc def")

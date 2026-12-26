@@ -62,7 +62,7 @@ def look() -> list[Shown]:
 
 def keep_looking(wanted: Callable[[], bool]) -> None:
     """For a process in which nobody may wait for the list: it takes 2 ms, but 100 when the computer has much to do. From now on another thread asks for it
-    all the time, and everybody else gets what that one knows."""
+    now and then, and everybody else gets what that one knows."""
     global AS_IT_IS
     AS_IT_IS = 1.0
 
@@ -71,7 +71,7 @@ def keep_looking(wanted: Callable[[], bool]) -> None:
             if wanted():
                 look()
                 active()                        # so that it is known whose the processes are
-            time.sleep(0.05)
+            time.sleep(0.25)                    # seldom: while this thread computes, the one that hears the person has to wait
     threading.Thread(target=run, name="windows", daemon=True).start()
 
 
