@@ -130,7 +130,7 @@ PROGRAM_FILES = {
 def is_program(shell: str, name: str) -> bool:
     """Is this the name, or the path, of a file that runs when somebody opens it?"""
     s = name.strip(" .\"'“”")
-    return bool(re.search(rf"[^\s/\\]\.(?:{PROGRAM_FILES[shell]})$", s, re.I)) and not re.fullmatch(r"(?:https?:/*)?(?:[\w-]+\.)+com", s, re.I)
+    return bool(re.search(rf"[^\s/\\]\.(?:{PROGRAM_FILES[shell]})$", s, re.I)) and not re.fullmatch(r"(?:https?:/*|[^\s@]+@)?(?:[\w-]+\.)+com", s, re.I)
 
 
 def _harmless(command: str, r: Rules) -> bool:
