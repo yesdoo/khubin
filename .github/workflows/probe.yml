@@ -1,0 +1,54 @@
+name: probe
+# What a program that sees and controls the desktop can do on GitHub's machines. Runs only on the branch "probe".
+on:
+  push:
+    branches: [probe]
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - name: The machine
+        run: |
+          sw_vers; csrutil status; whoami; stat -f '%Su' /dev/console; launchctl managername; sysctl -n hw.ncpu hw.memsize machdep.cpu.brand_string || true
+          system_profiler SPDisplaysDataType | head -40
+          ls /Applications /System/Applications | head -80
+          mkdir -p out; screencapture -x out/0-start.png || true
+      - run: pip install --quiet numpy pillow pyobjc-core pyobjc-framework-Quartz pyobjc-framework-Cocoa pyobjc-framework-ApplicationServices pyobjc-framework-ScreenCaptureKit pyobjc-framework-WebKit pyobjc-framework-CoreMedia pyobjc-framework-CoreVideo
+      - run: python probe/mac.py out
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "${{ matrix.os }}", path: out }
+  win:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - name: The machine
+        shell: pwsh
+        run: |
+          [Environment]::OSVersion.VersionString; (Get-CimInstance Win32_OperatingSystem).Caption; [Environment]::UserInteractive; whoami; query session; (Get-Process -Id $PID).SessionId
+          Get-Process | Where-Object MainWindowTitle | Select-Object ProcessName, MainWindowTitle
+          Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue | Select-Object pv
+          Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System | Select-Object EnableLUA, ConsentPromptBehaviorAdmin
+          (Get-StartApps | Select-Object -First 60 | Format-Table | Out-String)
+      - run: pip install --quiet numpy pillow comtypes
+      - run: python probe/win.py out
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "${{ matrix.os }}", path: out }
