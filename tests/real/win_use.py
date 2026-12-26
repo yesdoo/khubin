@@ -440,7 +440,10 @@ class Walk:
         setup.press("Install", "ติดตั้ง", picture="a1-setup")
         until(180, lambda: setup.button("Finish", "เสร็จสิ้น", "เสร็จ"))
         if O.ours:
-            shutil.copytree(O.ours, next(APP.rglob("khubin/core/app.py")).parents[1], dirs_exist_ok=True)
+            ours = next(APP.rglob("khubin/core/app.py")).parents[1]
+            shutil.copytree(O.ours, ours, dirs_exist_ok=True)
+            for old in [*ours.rglob("__pycache__")]:            # the installer brings compiled files that nobody compares with their source
+                shutil.rmtree(old)
         start = time.monotonic()
         setup.press("Finish", "เสร็จสิ้น", "เสร็จ", picture="a2-installed")
         check("Setup starts it, and its first page comes", until(40, self.k.panel), f"{time.monotonic() - start:.1f} s after Finish")
@@ -864,9 +867,9 @@ class Walk:
         script = said.with_suffix(".cmd")
         script.write_text(f'@chcp 65001 >nul\r\nwhoami /groups > "{said}"\r\n"{APP}\\bin\\khubin.exe" doctor >> "{said}" 2>&1\r\n"{APP}\\bin\\khubin.exe" >> "{said}" 2>&1\r\n', "utf-8")
         desk.start_as_people_do(["cmd.exe", "/c", str(script)])
-        time.sleep(8)
+        time.sleep(20)
         print(said.read_text("utf-8", "replace") if said.exists() else "nothing", flush=True)
-        print(subprocess.run(["icacls", os.environ["APPDATA"] + "\\Khubin", "/T"], capture_output=True, text=True, errors="replace").stdout, flush=True)
+        print("".join(subprocess.run(["icacls", x], capture_output=True, text=True, errors="replace").stdout for x in (os.environ["APPDATA"] + "\\Khubin", os.environ["LOCALAPPDATA"] + "\\Khubin", os.environ["LOCALAPPDATA"] + "\\Khubin\\Logs\\khubin.log")), flush=True)
         self.starts(lambda: desk.start_as_people_do([str(APP / "khubinw.exe")]))
         p = self.program()                              # we ourselves run as administrator, and so does this
         if not p.come():
