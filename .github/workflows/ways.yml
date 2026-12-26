@@ -1,0 +1,35 @@
+name: Ways
+on: {push: {branches: [try-ways]}}
+permissions: {contents: read}
+env: {PYTHONUTF8: "1"}
+defaults: {run: {shell: bash}}
+jobs:
+  ways:
+    strategy:
+      fail-fast: false
+      matrix: {system: [macos-15]}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with: {python-version: "3.14"}
+      - name: Packages
+        run: |
+          python -m pip install --disable-pip-version-check -q -r requirements-dev.txt
+          case "$RUNNER_OS" in
+            macOS) python -m pip install --disable-pip-version-check -q -r packaging/mac/requirements.in ;;
+            Windows) python -m pip install --disable-pip-version-check -q -r packaging/win/requirements.in ;;
+          esac
+      - name: The ways, once
+        run: python -m pytest -q --timeout 300 -ra -n 3 --dist loadfile tests/ways tests/test_actions.py
+      - name: What they need of a real system
+        if: always()
+        timeout-minutes: 8
+        env: {KHUBIN_REAL_DESKTOP: "yes"}
+        run: python -m tests.real.ways
+      - name: Storms on a computer that has too much to do
+        if: always()
+        env: {SEEDS: "120", STORM: "60"}
+        run: python -m pytest -q --timeout 300 -ra -n 12 --dist load tests/ways/test_chatgpt.py tests/ways/test_gemini_storm.py tests/ways/test_local.py
