@@ -74,6 +74,28 @@ def test_what_people_say(windows, asked, meant):
     assert ALL[apps.find(asked)[0]["id"]].english == meant
 
 
+def test_the_list_is_the_same_object_until_something_changes(monkeypatch):
+    clock, folders, installed, read = [100.0], [1.0], [dict(ALL)], []
+    monkeypatch.setattr(programs_list, "time", types.SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(programs_list, "threading", types.SimpleNamespace(Thread=lambda target, **_: types.SimpleNamespace(start=target)))
+    monkeypatch.setattr(programs_list, "_changed", lambda: tuple(folders))
+    monkeypatch.setattr(programs_list, "_listed", lambda: read.append(clock[0]) or dict(installed[0]))
+    for name, value in (("_programs", {}), ("_folders", ()), ("_looked_at", -1e9), ("_read_at", -1e9), ("_changed_at", -1e9)):
+        monkeypatch.setattr(programs_list, name, value)
+
+    def at(seconds):
+        clock[0] = 100.0 + seconds
+        return programs_list.programs()
+    first = at(0)
+    assert at(1) is first and at(20) is first and len(read) == 1
+    assert at(31) is first and len(read) == 2, "read again now and then, and nothing was new"
+    folders[0] = 2.0
+    assert at(35) is first and len(read) == 3, "a shortcut has come, but Windows does not know of it yet"
+    installed[0] = {**ALL, "new": BY_NAME["Paint"]}
+    at(38)
+    assert "new" in at(39) and len(read) == 4
+
+
 def test_names_are_in_both_languages_and_no_uninstaller_is_a_program():
     calculator = BY_NAME["Calculator"]
     assert calculator.names == ("เครื่องคิดเลข", "Calculator") and "Calculator" in calculator.categories

@@ -343,6 +343,29 @@ def test_a_program_is_started_by_its_name(here, asked, app):
             desk.close(h)
 
 
+def test_what_has_just_been_installed(here):
+    """With a Thai name: that is how the programs of a Thai Windows are called."""
+    apps, before = Apps(here), set(windows.clients())
+    link = Path(os.environ["APPDATA"], "Microsoft", "Windows", "Start Menu", "Programs", "กระดาษจดของฉัน.lnk")
+    here.programs()
+    code = Path(tempfile.mkdtemp()) / "memo.py"
+    code.write_text(HEAD + 'top("กระดาษจดของฉัน"); turn()', "utf-8")
+    subprocess.run(["powershell", "-NoProfile", "-Command", "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK); $s.TargetPath = $env:TARGET; $s.Arguments = $env:CODE; $s.Save()"],
+                   env={**os.environ, "LINK": str(link.with_name("khubin-test.lnk")), "TARGET": sys.executable.replace("python.exe", "pythonw.exe"), "CODE": f'"{code}"'}, check=True)
+    link.with_name("khubin-test.lnk").rename(link)
+    t = time.monotonic()
+    try:
+        assert until(lambda: (found := apps.find("กระดาษจดของฉัน")) and found[0]["name"] == "กระดาษจดของฉัน", 50)
+        print(f"\n   known after {time.monotonic() - t:.1f} s")
+        assert apps.launch("กระดาษจดของฉัน")["window_comes"] and until(lambda: set(windows.clients()) - before, 15)
+        assert until(lambda: not apps._begun, 15)
+    finally:
+        link.unlink()
+        for h in set(windows.clients()) - before:
+            desk.close(h)
+    assert until(lambda: not any(p.name == "กระดาษจดของฉัน" for p in here.programs().values()), 50)
+
+
 def test_an_address_and_a_file(here):
     apps, before = Apps(here), set(windows.clients())
     note = Path.home() / "ใบเสนอราคา 1.txt"
@@ -407,6 +430,12 @@ def test_what_runs_in_a_terminal(here, reader, opens, which):
     print(f"\n   {which}: {last!r} in {sorted(ms)[4]} ms, at most {max(ms)}; {w.app!r} {w.title!r} {here.owners(w, here.programs())}")
     assert got and last == expected
     assert until(lambda: (f := reader.focused(300)) and f["role"] == "terminal" and f["editable"], 5)
+
+
+def test_a_terminal_that_asks_for_a_password(reader, opens):
+    h = opens(["conhost.exe", "cmd.exe", "/k", "set /p x=Password: "])
+    desk.activate(h)
+    assert until(lambda: (f := reader.focused(300)) and f["role"] == "terminal" and f["password"], 5)
 
 
 def test_what_a_process_has_used(here):

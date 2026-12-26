@@ -184,23 +184,27 @@ def in_apartment(work: Callable[..., Any], *args: Any, patience: float | None = 
 _lock = threading.Lock()
 _programs: dict[str, Program] = {}
 _looked_at, _folders = -1e9, ()         # when, and what the folders of the shortcuts looked like then
-_read_at = -1e9
+_read_at = _changed_at = -1e9
 OFTEN = 2.0             # seconds: whether a shortcut has come or gone is asked no more often than that
 FRESH = 30.0            # programs from the store have no shortcut; for them the list is read again after this time, when somebody asks
+SETTLES = 60.0          # and more often for so long after a shortcut has come: Windows itself takes its time to notice
 
 
 def programs() -> dict[str, Program]:
     """Everything that Start knows, by id: the same object as long as nothing has changed. Reading takes some tenths of a second, so it is only waited for at
-    the first time and after an installation. Whoever starts asks once in a thread of its own."""
-    global _looked_at, _folders, _read_at
+    the first time. Whoever starts asks once in a thread of its own."""
+    global _looked_at, _folders, _read_at, _changed_at
     with _lock:
         now = time.monotonic()
-        if not _programs or now - _looked_at > OFTEN and _folders != (_folders := _changed()):
+        if not _programs:
             _read()
-        elif now - _read_at > FRESH:
-            _read_at = now
-            threading.Thread(target=_read_again, name="programs", daemon=True).start()
-        _looked_at = now
+        elif now - _looked_at > OFTEN:
+            _looked_at = now
+            if _folders != (_folders := _changed()):
+                _changed_at = now
+            if now - _read_at > (OFTEN if now - _changed_at < SETTLES else FRESH):
+                _read_at = now
+                threading.Thread(target=_read_again, name="programs", daemon=True).start()
         return _programs
 
 
@@ -217,19 +221,27 @@ def _changed() -> tuple[float, ...]:
 
 
 def _read_again() -> None:
-    with _lock:
-        _read()
+    """Meanwhile the old list is told."""
+    _keep(_listed())
 
 
 def _read() -> None:
-    global _programs, _read_at, _folders
-    _folders = _folders or _changed()
+    global _read_at, _folders
+    _folders = _changed()
+    _keep(_listed())
+    _read_at = time.monotonic()
+
+
+def _listed() -> dict[str, Program]:
     try:
-        found = in_apartment(_all)
+        return in_apartment(_all)
     except OSError as e:
         print(f"apps: the list of programs cannot be read: {e}", file=sys.stderr)
-        found = _programs
-    _read_at = time.monotonic()
+        return _programs
+
+
+def _keep(found: dict[str, Program]) -> None:
+    global _programs
     if found != _programs:
         _programs = found
         name_of.cache_clear()
