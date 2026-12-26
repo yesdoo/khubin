@@ -1,0 +1,27 @@
+name: why is the page not painted on macOS 27
+on: { push: { branches: [try-mac-web] } }
+jobs:
+  web:
+    strategy: { fail-fast: false, matrix: { os: [xcode-27, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install --quiet pyobjc-framework-Cocoa==13.1 pyobjc-framework-WebKit==13.1 pyobjc-framework-Quartz==13.1 pyobjc-framework-ScreenCaptureKit==13.1
+      - run: mkdir -p out; python web.py out
+        timeout-minutes: 4
+        continue-on-error: true
+      - name: Safari itself
+        if: always()
+        timeout-minutes: 2
+        continue-on-error: true
+        run: |
+          printf '<body style="background:#ff7a1a;font:60px sans-serif"><h1>Safari says hello</h1>' > /tmp/hello.html
+          open -a Safari /tmp/hello.html; sleep 8; screencapture -x out/safari.png
+          /usr/bin/log show --last 4m --style compact --predicate '(process CONTAINS "WebKit" OR process == "Safari") AND messageType >= 16' 2>/dev/null | tail -60 > out/webkit.log || true
+          ls /System/Library/ExtensionKit/Extensions 2>/dev/null | grep -i web || true; system_profiler SPDisplaysDataType | head -30; ls ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports 2>/dev/null | tail -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "web-${{ matrix.os }}", path: out }
