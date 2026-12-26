@@ -209,7 +209,7 @@ def page(request, opens):
 def test_a_page(reader, page):
     browser, which, h = page
     begun = time.monotonic()
-    assert until(lambda: "A link" in names(reader.snapshot({"xid": h}, ROOM)), 15)
+    assert until(lambda: "A link" in names(reader.snapshot({"xid": h}, ROOM)), 40)       # Firefox takes its time with a new person and a long page
     print(f"\n   {browser} {which}: described after {time.monotonic() - begun:.1f} s")
     time.sleep(1)
     all_, short = timed(reader, h)
