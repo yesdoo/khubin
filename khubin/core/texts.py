@@ -43,6 +43,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "about_money": ("ขั้นนี้เป็นเรื่องเงิน ยืนยันไหม?", "This step is about money. Confirm?"),
     "ask_account": ("ขั้นนี้เกี่ยวกับบัญชีหรือสิทธิ์การใช้งาน ทำเลยไหม?", "This step is about an account or a permission. Go ahead?"),
     "installs": ("จะติดตั้งโปรแกรม ทำเลยไหม?", "This installs a program. Go ahead?"),
+    "opens_program": ("ไฟล์นี้เป็นโปรแกรม เปิดแล้วจะทำอะไรกับเครื่องนี้ก็ได้ เปิดเลยไหม?", "This file is a program. Once it is open it can do anything on this computer. Open it?"),
     "permits": ("จะอนุญาตคำขอนี้ ทำเลยไหม?", "This gives permission. Go ahead?"),
     "accepts_terms": ("จะยอมรับเงื่อนไขในนามของคุณ ทำเลยไหม?", "This accepts terms in your name. Go ahead?"),
     "ask_step": ("ขั้นนี้ต้องให้คุณยืนยันก่อน ทำเลยไหม?", "This step needs your OK. Go ahead?"),

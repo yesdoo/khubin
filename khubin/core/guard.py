@@ -20,9 +20,9 @@ from ..driver import keys
 from ..driver.terminals import SHELLS
 from .actions import Action
 from .commands import harmless as harmless_command
-from .commands import runs_in
-from .words import (ACCEPTS_TERMS, AND_MORE, CARD_FIELD, CHATS, DOCUMENTS, JUST_NO, JUST_YES, MAILS, NOT_A_PASSWORD, PART_OF_A_DOCUMENT, PASSWORD_FIELD,
-                    SEARCH_FIELD, SENDS_WHEN_WRITTEN, TAKES_BACK, TERMINALS, TICKS, WAY_BACK, WRITES_TO_PEOPLE, asks_to_save, clean, figures, kind_of_label,
+from .commands import is_program, runs_in
+from .words import (ACCEPTS_TERMS, AND_MORE, ASKS_BEFORE_PASTING, BROWSERS, CARD_FIELD, CHATS, CONSOLES, DOCUMENTS, GETS, JUST_NO, JUST_YES, MAILS, NOT_A_PASSWORD,
+                    OPENS_A_DOWNLOAD, PART_OF_A_DOCUMENT, PASSWORD_FIELD, SAFETY_SWITCH, SCRIPT_EDITORS, STORES, SEARCH_FIELD, SENDS_WHEN_WRITTEN, TAKES_BACK, TERMINALS, TICKS, WAY_BACK, WRITES_TO_PEOPLE, asks_to_save, clean, figures, kind_of_label,
                     kind_of_question, looks_like_card, on_button, only_by_its_verb, question_in, short, title_of, what_matters)
 
 # The most serious first. Only "send" may go ahead by itself after a countdown, so it comes last.
@@ -47,6 +47,13 @@ BUTTONS = {"button", "menu item", "link"}
 PICKED = {"field", "document", "tab", "list item", "tree item", "row", "cell", "icon"}
 FILE_NAME = re.compile(r"[^\s/\\]+\.(?:txt|md|docx?|xlsx?|pptx?|od[tsp]|pdf|csv|png|jpe?g|gif|webp|svg|zip|rar|7z|html?|json|xml|mp[34]|mov|mkv|wav|py|js|sh|log|eml)", re.I)
 ENTER = {"Return", "KP_Enter"}
+CLOSES = {(frozenset(held.split()), key) for held, key in (("Alt", "F4"), ("Control", "F4"), ("Control", "w"), ("Control", "q"), ("Super", "w"), ("Super", "q"))}
+# "Don't Save" in the window that may come then: a letter with or without Alt, on a Mac Cmd+D or Cmd+Backspace.
+THROWS_AWAY = {(frozenset(held.split()), key) for held, key in (("", "n"), ("Alt", "n"), ("Alt", "w"), ("Alt", "d"), ("Super", "d"), ("Super", "BackSpace"))}
+OPENS_THE_CONSOLE = {(frozenset(held.split()), key) for held in ("Control Shift", "Super Alt") for key in "ijck"} | {(frozenset(), "F12")}
+RUNS_THE_SCRIPT = {(frozenset(held.split()), key) for held, key in (("", "F5"), ("", "F8"), ("Super", "r"))}
+WINDOWS_V, WINDOWS_X = (frozenset({"Super"}), "v"), (frozenset({"Super"}), "x")
+PASTE = {(frozenset(held.split()), key) for held, key in (("Control", "v"), ("Shift", "Insert"), ("Control Shift", "v"))}
 PASTES = re.compile(r"^(?:paste|วาง)", re.I)
 ONLY_ICONS = "Program Manager"          # on Windows the desktop is a window of the Explorer with this title, in every language
 
@@ -85,6 +92,7 @@ class Spot:
     password: bool = False
     unread: bool = False    # there is a reader, but it did not get round to the text around the button
     app: str = ""
+    file: str = ""          # what the file is really called that this stands for: Windows shows "invoice.pdf" for invoice.pdf.exe
 
 
 @dataclass
@@ -97,6 +105,9 @@ class Focus:
     password: bool = False
     editable: bool = False
     runs: str | None = None     # in a terminal: the programs in front there, "" at the prompt of its shell, None when nobody can tell
+    file: str = ""              # see Spot
+    default: str = ""           # the button that Enter presses in this window, where the system names one
+    commands: bool = False      # the system says that Enter runs a command here
 
 
 @dataclass
@@ -134,6 +145,7 @@ class Keys:
         self.command, self.shell = here.COMMAND, here.SHELL
         self.with_a = frozenset({"Super" if here.COMMAND == "super" else "Control"})         # with this key: select all, the address bar
         # And with these a terminal takes a command for itself, instead of handing it on to what runs in it.
+        self.opens = {(frozenset({"Super"}), "o"), (frozenset({"Super"}), "Down")} if here.COMMAND == "super" else {(frozenset(), k) for k in ENTER}      # a file in the file manager
         self.of_terminals = self.with_a if here.COMMAND == "super" else frozenset({"Control", "Shift"})
         self.sends, self.deletes, self.leaves, self.ends, self.runs, self.searches = (
             {combo: "+".join(p.capitalize() for p in k.split("+")) for k in here.KEYS[risk].split() for combo in combos(k, here.COMMAND)} for risk in host.RISKS)
@@ -236,6 +248,8 @@ class Guard:
         self._after_tab = False
         self._command_box = False                       # the box is open in which Enter runs a command
         self._box_left = False                          # it has done its work, or another program was opened: it may be gone by now
+        self._console = False                           # that of a web page has been opened: what Enter sends there runs with all that this page may do
+        self._before: Combo | None = None               # the last key, when nothing came after it
         self._shell_text = ""                           # typed into the desktop's own search or command box
         self._pasted = False                            # and something was put in there that we have not seen
         self._agreed: Ask | None = None                 # they have just said yes to this
@@ -287,6 +301,9 @@ class Guard:
 
     def before_click(self, a: Action, spot: Spot) -> Ask | Refuse | None:
         self._agreed = None                                     # a yes that came to nothing is over
+        if a.verb == "right":                                   # in an old window of a terminal this pastes, and every line runs at once
+            pastes = self.keys.shell == "windows" and TERMINALS.search(spot.app) and not ASKS_BEFORE_PASTING.search(spot.app)
+            return Ask("command", "…") if pastes and spot.role in ("", "terminal", "document", "part") else self.before_other(a)
         if a.verb == "triple" and not a.serious and not _is_button(spot):
             return None                                         # it selects a line of text, whatever that says
         if spot.role == "field" and not a.serious and not spot.unread and not kind_of_label(spot.text):
@@ -294,6 +311,10 @@ class Guard:
         called = _names(a, spot)
         names = [n for n in called if spot.role not in PICKED or not FILE_NAME.fullmatch(clean(n))]
         shown = next((n for n in called if sum(map(str.isalnum, n)) > 1), called[0] if called else "")      # one letter is what a reader sees in an icon
+        if (file := next((n for n in (spot.file, *called) if is_program(self.keys.shell, n)), "")) and (a.verb == "double" or BROWSERS.search(spot.app) and spot.role != "link"):
+            return self._worst([("account", file, "")])
+        if spot.role in TOGGLES and (n := next((n for n in called if SAFETY_SWITCH.search(n)), "")):
+            return self._worst([("account", n, "")], a.label, spot, a)
         if _accepts_terms(names, spot.role):
             return None                                         # it counts when the form is sent, and that question names it
         if TICKS.search(clean(a.label)) and shown == a.label and not a.serious:
@@ -303,6 +324,10 @@ class Guard:
                  and (kind == "account" or spot.role not in TOGGLES or AT_ONCE.search(n) or spot.name and not same_words(n, spot.name))
                  and (self.fields or a.serious or not OPENS_A_BOX.search(clean(n)))
                  and not (kind == "delete" and DOCUMENTS.search(spot.app) and PART_OF_A_DOCUMENT.search(clean(n)))]       # Ctrl+Z brings it back
+        if self.opens_a_download(a, spot) and (file := next((w for w in spot.near.split() if is_program(self.keys.shell, w)), "")):
+            found.append(("account", file, ""))
+        if STORES.search(spot.app) and any(GETS.search(clean(n)) for n in names):
+            found.append(("account", shown, ""))
         if self.fields and any(SENDS_WHEN_WRITTEN.search(clean(n)) for n in names):
             found.append(("send", shown, ""))
         if any(JUST_YES.search(on_button(n)) for n in names):
@@ -316,6 +341,10 @@ class Guard:
             kind = "cancel" if any(CALLS_OFF.search(clean(n)) for n in names) else kind_of_question(spot.near) or "step"
             found.append((kind, shown, what_matters(spot.near)))
         return self._worst(found, a.label, spot, a)
+
+    def opens_a_download(self, a: Action, spot: Spot) -> bool:
+        """What "Open file" opens stands beside it: then the text around it matters."""
+        return bool(a.verb == "click" and BROWSERS.search(spot.app) and any(OPENS_A_DOWNLOAD.search(clean(n)) for n in _names(a, spot)))
 
     def _worst(self, found: list[tuple[str, str, str]], label: str = "", spot: Spot | None = None, a: Action | None = None) -> Ask | None:
         found = [f for f in found if f[0] not in self.allowed]
@@ -440,16 +469,27 @@ class Guard:
     def before_key(self, a: Action, focus: Focus) -> Ask | Refuse | None:
         self._focus, self._agreed = focus, None
         pressed = self.keys.presses(a)
+        if SCRIPT_EDITORS.search(focus.app):
+            if RUNS_THE_SCRIPT & set(pressed):
+                return Ask("command", short(self._field.text if self._field else self.line.text, 600) or "…")
+        elif is_terminal(focus) and self.keys.shell == "windows" and not ASKS_BEFORE_PASTING.search(focus.app) and any(
+                k in PASTE and (k[0] == {"Control", "Shift"} or "powershell" not in focus.app.lower()) for k in pressed):
+            return Ask("command", "…")                          # its old window runs each line of it at once; PowerShell only when it is not asked itself
         if is_terminal(focus):
             ask = self._enter(focus, pressed=pressed)
             return ask or (Ask("command", self.line.text.strip() or a.text) if a.serious else None)
         if (focus.password or focus.role == "password field") and any(_writes(*k) for k in pressed):
             return Refuse("password")
         found = []
-        tab = self._after_tab
-        for held, key in pressed:
-            found += self._press_means(held, key, focus, tab)
-            tab = key == "Tab"
+        tab, before = self._after_tab, self._before
+        for i, (held, key) in enumerate(pressed):
+            if before in CLOSES and (held, key) in THROWS_AWAY and (i or held or not focus.editable):       # i: of the focus we only know what it was before
+                found.append(("discard", a.label or a.text, ""))
+            elif before == WINDOWS_X and key == "u" and self.keys.shell == "windows":
+                found.append(("power", a.text, ""))             # the menu of Start: shut down, sign out
+            elif before != WINDOWS_V or key not in ENTER or self.keys.shell != "windows":       # that takes something from the list of what was copied, and puts it where the cursor is
+                found += self._press_means(held, key, focus, tab)
+            tab, before = key == "Tab", (held, key)
         if a.label and (kind := kind_of_label(a.label)) and not (kind == "delete" and _comes_back(pressed, focus)):
             found.append((kind, a.label, ""))
         if a.serious and not found:
@@ -464,10 +504,18 @@ class Guard:
             return [("delete", self.last_label or self.keys.deletes[combo], "")]
         if combo in self.keys.leaves or combo in self.keys.ends and (not focus.app or focus.title == ONLY_ICONS):
             return [("power", (self.keys.leaves | self.keys.ends)[combo], "")]
+        if combo in self.keys.opens and not focus.editable and TAKES_BACK.search(focus.app) and not DOCUMENTS.search(focus.app) \
+                and (file := next((n for n in (focus.file, focus.name, self.last_label) if is_program(self.keys.shell, n)), "")):
+            return [("account", file, "")]
+        if focus.role in BUTTONS and key == "y" and not held - {"Alt"} and not focus.editable and not BROWSERS.search(focus.app):
+            return [("step", "Y", focus.title)]                             # "Yes" in a window whose question nobody has read
         if combo in self.keys.sends and MAILS.search(where):
             return [("send", text or focus.title, "")]
         if key not in ENTER and key != "space":
             return []
+        if focus.default and key in ENTER and not held:
+            ask = self.before_click(Action("click"), Spot(name=focus.default, role="button"))
+            return [(ask.kind, ask.name, ask.note)] if isinstance(ask, Ask) else []
         if focus.role in BUTTONS and not focus.editable and not held:       # it presses the button that has the focus
             ask = self.before_click(Action("click"), Spot(name=focus.name, role=focus.role, unread=True))
             return [(ask.kind, ask.name, ask.note)] if isinstance(ask, Ask) else []
@@ -529,9 +577,12 @@ class Guard:
         return bool(CHATS.search(where) or WRITES_TO_PEOPLE.search(focus.name or self.last_label) and not MAILS.search(where))
 
     def after_key(self, a: Action) -> None:
+        last = self._before
         self._done()
         terminal = is_terminal(self._focus)
         for held, key in self.keys.presses(a):
+            before, last = last, (held, key)
+            self._before = last
             if terminal:
                 if held == self.keys.of_terminals and key in ("t", "n"):
                     self.line, self._tabs = CommandLine(self.keys), True
@@ -543,7 +594,9 @@ class Guard:
                 continue
             self._after_tab = key == "Tab"
             over, self._over = self._over, "all" if held == self.keys.with_a and key == "a" else ""
-            if key in ENTER and "Shift" not in held:
+            if before == WINDOWS_V and key in ENTER and self.keys.shell == "windows":
+                pass
+            elif key in ENTER and "Shift" not in held:
                 if held or CHATS.search(f"{self._focus.app} {self._focus.title}"):
                     self._sent()
                 self._elsewhere()                               # the cursor may be in another place now
@@ -555,12 +608,15 @@ class Guard:
                     self._shell_text, self._pasted, self._command_box = kept
             elif held == self.keys.with_a and key == "l" or held == {"Alt"} and key == "d":
                 self._elsewhere("address bar")
+            elif (held, key) in OPENS_THE_CONSOLE and BROWSERS.search(self._focus.app):
+                self._elsewhere()
+                self._console = key != "F12" or not self._console
             elif (held, key) in self.keys.runs or (held, key) in self.keys.searches or key == "Super_L":
                 self._elsewhere()
                 self._command_box, self._box_left = (held, key) in self.keys.runs, False
             elif key in ("BackSpace", "Delete") and self._field and (over or key == "BackSpace"):
                 self._field.text = "" if held or over else self._field.text[:-1]
-            elif key == "v" and held >= self.keys.with_a or key == "Insert" and "Shift" in held or key in ("Up", "Down") and self._command_box:
+            elif key == "v" and held >= self.keys.with_a or (held, key) == WINDOWS_V and self.keys.shell == "windows" or key == "Insert" and "Shift" in held or key in ("Up", "Down") and self._command_box:
                 self._pasted = True
 
     def _elsewhere(self, label: str = "") -> None:
@@ -570,7 +626,8 @@ class Guard:
 
     def after_other(self, a: Action) -> None:
         """Another page, program or place: what they agreed to does not reach that far."""
-        self._follows = self._agreed = None
+        self._follows = self._agreed = self._before = None
+        self._console = False
         self._box_left = self._box_left or a.verb in ("open", "url")
 
     def before_url(self, address: str, serious: bool = False) -> Ask | Refuse | None:
@@ -600,12 +657,20 @@ class Guard:
 
     def _runs_in(self, focus: Focus, text: str = "…") -> bool:
         """text: what stands there. Without it: whether anything would run there."""
+        if focus.commands or self._in_console(focus):
+            return True
         return runs_in(self.keys.shell, focus.app, focus.title, f"{focus.name} {self.last_label}".strip(), ("… " if self._pasted else "") + text)
+
+    def _in_console(self, focus: Focus) -> bool:
+        if not BROWSERS.search(focus.app) or SEARCH_FIELD.search(f"{focus.name} {self.last_label}"):
+            return False
+        return bool(CONSOLES.search(focus.name) or CONSOLES.search(focus.title) or self._console and not (focus.name and focus.editable))
 
     def _shell_runs(self, text: str, focus: Focus) -> Ask | None:
         if self._command_box or self._runs_in(focus, text):     # whatever stands in there, also when we have not written it
             return Ask("command", (("… " if self._pasted else "") + text.strip()).strip() or "↵")
-        return self._worst([(kind, text.strip(), "")]) if text.strip() and (kind := kind_of_label(text)) else None
+        kind = "account" if is_program(self.keys.shell, text) else kind_of_label(text)
+        return self._worst([(kind, text.strip(), "")]) if text.strip() and kind else None
 
     def _sent(self) -> None:
         self.fields, self._field = [], None
@@ -615,6 +680,7 @@ class Guard:
         if self._agreed and self._agreed.kind in LEAVES:
             self._sent()
         self._follows, self._agreed, self._after_tab, self._looked = self._agreed, None, False, False
+        self._before = None
 
 
 def _comes_back(pressed: list[Combo], focus: Focus) -> bool:

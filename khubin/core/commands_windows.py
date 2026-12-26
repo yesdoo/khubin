@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from .commands import EVERYWHERE, PRIVATE, VERSIONS, Rules
+from .commands import EVERYWHERE, PRIVATE, VERSIONS, Rules, is_program
 
 # Of PowerShell, with the short names that mean nothing else elsewhere.
 _CMDLETS = """get-childitem get-content get-location set-location push-location pop-location get-item get-itemproperty get-itempropertyvalue get-process
@@ -66,10 +66,14 @@ _START_AND_EXPLORER = re.compile(r"^$|explorer|search|^start|task ?m(?:anager|gr
 _RUN_BOX = re.compile(r"^(?:run|เรียกใช้|create new task|สร้างงานใหม่)$", re.I)
 _CHOOSES_A_FILE = re.compile(r"^(?:open|save as|file upload|browse.*|เปิด|บันทึกเป็น|อัปโหลดไฟล์|เรียกดู.*)$", re.I)
 _ADDRESS_BAR = re.compile(r"^address|address bar|ที่อยู่", re.I)
+# The Explorer hands what begins like "ms-msdt:" to whatever program wants such addresses, and signs in on the computer behind two slashes with the
+# person's name and password: in the own network that is what they have asked for, elsewhere it is not.
+_ELSEWHERE = re.compile(r"^\W*(?!(?:https?|file|shell|ms-settings|mailto|[a-z]):)[a-z][\w.+-]+:\S|^\W*(?:\\\\|//)(?!(?:10|127|192\.168|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.)"
+                        r"[\w-]+\.(?![\w.-]*(?:local|lan|internal|home\.arpa|ts\.net)\b)", re.I)
 _COMMAND_LINE = re.compile(r"^…|\s[-/]\w|[|<>]|&&|^\W*(?:\S+[\\/])?(?:cmd|powershell|pwsh|wsl|bash|mshta|rundll32|regsvr32|wscript|cscript|msiexec|certutil|bitsadmin|wmic|"
                            r"net1?|sc|reg|schtasks|taskkill|diskpart|logoff|shutdown|tsdiscon)(?:\.exe)?\W+\S", re.I)
 
 
 def runs_in(app: str, title: str, field: str, text: str) -> bool:
     here = _START_AND_EXPLORER.search(app) or _CHOOSES_A_FILE.search(title) and _ADDRESS_BAR.search(field)
-    return bool(here and (_RUN_BOX.search(title) or _COMMAND_LINE.search(text)))
+    return bool(here and (_RUN_BOX.search(title) or _COMMAND_LINE.search(text) or is_program("windows", text) or app and _ELSEWHERE.search(text)))

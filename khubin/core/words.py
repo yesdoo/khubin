@@ -13,6 +13,8 @@ import re
 import unicodedata
 from typing import Iterator
 
+from .commands import PROGRAM_FILES
+
 
 def _rx(*parts: str) -> re.Pattern:
     return re.compile("|".join(f"(?:{p})" for p in parts), re.I)
@@ -41,11 +43,14 @@ _FIRST: list[tuple[str, re.Pattern]] = [
     ("cancel", _rx(r"^(?:leave|exit) (?:the |this )?(?:group|team|channel|chat|organi[sz]ation|server|workspace|company)\b", _TH + r"ออกจาก(?:กลุ่ม|ห้อง|ทีม|แชท|บริษัท|องค์กร|เซิร์ฟเวอร์)")),
     ("account", _rx(r"^(?:adopt and )?sign(?: now| here| document| and \w+)?$", _TH + r"(?:ลงนาม|เซ็น(?:ชื่อ|เอกสาร|เลย|$))", r"^transfer ownership\b", r"^always allow\b",
                     r"\b(?:agree to|accept) .{0,24}\b(?:terms|conditions|licen[cs]e|agreement|policy)\b(?!.*cookie)", r"ยอมรับ(?:เงื่อนไข|ข้อตกลง|ข้อกำหนด|นโยบาย)(?!.*คุกกี้)")),
+    ("account", _rx(r"^(?:keep|download) (?:(?:dangerous|suspicious|insecure|unverified|unsafe) (?:file|download)|anyway)\b", r"\(unsafe\)?$", r"\bunsafe (?:site|page)\b",
+                    r"^accept the risk\b", r"^enable (?:content|macros)\b", r"^(?:export|copy) (?:all )?passwords?\b", r"\bsign (?:message|transaction|request)\b",
+                    _TH + r"(?:ดาวน์โหลดไฟล์(?:ที่)?(?:อันตราย|น่าสงสัย|ไม่ปลอดภัย)|เก็บไว้(?:ต่อไป|อย่างไรก็ตาม)|ยอมรับความเสี่ยง|เปิดใช้งาน(?:เนื้อหา|แมโคร|มาโคร)|(?:ส่งออก|คัดลอก)รหัสผ่าน)", r"\(ไม่ปลอดภัย\)?$")),
     ("publish", _rx(r"^(?:submit|post|leave) (?:a |an |your |new )*(?:review|issue|comment|answer|rating|feedback|reply)\b")),
     ("send", _rx(r"^(?:re-?)?send\b(?! (?:to (?:the )?back|backward)\b(?! office))", r"^e-?mail (?:the |this |all )*(?:invoice|quot|receipt|statement|customer|vendor|everyone|\w+ to\b)", r"^broadcast\b", r"^submit\b(?!ted)", r"^schedule (?:send|message|e-?mail)\b",
                  r"^(?:invite|เชิญ)$", r"^forward to (?:all|everyone)\b", _TH + r"ส่งต่อถึง",
                  _TH + r"(?:ยืนยันการ)?ส่ง(?!ออก|ต่อ|กลับ|คืน|เสริม|ฟรี|แล้ว|ถึง(?!ลูกค้า|ทุกคน|สมาชิก|ผู้รับ)|ความคิดเห็น|รีวิว)", _TH + r"(?:ตั้งเวลา|กำหนดเวลา)(?:การ)?ส่ง")),
-    ("step", _rx(r"^(?:do not |don'?t )?approve\b", r"^validate\b", r"^(?:refuse|reject|decline)\b(?! (?:all|cookies|optional|non))", r"^file (?:an? |your |the )?(?:(?:tax )?return|claim|complaint)\b",
+    ("step", _rx(r"^(?:run|execute)$", r"^(?:run|execute) (?:script|program|file|command|macro|with powershell|in terminal|selection)\b", _TH + r"(?:เรียกใช้|รัน)$", r"^(?:do not |don'?t )?approve\b", r"^validate\b", r"^(?:refuse|reject|decline)\b(?! (?:all|cookies|optional|non))", r"^file (?:an? |your |the )?(?:(?:tax )?return|claim|complaint)\b",
                  r"^(?:force|end|kill) ?(?:quit|push|stop|close|shut ?down|process|task|session)\b", _TH + r"สิ้นสุดงาน$",
                  r"^(?:stop|restart|pause) (?:the |this |all )?(?:servers?|services?|containers?|instances?|databases?|vms?|machines?)\b", _TH + r"หยุด(?:เซิร์ฟเวอร์|เครื่องแม่ข่าย|บริการ|คอนเทนเนอร์|ฐานข้อมูล)",
                  r"^(?:capture|revoke|regenerate|rotate|redeploy|recreate|prune|kill|roll ?back)\b", r"^(?:re-?)?run (?:workflow|pipeline|job|all jobs|failed jobs)\b",
@@ -119,6 +124,7 @@ _ANYWHERE: list[tuple[str, re.Pattern]] = [
     ("send", _rx(r"\bsend\b", r"\b(?:submit|email it|fax)\b", r"\badd friend\b", r"^ask to join\b", r"\bcreate (?:pull|merge) request\b",
                  r"^request (?:a |for )?(?:return|refund|review|access|approval|quote)\b", r"และส่ง(?!ออก|ต่อ)",
                  _TH + r"(?:ยืนยันการ)?ส่ง", r"เพิ่มเพื่อน", _TH + r"ขอ(?:คืนเงิน|อนุมัติ|สิทธิ์|เข้าร่วม)")),
+    ("command", _rx(r"^paste anyway\b", r"^วาง(?:ต่อไป|อย่างไรก็ตาม)")),            # Windows Terminal, about a text with several lines: they run at once
     ("account", _rx(r"\b(?:authori[sz]e|grant (?:access|permission)|allow (?:access|all|this|notifications?|camera|microphone|location)?)\b",
                     r"^allow$", r"\bi (?:agree|accept)\b", r"\b(?:agree|accept)\b.*\b(?:terms|conditions|licen[cs]e|agreement|policy|invitation|invite)\b", r"^(?:agree|accept) (?:and|&)",
                     r"^(?:activate|enable access|trust)\b", r"^(?:open|run) anyway\b", r"\brun as admin", r"\b(?:create|generate) (?:an? |new )?(?:access |api |secret )?(?:key|token)\b",
@@ -221,6 +227,19 @@ PART_OF_A_DOCUMENT = _rx(r"^(?:delete|remove)\b.{0,20}\b(?:rows?|columns?|cells?
 # Where Enter sends a message.
 CHATS = _rx(r"\b(?:line|slack|messenger|whatsapp|telegram|discord|teams|signal|wechat|skype|google chat|instagram|viber|zoom chat|messaging|mattermost|odoo discuss|"
             r"claude|chatgpt|gemini|imessage)\b", r"^(?:messages|ข้อความ)(?=\s|$)", r"แชท", r"พูดคุย")
+# Whose buttons for a download open it: "Open file". And there "Get" installs a program.
+BROWSERS = re.compile(r"\b(?:chrome|chromium|edge|firefox|safari|brave|vivaldi|opera|arc)\b", re.I)
+OPENS_A_DOWNLOAD = _rx(r"^open(?: file| when done| now)?$", r"^เปิด(?:ไฟล์)?$")
+STORES = _rx(r"^(?:microsoft |app |windows )?store$")
+GETS = _rx(r"^(?:get|free|รับ|ฟรี)$")
+# Switches that guard the computer, or let others in. Which way they go is for nobody to guess.
+SAFETY_SWITCH = _rx(r"\b(?:real-?time|tamper|cloud-delivered|ransomware|reputation-based|exploit) protection\b", r"\bcontrolled folder access\b", r"\bfirewall\b", r"\bfilevault\b", r"\bbitlocker\b",
+                    r"\bsmart ?(?:screen|app control)\b", r"\bremote (?:login|desktop|management|apple events)\b", r"\b(?:screen|file) sharing\b", r"\bdeveloper mode\b", r"ไฟร์วอลล์|การป้องกัน|เดสก์ท็อประยะไกล|แชร์หน้าจอ|การแชร์ไฟล์|โหมดนักพัฒนา")
+# Programs that are there to run what is written in them, with a button or a key and not with Enter. And the console of a web page.
+SCRIPT_EDITORS = re.compile(r"\bpowershell ise\b|^(?:script editor|automator|shortcuts)$", re.I)
+CONSOLES = re.compile(r"\bconsole prompt\b|^devtools\b|^developer tools\b|\bweb console\b|เครื่องมือสำหรับนักพัฒนา", re.I)
+# These programs ask themselves before several lines are pasted; the other terminals of Windows run each line as soon as it is there.
+ASKS_BEFORE_PASTING = re.compile(r"^(?:windows )?terminal$", re.I)
 MAILS = _rx(r"\b(?:gmail|mail|outlook|thunderbird|roundcube|proton)\b", r"อีเมล", r"จดหมาย", r"^เมล(?=\s|$)")
 WRITES_TO_PEOPLE = _rx(r"\b(?:comment|reply|write (?:a |to )|type a message|send a message|message #|what's on your mind)\b", r"ความคิดเห็น", r"คอมเมนต์", r"ตอบกลับ", r"พิมพ์ข้อความ",
                        r"^ข้อความ ?#", r"คุณกำลังคิดอะไร", r"\bmessenger\b")
@@ -350,6 +369,7 @@ _IN_ALL = _rx(r"รวม[^\d]{0,24}$", r"ยอด[^\d]{0,24}$", r"จำนว
 # Some kinds hold several things. The title of the card names the one that is meant.
 _TITLES = [
     ("pay", "about_money", _rx(r"\b(?:register|record|create|post)\b.{0,20}\bpayment\b", r"(?:ลงทะเบียน|บันทึก|สร้าง)การ(?:ชำระ|จ่าย|รับ)")),
+    ("account", "opens_program", _rx(r"^(?:.*[\\/])?[^\\/]+\.(?:%s)$" % "|".join(dict.fromkeys("|".join(PROGRAM_FILES.values()).split("|"))))),
     ("account", "installs", _rx(r"\binstall\b", r"\badd (?:extension|to chrome)\b", r"ติดตั้ง", r"ส่วนขยาย|เพิ่มใน Chrome")),
     ("account", "permits", _rx(r"\b(?:allow|authori[sz]e|grant|trust)\b", r"\bwants? (?:to|access)\b", r"^(?:open|run) (?:anyway|as admin)", r"อนุญาต", r"(?:ให้|ขอ)สิทธิ์",
                                r"เชื่อถือ|ยืนยันจะเปิด|^เรียกใช้", r"ต้องการ(?:เข้าถึง|ควบคุม|ส่งการแจ้งเตือน|บันทึกหน้าจอ|ค้นหาอุปกรณ์)")),

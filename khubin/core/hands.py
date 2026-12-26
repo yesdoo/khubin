@@ -96,7 +96,9 @@ class Hands:
         Also the title of the window. question: read what stands around it even when the button speaks for itself."""
         named, (at, near, unread) = await asyncio.gather(self._name_at(x, y, frame), self._read_at(x, y, frame, question))
         app, title = _window_at(frame, x, y)
-        return (Spot(named.get("name", ""), at, near, named.get("role", ""), bool(named.get("password")), unread, named.get("app") or app),
+        # A page may lay an unseen field over its button "Pay". As long as nobody can read the pixels, what the AI has seen there counts.
+        unread = unread or not self._s.eyes and named.get("role") == "field"
+        return (Spot(named.get("name", ""), at, near, named.get("role", ""), bool(named.get("password")), unread, named.get("app") or app, named.get("file", "")),
                 named.get("window") or title)
 
     async def read_on(self, spot: Spot, x: int, y: int, frame: Frame) -> Spot:
@@ -139,7 +141,8 @@ class Hands:
                 raise
             front = frame.screen.active or {}
             return Focus(front.get("app") or "", front.get("title") or "")
-        focus = Focus(f.get("app", ""), f.get("window", ""), f.get("role", ""), f.get("name", ""), bool(f.get("password")), bool(f.get("editable")), f.get("runs"))
+        focus = Focus(f.get("app", ""), f.get("window", ""), f.get("role", ""), f.get("name", ""), bool(f.get("password")), bool(f.get("editable")), f.get("runs"),
+                      f.get("file", ""), f.get("default", ""), bool(f.get("commands")))
         window, typed = f.get("xid", 0), f.get("typed", 0)
         if is_terminal(focus) and typed != self._typed.get(window, 0):
             self._typed[window] = typed
