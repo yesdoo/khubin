@@ -1,0 +1,27 @@
+name: names of buttons, programs
+on: { push: { branches: [try-win-names] } }
+permissions: { contents: read }
+jobs:
+  look:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025, windows-2022] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", PYTHONFAULTHANDLER: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: python -m pip install -q pytest pytest-asyncio numpy pillow psutil
+      - run: python ready_windows.py
+        shell: cmd
+        continue-on-error: true
+        timeout-minutes: 3
+      - run: |
+          python -m pytest -q tests/driver/win tests/driver/test_a11y_client.py
+          python -m pytest -s -v -rfE  tests/real/test_win_names.py
+        shell: cmd
+        timeout-minutes: 15
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "names-${{ matrix.os }}", path: out, if-no-files-found: ignore }
