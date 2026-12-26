@@ -6,15 +6,17 @@ import time
 from typing import Any
 
 from ..a11y_items import HIDDEN, PROMPT, called, sounds_secret, tidy
-from ..a11y_roles import FIELDS, ITEMS, TICKS, USEFUL, R
+from ..a11y_roles import FIELDS, TICKS, USEFUL, R
+from ..system import inside
 from . import a11y_api as api
-from .a11y_names import Namer
+from .a11y_names import EVERYWHERE, Namer
 from .a11y_tree import WALK, Node, Reader, box_of, is_a_name, node_of
-from .a11y_words import CONTAINERS, LABELS, PLAIN, role_of
+from .a11y_words import CONTAINERS, LABELS, LEAVES, PLAIN, role_of
 
 IN_CACHE = 0.008                # seconds until a browser that answered from memory has looked itself
 CLIMB = 6                       # levels from the text on a button to the button
 SMALL_TICK = 40                 # points; a real box to tick is smaller, a button that only calls itself one is not
+MOST_BESIDE = 40                # things in one group that are looked at in search of the one under a point
 BROWSERS = {"chromium", "gecko", "webkit"}
 CHOSEN = {"AXTable": "AXSelectedRows", "AXOutline": "AXSelectedRows", "AXList": "AXSelectedChildren"}
 
@@ -23,13 +25,20 @@ def at(r: Reader, x: float, y: float) -> dict:
     found: dict = {}
     for again in (False, True):
         el = r.ask(api.at, r.app, x, y)
-        found = describe(r, el, CLIMB) if el is not None else {}
+        found = describe(r, el, CLIMB, (x, y)) if el is not None else {}
         # Chrome answers from memory first and looks itself afterwards. Nobody is asked before a click on something to
         # tick, so there the second answer counts.
         if again or r.sort != "chromium" or found.get("role") not in {USEFUL[t][0] for t in TICKS} or r.clock.left() < 3 * IN_CACHE:
             break
         time.sleep(IN_CACHE)
     return found
+
+
+def under(r: Reader, el: Any, x: float, y: float) -> dict:
+    """The same within one thing."""
+    n = r.look(el, None, EVERYWHERE)
+    inner = _below(r, n, x, y) if n else None
+    return describe(r, inner.el, 0) if inner else {}
 
 
 def focused(r: Reader) -> dict:
@@ -42,8 +51,8 @@ def focused(r: Reader) -> dict:
     return describe(r, el, 0)
 
 
-def describe(r: Reader, el: Any, climb: int = CLIMB) -> dict:
-    """`climb`: how far it may be from the text on a button to the button."""
+def describe(r: Reader, el: Any, climb: int = CLIMB, point: tuple[float, float] | None = None) -> dict:
+    """`climb`: how far it may be from the text on a button to the button. `point`: where it was found."""
     chain = _chain(r, el, climb)
     if not chain:
         return {}
@@ -55,11 +64,13 @@ def describe(r: Reader, el: Any, climb: int = CLIMB) -> dict:
     if r.sort == "terminal" and hit.role == "AXTextArea":
         return _told(USEFUL[R.TERMINAL][0], hit.name, _asks_for_password(r, hit.el), True)
     if role is None:
+        if point and chain[0].role in CONTAINERS and chain[0].role != "AXWebArea" and (inner := _below(r, chain[0], *point)):
+            return describe(r, inner.el, climb)
         name = namer.words(hit.el) if hit.role in LABELS else hit.name if hit.role not in CONTAINERS else ""
         return _told(PLAIN.get(hit.role, "part"), name)
     if role == R.COLUMN_HEADER:
         return _told(USEFUL[role][0], hit.name or namer.find(hit, role, []))
-    name = hit.name or role in ITEMS and hit is not chain[0] and namer.text_inside(chain[0]) or namer.find(hit, role, [])
+    name = hit.name or namer.find(hit, role, [])
     secret, editable = role == R.PASSWORD, False
     if role in FIELDS:
         if not name and role != R.COMBO_BOX:
@@ -75,6 +86,21 @@ def describe(r: Reader, el: Any, climb: int = CLIMB) -> dict:
     if role in TICKS and r.sort in BROWSERS and hit.name and hit.box[2] > SMALL_TICK:
         role = R.BUTTON     # a page may call its button "Delete account" a switch, and nobody is asked before a click on something to tick
     return _told(USEFUL[R.PASSWORD if secret else role][0], called(role, name), secret, editable)
+
+
+def _below(r: Reader, n: Node, x: float, y: float) -> Node | None:
+    """Programs do not always say more than "a group": System Settings for the right half of its window, and all of them for the question where to
+    save, because another program draws it. Then we look for ourselves. What is drawn last lies on top, but it may be an empty wrapping."""
+    n.seen = EVERYWHERE
+    for el in reversed(r.inside(n)[-MOST_BESIDE:]):
+        k = r.look(el, n, EVERYWHERE)
+        if k is None or max(k.box[2:]) > 0 and not inside(k.box, x, y):
+            continue
+        if max(k.box[2:]) > 0 and _role(r, k) is not None:
+            return k
+        if k.role not in LEAVES and (found := _below(r, k, x, y)):
+            return found
+    return None
 
 
 def _told(role: str, name: str, password: bool = False, editable: bool = False) -> dict:

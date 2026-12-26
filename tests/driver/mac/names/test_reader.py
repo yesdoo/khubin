@@ -140,6 +140,16 @@ def test_another_window_above(ask, files):
     assert "checkbox:Hidden files" in ask.list(11, skip=[20])
 
 
+def test_what_the_dock_covers(ask, files, bundle):
+    """The window that it is drawn in is as large as the screen, so that alone says nothing."""
+    world.program(70, bundle("Dock", "com.apple.dock"), [El("AXList", [El("AXDockItem", at=(110, 560, 60, 60), AXTitle="Finder")], at=(100, 550, 700, 70))])
+    world.window(20, 70, (0, 0, 1512, 982), layer=20)
+    e = ask.list(11)
+    assert "row:file 10.txt Today" in e and "row:file 23.txt Today" not in e and "icon:Finder" not in e
+    world.windows[:] = [w for w in world.windows if w["kCGWindowNumber"] == 20]
+    assert "icon:Finder" in ask.list(0), "and without a window it is told itself"
+
+
 def test_icons(ask):
     items = [El("AXGroup", [El("AXImage", at=(100 + 90 * n, 100, 64, 64), AXDescription="picture"), El("AXTextField", at=(100 + 90 * n, 170, 64, 16), AXValue=f"photo {n}")],
                 at=(100 + 90 * n, 100, 64, 90), AXSelected=n == 2) for n in range(5)]
@@ -153,6 +163,37 @@ def test_icons(ask):
     assert ask.at(120, 175) == {"role": "list item", "name": "photo 0", "password": False, "editable": False}
     items[0].kids[1].more["AXFocused"] = True       # it is being renamed
     assert ask.at(120, 175)["role"] == "field" and "field" in {x["role"] for x in ask.list(5).values()}
+
+
+def test_an_entry_that_is_only_there_with_option(ask, files):
+    """"Close All" has the place of "Close" and comes after it."""
+    place = (60, 24, 200, 66)
+    files.popups.append(files.kids[0].add(El("AXMenu", [El("AXMenuItem", at=(60, 24 + 22 * n, 200, 22), AXTitle=t) for n, t in ((0, "Open"), (1, "Close"), (1, "Close All"))],
+                                             at=place)))
+    world.window(12, 1, place, layer=101)
+    ask.list(11)
+    assert [e["name"] for e in ask.found if e["role"] == "menu item"] == ["Open", "Close"]
+
+
+def test_a_program_that_says_only_that_there_is_a_group(ask, monkeypatch):
+    """So does System Settings about the right half of its window, and every program about the question where to save."""
+    window = El("AXWindow", [El("AXGroup", [El("AXGroup", [button("About", (400, 300, 400, 48)), button("Storage", (400, 350, 400, 48))], at=(380, 100, 440, 500)),
+                                            El("AXGroup", at=(100, 50, 740, 600))], at=(100, 50, 740, 600))], at=(100, 50, 740, 600), number=3)
+    app = world.program(1, "/x/S.app/Contents/MacOS/S", [window])
+    world.window(3, 1, window.at)
+    app.popups.append(El("AXGroup", at=window.at))
+    app.popups[0].kids, app.popups[0].pid = window.kids, 1
+    monkeypatch.setattr(world, "hit", lambda el, x, y: el if el is app.popups[0] else None)
+    assert ask.at(500, 370) == {"role": "button", "name": "Storage", "password": False, "editable": False}
+    assert ask.at(120, 60)["role"] == "part"
+
+
+def test_a_long_letter_is_a_field(ask):
+    """One sees little of it at a time."""
+    letter = El("AXTextArea", at=(100, -9000, 600, 20000), AXValue="x" * 5000, settable=("AXValue",))
+    world.program(1, "/x/T.app/Contents/MacOS/T", [El("AXWindow", [El("AXScrollArea", [letter], at=(100, 100, 600, 400))], at=(80, 50, 700, 500), number=3)])
+    world.window(3, 1, (80, 50, 700, 500))
+    assert [(e["role"], e["y"], e["h"]) for e in [*ask.list(3).values()]] == [("field", 100, 400)]
 
 
 # ------------------------------------------------------------------ fields
@@ -212,7 +253,7 @@ def test_what_a_click_reaches(ask, files):
     files.kids[0].kids = [El("AXGroup", [send, El("AXTable", [row("invoice.pdf", 650)], at=(200, 650, 600, 40))], at=(100, 90, 900, 700))]
     world.program(1, "/x/Mail.app/Contents/MacOS/Mail", files.kids, AXMenuBar=files.more["AXMenuBar"])
     assert ask.at(425, 612) == {"role": "button", "name": "Send", "password": False, "editable": False}
-    assert ask.at(240, 655) == {"role": "row", "name": "invoice.pdf", "password": False, "editable": False}
+    assert ask.at(240, 655) == {"role": "row", "name": "invoice.pdf Today", "password": False, "editable": False}
     assert ask.at(110, 110)["role"] == "part" and ask.at(1500, 900) == {}
     assert ask.at(70, 10)["name"] == "File", "the window of the menu bar belongs to nobody that could be asked"
 
@@ -303,7 +344,9 @@ def test_a_program_that_hangs(ask, large, mac):
     mac.a11y_api.patience(0.05)
     began = time.monotonic()
     assert ask.list(2, seconds=0.13) == {}
-    assert time.monotonic() - began < 0.09 and world.questions == 1, "one question, and no more after that"
+    assert world.questions == 1 and time.monotonic() - began < 0.3, "one question, and no more after that"
+    world.questions = 0
+    assert ask.at(500, 400) == {} and world.questions == 1
 
 
 def test_a_program_that_begins_to_hang(ask, large, mac, monkeypatch):

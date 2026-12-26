@@ -61,16 +61,17 @@ class Namer:
             return self.short_text(n)                                       # it is the text itself
         if n.role in HAVE_MENUS:
             return ""
-        found, level = [], [n]
+        level = [n]
         for _ in range(3):
             below = [k for m in level for k in m.kids or self._kids(m)]
+            found: list[str] = []
             for k in below[:8]:
-                if words := self.short_text(k) if k.role in (*LABELS, "AXTextField") else k.name if k.role in LEAVES else "":
+                if len(found) < 3 and k.role != "AXImage" and (
+                        words := self.short_text(k) if k.role in (*LABELS, "AXTextField") else k.name if k.role in LEAVES else ""):
                     found.append(words)
-                if len(found) == 3:
-                    break
-            if found:
-                return " ".join(dict.fromkeys(found))
+            # What a picture shows only counts when there are no words: in the side bar of the Finder it says "clock" beside "Recents".
+            if words := " ".join(dict.fromkeys(found)) or next((k.name for k in below if k.role == "AXImage" and k.name), ""):
+                return words
             level = [k for k in below if k.role not in LEAVES][:4]
         return ""
 

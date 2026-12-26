@@ -40,6 +40,7 @@ CONTAINERS = {"AXWindow", "AXSheet", "AXPopover", "AXGroup", "AXSplitGroup", "AX
               "AXTable", "AXOutline", "AXBrowser", "AXColumn", "AXWebArea", "AXLayoutArea", "AXApplication", "AXMenu", "AXMenuBar", "AXUnknown"}
 # What a browser is asked for on its page. Chrome takes everything that can have the keyboard for a control.
 ON_PAGES = ("AXControlSearchKey", "AXTextFieldSearchKey", "AXButtonSearchKey", "AXCheckBoxSearchKey", "AXLinkSearchKey")
+IN_SAFARI = (*ON_PAGES, "AXKeyboardFocusableSearchKey")         # else it leaves out tabs
 # Other things, for whoever only wants to know what is at a point.
 PLAIN = {"AXStaticText": "label", "AXHeading": "heading", "AXImage": "image", "AXWebArea": "page", "AXWindow": "window", "AXSheet": "dialog",
          "AXScrollBar": "scroll bar", "AXSplitter": "splitter", "AXMenu": "menu", "AXMenuBar": "menu bar", "AXToolbar": "tool bar"}
@@ -47,7 +48,7 @@ PLAIN = {"AXStaticText": "label", "AXHeading": "heading", "AXImage": "image", "A
 
 def role_of(role: str, kind: str = "", above: str = "") -> int | None:
     """Our kind for something that can be acted on, None for everything else. `above`: the role of what it hangs in."""
-    if kind in KINDS and role != "AXTextArea":
+    if kind in KINDS and role != "AXTextArea" and (role, kind) != ("AXButton", "AXSearchField"):         # the Finder's magnifier opens the field first
         return KINDS[kind]
     if role == "AXRadioButton" and above == "AXTabGroup":
         return R.TAB

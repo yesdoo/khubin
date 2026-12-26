@@ -252,7 +252,7 @@ stand_ins = {
                           AXUIElementIsAttributeSettable=lambda el, name, none: (asked(el), int(name in el.settable)),
                           AXUIElementCopyParameterizedAttributeValue=_ask, AXUIElementCopyElementAtPosition=_at, AXUIElementPerformAction=_act,
                           AXValueCreate=Value, AXValueGetType=lambda v: v.kind, AXValueGetValue=lambda v, kind, none: (True, v.value)),
-    "Foundation": _module("Foundation", NSNull=Null, NSArray=_Array, NSDictionary=_Dictionary, NSString=SimpleNamespace(stringWithString_=str),
+    "Foundation": _module("Foundation", NSNull=Null, NSBundle=None, NSArray=_Array, NSDictionary=_Dictionary, NSString=SimpleNamespace(stringWithString_=str),
                           NSNumber=SimpleNamespace(numberWithInt_=int), NSLocale=SimpleNamespace(preferredLanguages=lambda: languages)),
     "Quartz": _module("Quartz", kCGWindowListOptionOnScreenOnly=1, kCGWindowListExcludeDesktopElements=16, kCGNullWindowID=0,
                       CGWindowListCopyWindowInfo=lambda options, relative: [dict(w) for w in windows], CGMainDisplayID=lambda: 7,

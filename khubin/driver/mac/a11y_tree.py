@@ -18,13 +18,14 @@ from typing import Any, Callable, Iterable, Iterator, NamedTuple
 from ..a11y_items import Box, Item, called, overlap
 from ..a11y_roles import R, S
 from . import a11y_api as api
-from .a11y_words import DIALOGS, IN_A_LIST, INSIDE, LEAVES, ON_PAGES, POPUPS, role_of
+from .a11y_words import DIALOGS, IN_A_LIST, IN_SAFARI, INSIDE, LEAVES, ON_PAGES, POPUPS, role_of
 
 WALK = ("AXRole", "AXSubrole", "AXPosition", "AXSize", "AXTitle", "AXDescription", "AXEnabled", "AXFocused", "AXSelected")
 MOST_CHILDREN = 150             # of one thing; whatever has more shows only a few of them
 MOST_ON_A_PAGE = 120
 MOST_NODES = 2500
-FOR_THE_WALK = 0.65             # of the time; the rest is for names and values
+FOR_THE_WALK, AT_MOST = 0.65, 0.85      # of the time; the rest is for names and values
+FEW = 40                        # as long as there are no more things than these, the walk may take the second share
 PLACES = 3                      # see `walk`
 AT_ONCE = 12                    # things right in a window are all looked at first, because one may be a question that blocks the others
 INSIDE_A_ROW = 6                # levels; what a row consists of is looked at when there is time left
@@ -111,7 +112,10 @@ class Reader:
         self.nodes.append(n)
         return n
 
-    def walk(self, tops: Iterable[Top], share: float = FOR_THE_WALK) -> None:
+    def _enough(self) -> bool:
+        return self.silent or len(self.nodes) >= MOST_NODES or self.clock.over(AT_MOST if len(self.nodes) < FEW else FOR_THE_WALK)
+
+    def walk(self, tops: Iterable[Top]) -> None:
         """Best first. A level down costs as much as three places to the right: so the first entries of a long list are known in
         full before the last ones are looked at, and still no corner of the window is forgotten."""
         count, todo = itertools.count(), []     # what is to be asked next: (cost, order, a thing, what it hangs in, where it began)
@@ -120,7 +124,7 @@ class Reader:
         for top in tops:
             for el in self.new([top.el]):
                 heapq.heappush(todo, (0.0, next(count), el, None, top))
-        while todo and not self.silent and not self.clock.over(share) and len(self.nodes) < MOST_NODES:
+        while todo and not self._enough():
             cost, _, el, up, top = heapq.heappop(todo)
             around = [up, *up.above()] if up else []
             if any(id(a) in blocked and blocked[id(a)] not in around for a in around):
@@ -160,11 +164,12 @@ class Reader:
     def _page(self, page: Node) -> bool:
         """Ask the browser what can be used on its page. False when it does not know the question."""
         gecko = self.sort == "gecko"            # it does not leave out what is scrolled away, so it begins at the top of what one sees
-        found = self.ask(api.search, page.el, (ON_PAGES[0], ON_PAGES[-1]) if gecko else ON_PAGES, MOST_ON_A_PAGE, self._top_of(page) if gecko else None)
+        keys = (ON_PAGES[0], ON_PAGES[-1]) if gecko else IN_SAFARI if self.sort == "webkit" else ON_PAGES
+        found = self.ask(api.search, page.el, keys, MOST_ON_A_PAGE, self._top_of(page) if gecko else None)
         if found is None:
             return False
         for el in self.new(found):              # the same thing may be found as two kinds
-            if self.clock.over(FOR_THE_WALK) or self.silent:
+            if self._enough():
                 break
             self.look(el, page, page.seen, page.popup, page=True)
         return True
@@ -235,8 +240,8 @@ def item_of(n: Node, terminal: bool) -> Item | None:
         role = R.TERMINAL
     if role is None or n.box[2] <= 0:
         return None
-    if min(n.seen[2:]) < 3 or n.seen[2] * n.seen[3] < 0.15 * n.box[2] * n.box[3]:
-        return None                             # scrolled out of sight, or all but
+    if min(n.seen[2:]) < 3 or n.role != "AXTextArea" and n.seen[2] * n.seen[3] < 0.15 * n.box[2] * n.box[3]:
+        return None                             # scrolled out of sight, or all but; of a long letter one never sees more
     st = S.SENSITIVE * n.enabled | S.FOCUSED * n.focused | S.SELECTED * n.selected
     # Without its place in the tree for things on pages: `merge` then looks for twins among those before it.
     return Item(n.el, role, st, called(role, n.name), n.seen, None if n.page else n, n, n.popup or any(a.popup for a in n.above()))

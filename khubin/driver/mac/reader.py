@@ -35,6 +35,7 @@ from functools import lru_cache
 from typing import Any, Callable, Iterator
 
 import HIServices
+from Foundation import NSBundle
 
 from ...wire import Conn, encode
 from ..a11y_items import Item, as_element, choose, find_secrets, merge, uncovered
@@ -44,7 +45,7 @@ from . import a11y_api as ax
 from . import a11y_one as one
 from . import a11y_windows as windows
 from .a11y_names import Namer
-from .a11y_tree import Clock, Reader, Top, item_of
+from .a11y_tree import Clock, Reader, Top, box_of, item_of
 from .a11y_windows import DOCK, MENU_BAR, Shown
 from .a11y_words import TITLE_BAR
 from .apps_files import TERMINALS
@@ -53,7 +54,9 @@ ALONE = "lists"         # the word that tells the second process what it is for
 PAUSE = 0.25            # seconds between two looks at which program is in front
 A_MOMENT = 0.1          # until a program that has just come forward is looked at ahead of any question
 AHEAD = 1.0             # that look may take this long, but it ends as soon as a question comes
+PATIENCE = 0.1          # seconds for an answer that nobody waits for; a question may come in the meantime
 TRIES = 60              # a program that is still starting does not answer yet
+SAME_DOCK = 5.0         # seconds; it grows with every program that is started, and may hide itself
 STUCK = 1.0             # seconds after which nobody believes any more that the second process will answer
 NOT_YET = 60.0          # seconds after which a reader without permission makes room for one that asks macOS anew: right after the Mac has
                         # started the answer can be "no" for a while, and nobody tells when that is over
@@ -88,11 +91,24 @@ def allowed() -> bool:
     return bool(HIServices.AXIsProcessTrusted())
 
 
+def still_allowed() -> bool:
+    """What `allowed` answers never changes in a process, but what the calls do changes at once."""
+    try:
+        ax.get(ax.everything(), "AXFocusedApplication")
+    except ax.NoAnswer:
+        pass
+    except ax.NotAllowed:
+        return False
+    return True
+
+
 class Worker:
     def __init__(self, asked: Callable[[], bool] = lambda: False):
         """asked: somebody waits for an answer."""
         self.in_use, self.asked = False, asked
         self.pid, self.since, self.tries, self.ahead = 0, 0.0, 0, False
+        self.dock: list[Rect] = []
+        self.dock_until = 0.0
 
     # ---------------------------------------------------------------- between questions
 
@@ -102,12 +118,13 @@ class Worker:
             self.pid, self.since, self.tries, self.ahead = pid, now, TRIES, False
         if not pid:
             return
-        ax.patience(0.5)
         if self.tries:
+            ax.patience(PATIENCE)
             self.tries -= 1
             if ax.get(ax.app(pid), "AXRole"):
                 self.tries = 0                          # it knows now that somebody wants to know
         elif not self.ahead and now - self.since > A_MOMENT:
+            ax.patience(3 * PATIENCE)
             self.ahead = True                           # the first reading of a window takes the longest: programs keep what they have made
             shown = windows.on_screen()
             front = next((s for s in shown if s.pid == pid and s.layer == 0 and min(s.rect[2:]) >= windows.SMALL), None)
@@ -120,6 +137,7 @@ class Worker:
         front = next((s for s in shown if s.number == xid), None)
         r = self._reader(clock, front.pid if front else windows.front_pid())
         monitors, popups = windows.monitors(), popups_of(shown, front, r.pid, skip)
+        covered = covering(shown, front, monitors, skip) + self._dock(shown)
         x, y = min(m[0] for m in monitors), min(m[1] for m in monitors)
         everywhere = x, y, max(m[0] + m[2] for m in monitors) - x, max(m[1] + m[3] for m in monitors) - y
         tops = [top for box in popups if (top := r.popup(box))]
@@ -131,23 +149,34 @@ class Worker:
         if any(s.layer == MENU_BAR and s.rect[3] < 60 for s in shown) and (bar := r.ask(ax.get, r.app, "AXMenuBar")) is not None:
             tops.append(Top(bar, everywhere))
         r.walk(tops)
-        return [as_element(i) for i in self._told(r, limit, popups, covering(shown, front, monitors, skip))]
+        return [as_element(i) for i in self._told(r, limit, popups, covered if front else [])]
 
     def _desktop(self, r: Reader, shown: list[Shown]) -> Iterator[Any]:
         """Without a window: the icons on the desktop, when the Finder is in front, and the Dock."""
         yield from r.ask(ax.some, r.app, "AXChildren", 0, 20) or []
-        if dock := next((s.pid for s in shown if windows.program(s.pid)[0] == DOCK), 0):
+        if dock := dock_of(shown):
             yield from r.ask(ax.some, ax.app(dock), "AXChildren", 0, 5) or []
+
+    def _dock(self, shown: list[Shown]) -> list[Rect]:
+        """Where the Dock covers a window. The window that it is drawn in is as large as the screen, so it has to be asked itself."""
+        if time.monotonic() > self.dock_until and (dock := dock_of(shown)):
+            self.dock_until = time.monotonic() + SAME_DOCK
+            try:
+                self.dock = [box for el in ax.some(ax.app(dock), "AXChildren", 0, 1) or [] if (box := box_of(ax.several(el, ("AXPosition", "AXSize"))))]
+            except ax.NoAnswer:
+                pass                                    # it is not worth another question
+        return self.dock
 
     def _told(self, r: Reader, limit: int, popups: list[Rect], covered: list[Rect]) -> list[Item]:
         items = merge([i for n in r.nodes if (i := item_of(n, r.sort == "terminal"))])
+        items = _without_alternates(items)
         items = uncovered(items, [*popups, *(n.seen for n in r.nodes if n.is_dialog and n.up)], covered)
         if len(items) > limit:                          # the three buttons of every window say the least
             items = [i for i in items if i.page.kind not in TITLE_BAR]
         items = choose(items, 2 * limit, named=False)   # what follows costs time
         namer = Namer(r)
         namer.name([i for i in items if not i.name])
-        items = [i for i in items if i.name or i.st & S.SENSITIVE and i.role not in ITEMS]          # a row without any text says nothing
+        items = [i for i in items if i.name or i.st & S.SENSITIVE and i.role not in {*ITEMS, R.MENU_ITEM}]          # a row without any text says nothing
         rows = {id(i.page): i.name for i in items if i.role in ITEMS}
         # System Settings has a button in every line of its list that says the same as the line.
         items = [i for i in items if i.role != R.BUTTON or not any(rows.get(id(a)) == i.name for a in i.page.above())]
@@ -162,11 +191,14 @@ class Worker:
         shown = windows.on_screen()
         number = windows.top_at(x, y, skip, shown)
         hit = next((s for s in shown if s.number == number), None)
-        if hit and (found := one.at(self._reader(clock, hit.pid), x, y)):
+        if hit and hit.layer != MENU_BAR and ((found := one.at(r := self._reader(clock, hit.pid), x, y)) or r.silent):
             return found
-        # The menu bar is drawn by the window server but belongs to the program in front, the inside of a Save dialog may belong to
-        # another program than its window, and the desktop with its icons is not in the list. macOS finds these; it could also find
-        # our own drawing on top.
+        if hit and hit.layer == MENU_BAR:               # drawn by the window server, but it belongs to the program in front
+            r = self._reader(clock, windows.front_pid())
+            if (bar := r.ask(ax.get, r.app, "AXMenuBar")) is not None and (found := one.under(r, bar, x, y)):
+                return found
+        # The inside of a window may belong to another program than the window, and the desktop with its icons is not in the list. macOS finds
+        # these; it could also find our own drawing on top.
         el = ax.at(ax.everything(), x, y)
         pid = ax.pid_of(el) if el is not None else 0
         if not pid or pid in {s.pid for s in shown if s.number in skip}:
@@ -182,6 +214,16 @@ class Worker:
 
     def _reader(self, clock: Clock, pid: int) -> Reader:
         return Reader(clock, pid, sort_of(*windows.program(pid)))
+
+
+def _without_alternates(items: list[Item]) -> list[Item]:
+    """An entry of a menu that is only there while Option is held has the place of another: "Close All" that of "Close"."""
+    seen: set = set()
+    return [i for i in items if i.role != R.MENU_ITEM or i.box not in seen and not seen.add(i.box)]
+
+
+def dock_of(shown: list[Shown]) -> int:
+    return next((s.pid for s in shown if windows.program(s.pid)[0] == DOCK), 0)
 
 
 def popups_of(shown: list[Shown], front: Shown | None, pid: int, skip: list[int]) -> list[Rect]:
@@ -234,22 +276,29 @@ def leave(why: str) -> None:
     os._exit(1)
 
 
-def when_a_permission_changes() -> None:
+def when_a_permission_changes(tell: Callable[[], None]) -> None:
     fd, token = ctypes.c_int(-1), ctypes.c_int(-1)
     register = ctypes.CDLL("/usr/lib/libSystem.B.dylib").notify_register_file_descriptor
     register.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_int), ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
     if register(CHANGED, ctypes.byref(fd), 0, ctypes.byref(token)):
         return
-    os.read(fd.value, 4)
-    time.sleep(0.3)                                     # the news comes a moment before the answer is right
-    leave("a permission has changed")
+    while os.read(fd.value, 4):
+        time.sleep(0.3)                                 # the news comes a moment before the answer is right
+        tell()
+
+
+def not_in_the_dock() -> None:
+    """A Python that asks the window server something counts as a program, and would hop in the Dock."""
+    NSBundle.mainBundle().infoDictionary()["LSBackgroundOnly"] = "1"
 
 
 def main() -> int:
+    not_in_the_dock()
     alone, conn, todo = ALONE in sys.argv[1:], Conn(), queue.SimpleQueue()
     lists = None if alone else Lists(conn)
-    if not alone:
-        threading.Thread(target=when_a_permission_changes, name="permission", daemon=True).start()      # before we ask, so that nothing is missed
+    ctypes.CDLL(None).pthread_set_qos_class_self_np(0x21, 0)            # QOS_CLASS_USER_INTERACTIVE: else macOS lets a wait of 70 ms last 140
+    if not alone:                                       # before we ask, so that nothing is missed
+        threading.Thread(target=when_a_permission_changes, args=(lambda: todo.put({"e": "permission"}),), name="permission", daemon=True).start()
 
     def hear() -> None:
         for m, _ in conn.messages():
@@ -289,6 +338,9 @@ def main() -> int:
                 return 0
             if "id" in m:
                 conn.answer(m["id"], {"value": answer(m), "bus": may})
+            elif m.get("e") == "permission":            # of any program, but it may have been ours
+                if not may or not still_allowed():
+                    leave("the permission has changed")
             elif m:
                 worker.in_use, worker.pid = m["p"]["on"], 0
             elif worker.in_use and may:
