@@ -164,6 +164,25 @@ def test_one_that_comes_without_the_keyboard_is_given_it(rig):
     assert rig.desk.win(rig.desk.keys_at).title == "New"
 
 
+def test_what_lies_behind_a_new_window_is_not_taken_for_it(rig, monkeypatch):
+    """The Explorer of Windows 11 has its window half a second before it can be seen, and in its place one sees the browser behind it."""
+    monkeypatch.setattr(rig.screen, "shows", lambda *_: True)           # Windows cannot tell
+    rig.page.add("a line of the page", 60, 100)
+    hidden = []
+
+    def picture(real=type(rig.screen).grab):
+        now = real(rig.screen)
+        return hidden[0].copy() if hidden and not hidden[1:] else now
+
+    def start():
+        hidden.append(rig.screen.grab().copy())
+        rig.desk.open("New", rect=(150, 100, 300, 200))
+        rig.desk.later(1.0, lambda: hidden.append(None))
+    monkeypatch.setattr(rig.screen, "grab", picture)
+    r, t = rig.after(lambda: (start(), setattr(rig.s, "due", "window")), "open")
+    assert r["settled"] and t > 1.2
+
+
 def test_a_picture_that_only_says_that_a_program_is_starting_is_not_its_window(rig):
     def go():
         rig.s.due = "window"

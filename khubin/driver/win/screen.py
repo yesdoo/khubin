@@ -187,6 +187,8 @@ class Screen(Unseen):
         still growing out of the ground the picture changes all the time, which settle.py sees by itself.)"""
         if not windows.is_shown(id) or (r := windows.visible_rect(id)) is None:
             return True                                 # it has gone again
+        if windows.class_of(id) == "ApplicationFrameWindow" and windows.program_of(id) == windows.process_of(id):
+            return False                                # a store program: its frame shows a picture of its icon until the program itself is in there
         left, top, w, h = self._here(r)
         x0, y0, x1, y1 = max(0, left), max(0, top), min(picture.shape[1], left + w), min(picture.shape[0], top + h)
         if x1 - x0 < 8 or y1 - y0 < 8:
