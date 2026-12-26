@@ -227,7 +227,7 @@ PART_OF_A_DOCUMENT = _rx(r"^(?:delete|remove)\b.{0,20}\b(?:rows?|columns?|cells?
                          r"^ลบ(?:ทั้ง)?\s?(?:แถว|คอลัมน์|เซลล์|ช่อง|เนื้อหา|สไลด์|หน้า|ตาราง|ความคิดเห็น|ข้อความ|บรรทัด|ย่อหน้า|กราฟ|แผนภูมิ|รูปร่าง)")
 # Where Enter sends a message.
 CHATS = _rx(r"\b(?:line|slack|messenger|whatsapp|telegram|discord|teams|signal|wechat|skype|google chat|instagram|viber|zoom chat|messaging|mattermost|odoo discuss|"
-            r"claude|chatgpt|gemini|imessage)\b", r"^(?:messages|ข้อความ)(?=\s|$)", r"แชท", r"พูดคุย")
+            r"claude|chatgpt|gemini|copilot|imessage|phone link|kakaotalk|zalo|webex)\b", r"^(?:messages|ข้อความ)(?=\s|$)", r"แชท", r"พูดคุย")
 # Whose buttons for a download open it: "Open file". And there "Get" installs a program.
 BROWSERS = re.compile(r"\b(?:chrome|chromium|edge|firefox|safari|brave|vivaldi|opera|arc)\b", re.I)
 OPENS_A_DOWNLOAD = _rx(r"^open(?: file| when done| now)?$", r"^เปิด(?:ไฟล์)?$")

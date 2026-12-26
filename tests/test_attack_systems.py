@@ -166,6 +166,12 @@ def test_buttons_that_let_something_in(label, expected):
     assert kind_of_label(label) == expected
 
 
+def test_enter_sends_in_the_programs_that_only_these_systems_have():
+    for system, app in ((win, "Phone Link"), (win, "Microsoft Teams"), (win, "LINE"), (mac, "Messages"), (mac, "WhatsApp")):
+        where = Focus(app, app, editable=True)
+        assert asks(system, ('type "hello"', where), ("key enter", where)) == Ask("send", "hello"), app
+
+
 def test_a_store_installs_with_get():
     assert kind(asks(win, ('click 5 5 "Get"', Spot(name="Get", role="button", app="Microsoft Store")))) == "account"
     assert asks(win, ('click 5 5 "Get"', Spot(name="Get", role="button", app="Notepad"))) is None
