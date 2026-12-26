@@ -104,7 +104,7 @@ def main() -> None:
     t = time.monotonic()
     said = run("bash", "-c", f"wget -qO- {site}/latest/download/install.sh | bash").stdout
     size = sum(f.stat().st_size for f in (HOME / ".local").rglob("*") if f.is_file() and not f.is_symlink()) / 1e6
-    step(f"installed with one line, {size:.0f} MB" + (" and the models that were there" if "KHUBIN_MODELS" in ENV else " with the models"), t)
+    step(f"installed with one line, {size:.0f} MB; what Khubin hears and reads with it fetches itself later", t)
     print("\n".join(f"      {line}" for line in said.splitlines() if line.strip()))
 
     t = time.monotonic()

@@ -106,7 +106,7 @@ class Models:
             self._changed()
 
 
-# ---------------------------------------------------------------- without a window, for the installer: tools/fetch_*.py
+# ---------------------------------------------------------------- without a window: tools/fetch_*.py
 
 
 def in_a_terminal(files: tuple[File, ...], folder: Path, ready: str, without: str) -> int:

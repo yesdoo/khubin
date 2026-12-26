@@ -16,7 +16,6 @@ CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 APP=$DATA/khubin
 BIN=$HOME/.local/bin
 PY=/usr/bin/python3
-AGAIN="wget -qO- $SITE/latest/download/install.sh | bash"
 TEMP= NEW=
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
@@ -83,7 +82,7 @@ prepare() {
   version=$(sed -n 's/^__version__ = "\([0-9.]*\)"$/\1/p' "$FROM/khubin/__init__.py")
   NEW=$(mktemp -d "$APP/versions/$version-XXXXXX")
   mkdir "$NEW/app"
-  cp -r "$FROM/khubin" "$FROM/tools" "$FROM/install.sh" "$NEW/app/"
+  cp -r "$FROM/khubin" "$FROM/install.sh" "$NEW/app/"
   # In a release there is a list with every package and its checksum, and pip itself, which Ubuntu only has in python3-venv.
   cp "$FROM/packaging/linux/requirements.txt" "$NEW/app/requirements.txt"
   find "$NEW" -name __pycache__ -type d -prune -exec rm -rf {} +
@@ -148,6 +147,7 @@ EOF
   for old in "$APP"/versions/*; do
     [ "$old" -ef "$APP/current" ] || rm -rf "$old" || true          # what a process that is still ending writes there now goes the next time
   done
+  rm -rf "$APP/app" "$APP/venv"                 # where the very first versions were
 }
 
 uninstall() {
@@ -174,7 +174,7 @@ finish() {
 }
 
 main() {
-  local here=${BASH_SOURCE[0]:-} missing= t
+  local here=${BASH_SOURCE[0]:-}
   FROM=
   if [ -n "$here" ] && [ -f "$here" ]; then here=$(dirname "$(readlink -f "$here")"); [ ! -f "$here/khubin/__init__.py" ] || FROM=$here; fi
   case "${1:-}" in
@@ -191,31 +191,21 @@ main() {
   esac
   trap finish EXIT
   only_one
-  say "1/4  Checking this computer / ตรวจเครื่อง"
+  say "1/3  Checking this computer / ตรวจเครื่อง"
   check
-  say "2/4  Installing / ติดตั้ง"
+  say "2/3  Installing / ติดตั้ง"
   [ -n "$FROM" ] || download
   prepare
-  say "3/4  Fetching the speech and button-reading models / โหลดโมเดลฟังเสียงและอ่านปุ่ม"
-  for t in "$NEW"/app/tools/fetch_*.py; do
-    "$NEW/venv/bin/python" "$t" || { [ $? != 130 ] || exit 130; missing=yes; }          # 130: Ctrl+C
-  done
-  say "4/4  Adding the program to your menu / เพิ่มเข้าเมนูโปรแกรม"
+  say "3/3  Adding the program to your menu / เพิ่มเข้าเมนูโปรแกรม"
   put_in_place
   echo
-  if [ -n "${DISPLAY:-}" ]; then "$BIN/khubin" doctor || true; fi
+  # Can it run here at all? The rest of what `khubin doctor` looks at comes with the first start: the AI, and in the background the speech recognition.
+  [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || (cd / && PYTHONPATH="$NEW/app" "$NEW/venv/bin/python" -c 'from khubin import doctor, host; print("\n".join(doctor.session().lines(host.language() == "th")))') || true
   echo
   case ":$PATH:" in
     *":$BIN:"*) ;;
     *) echo "The command “khubin” works in terminals after you have logged in again. / คำสั่ง khubin ใช้ในเทอร์มินัลได้หลังล็อกอินเครื่องใหม่" ;;
   esac
-  if [ -n "$missing" ]; then
-    trap - EXIT
-    [ -z "$TEMP" ] || rm -rf "$TEMP"
-    say "Installed, but a model is still missing, see above. Run this again later: / ติดตั้งแล้ว แต่ยังขาดโมเดล ดูข้อความด้านบน แล้วรันอีกครั้งภายหลัง:"
-    echo "  $AGAIN"
-    exit 1
-  fi
   say "Done. Open “Khubin” from the menu, or press Super+J once it runs. / เสร็จแล้ว เปิด “Khubin” จากเมนู หรือกด Super+J"
 }
 

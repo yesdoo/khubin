@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-WHAT = ("khubin", "tools/fetch_ears_model.py", "tools/fetch_eyes_model.py", "packaging/linux/requirements.txt", "install.sh", "LICENSE", "NOTICE", "THIRD_PARTY.md", "PRIVACY.md")
+WHAT = ("khubin", "packaging/linux/requirements.txt", "install.sh", "LICENSE", "NOTICE", "THIRD_PARTY.md", "PRIVACY.md")
 # Ubuntu has Python, but its pip only in a package for which one needs an administrator. MIT License; the text is in the wheel.
 PIP = "https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl"
 PIP_SHA256 = "5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb"

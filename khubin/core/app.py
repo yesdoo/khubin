@@ -146,6 +146,8 @@ class App:
             self._watching = self.later(self._watch_brain())
             if self.settings["remote"]["on"]:
                 self.later(self.remote_switch(True))
+            if self.settings.older:
+                self.later(self._take_over())
             if self.welcome.first.agreed >= AGREED:
                 self.models.fetch(ears=self.settings["fetch_speech"])
             self.later(self.updates.watch())
@@ -156,6 +158,11 @@ class App:
                 job.cancel()
             await self._end()
         return 0
+
+    async def _take_over(self) -> None:
+        """An older Khubin knew only Claude. Whoever had connected it finds it connected."""
+        if await asyncio.to_thread(ways.ways()["claude"].connected, {}) and not self.settings["ai"]["way"]:
+            self.change("ai", {**self.settings["ai"], "way": "claude"})
 
     async def _end(self) -> None:
         log.info("leaving")
