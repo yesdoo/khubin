@@ -68,6 +68,7 @@ class Session:
         self.log: list[dict] = []                       # the same with their steps, for the settings window
         self.aside: list[str] = []                      # plain commands carried out without the AI, which has to hear of them
         self.trouble_code = ""
+        self.lacks: Callable[[BrainError | str], bool] = lambda _what: False       # leads them to what only they can give: an AI, or "screen" or "control"
         self._broken: Task | None = None                # a request that met a problem and can be tried again
         self._runner: asyncio.Task | None = None
         self._turn: asyncio.Task | None = None
@@ -482,9 +483,10 @@ class Session:
                 t.outcome = ("stopped", "")
         except BrainError as e:
             self._trouble(t, e)
+            self.lacks(e)
         except WireError as e:
             self._trouble(t, what_stops(e) or "unknown", f"{e.code}: {e}")
-            if e.code == "not_allowed":                 # not waited for: they may press "try again" before it has answered
+            if e.code == "not_allowed" and not self.lacks(e.details.get("what", "")):      # not waited for: they may press "try again" before it has answered
                 self._allowing = asyncio.create_task(self._let_them_allow(e.details.get("what", "")), name="allow")
         except Exception as e:                          # a bug of ours must not leave the bar saying "working" forever
             self.trace(f"request failed: {e!r}")

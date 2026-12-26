@@ -159,7 +159,7 @@ const WORDS = {
   fit: ["ดูทั้งจอ", "Show the whole screen"],
   home_tip: ["ให้เปิดได้เหมือนแอป", "Open it like an app"],
   home_tip_text: ["แตะแชร์ > เพิ่มไปยังหน้าจอโฮม แล้วจับคู่ในนั้นอีกครั้ง", "Share > Add to Home Screen, then pair once more there"],
-  usage: ["ใช้โควตา Claude ไปแล้ว {0}%", "{0}% of your Claude limit used"],
+  usage: ["ใช้โควตา AI ไปแล้ว {0}%", "{0}% of your AI limit used"],
   usage_resets: ["เริ่มนับใหม่ {0}", "Starts again {0}"],
   forget: ["เลิกจับคู่เครื่องนี้", "Unpair this device"],
   forget_sure: ["แตะอีกครั้งเพื่อเลิกจับคู่", "Tap again to unpair"],

@@ -242,7 +242,10 @@ class System(Protocol):
         seen from outside: there `active` and `gets_keys` go by it."""
 
     def about(self) -> dict[str, Any]: ...  # for hello: wm, layouts, and what else the log should know
-    def allowed(self) -> dict[str, bool]: ...                       # {"screen", "control"}, without asking the person. Asked before every step
+    # {"screen", "control"}, without asking the person. Asked before every step, and every 2 s while the pages of the first start are open.
+    # And "why", when a plain no does not tell the whole story, for those pages: {"screen": "asking"} macOS waits for the answer to its second
+    # question; {"control": "some"} from 27.3 on they took "Choose Apps": macOS says that we are trusted, and lets no click through
+    def allowed(self) -> dict[str, Any]: ...
     def allow(self, what: str) -> None: ... # let the system ask, or open the page where it is switched on
     def keeps(self, combo: Combo) -> bool: ...                      # the system takes this combination, so that no window ever gets it
 

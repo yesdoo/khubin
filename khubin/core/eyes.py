@@ -39,7 +39,7 @@ class ModelFile:
     sha256: str
 
 
-# All three are Apache-2.0: free for personal and commercial use. tools/fetch_eyes_model.py downloads them.
+# All three are Apache-2.0: free for personal and commercial use. core/models.py fetches them.
 MODELS = (
     ModelFile("find.onnx", "PaddlePaddle/PP-OCRv6_tiny_det_onnx", "2ba1506c0380b8f0b03dd142459aac66d4421f6c", "inference.onnx",
               1780590, "193bab7a04fca699a6c82e6abb5b81bdb28177f0abd4062552b04908dafb19f8"),

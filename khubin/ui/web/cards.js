@@ -174,7 +174,8 @@ function errorCard({ text, sub }, { again, close }) {
   };
 }
 
-function menuParts(usage, hotkey, { settings, hide, quit }) {
+function menuParts(usage, hotkey, { settings, hide, quit, again, report, speech }) {
   const item = (name, key, act, hint) => el("button", { type: "button", role: "menuitem", on: { click: act } }, icon(name), el("span", { text: t(key) }), hint ? el("small", { text: hint }) : null);
-  return [item("settings", "settings", settings), item("hide", "hide_bar", hide, keyNames(hotkey).join("+")), item("power", "quit", quit), usageView(usage)].filter(Boolean);
+  return [item("settings", "settings", settings), item("hide", "hide_bar", hide, keyNames(hotkey).join("+")), item("again", "start_again", again), item("flag", "report", report), item("power", "quit", quit),
+    speechView(speech), usageView(usage)].filter(Boolean);
 }

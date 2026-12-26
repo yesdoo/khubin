@@ -18,6 +18,7 @@ HOTKEY = re.compile(r"(?:(?:ctrl|alt|shift|super)\+)+(?:[a-z0-9]|f\d{1,2}|space|
 
 DEFAULTS: dict[str, Any] = {
     "language": "th",
+    "ai": {"way": "", "of": {}, "agreed": []},          # see ways/__init__.py
     "model": "standard",
     "speed": "normal",
     "confirm": "ask",
@@ -30,6 +31,8 @@ DEFAULTS: dict[str, Any] = {
     "position": "center",
     "remote": {"on": False, "devices": []},
     "start_early": True,
+    "fetch_speech": True,               # get the speech recognition by ourselves, once they have agreed to it in the start; see models.py
+    "first": {},                        # how far somebody has come in the first five minutes, see first_run.py
     "blocked_apps": ["1Password", "Bitwarden", "KeePassXC", "KeePass", "LastPass", "Dashlane", "Proton Pass", *host.DEFAULTS["blocked_apps"]],
     "debug_log": False,
 }
@@ -49,8 +52,22 @@ def _remote(v: Any) -> bool:
         and all(isinstance(d, dict) for d in v["devices"])
 
 
+def _ai(v: Any) -> bool:
+    return (isinstance(v, dict) and set(v) == {"way", "of", "agreed"} and isinstance(v["way"], str) and len(v["way"]) <= 20
+            and isinstance(v["agreed"], list) and len(v["agreed"]) <= 20 and all(isinstance(a, str) and len(a) <= 40 for a in v["agreed"])
+            and isinstance(v["of"], dict) and len(v["of"]) <= 20 and all(isinstance(about, dict) and _about(about) for about in v["of"].values()))
+
+
+def _about(v: dict) -> bool:
+    texts = {k: x for k, x in v.items() if k in ("address", "model", "kind")}
+    budget = v.get("budget", 0)
+    return (all(isinstance(x, str) and len(x) <= 500 for x in texts.values()) and set(v) <= {*texts, "budget", "free", "grid"}
+            and all(isinstance(v.get(k, True), bool) for k in ("free", "grid")) and isinstance(budget, (int, float)) and not isinstance(budget, bool) and 0 <= budget <= 10_000)
+
+
 VALID: dict[str, Callable[[Any], bool]] = {
     "language": _one_of("th", "en"),
+    "ai": _ai,
     "model": _one_of("standard", "careful", "light"),
     "speed": _one_of("slow", "normal", "fast"),
     "confirm": _one_of("ask", "countdown"),
@@ -63,6 +80,8 @@ VALID: dict[str, Callable[[Any], bool]] = {
     "position": _one_of("left", "center", "right"),
     "remote": _remote,
     "start_early": lambda v: isinstance(v, bool),
+    "fetch_speech": lambda v: isinstance(v, bool),
+    "first": lambda v: isinstance(v, dict) and set(v) <= {"agreed", "past", "done"} and len(json.dumps(v)) < 1000,
     "blocked_apps": lambda v: isinstance(v, list) and len(v) <= 200 and all(isinstance(a, str) and 0 < len(a) <= 100 for a in v),
     "debug_log": lambda v: isinstance(v, bool),
     "at_login": lambda v: isinstance(v, bool),          # not in our file: the system knows it

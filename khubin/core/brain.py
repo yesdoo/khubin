@@ -5,9 +5,9 @@
     await b.start()
     async for piece in b.ask("REQUEST: ...", [jpeg]): ...
 
-Everybody gets the one of brain_api.py, which talks to Claude with a key of their own. Who wants to connect something else puts a file
-brain.py with a class Brain into the settings folder; docs/PLATFORMS.md says how. Whether there is a key, a sign-in or a program behind it is
-nobody else's business: the brain answers what the doctor, the settings and the bar want to know.
+Which one that is, the person chooses in the settings, among those in ways/. Who wants to connect something else puts a file brain.py with a class
+Brain into the settings folder; docs/PLATFORMS.md says how. Whether there is a key, a sign-in or a program behind it is nobody else's business: the
+brain answers what the doctor, the settings and the bar want to know.
 """
 from __future__ import annotations
 
@@ -23,13 +23,14 @@ from typing import AsyncIterator, Callable, ClassVar, Mapping, NamedTuple, Proto
 from .. import host
 
 Both = tuple[str, str]                  # a sentence for the person, in Thai and in English
-FINAL = {"no_key", "bad_key", "limit", "refused", "own_brain"}
+FINAL = {"no_key", "bad_key", "limit", "refused", "own_brain", "consent"}
 
 
 class BrainError(Exception):
     """Something the person has to know about.
 
-    code: no_key | bad_key | limit | overloaded | network | refused | too_long | unknown. Their words are in texts.py.
+    code: no_key | bad_key | limit | overloaded | network | refused | too_long | unknown. Their words are in texts.py. consent: before the first
+    picture goes to this AI the person has to agree to something; says tells what.
     says, fix: for any other code a brain brings the words along: what is wrong, and what to do about it (a command behind ": ").
     final: to ask once more, or somebody else, would end the same way.
     """
@@ -45,7 +46,7 @@ class BrainError(Exception):
 class Usage:
     pictures: int = 0                   # in this conversation
     tokens: int = 0                     # size of the conversation at the last answer
-    limit: str = ""                     # which one: five_hour, seven_day, ...
+    limit: str = ""                     # which one: per_day, budget (the one that the person has set), ...
     used: float | None = None           # 0..1 of that limit, when the service says so
     resets_at: int | None = None
     warning: bool = False
@@ -71,7 +72,8 @@ class Brain(Protocol):
     sign-in: report(BrainError) shows a problem in the bar, say((Thai, English)) only a sentence.
 
     And these, for mind.py: `wake()`, a coroutine, called when the bar opens, to open the line again and refill a cache; `second_ask` and
-    `give_up`, how many seconds of silence are normal; `most_tokens`, the size at which a conversation begins anew.
+    `give_up`, how many seconds of silence are normal; `slow_after`, when the person hears that it takes longer than usual, if that is sooner than
+    `second_ask`; `most_tokens`, the size at which a conversation begins anew.
     """
     models: ClassVar[Mapping[str, str]]     # what can be chosen in the settings: standard, careful, light -> what stands behind it, for the log
     usage: Usage
@@ -100,15 +102,17 @@ def own_file() -> Path:
     return host.config_dir() / "brain.py"
 
 
-_loaded: dict[tuple[Path, int], ModuleType] = {}
+_loaded: dict[tuple[Path, tuple[int, int]], ModuleType] = {}
 
 
 def load() -> type[Brain]:
-    """The class to use. Raises BrainError when there is none."""
+    """The class to use, by the settings as they are now. Raises BrainError when there is none."""
     try:
-        file, changed = own_file(), own_file().stat().st_mtime_ns
+        file, there = own_file(), own_file().stat()
+        changed = there.st_mtime_ns, there.st_size      # the clock of Windows has ticks of 15 ms
     except OSError:
-        return _with_a_key()
+        from . import ways
+        return ways.brain()
     if (file, changed) not in _loaded:
         spec = importlib.util.spec_from_file_location("khubin_brain", file)
         module = sys.modules["khubin_brain"] = importlib.util.module_from_spec(spec)
@@ -127,16 +131,6 @@ def load() -> type[Brain]:
 def chosen(make: type[Brain], wanted: str) -> str:
     """Which of its models to use: the one from the settings, or the first when this brain does not have that."""
     return wanted if wanted in make.models else next(iter(make.models))
-
-
-def _with_a_key() -> type[Brain]:
-    try:
-        from .brain_api import ApiBrain
-    except ModuleNotFoundError as e:
-        if e.name != f"{__package__}.brain_api":
-            raise
-        raise BrainError("no_key", "this Khubin has no connection to the AI: core/brain_api.py is missing") from None
-    return ApiBrain
 
 
 # ---------------------------------------------------------------- for tests

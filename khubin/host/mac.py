@@ -26,6 +26,7 @@ T = TypeVar("T")
 NAME = "mac"
 COMMAND = "super"               # so the driver and the settings call the key marked Cmd
 SHELL = "zsh"
+MIC_SETTINGS = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
 SECRET_PLACE = ("ไฟล์ที่มีแต่คุณที่เปิดได้", "a file that only you can read")
 OLDEST = 15                     # macOS
 
@@ -74,6 +75,30 @@ TEXTS: dict[str, tuple[str, str]] = {
     "a11y_fix": (f"เปิดสวิตช์คู่บินใน {_PRIVACY[0]} > การช่วยการเข้าถึง", f"Switch Khubin on in {_PRIVACY[1]} > Accessibility"),
     "models_fix": ("เปิดคู่บินแล้วรอให้โหลดจนเสร็จ", "Open Khubin and let it finish loading them"),
 }
+
+
+def _said(*command: str) -> str:
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def machine() -> str:
+    return f"macOS {'.'.join(map(str, version()))}, {platform.machine()}"
+
+
+def version() -> tuple[int, int]:
+    """Asked of Apple's own tool: to programs built for an older system macOS may give another number."""
+    numbers = [int(n) for n in _said("/usr/bin/sw_vers", "-productVersion").strip().split(".") if n.isdigit()]
+    return (*numbers, 0, 0)[:2]
+
+
+def language() -> str:
+    """The first of the languages in System Settings > General > Language & Region."""
+    first = next((x.strip(' ",') for x in _said("/usr/bin/defaults", "read", "-g", "AppleLanguages").splitlines() if x.strip(' ",()')), "")
+    return "th" if first.startswith("th") else "en"
+
 
 # ------------------------------------------------------------------ folders
 

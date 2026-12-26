@@ -98,14 +98,18 @@ def phone() -> Check:
     return Check(None, "ยังไม่ได้เปิดทางให้มือถือและ Mac", "Not yet reachable from phone and Mac", where.get("command", ""))
 
 
+def checks(running: bool = False) -> list[Check]:
+    """running: asked by the Khubin that runs, which knows itself how its helpers are."""
+    first = session()
+    return [first, *ai(), *([] if running else asyncio.run(helpers())), eyes(), phone()] if first.ok else [first]
+
+
 def main() -> int:
     thai = Settings()["language"] == "th"
-    checks = [session()]
-    if checks[0].ok:
-        checks += ai() + asyncio.run(helpers()) + [eyes(), phone()]
-    for c in checks:
+    found = checks()
+    for c in found:
         print("\n".join(c.lines(thai)))
-    bad = [c for c in checks if c.ok is False]
+    bad = [c for c in found if c.ok is False]
     print()
     if bad:
         print(f"ต้องแก้ {len(bad)} อย่าง" if thai else f"{len(bad)} thing(s) to fix")

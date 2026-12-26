@@ -406,7 +406,7 @@ async def test_problem_with_the_key_is_shown_and_can_be_retried(tmp_path):
     w.s.submit("go")
     r = await w.finished()
     assert r["result"] == "fail" and w.s.state == S.ERROR
-    assert w.ui.last("state")["text"] == "Claude does not accept this API key" and w.ui.last("state")["sub"].startswith("Check it, or enter another one")
+    assert w.ui.last("state")["text"] == "The AI does not accept this key" and w.ui.last("state")["sub"].startswith("Check it, or enter another one")
     w.s.resume()
     assert (await w.finished(n=2))["text"] == "ok"
     assert "REQUEST (typed): go" in w.asked[-1] and w.s.trouble_code == ""      # `khubin status` went on speaking of the trouble
@@ -417,7 +417,7 @@ async def test_the_usage_limit_says_when_it_is_over(tmp_path):
     w = World(tmp_path, [BrainError("limit", "five hour", resets_at=int(time.time()) + 3600)])
     w.s.submit("go")
     await w.finished()
-    assert w.ui.last("state")["text"].startswith("Your Claude usage limit") and "Available again" in w.ui.last("state")["sub"]
+    assert w.ui.last("state")["text"].startswith("Your usage limit for the AI") and "Available again" in w.ui.last("state")["sub"]
 
 
 async def test_a_dead_driver_ends_in_a_clear_message(tmp_path):

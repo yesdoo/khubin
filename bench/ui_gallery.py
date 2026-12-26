@@ -559,36 +559,36 @@ async def settings_general_recording(s: Scene) -> None:
 
 @scene(WINDOW)
 async def settings_work(s: Scene) -> None:
-    await s.settings(1, instructions=s.say("longer"))
+    await s.settings(2, instructions=s.say("longer"))
 
 
 @scene(WINDOW)
 async def settings_voice(s: Scene) -> None:
-    await s.settings(2)
+    await s.settings(3)
 
 
 @scene(WINDOW)
 async def settings_safety(s: Scene) -> None:
-    await s.settings(3, confirm="countdown")
+    await s.settings(4, confirm="countdown")
 
 
 @scene(WINDOW)
 async def settings_phone_first_time(s: Scene) -> None:
-    await s.settings(4)
+    await s.settings(5)
     s.p.cast("remote", on=True, url=ADDRESS, published=False, command="sudo tailscale serve --bg --https=8443 http://127.0.0.1:8899",
              error="", devices=[], connected=[])
 
 
 @scene(WINDOW)
 async def settings_phone(s: Scene) -> None:
-    await s.settings(4)
+    await s.settings(5)
     s.p.cast("remote", on=True, url=ADDRESS + "/#pair=K7M2QXPA", published=True, command="", error="", code="K7M2QXPA", expires_at=round(time.time() + 107),
              devices=[{"id": "1", "name": "iPhone", "seen_at": NOW - 3600}, {"id": "2", "name": "MacBook Pro", "seen_at": NOW - 400_000}], connected=["iPhone"])
 
 
 @scene(WINDOW)
 async def settings_history(s: Scene) -> None:
-    await s.settings(5)
+    await s.settings(6)
     steps = [("open \"Chrome\"", ""), ("url \"https://mail.example.com\"", ""), ("click 512 304 \"สมชาย ใจดี\"", ""), ("click 700 804 \"ตอบกลับ\"", "stale"),
              ("click 700 820 \"ตอบกลับ\"", ""), (f"type \"{s.say('mail')}\"", ""), ("click 300 900 \"Send\"", "")]
     s.p.cast("history", items=[
@@ -601,7 +601,7 @@ async def settings_history(s: Scene) -> None:
 
 @scene(WINDOW)
 async def settings_about(s: Scene) -> None:
-    await s.settings(6)
+    await s.settings(7)
 
 
 @scene(WINDOW)

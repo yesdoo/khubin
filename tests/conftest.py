@@ -39,8 +39,13 @@ def pytest_unconfigure():
 
 @pytest.fixture
 def home(monkeypatch):
-    """A folder for everything that Khubin keeps, for this test alone."""
+    """A folder for everything that Khubin keeps, for this test alone. Of somebody who has the first start behind them."""
     folder = Path(tempfile.mkdtemp(prefix="td", dir=SHORT))
+    (folder / "config").mkdir(mode=0o700)
+    (folder / "config/settings.json").write_text('{"first": {"agreed": 1, "past": [], "done": true}}')
     monkeypatch.setenv("KHUBIN_HOME", str(folder))
+    from khubin.core import ways                        # it remembers the settings that it follows, and keys that could not be saved
+    monkeypatch.setattr(ways, "_settings", None)
+    monkeypatch.setattr(ways.keys, "_unsaved", {})
     yield folder
     shutil.rmtree(folder, ignore_errors=True)

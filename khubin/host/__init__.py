@@ -11,7 +11,7 @@ can be tested there: what only its own system has, it imports inside the functio
 Folders (KHUBIN_HOME moves all of them below one folder, for tests; see `moved`):
     config_dir() state_dir() cache_dir() models_dir() runtime_dir()  -> Path
 Words and habits:
-    NAME                "linux", "mac" or "win": for the log and for reports, never for a decision
+    NAME                "linux", "mac" or "win": for the log, for reports and for the words of the first start, never for a decision
     DEFAULTS            dict: hotkey; second_hotkey where another program may well have the first; and blocked_apps, programs of the system itself that
                         keep passwords, in addition to those in core/settings.py
     TEXTS               dict: sentences for the person that are different here, (Thai, English). They win over those in core/texts.py
@@ -19,6 +19,10 @@ Words and habits:
     COMMAND             "ctrl" or "super": the key that copies, pastes and closes a tab here (Super is Cmd on a Mac)
     KEYS                dict: keys that are not the same everywhere, as the AI and people write them, see `KEYS` below
     SHELL               "bash", "zsh" or "windows" (PowerShell and cmd): whose commands core/commands.py finds harmless in a terminal
+    MIC_SETTINGS        the address, for open_page, of the settings in which somebody lets programs use the microphone; "" where there are none
+    machine()           -> str: system, version and processor as people call them, "Windows 11, build 26200, AMD64". For reports
+    version()           -> (int, int): of macOS, whose settings change their names from version to version. (0, 0) elsewhere
+    language()          -> str: "th" or "en", the language of this desktop: for the very first page that somebody sees
 Starting:
     prepare()           the first thing that every process of ours does, helpers too: khubin/__init__.py calls it. What this system needs before anything
                         else is imported. It may be called twice, takes no time, and never raises
@@ -65,7 +69,7 @@ import os
 import sys
 from pathlib import Path
 
-NAMES = """config_dir state_dir cache_dir models_dir runtime_dir NAME DEFAULTS TEXTS PROMPT COMMAND KEYS SHELL prepare trouble away our_age desktop_is_gone on_end
+NAMES = """config_dir state_dir cache_dir models_dir runtime_dir NAME DEFAULTS TEXTS PROMPT COMMAND KEYS SHELL MIC_SETTINGS machine version language prepare trouble away our_age desktop_is_gone on_end
     raised give_back_memory fast_processors spawn kill_tree python serve connect notify open_page open_folder tailscale login_is_on login_switch secret_get secret_put
     secret_delete SECRET_PLACE check_in""".split()
 

@@ -9,19 +9,25 @@ import os
 import re
 import sys
 import time
+from dataclasses import replace
 from typing import Any, Coroutine
 
-from .. import __version__, host
+from .. import __version__, host, report
 from ..host import AlreadyRunning
 from ..wire import MAX_LINE, Child, WireError, encode
-from . import brain
+from . import brain, ways
+from .ai import AI
 from .brain import Brain, BrainError, Usage
 from .eyes import Eyes
+from .first_run import AGREED, Facts, First
+from .first_words import WAYS
 from .mind import Mind
+from .models import Models
 from .prompt import system_prompt
 from .session import PICTURE, Session
 from .settings import Settings
 from .texts import tr
+from .welcome import Hooks, Rights, Welcome
 
 log = logging.getLogger("khubin")
 HUNG = 5.0                      # a helper that leaves a question open for this long will not answer the next one either
@@ -55,6 +61,7 @@ def picture_size() -> tuple[int, int]:
 class App:
     def __init__(self) -> None:
         self.settings = Settings()
+        ways.follow(self.settings)
         self.children: dict[str, Child] = {}
         self.deaths: dict[str, list[float]] = {}
         self.given_up: set[str] = set()                 # helpers that died too often; tried again when somebody needs them
@@ -62,7 +69,7 @@ class App:
         self.eyes = Eyes()
         self.scale = 0.0                                # screen px per css px of our own windows, once the bar has told us
         self.watchers: set[asyncio.StreamWriter] = set()
-        self.usage: Usage | None = None                 # what Claude last said about the limits of the plan
+        self.usage: Usage | None = None                 # what the AI last said about its limits
         self.usage_told: dict[str, float] = {}          # limit -> until when they know that it is near
         self.remote = None
         self.remote_note: dict[str, Any] = {}
@@ -76,6 +83,7 @@ class App:
         self.mics: list[dict] = []
         self.ears_ready = False
         self.ears_error = ""
+        self.mic_denied = False                         # the system does not let us use the microphone
         self.mic_source = "mic"                         # or "remote": the microphone of the phone
         self._switching = asyncio.Lock()
         self.ready = asyncio.Event()                    # every part has answered once, or has failed to
@@ -87,12 +95,22 @@ class App:
         self.ears = Proxy(self, "ears")
         self.picture = picture_size()
         self.mind = self._new_mind()
+        self.models = Models(self.later, self._on_models, lambda kind: self.later(self._model_is_here(kind)))
+        self.ai = AI(self.settings, self._tell_ai, self.change, self.later)
+        self.choosing = First(self.settings["language"], AGREED, ways=WAYS)         # the page of the AI in the settings
+        self.welcome = self._new_welcome()
+        self._fetching_ai = False                       # a model for this computer is on its way
+        self._report = ("", "")                         # what "Report a problem" would tell, and of which system
+        self._watching: asyncio.Task | None = None      # the AI keeps an eye on its own way, see _watch_brain
         self.session = Session(self.driver, self.ui, self.ears, self.mind, self.settings, picture=self.picture, emit=self.emit, log=log.warning)
+        self.session.lacks = self._lacks
 
     # ================================================================ starting and ending
 
     async def run(self, show: bool = False) -> int:
         self._greet = show
+        if show and not self.settings.path.exists():    # the very first time: the language of this computer
+            self.change("language", host.language())
         start_log()
         log.info("khubin %s starting on %s", __version__, host.NAME)
         if self.settings.problem:
@@ -122,12 +140,15 @@ class App:
                 print(self.tr("no_start"), file=sys.stderr)
                 await asyncio.to_thread(host.notify, self.tr("no_start"))
                 return 2
-            for work in (self._tick(), self._watch_brain(), self._warm()):
-                self.later(work)
+            self.later(self._tick())                    # no _warm: that comes with the bar. Until then nobody needs an AI, and to wake one costs something
+            self._watching = self.later(self._watch_brain())
             if self.settings["remote"]["on"]:
                 self.later(self.remote_switch(True))
+            if self.welcome.first.agreed >= AGREED:
+                self.models.fetch(ears=self.settings["fetch_speech"])
             await quitting
         finally:
+            self.welcome.stop()
             for job in (quitting, *self._chores):
                 job.cancel()
             await self._end()
@@ -141,6 +162,7 @@ class App:
         if self.server:
             self.server.close()
         await asyncio.gather(self.mind.close(), self.eyes.close(), *(c.stop() for c in self.children.values()), return_exceptions=True)
+        await ways.close()                              # after the conversations
 
     async def _tick(self) -> None:
         felt = time.monotonic()
@@ -222,7 +244,7 @@ class App:
                 self._tell_driver_about_windows()
             await self._find_screen()
         elif name == "ears":
-            self.mics = r.get("mics") or []
+            self.mics, self.mic_denied = r.get("mics") or [], bool(r.get("denied"))
             # While the model still loads they can listen already, and keep the sound until then.
             self._ears_state(not r.get("error"), r.get("error") or self._without_mics(r))
             if self.session.mic_on:                     # they came back after a crash: the new ones have to be told to listen
@@ -255,6 +277,13 @@ class App:
                 self._ears_state(False, "engine")
             return
         asyncio.get_running_loop().call_later(0.3 * len(seen), lambda: self.later(self._start(name)))
+
+    async def restart(self, name: str) -> None:
+        """There is something new that it only notices when it starts: a permission, a model."""
+        self.starting.add(name)                         # whoever asks it something now waits for the new one
+        if old := self.children.get(name):
+            await old.stop()
+        await self._start(name)
 
     async def revive(self, name: str) -> None:
         """Somebody needs the helper that we have given up on, so it gets another chance."""
@@ -326,7 +355,9 @@ class App:
 
     def _on_ears(self, event: str, p: dict, data: bytes | None) -> None:
         s = self.session
-        if event == "level":
+        if event == "final" and self.welcome.heard(p.get("text", "")):
+            self.ui.cast("transcript", text=p.get("text", ""), final=True)
+        elif event == "level":
             self.ui.cast("level", v=p.get("v", 0))
         elif event == "speech_start":
             s.speech("start")
@@ -334,6 +365,7 @@ class App:
             s.speech(event, p.get("text", ""), cut=bool(p.get("cut")))
         elif event == "trouble":
             log.warning("ears: %s %s", p.get("code"), p.get("msg"))
+            self.mic_denied = p.get("code") == "mic_denied"
             s.mic(False, broken=True)                   # first: with the state of the ears everybody hears that nobody listens
             self._ears_state(p.get("code") != "engine", p.get("code", "engine"))
             self.ui.cast("say", text=self.tr(p["code"] if p.get("code") in ("no_mic", "mic_lost", "mic_denied") else "ears_dead"))
@@ -352,17 +384,18 @@ class App:
         self.ears_ready, self.ears_error = ready, error
         self.session.mic_here = ready and bool(self.mics)
         self.session.tell_mic()
+        self.welcome.news()
 
     def _on_ui(self, event: str, p: dict, data: bytes | None) -> None:
         s = self.session
         if event == "ready":
-            self.windows, self._recording = {n: p[n] for n in ("bar", "overlay", "settings") if n in p}, False
+            self.windows, self._recording = {n: p[n] for n in ("bar", "overlay", "settings", "start") if n in p}, False
             self.other_windows = p.get("others") or []
             self._scaled(p.get("scale", 0))
             self._tell_ui_everything()
             if self._greet:
                 self._greet = False
-                self.show(age=host.our_age())
+                self.arrive(host.our_age())
         elif event == "hotkey":                         # on a Mac only a program with windows can have one
             self._hotkey()
         elif event == "aside_done":
@@ -397,7 +430,18 @@ class App:
             self._recording = bool(p.get("on"))
         elif event == "open_settings":
             self._tell_settings(open=True)
+            self.ai.do({"do": "look"})
             self.later(self._count_mics())
+        elif event == "ai":
+            self._press_ai(p["press"], str(p.get("value", ""))) if "press" in p else self.ai.do(p)
+        elif event == "welcome":
+            self.welcome.on_page(p)
+        elif event == "start_again":
+            self.welcome.once_more()
+        elif event == "report":
+            self.later(self._make_report())
+        elif event == "speech":
+            self.fetch_speech(bool(p.get("fetch")))
         elif event == "want_history":
             self.ui.cast("history", items=s.log[::-1])
         elif event == "remote_on":
@@ -426,6 +470,9 @@ class App:
         self._tell_settings()
         self._tell_usage()
         self.session.refresh()
+        self._on_models()
+        if self.welcome.shown and not self.welcome.first.asked:
+            self.welcome.open(self.welcome.only)
         if self.visible:
             self.ui.cast("show", focus=False)
 
@@ -435,6 +482,88 @@ class App:
         except BrainError:
             models = []
         self.ui.cast("settings", values=self.settings.all(), options={"mics": self.mics, "models": models}, open=open)
+
+    # ================================================================ the first five minutes, and what only the person can give
+
+    def _new_welcome(self) -> Welcome:
+        hooks = Hooks(tell=lambda event, p: self.ui.cast(event, **p), save=lambda kept: self.settings.set("first", kept), language=lambda code: self.change("language", code),
+                      app_facts=self._facts, ai=lambda p: self.ai.do(p), browse=self._browse, fetch=lambda what: self.fetch_speech(what == "ears"),
+                      submit=lambda text: self.session.submit(text), listen=lambda: self.listen_here(True), speak=lambda on: self.change("listen_on_open", on),
+                      mic_settings=lambda: self._browse(host.MIC_SETTINGS), granted=lambda _what: self.later(self.restart("driver")), goes_on=self.resume,
+                      bar=lambda write: self.show(focus=write), report=self._open_report, quit=self.quitting.set)
+        first = First.from_kept(self.settings["first"], self.settings["language"], WAYS)
+        return Welcome(first, Rights(self.driver.call, lambda: "no" if self.mic_denied else "yes" if self.mics else "missing"), hooks,
+                       Facts(host.NAME, host.version(), away=host.away()))
+
+    def _browse(self, address: str) -> None:
+        self.later(asyncio.to_thread(host.open_page, address))
+
+    def _facts(self) -> dict[str, Any]:
+        m = self.models
+        return {**self.ai.facts(), "ears": m.state, "share": round(m.share, 2), "ears_why": m.why, "hotkey": tuple(self.settings["hotkey"].split("+")), "report": self._report[0]}
+
+    def arrive(self, age: float = 0) -> None:
+        """The person has started Khubin."""
+        if self.welcome.first.done:
+            self.show(age=age)
+        else:
+            self.later(self._begin())
+
+    async def _begin(self) -> None:
+        await self.ready.wait()                         # what the system allows, and whether there is a microphone, the helpers have to say
+        await self.ai.look()
+        await self.welcome.start()
+
+    def _lacks(self, what: BrainError | str) -> bool:
+        """A request has come to nothing. Is that something that only the person can put right, on a page of ours?"""
+        if isinstance(what, BrainError):
+            return self.ai.spoiled(what) and self.welcome.lacks("ai")
+        return what in ("screen", "control") and self.welcome.lacks("see" if what == "screen" else "control")
+
+    def _ai_facts(self) -> Facts:
+        return replace(self.welcome.facts, **self.ai.facts())
+
+    def _tell_ai(self, **told: Any) -> None:
+        if told["said"] and told["said"]["ok"]:
+            self.choosing.way, self.choosing.elsewhere = "", False
+            if self._fetching_ai and not self.welcome.shown:
+                self.ui.cast("say", text=self.tr("ai_ready"))           # gigabytes take a while, and they have long gone on with something else
+        self._fetching_ai = bool(told["busy"] and told["busy"]["share"] is not None or told["busy"] and self._fetching_ai)
+        self.ui.cast("ai", **told, page=self.choosing.view(self._ai_facts(), "ai"))
+        self.welcome.news()
+
+    def _press_ai(self, do: str, value: str) -> None:
+        for order in self.choosing.press(do, self._ai_facts(), value, "ai"):
+            self.welcome.carry_out(*order)
+        self.ai.tell()
+
+    def fetch_speech(self, on: bool) -> None:
+        """Now, or later."""
+        self.change("fetch_speech", on)
+        self.models.fetch(ears=on)
+
+    def _on_models(self) -> None:
+        self.ui.cast("speech", **self.models.told())
+        self.welcome.news()
+
+    async def _model_is_here(self, kind: str) -> None:
+        if kind == "eyes":
+            await self._start_eyes()
+            return
+        await self.restart("ears")
+        if not self.welcome.shown and self.ears_ready and self.mics:
+            self.ui.cast("say", text=self.tr("ears_ready"))
+
+    async def _make_report(self) -> None:
+        self._report = ("", "")
+        self.welcome.open("report")
+        self._report = await asyncio.to_thread(report.collect, self._command("status", {}, None))
+        self.welcome.news()
+
+    def _open_report(self) -> None:
+        text, system = self._report
+        self._browse(report.address(text, system))
+        self.welcome.close()
 
     # ================================================================ what can be asked of us
 
@@ -484,7 +613,8 @@ class App:
             self._listen_if_wanted()
 
     def _listen_if_wanted(self) -> None:
-        if self.settings["listen_on_open"] and self.ears_ready and self.mics and not self.session.mic_on and not self.session.muted:
+        first = self.welcome.first                      # a microphone that nobody has asked for would be a bad first meeting
+        if (first.done or "voice" in first.past) and self.settings["listen_on_open"] and self.ears_ready and self.mics and not self.session.mic_on and not self.session.muted:
             self.listen_here(True)
 
     async def _count_mics(self) -> None:
@@ -493,7 +623,7 @@ class App:
             r = await self.ears.call("hello", timeout=3)
         except WireError:
             return
-        mics, before = r.get("mics") or [], self.ears_error
+        mics, before, self.mic_denied = r.get("mics") or [], self.ears_error, bool(r.get("denied"))
         if mics != self.mics or (before == "mic_denied") is not bool(r.get("denied")):
             self.mics = mics
             self._ears_state(self.ears_ready, before if before not in ("", "no_mic", "mic_denied") else self._without_mics(r))
@@ -505,7 +635,7 @@ class App:
             await self.mind.start()
             await self.mind.wake()
         except BrainError as e:
-            if not self.session.busy:
+            if not self.session.busy and e.code not in ("no_key", "consent"):      # they know, and plain commands work: the first request that needs it says so
                 self.session.report(e)
 
     def hide(self) -> None:
@@ -520,11 +650,16 @@ class App:
             self.later(self._listen_after_all())
             return
         if on and not (self.ears_ready and self.mics):
-            self.ui.cast("say", text=self.tr("ears_dead" if not self.ears_ready else "mic_denied" if self.ears_error == "mic_denied" else "no_mic"))
+            self.ui.cast("say", text=self._why_deaf())
             self.session.tell_mic()                     # it stays off, and the button has to show that
             return
         self.mic_source = "mic"
         self.session.mic(on)
+
+    def _why_deaf(self) -> str:
+        if self.models.state != "here":
+            return self.tr({"fetching": "ears_coming", "off": "ears_off"}.get(self.models.state, "ears_failed"), round(100 * self.models.share))
+        return self.tr("ears_dead" if not self.ears_ready else "mic_denied" if self.ears_error == "mic_denied" else "no_mic")
 
     async def _listen_after_all(self) -> None:
         """The ears had died too often, and now somebody wants to speak."""
@@ -541,22 +676,35 @@ class App:
             self._tell_settings()
             return
         if key == "language":
+            self.choosing.language = self.welcome.first.language = value
             self.ui.cast("language", code=value)
             self.session.refresh()
+            self.ai.tell()
         elif key == "theme":
             self.ui.cast("theme", **value)
         elif key == "hotkey":
             self.later(self._grab_hotkey())
-        elif key in ("model", "instructions"):
-            self.later(self._renew_mind())
+        elif key in ("ai", "model", "instructions"):
+            self.later(self._renew_mind(other=key == "ai"))
+            if key == "ai":
+                self._tell_settings()                   # which models there are
+            elif key == "model":
+                self.ai.tell()                          # one may ask for a consent that the other does not
         elif key == "mic" and self.session.mic_on:
             self.session.mic(True, source=self.mic_source)
 
-    async def _renew_mind(self) -> None:
-        """The AI has to be told new standing instructions, or be another model: that needs new sessions."""
+    async def _renew_mind(self, other: bool = False) -> None:
+        """The AI has to be told new standing instructions, or be another model or, with `other`, another AI: that needs new sessions."""
         old, self.mind = self.mind, self._new_mind()
         self.session.mind = self.mind
         await old.close()
+        if other:
+            self.usage, self.usage_told = None, {}      # the limits of the one before
+            self.ui.cast("usage", limit="", used=None, resets_at=None, warning=False)
+            await ways.close(but={ways.chosen(), self.ai.connecting})
+            if self._watching:
+                self._watching.cancel()
+                self._watching = self.later(self._watch_brain())
         if self.visible:
             await self._warm()
 
@@ -565,7 +713,7 @@ class App:
         self._tell_usage()
         if u.warning and time.time() >= self.usage_told.get(u.limit, 0):
             self.usage_told[u.limit] = u.resets_at or time.time() + 86400
-            self.ui.cast("say", text=self.tr("limit_near"))
+            self.ui.cast("say", text=self.tr("budget_near" if u.limit == "budget" else "limit_near"))
 
     def _tell_usage(self) -> None:
         if u := self.usage:
@@ -618,6 +766,8 @@ class App:
     # ================================================================ telling everyone who listens
 
     def emit(self, event: str, /, **p: Any) -> None:
+        if event == "task":
+            self.welcome.ended(p["result"], p.get("text", ""))
         if event in ("action", "turn", "task"):
             safe = {k: v for k, v in p.items() if k not in ("label", "text", "asked") or self.settings["debug_log"]}
             log.info("%s %s", event, json.dumps(safe, ensure_ascii=False))

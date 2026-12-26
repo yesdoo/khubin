@@ -1,7 +1,7 @@
 "use strict";
 // The settings window. A change counts at once: it goes to the core, and what the core says always wins.
 
-const S = { values: {}, options: {}, usage: null, remote: null, history: null, programs: [] };
+const S = { values: {}, options: {}, usage: null, remote: null, ai: null, speech: null, history: null, programs: [] };
 
 const set = (key, value) => {
   S.values = { ...S.values, [key]: value };
@@ -51,10 +51,11 @@ function workSection() {
 
 function voiceSection(go) {
   const all = bound(setting("listen_on_open", t("set_listen"), "", toggle), setting("start_early", t("set_early"), t("set_early_sub"), toggle));
-  const place = el("div");
+  const place = el("div"), speech = el("div");
   let drawn = "";
   const show = () => {
     all.show();
+    speech.replaceChildren(...speechRow(S.speech));
     const mics = S.options.mics ?? [], now = S.values.mic ?? "", state = JSON.stringify([mics, now]);
     if (state === drawn) return;
     drawn = state;
@@ -68,7 +69,17 @@ function voiceSection(go) {
     control.show(now);
     place.replaceChildren(group(r));
   };
-  return { parts: [group(...all.rows), place], show };
+  return { parts: [speech, group(...all.rows), place], show };
+}
+
+/** The speech recognition, as long as it is not here: how far its download is, and the button to put it off or to begin. */
+function speechRow(s) {
+  if (!s || s.state === "here") return [];
+  const coming = s.state !== "off", why = t(`speech_${s.why}`);
+  const hint = s.state === "failed" ? (why.startsWith("speech_") ? t("speech_failed") : why) : t("speech_sub", s.mb);
+  const go = el("button.word.small", { type: "button", on: { click: () => T.send("speech", { fetch: !coming }) } }, el("span", { text: t(coming ? "speech_later" : "speech_fetch") }));
+  return [group(el("div.row", {}, el("div.name", {}, el("div.label", { text: t("speech") }), el("div.hint", { lines: hint })), el("div.how", {}, go),
+    s.state === "fetching" ? loading({ text: t("speech_coming"), share: s.share }) : null))];
 }
 
 function safetySection() {
@@ -103,7 +114,7 @@ function aboutSection() {
 // ---------------------------------------------------------------- the window
 
 const SECTIONS = {
-  general: ["sec_general", "settings", generalSection], work: ["sec_work", "gauge", workSection], voice: ["sec_voice", "mic", voiceSection],
+  general: ["sec_general", "settings", generalSection], ai: ["sec_ai", "spark", aiSection], work: ["sec_work", "gauge", workSection], voice: ["sec_voice", "mic", voiceSection],
   safety: ["sec_safety", "shield", safetySection], remote: ["set_remote", "phone", phoneSection], history: ["sec_history", "clock", historySection],
   about: ["sec_about", "info", aboutSection],
 };
@@ -132,7 +143,7 @@ T.on("settings", ({ values, options }) => {
   setColours({ accent: values.theme?.accent });                 // the window keeps our own background, so it is always easy to read
   shown?.show();
 });
-for (const name of ["usage", "remote"]) T.on(name, (p) => { S[name] = p; shown?.show(); });
+for (const name of ["usage", "remote", "ai", "speech"]) T.on(name, (p) => { S[name] = p; shown?.show(); });
 T.on("history", ({ items }) => { S.history = items; shown?.show(); });
 T.on("programs", ({ items }) => { S.programs = items; shown?.show(); });
 T.on("recorded", (p) => shown?.recorded?.(p));

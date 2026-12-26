@@ -198,7 +198,7 @@ Events from the ui: `ready {bar, overlay, settings, others:[], scale}` (window i
 (the bar came back by itself or was clicked open); `wanted {}` (they want it, from our icon: then the core opens it as with the
 shortcut); `keyboard {on}` (the bar has it, or no longer: on a Mac nobody else can see that); `submit {text}`; `mic {on}`; `stop {}`; `resume {}`; `close {}`
 (minimise); `quit {}`; `answer {id, yes, all:bool}`; `want_history {}`; `reply {id, text}`; `set {key, value}`;
-`open_settings {}`; `drafting {on}`; `recording {on}` (a shortcut is being chosen: its keys are no wish to open the bar);
+`open_settings {}`; `ai {do, way, ...}` (connecting and choosing an AI, see core/ai.py; back comes `ai {chosen, ways, busy, said, page}`); `drafting {on}`; `recording {on}` (a shortcut is being chosen: its keys are no wish to open the bar);
 `remote_on {on}`; `remote_code {}` (a new pairing code, please); `revoke {device}`; `aside_done {n}`
 
 ## Look and behaviour of the bar and the drawings
@@ -279,7 +279,8 @@ there), `level {v}` (about 15 per second), `speech_start {}`, `partial {text}`,
     turn.py      one picture for the AI, and its answer carried out line by line while it is being written
     hands.py     what the core asks of the driver and of the reader of pixels
     brain.py     what the AI looks like to everybody else, and which one is used; ScriptedBrain for tests
-    brain_api.py Claude, with a key of the person's own
+    ways/        the ways to an AI, one file each: keys of Claude, OpenAI and Gemini, a ChatGPT account, other services, a model at home
+    ai.py        what the settings window sees and does about them
     prompt.py    system prompt and the text that goes with each picture. What differs from system to system comes from host/
     actions.py   the action language
     guard.py     which steps wait for the person, and which are never taken
@@ -342,7 +343,7 @@ as throwing the work away.
 talking, the unfinished turn is interrupted and restarted with the longer sentence; steps already done are told to the
 AI. A sentence that arrives while a task runs is added to that task, not a new one, unless the AI already said `done`.
 
-**Memory.** One long-lived Claude session per open bar. When the conversation passes 45 pictures or 140k tokens, or nobody has
+**Memory.** One long-lived session with the AI per open bar. When the conversation passes 45 pictures or 140k tokens, or nobody has
 asked anything for 45 minutes, a fresh warm session takes over with a short text summary written by us.
 
 ## Control socket

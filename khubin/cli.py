@@ -44,7 +44,7 @@ def complain(key: str) -> str:
     return text
 
 
-COMMANDS = ("run", "background", "toggle", "show", "hide", "stop", "status", "watch", "quit", "doctor", "say")
+COMMANDS = ("run", "background", "toggle", "show", "hide", "stop", "status", "watch", "quit", "doctor", "report", "say")
 
 
 def parser() -> argparse.ArgumentParser:
@@ -67,6 +67,9 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "doctor":
         from .doctor import main as doctor
         return doctor()
+    if cmd == "report":
+        from .report import main as report
+        return report()
     try:
         line = Line()
         if cmd == "say":

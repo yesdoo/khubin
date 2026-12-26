@@ -136,7 +136,7 @@ sort out which of them the AI is told.
 
 **Not allowed, out of reach, locked.** Three more answers that `look` and `act` can give:
 - `not_allowed` with `{what: "screen" | "control"}`: macOS has not been told that we may see the screen or use the mouse.
-  `allowed {}` -> `{screen, control}` asks without a prompt (the doctor does), `allow {what}` opens the system's own question or page.
+  `allowed {}` -> `{screen, control, why}` asks without a prompt (the doctor does), `allow {what}` opens the system's own question or page.
   Before every picture and every step the driver looks at `System.allowed()` itself, so the answer has to be quick.
 - `out_of_reach`: the window belongs to a program that runs with more rights than we have (Windows: "as administrator"). Only the
   person can use it. Asked for the window below a click, both ends of a drag, and the window that gets keys or the wheel.
@@ -145,8 +145,8 @@ sort out which of them the AI is told.
 
 All of these end the request, because no other step would help. The bar shows a card that says what to do, with "Try again"; its words are in
 `host.TEXTS` where they name the system, else in `core/texts.py`: `not_allowed_screen`, `not_allowed_control`, `out_of_reach`, `locked`,
-`locked_uac`; a second line, if there is one, has the same name with `_sub`. For `not_allowed` the core sends the driver `allow {what}` at
-the same time, so that the system's own question stands beside the card. When the person tries again, the AI is told why its step was
+`locked_uac`; a second line, if there is one, has the same name with `_sub`. For `not_allowed` the core opens
+the page of the first start about this permission (see there), whose button lets the system ask. When the person tries again, the AI is told why its step was
 not done (`prompt.WHY`).
 
 **Which monitor.** `look` answers with `where: {id, x, y, w, h, scale}` (desktop places); so does `where {}`, asked when the driver has
@@ -309,8 +309,34 @@ ears pass it on: `denied` in their answer to `hello`, or `trouble {code:"mic_den
 (`host.TEXTS["mic_denied"]`), and every time it opens the core asks again. Where a forbidden microphone gives silence instead of an error,
 as on macOS, `ears/mac.py` asks for the permission itself; the recording then begins with the person's yes.
 
-The models are not part of the download. The person starts right away by typing; the speech model is fetched once, in the background, with
-a visible progress, and can be put off.
+The models are not part of the download. The person starts right away by typing; `core/models.py` fetches them once, in the background, after the first
+page has asked: first those of the eyes (12 MB), then those of the ears (665 MB). How far it is stands on the page about talking, in Settings > Voice and
+in the menu ⋮. It can be put off (setting `fetch_speech`), goes on where the line broke, also at the next start, and tries again by itself. When
+something has arrived, the ears are started anew.
+
+## The first five minutes
+
+    core/first_run.py    which page comes when, what counts as done, what each button means. Only decisions, on plain facts
+    core/first_words.py  every word, Thai and English, also the names that macOS gives to its permissions
+    core/welcome.py      connects that with the driver, the ears, the AI and the window
+    ui/start.py, web/welcome.*   the window. web/card.js draws a page; the section "AI" of the settings (web/ai.js) uses it too
+
+It opens when the person starts Khubin and has not finished it, never at the login, and from the menu ⋮. How far they are is in the setting `first`. Nothing
+is fetched or asked before they press Start, and the microphone does not open by itself before the page about it.
+
+Later the same window shows one page alone when a request comes to nothing for want of something that only the person can give: the AI (`BrainError` with
+`no_key`, `bad_key`, `signed_out`, `not_allowed`, `consent`) or a permission (`not_allowed {what}` from the driver). As soon as it is there the page closes and the
+request goes on. On a Mac the page comes before the system's own question: its button sends the driver `allow {what}`. When a permission has been given, the
+driver is started anew.
+
+- to the ui: `welcome_window {open, aside}` (aside: hidden for as long as a practice request runs), `welcome {step, title, lines, ...}` (all that is on the
+  page, see `First.view`), `scroll {direction, next}`, `speech {state, share, why, mb}`.
+- from the ui: `welcome {do, value}`, `start_again {}`, `report {}`, `speech {fetch}`, and `ai {press, value}` for a button on the page of the AI in the settings.
+- `ready` and `hello` have the id of this window too: `start`.
+
+`khubin/report.py` writes what "Report a problem" shows: only what it knows to be harmless. It opens the form on GitHub; nothing is sent by us.
+
+Mac: whoever tells the core that the person has started Khubin calls `App.arrive`, not `App.show`: it opens the first start as long as that is not finished.
 
 ## The host
 
@@ -325,6 +351,8 @@ contract: every name with its meaning. `NAMES` in it is the `__all__` of each mo
                 win_api.py how functions of Windows are declared
     unix.py     what Linux and macOS share: socket, signals, groups of processes
     keyfile.py  keys in a file that nobody else may read: where there is no keyring, and below KHUBIN_HOME on every system
+    kept_file.py  the sign-in of ChatGPT: a file, on Windows locked with their account, and the turn to renew it, one process at a time
+    tied.py     programs of others that we start (llama.cpp), so that they end with us
 
 Each of these can be imported on every computer; what only its own system has, it imports inside the function that needs it. So what they
 say and decide is tested everywhere (`tests/test_host.py`, `test_prompt.py`, `test_other_systems.py`).
@@ -390,9 +418,32 @@ desktop: a test that needs a keyring starts one of its own.
 
 ## The AI
 
-`core/brain.py` keeps the interface (`Brain`, `Usage`, `BrainError`, `Check`) and picks the one to use (`load()`). `core/brain_api.py` with its
-class `ApiBrain` talks to Claude with the person's own API key: that is what everybody gets. Anthropic does not let other programs offer the
-sign-in with a Claude subscription, so there is none here, neither in the program nor in its documentation.
+`core/brain.py` keeps the interface (`Brain`, `Usage`, `BrainError`, `Check`) and picks the one to use (`load()`). The ways to an AI are in `core/ways/`,
+one file each, and the setting `ai` says which the person has chosen:
+
+    chatgpt.py          their ChatGPT account, whose plan pays
+    claude.py           Claude, with a key of their own
+    openai_key.py       OpenAI, with a key. openai_protocol.py is how one talks to it and to
+    other.py            every other service that speaks its protocol, with an address, a key and the name of a model
+    gemini.py           Google Gemini, with a key
+    local.py            a model on this computer: local_programs.py finds or fetches what runs it, local_brain.py talks to it
+    way.py              `Way`: what the settings can ask of each of them
+    shared              net.py (certificates, proxy), keys.py (the store of keys), purse.py (money and budget), grid.py (models that count places from 0 to
+                        1000 instead of pixels), look_test.py (does an unknown model find twelve small buttons?)
+
+`load()` looks at the settings every time, and `App.change("ai", ...)` makes new conversations: so another way, key or model counts from the next request on.
+Before the first picture goes out `load()` raises `BrainError("consent")` when the way has something that the person has to agree to: with a free key Google may look
+at the pictures, and Anthropic keeps what Opus 5.6 sees for 30 days. Anthropic does not let other programs offer the sign-in with a Claude subscription, so
+there is none here, neither in the program nor in its documentation.
+
+A new way is a file with a class `Way` (name, costs, privacy, `connect` with a real test question, `disconnect`, `consent`, `brain`) and a class that keeps the interface
+`Brain`; `ways()` in `ways/__init__.py` lists it, and `tests/ways/test_whole.py` wants a stand-in for it: a click has to arrive at the right pixel. Every sentence that is the same
+for every AI names none (`core/texts.py`); a way brings along those that name its own.
+
+`core/ai.py` is what the settings window talks to. Event `ai {do: look | connect | paste | cancel | choose | disconnect | agree | budget, way, ...}` up, and down comes `ai`
+with everything there is to show, in the person's language: its docstrings say what is in both.
+
+For the bench, whose desktops have no settings and no store of keys: `KHUBIN_AI=openai KHUBIN_KEY_FILE=/a/file` (see `core/ways/keys.py`).
 
 Who wants to connect something else puts a file `brain.py` into the settings folder with a class `Brain` that follows the interface; `khubin
 doctor` says when one is in use. Nobody outside a brain knows whether there is a key, a sign-in or a program behind it:

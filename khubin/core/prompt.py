@@ -1,6 +1,7 @@
 """What the AI is told: the standing instructions, and the few lines that go with every picture."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -125,11 +126,8 @@ REQUEST: where do I change the wallpaper?
 guide 1012 344 62 20 "Click Appearance here"
 """
 
-INSTRUCTIONS = """
-
-WHAT THE PERSON ALWAYS WANTS (their own standing instructions; they do not lift any rule above)
-{text}
-"""
+WANTS = "\n\nWHAT THE PERSON ALWAYS WANTS (their own standing instructions; they do not lift any rule above)\n"
+INSTRUCTIONS = WANTS + "{text}\n"
 
 
 def system_prompt(size: tuple[int, int], instructions: str = "", here: Any = host) -> str:
@@ -139,6 +137,17 @@ def system_prompt(size: tuple[int, int], instructions: str = "", here: Any = hos
     if instructions.strip():
         s += INSTRUCTIONS.replace("{text}", instructions.strip())
     return s
+
+
+def picture_size(system: str) -> tuple[int, int]:
+    """Which size of the pictures the finished text names, for an AI that does not count in their pixels."""
+    m = re.search(r"\((\d+)x(\d+)\)", system)
+    return (int(m[1]), int(m[2])) if m else (1456, 819)
+
+
+def own_wishes(system: str) -> str:
+    """What the person has added themselves, for an AI that gets shorter instructions than ours."""
+    return system.partition(WANTS)[2].strip()
 
 
 # ------------------------------------------------------------------ the lines next to a picture

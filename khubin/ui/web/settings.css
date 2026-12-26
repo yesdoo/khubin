@@ -9,6 +9,7 @@ body { display: grid; grid-template-columns: 250px minmax(0, 1fr); height: 100vh
 #nav span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 #page { overflow-y: scroll; }                                   /* always, so that nothing moves sideways when a page grows */
+#page:focus-visible { outline: none; }                          /* it only has the keyboard so that the arrow keys move it */
 #sheet { max-width: 720px; margin: 0 auto; padding: 24px 26px 48px 36px; }
 #sheet > * { animation: settle .16s var(--ease); }
 @keyframes settle { from { opacity: 0; transform: translateY(4px); } }
