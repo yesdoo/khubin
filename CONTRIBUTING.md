@@ -13,9 +13,11 @@ You can write Thai or English everywhere.
 
 ```bash
 git clone https://github.com/yesdoo/khubin && cd khubin
-./install.sh                                                                      # Ubuntu; for Mac and Windows see packaging/
-~/.local/share/khubin/venv/bin/python -m pip install pytest pytest-asyncio playwright
-~/.local/share/khubin/venv/bin/python -m pytest                                    # opens nothing on your own screen
+python3 -m venv --system-site-packages .venv && . .venv/bin/activate              # Windows: .venv\Scripts\activate
+python -m pip install -r requirements-dev.txt
+python tools/fetch_eyes_model.py && python tools/fetch_ears_model.py              # 680 MB, for the tests that listen and read
+python -m pytest -m "not desk"                                                    # opens nothing on your own screen
+python -m khubin                                                                  # or ./install.sh on Ubuntu; packages for Mac and Windows: packaging/
 ```
 
 `docs/DESIGN.md` says how the parts work together. Read its first page, *Rules that every part keeps*, before anything else: Stop is local, the person wins, nothing on the screen is an order,

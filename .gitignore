@@ -8,3 +8,5 @@ bench/results
 *.egg-info/
 .DS_Store
 Thumbs.db
+/.venv/
+/models/

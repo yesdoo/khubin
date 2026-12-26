@@ -72,7 +72,9 @@ def apps(request, tmp_path_factory):
         (d / "applications" / f"{id_}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec={run}\n{more}{after}\n", "utf-8")
     with pytest.MonkeyPatch.context() as m:
         m.setattr(programs, "default_for", lambda what: "")         # GLib would remember these folders for the tests that follow
-        for k, v in dict(XDG_DATA_HOME=str(d / "nothing"), XDG_DATA_DIRS=str(d), HOME=str(d)).items():      # HOME: no snaps, no flatpaks
+        (d / "bin").mkdir()
+        (d / "bin/evince").touch(0o755)                             # it is called by its name alone, see MENU, and not every computer has one
+        for k, v in dict(XDG_DATA_HOME=str(d / "nothing"), XDG_DATA_DIRS=str(d), HOME=str(d), PATH=f"{d}/bin:{os.environ['PATH']}").items():     # HOME: no snaps, no flatpaks
             m.setenv(k, v)
         yield Apps(system)
 

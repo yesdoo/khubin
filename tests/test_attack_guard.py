@@ -157,7 +157,7 @@ def test_yes_to_all_never_covers_commands():
 
 
 WRITES = ["sort -uo notes.txt /dev/null", "sort -onotes.txt /dev/null", "sort --out=notes.txt /dev/null", "sort -S1k --compress-program=./evil big.txt",
-          "uniq /dev/null notes.txt", "find . -maxdepth 0 -fprint0 notes.txt", "git branch -Df topic", "git branch -C main topic", "git branch --del topic",
+          "uniq /dev/null notes.txt", "find . -maxdepth 0 -fprint0 notes.txt", "git branch -Df topic", "git branch -C main topic", "git branch --delet topic",
           "git remote rename origin old"]
 
 

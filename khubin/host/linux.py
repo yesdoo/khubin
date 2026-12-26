@@ -48,7 +48,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "system_wayland": ("เดสก์ท็อปใช้ Wayland ซึ่งยังไม่รองรับ", "The desktop runs on Wayland, which is not supported yet"),
     "system_wayland_fix": ("ออกจากระบบ แล้วกดรูปเฟืองในหน้าล็อกอิน เลือก “Ubuntu on Xorg”", "Log out, click the gear on the login screen and choose “Ubuntu on Xorg”."),
     "a11y_fix": ("gsettings set org.gnome.desktop.interface toolkit-accessibility true",) * 2,
-    "models_fix": ("./install.sh",) * 2,
+    "models_fix": ("bash ~/.local/share/khubin/current/app/install.sh",) * 2,
 }
 
 # ------------------------------------------------------------------ folders: those of XDG

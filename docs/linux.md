@@ -1,15 +1,47 @@
 # คู่บินบน Ubuntu / on Ubuntu
 
+[English below](#on-ubuntu)
+
 **ต้องมี** Ubuntu 24.04 ที่เข้าเครื่องแบบ “Ubuntu on Xorg” (ในหน้าล็อกอิน กดชื่อของคุณ แล้วเลือกจากรูปเฟืองมุมขวาล่าง) Ubuntu 25.10 ขึ้นไปไม่มีแบบนี้แล้ว จึงยังใช้ไม่ได้
+
+เปิดเทอร์มินัล (Ctrl+Alt+T) แล้ววางบรรทัดนี้
+
+```bash
+wget -qO- https://github.com/yesdoo/khubin/releases/latest/download/install.sh | bash
+```
+
+ไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ ทุกอย่างลงในโฟลเดอร์บ้านของคุณ ราว 900 MB ส่วนใหญ่คือระบบฟังเสียงที่โหลดครั้งเดียว เสร็จแล้วเปิด “Khubin” จากเมนูโปรแกรม หรือกด **Super+J** เมื่อคู่บินเปิดอยู่
+
+- **อัปเดต** ในคู่บิน: เมนู **⋮** > **อัปเดตเป็นรุ่น …** หรือรันบรรทัดเดิมอีกครั้ง ถ้ามีอะไรไม่สำเร็จระหว่างทาง รุ่นเดิมยังใช้ได้
+- **มีอะไรใช้ไม่ได้** รัน `khubin doctor` จะบอกว่าต้องแก้ตรงไหน
+- **ลบออก** รันบรรทัดข้างล่าง เติม ` --all` ต่อท้ายถ้าต้องการลบการตั้งค่าด้วย
+
+```bash
+bash ~/.local/share/khubin/current/app/install.sh --uninstall
+```
+
+---
+
+# On Ubuntu
 
 **You need** Ubuntu 24.04, logged in with "Ubuntu on Xorg" (click your name on the login screen, then the gear at the bottom right). Ubuntu 25.10 and later no longer has it, so Khubin does not run there yet.
 
+Open a terminal (Ctrl+Alt+T) and paste this line:
+
 ```bash
-git clone https://github.com/yesdoo/khubin && cd khubin && ./install.sh
+wget -qO- https://github.com/yesdoo/khubin/releases/latest/download/install.sh | bash
 ```
 
-ทุกอย่างลงในโฟลเดอร์บ้านของคุณ ราว 1.3 GB <!-- CHECK: less now, without Claude Code --> ไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ อัปเดตด้วยคำสั่งเดิม ลบออกด้วย `./install.sh --uninstall` ถ้ามีอะไรใช้ไม่ได้ `khubin doctor` จะบอกว่าต้องแก้ตรงไหน
+It needs no administrator rights. Everything goes into your home folder, about 900 MB; most of it is the speech recognition, which is fetched only once. Then open "Khubin" from the menu with
+your programs, or press **Super+J** while Khubin runs.
 
-Everything goes into your home folder, about 1.3 GB, without administrator rights. The same command updates it, `./install.sh --uninstall` removes it, and `khubin doctor` says what is missing.
+- **Update** inside Khubin: the menu **⋮** > **Update to version …**, or run the same line again. If something goes wrong on the way, the old version still works.
+- **Something does not work?** `khubin doctor` says what to do.
+- **Remove it** with the line below. Add ` --all` if your settings should go too.
 
-เปิด “Khubin” จากเมนูโปรแกรม หรือกด **Super+J** / Open "Khubin" from the menu, or press **Super+J**.
+```bash
+bash ~/.local/share/khubin/current/app/install.sh --uninstall
+```
+
+What goes where: the program and the models in `~/.local/share/khubin`, the command in `~/.local/bin`, settings in `~/.config/khubin`, the log in `~/.local/state/khubin`.
+The script checks that what it fetches carries [our signature](RELEASE.md#what-khubin-checks-before-it-installs-something) before it unpacks anything.

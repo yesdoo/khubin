@@ -325,6 +325,30 @@ def test_setup_leaves_our_job_or_goes_without(monkeypatch, tmp_path):
     assert len(began) == 2 and not began[1] & installer_win.CREATE_BREAKAWAY_FROM_JOB
 
 
+IN_A_JOB = """import ctypes, sys, struct
+from pathlib import Path
+from khubin.host import installer_win
+k = ctypes.WinDLL("kernel32", use_last_error=True)
+k.CreateJobObjectW.restype = ctypes.c_void_p
+job = ctypes.c_void_p(k.CreateJobObjectW(None, None))
+limits = bytearray(144)                                                     # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+struct.pack_into("<I", limits, 16, 0x2000 | (0x800 if sys.argv[2] == "lets go" else 0))        # all of them end with the job; and some may leave it
+assert k.SetInformationJobObject(job, 9, (ctypes.c_char * 144).from_buffer(limits), 144), ctypes.get_last_error()
+assert k.AssignProcessToJobObject(job, ctypes.c_void_p(-1)), ctypes.get_last_error()
+installer_win.SETUP = ("-c", "import time, pathlib, sys; time.sleep(2); pathlib.Path(sys.argv[1]).touch()", sys.argv[1])
+installer_win.replace(Path(sys.executable))
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
+@pytest.mark.parametrize("job, lives", [("lets go", True), ("holds", False)])
+def test_setup_outlives_us(tmp_path, job, lives):
+    done = subprocess.run([sys.executable, "-c", IN_A_JOB, str(tmp_path / "done"), job], cwd=PROJECT, capture_output=True, text=True, timeout=30)
+    assert done.returncode == 0, done.stderr
+    threading.Event().wait(5)
+    assert (tmp_path / "done").exists() is lives
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="needs a shell of Unix")
 @pytest.mark.parametrize("new_is_there", [True, False])
 def test_the_app_is_exchanged_after_we_have_ended(tmp_path, new_is_there):
