@@ -1,0 +1,25 @@
+name: try mac driver
+on: { push: { branches: [try-mac-driver] } }
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { os: [macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: pip install -q numpy pillow pytest pytest-asyncio pyobjc-core==13.1 pyobjc-framework-Cocoa==13.1 pyobjc-framework-Quartz==13.1 pyobjc-framework-ApplicationServices==13.1 pyobjc-framework-ScreenCaptureKit==13.1 pyobjc-framework-CoreMedia==13.1 pyobjc-framework-libdispatch==13.1
+      - name: try
+        timeout-minutes: 20
+        env: { KHUBIN_REAL_DESKTOP: "yes", KHUBIN_REAL_OUT: out, PYTHONFAULTHANDLER: "1" }
+        run: |
+          mkdir -p out
+          python -m tests.real.mac.driver 2>&1 | tee out/driver.txt || true
+          mkdir -p out/rights; KHUBIN_REAL_OUT=out/rights python -m tests.real.mac.rights 2>&1 | tee out/rights.txt
+          python -m pytest -q -p no:cacheprovider tests/driver/mac tests/driver/test_contract.py 2>&1 | tail -20 > out/pytest.txt || true
+      - if: always()
+        run: screencapture -x out/screen.png || true; cp ~/Library/Logs/DiagnosticReports/*ython* out/ 2>/dev/null || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "out-${{ matrix.os }}", path: out }
