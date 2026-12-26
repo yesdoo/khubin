@@ -48,14 +48,17 @@ KINDS = (
          "computer settings, ubuntu settings, ตั้งค่า, การตั้งค่า, ตั้งค่าเครื่อง, การตั้งค่าเครื่อง, ตั้งค่าระบบ, การตั้งค่าระบบ, ตั้งค่าคอม, "
          "ตั้งค่าคอมพิวเตอร์, แผงควบคุม, เซตติ้ง, เซตติ้งส์, คอนโทรลพาเนล, คอนโทรลพาแนล",
          ids="org.gnome.Settings, gnome-control-center, org.gnome.ControlCenter, "
-         "com.apple.systempreferences"),
+         "com.apple.systempreferences, "
+         "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel"),
     Kind("system monitor, task manager, activity monitor, resource monitor, ทาสก์แมเนเจอร์, ทาสก์เมเนเจอร์, ตัวจัดการงาน",
          ids="org.gnome.SystemMonitor, gnome-system-monitor, org.gnome.Usage, "
-         "com.apple.ActivityMonitor"),
+         "com.apple.ActivityMonitor, "
+         "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\Taskmgr.exe"),
     Kind("calendar, ปฏิทิน, คาเลนดาร์", "", "Calendar", opens="text/calendar"),
     Kind("clock, clocks, alarm clock, นาฬิกา, นาฬิกาปลุก", "alarm, timer, จับเวลา, ตั้งปลุก", "Clock"),
     Kind("camera, webcam, กล้อง, กล้องถ่ายรูป, เว็บแคม", "ถ่ายรูป", ids="org.gnome.Snapshot, org.gnome.Cheese, "
-         "com.apple.PhotoBooth"),
+         "com.apple.PhotoBooth, "
+         "Microsoft.WindowsCamera_8wekyb3d8bbwe!App"),
     Kind("mail client, email client, mail reader", "mail, email, e-mail, เมล, อีเมล, อ่านเมล, อ่านอีเมล", "Email",
          opens="mailto"),
     Kind("music player, audio player, เครื่องเล่นเพลง", "music, เพลง, ฟังเพลง, เล่นเพลง", "Audio, Player"),
@@ -63,16 +66,19 @@ KINDS = (
          "Video, Player", opens="video/mp4"),
     Kind("image viewer, picture viewer, photo viewer", "image, picture, photo, รูป, รูปภาพ, ดูรูป, ดูภาพ, ดูรูปภาพ",
          ids="org.gnome.eog, org.gnome.Loupe, "
-         "com.apple.Preview", opens="image/png"),
+         "com.apple.Preview, "
+         "Microsoft.Windows.Photos_8wekyb3d8bbwe!App", opens="image/png"),
     Kind("photo editor, image editor, picture editor", "แต่งรูป, แต่งภาพ, ตกแต่งรูป, ตกแต่งภาพ, แก้ไขรูป, แก้ไขภาพ",
          ids="gimp, gimp_gimp, org.gimp.GIMP, org.kde.krita, krita_krita, com.github.PintaProject.Pinta, pinta_pinta, org.gnome.Shotwell, "
-         "com.apple.Photos, com.apple.pixelmator, com.pixelmatorteam.pixelmator.x"),
+         "com.apple.Photos, com.apple.pixelmator, com.pixelmatorteam.pixelmator.x, "
+         "Microsoft.Paint_8wekyb3d8bbwe!App, {1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\mspaint.exe"),
     Kind("pdf viewer, pdf reader, document viewer, acrobat reader, adobe reader", "pdf, อ่าน pdf, ดู pdf, เปิด pdf",
          ids="org.gnome.Evince, org.gnome.Papers, "
          "com.apple.Preview", opens="application/pdf"),
     Kind("app store, software store, software center, software centre, ubuntu software, app center, app centre, แอปสโตร์, แอพสโตร์, "
          "ศูนย์แอป, ศูนย์ซอฟต์แวร์", "store, สโตร์", ids="snap-store_snap-store, snap-store_ubuntu-software, org.gnome.Software, "
-         "com.apple.AppStore"),
+         "com.apple.AppStore, "
+         "Microsoft.WindowsStore_8wekyb3d8bbwe!App"),
     Kind("libreoffice, libre office, openoffice, microsoft office, ms office, ลิเบรออฟฟิศ, ไมโครซอฟต์ออฟฟิศ", "office, ออฟฟิศ",
          ids="libreoffice-startcenter, libreoffice_libreoffice, org.libreoffice.LibreOffice, "
          "org.libreoffice.script"),
@@ -87,6 +93,7 @@ NICKNAMES = {
     "chromium web browser": "chromium, โครเมียม", "chromium": "โครเมียม",
     "firefox": "mozilla, mozilla firefox, ไฟร์ฟอกซ์, ไฟฟอกซ์, ไฟเออร์ฟอกซ์, ไฟร์ฟอก",
     "firefox web browser": "firefox, mozilla firefox, ไฟร์ฟอกซ์, ไฟฟอกซ์, ไฟเออร์ฟอกซ์",
+    "command prompt": "cmd", "windows powershell": "powershell, พาวเวอร์เชลล์", "paint": "ms paint, microsoft paint, เพนต์, เพนท์",
     "microsoft edge": "edge, ms edge, เอดจ์, ไมโครซอฟต์เอดจ์", "brave web browser": "brave, เบรฟ", "brave": "เบรฟ",
     "thunderbird mail": "thunderbird, mozilla thunderbird, ธันเดอร์เบิร์ด, ทันเดอร์เบิร์ด", "thunderbird": "ธันเดอร์เบิร์ด, ทันเดอร์เบิร์ด",
     "visual studio code": "code, vscode, vs code, วีเอสโค้ด, วิชวลสตูดิโอโค้ด", "sublime text": "sublime",
@@ -111,6 +118,8 @@ TAILS = r"(?:web browser|browser|desktop|media player|engine|community edition|c
 DOUBTFUL = {"videos", "video", "help", "logs", "music", "photos", "pictures", "documents", "notes", "contacts", "maps", "news", "mail",
             "messages", "tasks", "web", "text", "file", "report", "reports", "document", "home", "desktop", "downloads", "search", "store"}
 
+# On Windows this is one program, and the Terminal beside it is another; elsewhere it means whatever terminal there is.
+ONLY_ITSELF = {"commandprompt", "cmd"}
 # Everyday words that would pass for a name: a new file, a box and a drum (both are กล้อง, camera, without the tone marks).
 NO_NAMES = {"ไฟล์ใหม่", "กล่อง", "กลอง"}
 
@@ -232,7 +241,7 @@ class Book:
         named = self._names.get(n, []) if a.program or n not in DOUBTFUL else []
         kind = self._kinds.get(n) or (self._program_names.get(n, []) if a.program else [])
         # "Terminal" is the name of one program and a sort of program: the one that is called so comes first.
-        its = [*named, *(p for p in kind if p not in named)] if all(p in kind for p in named) else named
+        its = [*named, *(p for p in kind if p not in named)] if all(p in kind for p in named) and not (named and n in ONLY_ITSELF) else named
         return [p for p in its if not a.browser or "WebBrowser" in p.categories]
 
     def _slip(self, n: str, a: Asked) -> tuple[list[Program], str]:
