@@ -176,6 +176,8 @@ class App:
 
     def on_welcome_window(self, p: dict) -> None:
         self.start.window(bool(p["open"]), bool(p["aside"]), self._say("app"))
+        if p["open"] and not p["aside"] and self.last.get("state", {}).get("state") == "error":
+            self._keep("state", {"state": "idle", "text": "", "sub": ""})       # the window says what is missing, and what to do: no second card about it
 
     def on_speech(self, p: dict) -> None:
         """How far the download of the speech recognition is."""

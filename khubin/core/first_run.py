@@ -146,7 +146,7 @@ class First:
             out["progress"] = {"text": text, "share": f.share if f.ears == "fetching" else None}
         if step == "ready":
             out["keys"] = list(f.hotkey)
-            out["on"] = [{"text": self._say(f"has_{name}"), "ok": ok} for name, ok in self._has(f)]
+            out["on"] = [{"text": self._say(f"has_{name}" if ok or name == "voice_soon" else f"has_no_{name}"), "ok": ok} for name, ok in self._has(f)]
         if step == "report":
             out |= {"report": f.report, "copy": self._say("copy")} if f.report else {"progress": {"text": self._say("collecting"), "share": -1}, "main": None}
         return out

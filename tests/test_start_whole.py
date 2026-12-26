@@ -234,7 +234,7 @@ async def test_who_does_nothing_closes_and_comes_again_later(newcomer):
     await n.press("Skip")
     await n.press("Not now")
     await n.title("Ready")
-    assert await n.start.inner_text(".has .no") == "Connected to the AI"
+    assert await n.start.inner_text(".has .no") == "Not connected to an AI yet"
 
 
 async def test_without_internet_it_says_so_and_nothing_typed_is_lost(newcomer, monkeypatch):
@@ -264,6 +264,9 @@ async def test_a_request_without_an_ai_leads_to_one_and_is_then_done(newcomer, s
     n.s.submit("save this form")
     await n.title("Choose")
     assert await n.start.locator(".dots i").count() == 0
+    bar = n.d.app.bar.page.view.page
+    await bar.wait_for_selector("body:not(.bad)", state="attached")
+    assert await bar.evaluate("S.card") is None, "one of our windows is enough to say it"
     await n.press("More ways")
     await n.press("OpenAI key")
     await n.start.fill(".wish input", given["key"])
