@@ -4,6 +4,9 @@ Text does not go through the keys at all: a stroke carries its own characters. S
 an input method for Chinese does not turn our Latin letters into something else, and nobody's keyboard has to be switched. New lines and tabs are
 the exception: a stroke that begins with one loses everything behind it, and the address bar of Chrome does not go anywhere.
 
+Each stroke carries one character. Chrome, Terminal and TextEdit take 16 at once, but Safari puts such pieces down in another order when they come
+quickly, and so does every program that shows its texts with WebKit, like Mail.
+
 A few programs pass on keys and not characters, because another computer is in their window. They get the keys that type the text.
 
 A modifier that the person holds changes nothing: every event says itself what is held.
@@ -19,7 +22,7 @@ from typing import TYPE_CHECKING, Callable, Iterator, Sequence
 from ..keys import PACES, Combo, typeable
 from ..person import wait_for_modifiers
 from ..stop import Refused, Stop
-from . import carbon, quartz
+from . import ax, carbon, quartz
 from .keymap import MEDIA, MODIFIERS, NAMED, OWN, RETURN, STATES, TAB, TYPING, Layout, Stroke
 from .mainloop import on_main
 
@@ -27,6 +30,9 @@ if TYPE_CHECKING:
     from .screen import Screen
 
 MOST = 16                       # UTF-16 units in one stroke. Older systems cut off what comes after the 20th, without a word
+AFTER = 0.001                   # seconds between two characters, besides the 2 ms that each is down. Safari lost some at 1 ms together
+ASK = 6                         # characters after which we ask again whether the keyboard is still there
+AHEAD = 48                      # characters that a program may be behind: what waits for it is not kept for ever
 GAP = 0.008                     # between the strokes of a shortcut; closer together some programs miss that a key went up
 REPEAT_AFTER, REPEAT = 0.4, 0.033       # a key that is held: only real keyboards repeat by themselves
 KEYS_ONLY = frozenset({"com.apple.ScreenSharing", "com.apple.ScreenContinuity", "com.apple.iphonesimulator", "com.microsoft.rdc.macos",
@@ -58,23 +64,18 @@ def units(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
 
 
-def strokes(text: str, most: int) -> Iterator[str | int]:
-    """The text cut into strokes: pieces of about `most` characters, or key codes for new lines and tabs. No character is cut in two."""
-    piece = ""
+def strokes(text: str) -> Iterator[str | int]:
+    """The text cut into strokes: a character each, or key codes for new lines and tabs. No character is cut in two."""
     for c in clusters(text):
-        key = {"\n": RETURN, "\t": TAB}.get(c)
-        if piece and (key is not None or len(piece) + len(c) > most or units(piece + c) > MOST):
-            yield piece
-            piece = ""
-        if key is not None:
-            yield key
+        if c in "\n\t":
+            yield RETURN if c == "\n" else TAB
             continue
+        piece = ""
         for ch in c:                            # a very long one goes in several pieces, but no surrogate pair is torn apart
             if units(piece + ch) > MOST:
                 yield piece
                 piece = ""
             piece += ch
-    if piece:
         yield piece
 
 
@@ -90,26 +91,29 @@ class Keyboard:
     # ---- text
 
     def type(self, text: str, speed: str, generation: int, window: int, same_place: Callable[[], None], check: Callable[[], None] | None = None) -> None:
-        pace, due = PACES[speed], time.monotonic()
+        pace, due, text = PACES[speed], time.monotonic(), typeable(text)
         self.free(generation)
         w = self._screen.describe(window)
-        sent = pace.batch
-        for stroke in self._keys_for(typeable(text)) if w and KEYS_ONLY & set(w.names) else strokes(typeable(text), pace.batch):
+        asked = seen = 0                                # so many characters ago
+        for stroke in self._keys_for(text) if w and KEYS_ONLY & set(w.names) else strokes(text):
             self._stop.wait(due - time.monotonic(), generation)
-            if sent >= pace.batch:                      # asking takes longer than writing
-                sent = 0
+            if not asked:                               # asking takes longer than writing
                 self._visible()
                 same_place()
                 if check:
                     check()
+            if w and seen >= min(pace.ahead, AHEAD):
+                ax.get(ax.app(w.pid), "AXRole")         # it answers when it has worked off what came before
+                seen = 0
             self._stop.check(generation)
             if isinstance(stroke, str):
                 self._hands.text(stroke)
             else:
                 self._tap(*(stroke if isinstance(stroke, Stroke) else Stroke(stroke)))
+            quartz.nap(AFTER)
             now = len(stroke) if isinstance(stroke, str) else 1
-            sent, due = sent + now, max(due + pace.pause * now / pace.batch, time.monotonic())
-            quartz.nap(0.002)
+            asked, seen = (asked + now if asked + now < min(pace.batch, ASK) else 0), seen + now
+            due = max(due + pace.pause * now / pace.batch, time.monotonic())
 
     def _keys_for(self, text: str) -> list[Stroke]:
         found = [Stroke({"\n": RETURN, "\t": TAB}[c]) if c in "\n\t" else self._layout.find(c) for c in text]

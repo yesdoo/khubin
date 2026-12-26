@@ -265,6 +265,7 @@ def macos():
     skylight = types.ModuleType("khubin.driver.mac.skylight")
     vars(skylight).update(front_pid=lambda: S.front, key_pid=lambda: S.keys or S.front, window_at=lambda x, y, below=0: None)
     ax = types.ModuleType("khubin.driver.mac.ax")
+    ax.app, ax.get = lambda pid: pid, lambda app, name: None
     apart = {n: m for n, m in sys.modules.items() if not n.startswith("khubin.driver.mac")}
     new = {"Quartz": (q := _quartz()), **_capture(q), "objc": objc, "AppKit": appkit, "PyObjCTools": tools, whose.__name__: whose, skylight.__name__: skylight, ax.__name__: ax}
     with mock.patch.dict(sys.modules, {**apart, **new}, clear=True):

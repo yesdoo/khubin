@@ -569,15 +569,18 @@ def browsers():
             if r["active"] and r["active"]["app"] == name and "Typing" in r["active"]["title"]:
                 break
         time.sleep(2)
-        for speed, times in (("normal", 1), ("fast", 1), ("fast", 10)):
+        for speed, times in (("slow", 1), ("normal", 1), *[("normal", 10)] * 3, *[("fast", 10)] * 3):
             for keys_ in ("cmd+a", "backspace"):
                 d.core.refusal(lambda: d.core.act("key", text=keys_))
+                d.core.call("settle", gen=d.core.gen, after="key")                      # as the core does it between two steps
             begun = time.monotonic()
             refused = d.core.refusal(lambda: d.core.act("type", text=text * times, speed=speed))
             took = time.monotonic() - begun
             time.sleep(1.5)
             got = _Page.got
-            say(f"{name}, {speed}, {len(text) * times} characters", got == text * times, refused=refused, seconds=round(took, 2), arrived=len(got), active=r["active"], got=got[:120])
+            at = next((i for i, (a, b) in enumerate(zip(got, text * times)) if a != b), min(len(got), len(text) * times))
+            say(f"{name}, {speed}, {len(text) * times} characters", got == text * times, refused=refused, seconds=round(took, 2), arrived=len(got),
+                differs_at=None if got == text * times else [at, got[at - 5:at + 20], (text * times)[at - 5:at + 20]], active=r["active"]["app"])
             _Page.got = ""
         d.core.refusal(lambda: d.core.act("key", text="cmd+q"))
         time.sleep(1.5)

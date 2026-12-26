@@ -39,7 +39,7 @@ class Rig:
 
     def hands(self): return self._hands
     def where(self): return self.monitor
-    def describe(self, id): return SimpleNamespace(names=self.names)
+    def describe(self, id): return SimpleNamespace(names=self.names, pid=10)
 
     def types(self, text, speed="fast", same_place=lambda: None):
         self.keyboard.type(text, speed, 1, 7, same_place)
@@ -70,19 +70,27 @@ def test_text_arrives_as_written(rig, s, text, speed):
     assert all(e.flags & REAL == 0 for e in s.posted) and sum(e.kind == 10 for e in s.posted) == sum(e.kind == 11 for e in s.posted)
 
 
-@pytest.mark.parametrize("most", [1, 6, 48])
-def test_no_character_is_cut_in_two(m, most):
+def test_no_character_is_cut_in_two(m):
     for text in SAMPLES:
-        for piece in m.keyboard.strokes(text.replace("\r\n", "\n"), most):
+        for piece in m.keyboard.strokes(text.replace("\r\n", "\n")):
             if isinstance(piece, str):
-                assert 0 < m.keyboard.units(piece) <= 16 and not unicodedata.category(piece[0]).startswith("M") and piece[0] not in "ำ‍"
-    zalgo = "a" + "́" * 50
-    assert "".join(m.keyboard.strokes(zalgo, 16)) == zalgo
+                assert 0 < m.keyboard.units(piece) <= 16 and not unicodedata.category(piece[0]).startswith("M") and piece[0] not in "ำ\u200d"
+    zalgo = "a" + "\u0301" * 50
+    assert "".join(m.keyboard.strokes(zalgo)) == zalgo
     assert list(m.keyboard.clusters("🇹🇭🇯🇵น้ำผึ้ง")) == ["🇹🇭", "🇯🇵", "น้ำ", "ผึ้", "ง"]
 
 
-def test_the_speed_counts_characters(m):
-    assert [len(p) for p in m.keyboard.strokes("a" * 20, PACES["normal"].batch)] == [6, 6, 6, 2]
+def test_each_stroke_is_one_character(rig, s):
+    """Safari puts longer pieces down in another order when they come quickly."""
+    rig.types("abc น้ำ")
+    assert [e.text for e in s.posted if e.kind == 10] == ["a", "b", "c", " ", "น้ำ"]
+
+
+def test_it_does_not_run_away_from_the_program(m, rig, s, monkeypatch):
+    asked = []
+    monkeypatch.setattr(m.ax, "get", lambda app, name: asked.append(sum(e.kind == 10 for e in s.posted)))
+    rig.types("x" * 200)
+    assert asked == [48, 96, 144, 192]
 
 
 def test_typing_ends_when_the_keyboard_has_gone_elsewhere(rig, s):
