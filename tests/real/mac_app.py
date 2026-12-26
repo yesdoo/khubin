@@ -176,6 +176,8 @@ def first_open() -> None:
     run("killall", "System Settings", must=False)
     run("killall", "-9", "CoreServicesUIAgent", must=False)
     run("defaults", "delete", "-g", "AppleLanguages", must=False)
+    print("  still waiting to be started:", processes())
+    run("killall", "-9", "Khubin", must=False)
     unmark(APP)
 
 
@@ -392,8 +394,11 @@ def processes() -> dict[int, str]:
 
 def khubin() -> None:
     step("Khubin itself, opened as a person does, with its permissions")
+    holds("nothing is left of the starts before", not processes(), processes() or "")
     t = time.monotonic()
-    run("open", APP)
+    while (said := run("open", APP, must=False)) and time.monotonic() - t < 10:
+        print(f"  after {time.monotonic() - t:.1f} s: {said}\n{run('lsappinfo', 'info', '-app', 'Khubin', must=False)}")
+        time.sleep(1)
     while not (now := status()).get("ready") and time.monotonic() - t < 60:
         time.sleep(0.1)
     holds("it starts", now.get("ready") is True, f"ready after {time.monotonic() - t:.1f} s")
