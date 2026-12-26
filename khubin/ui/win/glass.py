@@ -156,7 +156,7 @@ class GlassHost(Window):
         if self._proved:
             self._cover(self._area)
             self._catch()
-        return int(self._area.w / self._k), int(self._area.h / self._k)
+        return tuple(math.ceil(v / self._k) for v in self._area[2:])       # as a page counts: a px that is only partly there is one
 
     def take_input(self, rects: list[dict]) -> None:
         self._spots = rects

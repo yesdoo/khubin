@@ -154,9 +154,9 @@ class Kit(Window):
         return self._monitor
 
     def area(self) -> Area:
-        """In whole css px: a page gives up what is left of one at the right and at the bottom, and so do we."""
+        """In whole css px, as a page counts: one that is only partly there at the right or at the bottom is one."""
         m = self.monitor()
-        whole = Rect(0, 0, int(m.whole.w / m.scale), int(m.whole.h / m.scale))
+        whole = Rect(0, 0, math.ceil(m.whole.w / m.scale), math.ceil(m.whole.h / m.scale))
         x, y = (math.ceil(v / m.scale) for v in (m.free.x - m.whole.x, m.free.y - m.whole.y))
         right, bottom = int((m.free.x + m.free.w - m.whole.x) / m.scale), int((m.free.y + m.free.h - m.whole.y) / m.scale)
         return Area(whole, Rect(x, y, min(right, whole.w) - x, min(bottom, whole.h) - y))

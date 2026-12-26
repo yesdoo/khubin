@@ -133,6 +133,12 @@ def screen() -> Rect:
     return Rect(0, 0, w.GetSystemMetrics(0), w.GetSystemMetrics(1))
 
 
+def scale() -> float:
+    x, y = C.c_uint32(), C.c_uint32()
+    w.GetDpiForMonitor(w.MonitorFromPoint(w.POINT(0, 0), w.MONITOR_DEFAULTTOPRIMARY), w.MDT_EFFECTIVE_DPI, C.byref(x), C.byref(y))
+    return x.value / 96
+
+
 def _send(events: list[Any]) -> None:
     w.SendInput(len(events), (w.INPUT * len(events))(*events), C.sizeof(w.INPUT))
 

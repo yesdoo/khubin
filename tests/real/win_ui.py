@@ -80,6 +80,15 @@ class Ui:
         return d.below(self.process.pid)
 
 
+def px(css: float) -> int:
+    """At 150 % one of our px is one and a half of the screen's."""
+    return round(css * d.scale())
+
+
+def place(x: float, y: float, wide: float, high: float) -> Rect:
+    return Rect(px(x), px(y), px(wide), px(high))
+
+
 class Look:
     def __init__(self, program: d.Program, ui: Ui, ids: dict):
         self.program, self.ui, self.ids = program, ui, ids
@@ -87,11 +96,11 @@ class Look:
     def capsule(self) -> Rect:
         """Without the ring of 3 px."""
         r = shape_of(self.ids["bar"])
-        return Rect(r.x + 3, r.y + 3, r.w - 6, r.h - 6)
+        return Rect(r.x + px(3), r.y + px(3), r.w - px(6), r.h - px(6))
 
     def field(self) -> tuple[int, int]:
         c = self.capsule()
-        return c.x + c.w // 2 - 40, c.y + 22
+        return c.x + c.w // 2 - px(40), c.y + px(22)
 
     def pale_or_blue(self, x: float, y: float) -> bool:
         return any(pixels.alike(colour(x, y), c) for c in (d.PALE, d.BLUE))
@@ -101,16 +110,16 @@ class Look:
     def the_bar_is_there_and_only_where_it_shows_something(self) -> None:
         asked = time.monotonic()
         self.ui.tell("show", focus=False)
-        until(5, lambda: shown(self.ids["bar"]) and self.capsule().w > 50)
+        until(5, lambda: shown(self.ids["bar"]) and self.capsule().w > px(50))
         c = self.capsule()
-        seen = until(3, lambda: pixels.alike(colour(c.x + c.w // 2, c.y + 5), INK))
+        seen = until(3, lambda: pixels.alike(colour(c.x + c.w // 2, c.y + px(5)), INK))
         check("the bar can be seen", seen, f"{(time.monotonic() - asked) * 1000:.0f} ms, {c}")
         time.sleep(0.4)
         c = self.capsule()
         check("the edge of the bar is see-through", self.pale_or_blue(c.x - 2, c.y - 2), colour(c.x - 2, c.y - 2))
         picture("bar")
         check("opening it did not take the keyboard", self.program.in_front())
-        for name, (x, y) in {"beside the capsule": (c.x - 60, c.y + 22), "below it": (c.x + c.w // 2, c.y + c.h + 40), "in its corner": (c.x - 2, c.y - 2)}.items():
+        for name, (x, y) in {"beside the capsule": (c.x - px(60), c.y + px(22)), "below it": (c.x + c.w // 2, c.y + c.h + px(40)), "in its corner": (c.x - 2, c.y - 2)}.items():
             self.program.clicks.clear()
             d.click(x, y)
             check(f"a click {name} reaches the program", until(1, lambda: self.program.clicks))
@@ -118,7 +127,7 @@ class Look:
     def its_buttons_take_no_keyboard(self) -> None:
         self.program.text = ""
         c = self.capsule()
-        d.click(c.x + c.w - 52, c.y + 22)
+        d.click(c.x + c.w - px(52), c.y + px(22))
         check("a click on the microphone arrives", self.ui.wait("mic", 2))
         d.write("a")
         check("and the program keeps the keyboard", until(1, lambda: self.program.text == "a") and self.program.in_front(), self.program.text)
@@ -183,7 +192,7 @@ class Look:
               and ready == len([m for _t, m in self.ui.heard if m.get("e") == "ready"]) and set(self.ui.family().values()) <= before)
         d.write("cut")
         x, y = self.field()
-        d.mouse(x - 60, y, d.RIGHT_DOWN, d.RIGHT_UP)
+        d.mouse(x - px(60), y, d.RIGHT_DOWN, d.RIGHT_UP)
         time.sleep(0.8)
         picture("menu-of-the-field")
         d.press("escape")
@@ -198,12 +207,12 @@ class Look:
     def a_question(self) -> None:
         self.ui.state("confirm")
         self.ui.tell("confirm", id="c1", title="Send this?", detail="“Send” in Mail", note="", kind="send", seconds=None, offer_all=False)
-        until(3, lambda: shape_of(self.ids["bar"]).h > 120)
+        until(3, lambda: shape_of(self.ids["bar"]).h > px(120))
         time.sleep(0.8)
         picture("card")
         r = shape_of(self.ids["bar"])
         self.ui.heard.clear()
-        d.click(r.x + 3 + 309, r.y + r.h - 3 - 36)
+        d.click(r.x + px(312), r.y + r.h - px(39))
         yes = self.ui.wait("answer", 2)
         check("a click on yes arrives, and the program keeps the keyboard", yes and yes["yes"] is True and self.program.in_front(), yes)
         self.ui.tell("close_card", id="c1")
@@ -212,7 +221,7 @@ class Look:
 
     def dragging(self) -> None:
         c = self.capsule()
-        y, x = c.y + 22, c.x + 24
+        y, x = c.y + px(22), c.x + px(24)
         self.ui.heard.clear()
         d.mouse(x, y, d.LEFT_DOWN)
         for step in range(1, 21):
@@ -221,7 +230,7 @@ class Look:
         d.mouse(20, y, d.LEFT_UP)
         moved = self.ui.wait("set", 2) or {}
         time.sleep(0.4)
-        check("the bar can be dragged to the left end", moved.get("value") == "left" and self.capsule().x <= Bar.EDGE + 1, f"{moved}, {self.capsule()}")
+        check("the bar can be dragged to the left end", moved.get("value") == "left" and self.capsule().x <= px(Bar.EDGE) + 1, f"{moved}, {self.capsule()}")
         picture("dragged")
         self.ui.settings()
         time.sleep(0.4)
@@ -239,7 +248,7 @@ class Look:
         check("aside lets a click of the AI through the bar", done and until(1, lambda: self.program.clicks), f"answer after {((done or {}).get('at', 0) - asked) * 1000:.1f} ms")
         time.sleep(0.2)
         c = self.capsule()
-        check("and the bar looks as before", pixels.alike(colour(c.x + c.w // 2, c.y + 5), INK) and self.pale_or_blue(c.x - 2, c.y - 2))
+        check("and the bar looks as before", pixels.alike(colour(c.x + c.w // 2, c.y + px(5)), INK) and self.pale_or_blue(c.x - 2, c.y - 2))
         self.ui.tell("aside", n=2, on=False)
         self.ui.wait("aside_done", 2)
         check("then it takes the mouse again", under(x, y) == self.ids["bar"])
@@ -257,31 +266,31 @@ class Look:
         grid = screen()
         before = pixels.look(grid, 48, 27)
         self.ui.tell("mark", ops=[{"op": "circle", "x": 300, "y": 500, "r": 70, "label": "here"}, {"op": "arrow", "x": 700, "y": 600, "x2": 560, "y2": 500, "label": "ตรงนี้"}])
-        drawn = until(12, lambda: d.orange_in(Rect(220, 420, 160, 160)) > 60)
+        drawn = until(12, lambda: d.orange_in(place(220, 420, 160, 160)) > 60)
         time.sleep(0.6)
         changed = sum(not pixels.alike(a, b) for a, b in zip(before, pixels.look(grid, 48, 27))) / max(1, len(before))
         check("a circle is drawn, and the rest of the screen stays in sight", drawn and changed < 0.12, f"{changed:.1%} has changed")
         picture("drawings")
         self.program.clicks.clear()
-        d.click(300, 500)
+        d.click(px(300), px(500))
         check("a click inside the circle reaches the program", until(1, lambda: self.program.clicks))
         check("the taskbar is still in front of the program", under(grid.w // 2, grid.h - 4) != self.program.id)
         catcher = self.ids["others"][0]
         x = shape_of(catcher)
-        first = Rect(x.x, x.y, 26, 26) if x.h > 60 else x
-        spots = [(px, py) for py in range(x.y, x.y + x.h, 4) for px in range(x.x, x.x + x.w, 4) if under(px, py) == catcher]
-        if check("the small x's take the mouse, and nothing between them does", shown(catcher) and spots and len(spots) * 16 < 4 * 26 * 26, f"{x}, {len(spots) * 16} px"):
-            d.mouse(*spots[len(spots) // 4])
+        first = Rect(x.x, x.y, px(26), px(26)) if x.h > px(60) else x
+        spots = [(at, py) for py in range(x.y, x.y + x.h, 4) for at in range(x.x, x.x + x.w, 4) if under(at, py) == catcher]
+        if check("the small x's take the mouse, and nothing between them does", shown(catcher) and spots and len(spots) * 16 < 4 * px(26) ** 2, f"{x}, {len(spots) * 16} px"):
+            d.mouse(*min(spots, key=lambda s: abs(s[0] - first.x - px(13)) + abs(s[1] - first.y - px(13))) if x.h > px(60) else spots[len(spots) // 4])
             time.sleep(0.4)
             picture("on-the-small-x")
             for _ in range(2):
-                spots = [(px, py) for py in range(x.y, x.y + x.h, 4) for px in range(x.x, x.x + x.w, 4) if under(px, py) == catcher]
+                spots = [(at, py) for py in range(x.y, x.y + x.h, 4) for at in range(x.x, x.x + x.w, 4) if under(at, py) == catcher]
                 if spots:
-                    top = min(py for _px, py in spots)
-                    group = [(px, py) for px, py in spots if py < top + 26]
-                    left = min(px for px, _py in group)
-                    group = [(px, py) for px, py in group if px < left + 26]
-                    d.click(*group[len(group) // 2])
+                    top = min(py for _at, py in spots)
+                    group = [(at, py) for at, py in spots if py < top + px(26)]
+                    left = min(at for at, _py in group)
+                    group = [(at, py) for at, py in group if at < left + px(26)]
+                    d.click(*(sum(v) / len(v) for v in zip(*group)))
                     time.sleep(0.5)
             check("they remove the drawings", until(3, lambda: not shown(self.ids["overlay"])), first)
         check("nothing of this took the keyboard", self.program.in_front())
@@ -289,12 +298,12 @@ class Look:
 
     def above_a_menu(self) -> None:
         """A ring around a line of an open menu: the menu came first."""
-        d.mouse(200, screen().h - 10, d.RIGHT_DOWN, d.RIGHT_UP)         # the taskbar's own menu
+        d.mouse(px(200), screen().h - 10, d.RIGHT_DOWN, d.RIGHT_UP)         # the taskbar's own menu
         time.sleep(1.2)
-        self.ui.tell("mark", ops=[{"op": "circle", "x": 200, "y": screen().h - 60, "r": 60, "label": ""}])
+        self.ui.tell("mark", ops=[{"op": "circle", "x": 200, "y": screen().h / d.scale() - 60, "r": 60, "label": ""}])
         time.sleep(1.2)
         picture("above-a-menu")
-        note("above the menu of the taskbar", f"{d.orange_in(Rect(130, screen().h - 130, 140, 130))} of 6400 places are orange")
+        note("above the menu of the taskbar", f"{d.orange_in(Rect(px(130), screen().h - px(130), px(140), px(130)))} of 6400 places are orange")
         self.ui.tell("unmark")
         d.press("escape")
         time.sleep(0.4)
@@ -304,13 +313,13 @@ class Look:
         self.ui.state("acting", "Click Send", "3")
         self.ui.tell("pointer", x=500, y=450, kind="click", label="")
         for step in range(20):
-            d.mouse(300 + step * 10, 350 + step * 5)
+            d.mouse(px(300 + step * 10), px(350 + step * 5))
             time.sleep(0.016)
-        d.mouse(500, 450)
-        check("the arrowhead of the AI follows the pointer", until(2, lambda: d.orange_in(Rect(500, 450, 50, 50)) > 20))
+        d.mouse(px(500), px(450))
+        check("the arrowhead of the AI follows the pointer", until(2, lambda: d.orange_in(place(500, 450, 50, 50)) > 20))
         picture("the-ai-at-work")
         c = self.capsule()
-        sign = Rect(c.x + 6, c.y + 6, 32, 32)
+        sign = Rect(c.x + px(6), c.y + px(6), px(32), px(32))
         pictures = []
         for _ in range(8):
             pictures.append(tuple(pixels.look(sign, sign.w, sign.h)))
@@ -338,8 +347,8 @@ class Look:
         w.GetWindowRect(self.ids["settings"], w.C.byref(r))
         self.ui.heard.clear()
         found = None
-        for y in range(r.top + 90, r.bottom - 20, 24):                  # the row with the keys is the one that begins to listen
-            d.click(r.right - 90, y)
+        for y in range(r.top + px(90), r.bottom - px(20), px(24)):                  # the row with the keys is the one that begins to listen
+            d.click(r.right - px(90), y)
             if (m := self.ui.wait("recording", 0.25)) and m["on"]:
                 found = y
                 break
@@ -350,7 +359,7 @@ class Look:
             check("the next keys are the new one, and start nothing in Windows", m.get("value") == "super+shift+k" and front.in_front() == self.ids["settings"], m)
             time.sleep(0.6)
             picture("new-shortcut")
-            d.click(r.right - 90, found)
+            d.click(r.right - px(90), found)
             self.ui.wait("recording", 2)
             time.sleep(0.2)
             d.press("win+e")
@@ -365,14 +374,14 @@ class Look:
 
     def the_icon(self) -> None:
         """A person looks for it beside the clock, or behind the small arrow, where Windows 11 puts it."""
-        at = self._icon()
+        at = until(3, self._icon)                               # the windows may change their order while we go through them
         if not check("our icon is beside the clock, or behind the small arrow", at, at):
             return
         d.click(at.x + at.w // 2, at.y + at.h // 2)
         time.sleep(1)
         if not self.ui.wait("wanted", 1):                       # that was the arrow
             picture("behind-the-arrow")
-            at = self._icon()
+            at = until(3, self._icon)
             d.click(at.x + at.w // 2, at.y + at.h // 2)
             check("a click on it wants the bar", self.ui.wait("wanted", 2), at)
         else:
@@ -407,7 +416,7 @@ class Look:
         until(2, lambda: shown(self.ids["bar"]))
         time.sleep(0.4)
         c = self.capsule()
-        there = lambda: pixels.alike(colour(c.x + c.w // 2, c.y + 5), INK)      # noqa: E731
+        there = lambda: pixels.alike(colour(c.x + c.w // 2, c.y + px(5)), INK)      # noqa: E731
         d.press("win+d")
         time.sleep(1.2)
         check("Win+D leaves the bar where it is", there())
@@ -428,6 +437,8 @@ class Look:
             _fields_ = [("a", w.C.c_uint16 * 34), ("dmSize", w.C.c_uint16), ("dmDriverExtra", w.C.c_uint16), ("dmFields", w.C.c_uint32), ("b", w.C.c_byte * 16), ("c", w.C.c_uint16 * 5),
                         ("d", w.C.c_uint16 * 32), ("dmLogPixels", w.C.c_uint16), ("dmBitsPerPel", w.C.c_uint32), ("dmPelsWidth", w.C.c_uint32), ("dmPelsHeight", w.C.c_uint32),
                         ("e", w.C.c_uint32 * 10)]
+        if d.scale() != 1:
+            return note("another resolution", "only tried at 100 %")
         change = w.C.WinDLL("user32").ChangeDisplaySettingsW
         mode = DEVMODEW(dmSize=w.C.sizeof(DEVMODEW), dmFields=0x180000, dmPelsWidth=1280, dmPelsHeight=720)
         if change(w.C.byref(mode), 0):
@@ -437,7 +448,7 @@ class Look:
         c = self.capsule()
         check("with another resolution the bar is in the middle again", abs(c.x + c.w / 2 - 640) <= 2, c)
         self.ui.tell("mark", ops=[{"op": "circle", "x": 1150, "y": 600, "r": 60, "label": "corner"}])
-        check("and the drawings reach the new corner", until(5, lambda: d.orange_in(Rect(1080, 530, 140, 140)) > 60))
+        check("and the drawings reach the new corner", until(5, lambda: d.orange_in(place(1080, 530, 140, 140)) > 60))
         picture("another-resolution")
         self.ui.tell("unmark")
         change(None, 0)
@@ -465,11 +476,11 @@ class Look:
             d.end(p)
         c = self.capsule()
         check("a page whose process was killed comes back", renderers and until(1, lambda: any("process ended" in line for line in self.ui.log))
-              and until(10, lambda: shape_of(self.ids["bar"]).w > 50 and pixels.alike(colour(c.x + c.w // 2, c.y + 5), INK)) and self.ui.process.poll() is None, len(renderers))
+              and until(10, lambda: shape_of(self.ids["bar"]).w > px(50) and pixels.alike(colour(c.x + c.w // 2, c.y + px(5)), INK)) and self.ui.process.poll() is None, len(renderers))
         time.sleep(1)
         picture("after-the-page-had-died")
         self.ui.tell("mark", ops=[{"op": "circle", "x": 300, "y": 500, "r": 70, "label": ""}])
-        check("and so do the drawings", until(6, lambda: d.orange_in(Rect(220, 420, 160, 160)) > 60))
+        check("and so do the drawings", until(6, lambda: d.orange_in(place(220, 420, 160, 160)) > 60))
         self.ui.tell("unmark")
 
     def without_the_browser_it_leaves(self) -> None:

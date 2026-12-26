@@ -240,6 +240,16 @@ async def test_a_taken_shortcut_is_explained(running):
     assert "ปุ่มลัด" in seen(running, "ui", "say")[-1]["text"]
 
 
+async def test_when_another_program_has_the_usual_shortcut_the_second_one_is_taken_for_good(running, monkeypatch):
+    monkeypatch.setitem(host.DEFAULTS, "hotkey", "ctrl+space")          # the stub says that this one is taken
+    monkeypatch.setitem(host.DEFAULTS, "second_hotkey", "ctrl+alt+j")
+    running.change("hotkey", "ctrl+space")
+    await until(lambda: running.settings["hotkey"] == "ctrl+alt+j")
+    assert seen(running, "driver", "hotkey")[-1] == {"open": "ctrl+alt+j"} and Settings()["hotkey"] == "ctrl+alt+j"
+    await until(lambda: seen(running, "ui", "settings")[-1]["values"]["hotkey"] == "ctrl+alt+j")
+    assert not seen(running, "ui", "say")
+
+
 async def test_wrong_settings_are_refused_and_good_ones_kept(running):
     running.change("speed", "warp")
     assert running.settings["speed"] == "normal"
