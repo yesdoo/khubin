@@ -161,7 +161,7 @@ def drag_in() -> None:
 
 
 def first_open() -> None:
-    """In Thai too, because our instructions quote the words. Escape is the button "Done"; only after it System Settings offers "Open Anyway"."""
+    """In Thai too, because our instructions quote the words. Only after "Done" does System Settings offer "Open Anyway"."""
     step("The first opening of what has been downloaded: macOS asks")
     holds("macOS stops it", ask(APP, "2-first-open", 12) is None)
     picture("2-first-open", 0)
@@ -169,7 +169,7 @@ def first_open() -> None:
     run("defaults", "write", "-g", "AppleLanguages", "-array", "th-TH", "en-US")
     subprocess.Popen(["open", "-n", APP], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     picture("2-first-open-thai", 8)
-    run("osascript", "-e", 'tell application "System Events" to key code 53', must=False)
+    print("  Done:", run("osascript", "-e", 'tell application "System Events" to tell process "CoreServicesUIAgent" to click button "เสร็จสิ้น" of window 1', must=False))
     time.sleep(2)
     subprocess.Popen(["open", "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     picture("2-settings-thai", 10)
