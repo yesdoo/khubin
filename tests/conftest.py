@@ -42,5 +42,8 @@ def home(monkeypatch):
     """A folder for everything that Khubin keeps, for this test alone."""
     folder = Path(tempfile.mkdtemp(prefix="td", dir=SHORT))
     monkeypatch.setenv("KHUBIN_HOME", str(folder))
+    from khubin.core import ways                        # it remembers the settings that it follows, and keys that could not be saved
+    monkeypatch.setattr(ways, "_settings", None)
+    monkeypatch.setattr(ways.keys, "_unsaved", {})
     yield folder
     shutil.rmtree(folder, ignore_errors=True)

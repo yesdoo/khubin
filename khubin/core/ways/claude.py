@@ -1,5 +1,5 @@
-"""The AI behind Khubin, reached through the person's own Claude API key. No other program is needed. `Brain` in brain.py says what
-everybody expects of it. The settings window needs two things more: ACCOUNT.take(what they have pasted) and ACCOUNT.forget().
+"""Claude, reached through the person's own API key. `Brain` in core/brain.py says what everybody expects of it, `Way` in way.py what the
+settings need: that is `Claude` at the end.
 
 What stays the same comes first in every question and is read from Claude's cache at a twentieth of the price: the standing
 instructions, which stay there for an hour, and then the turns so far, which stay for five minutes. Nothing that was sent is ever
@@ -16,23 +16,23 @@ import gzip
 import hashlib
 import json
 import logging
-import os
 import re
-import ssl
-import tempfile
 import time
 import weakref
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
+from datetime import datetime, timezone
 from typing import Any, AsyncIterator, Callable, ClassVar, Coroutine, Mapping, Sequence
 
 import aiohttp
 
-from .. import host
-from .brain import Both, BrainError, Check, Usage
-from .brain_api_texts import WORDS
-from .texts import TEXTS
+from ..brain import Both, Brain, BrainError, Check, Usage
+from ..texts import TEXTS
+from . import keys
+from .claude_words import WORDS
+from .keys import on_a_desk  # noqa: F401  (the bench asks the file of a brain for it)
+from .net import trusted, way_out
+from .purse import Purse
+from .way import ASKING, GONE, NOT_SAVED, Consent, Step, Taken, Tell, Way
 
 log = logging.getLogger("khubin")
 
@@ -40,8 +40,6 @@ API = "https://api.anthropic.com"
 VERSION = "2026-10-21"                  # of the Messages API. Anthropic promises not to change what this version means
 AGENT = "Khubin desktop app"
 SECRET = "anthropic"                    # the name of the key in host.secret_get
-KEY_HERE = "KHUBIN_CLAUDE_KEY"          # a key in the environment, for a Khubin on a desk of the bench. Not ANTHROPIC_API_KEY: who has that for
-                                        # another program has not asked us to spend it
 
 MOST_OUTPUT = 16_000                    # tokens. Room for a long letter; what is not written costs nothing
 MOST_PICTURES = 15                      # then a fresh conversation goes on: all of them travel to Claude again with every question
@@ -58,6 +56,7 @@ HOUR = 3600
 LETTERS_PER_TOKEN = 2.5                 # published for the tokenizer since Opus 4.7; only for answers whose end we never saw
 PICTURE_TOKENS = 1560                   # 1456x819 in squares of 28 points
 ENOUGH = 30                             # pictures a minute: one every two seconds, as fast as a request ever goes
+KEEPS_PICTURES = {"claude-opus-5-6"}     # for at least 30 days
 PAID_REFUSALS = {"bio", "frontier_llm", "reasoning_extraction"}         # these are charged even when not a word was written
 
 
@@ -119,59 +118,12 @@ def cost(model: str, used: Mapping[str, Any]) -> float | None:
 
 @dataclass
 class ApiUsage(Usage):
-    """What the bar is told. The fields of the subscription are used too: `limit` is "budget" when the person has set one."""
+    """`limit` is "budget" when the person has set one."""
     usd: float = 0.0                    # this request so far, about
     last_usd: float = 0.0               # the last answer
     priced: bool = True                 # False once a model has answered whose price this program does not know: then the sums are a guess
     today: float = 0.0
     month: float = 0.0
-
-
-class Purse:
-    """What Claude has cost, in US dollars: an estimate from the tokens that Claude reports. The exact sum stands in the Console.
-    Only sums are kept, nothing about what was asked."""
-
-    def __init__(self, path: Path | None = None, budget: float = 0.0):
-        self.path, self.budget = path, budget           # budget: dollars a month after which we stop; 0 for none
-        self._v: dict[str, Any] = {}
-        try:
-            v = json.loads(path.read_text("utf-8")) if path else {}
-            self._v = {"day": str(v["day"]), "today": float(v["today"]), "month": float(v["month"])} if v else {}
-        except (OSError, ValueError, KeyError, TypeError):
-            pass                                        # it begins at zero: better than a program that does not start
-
-    def _turn_page(self) -> dict[str, Any]:
-        now = date.today().isoformat()
-        if self._v.get("day") != now:
-            same_month = self._v.get("day", "")[:7] == now[:7]
-            self._v = {"day": now, "today": 0.0, "month": self._v["month"] if same_month else 0.0}
-        return self._v
-
-    @property
-    def today(self) -> float:
-        return self._turn_page()["today"]
-
-    @property
-    def month(self) -> float:
-        return self._turn_page()["month"]
-
-    @property
-    def empty(self) -> bool:
-        return 0 < self.budget <= self.month
-
-    def add(self, usd: float) -> None:
-        v = self._turn_page()
-        v["today"], v["month"] = v["today"] + usd, v["month"] + usd
-        if self.path is None:
-            return
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".spent-")
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump({k: round(x, 6) if isinstance(x, float) else x for k, x in v.items()}, f)
-            os.replace(tmp, self.path)
-        except OSError as e:
-            log.error("what was spent could not be written down: %s", e)
 
 
 # ---------------------------------------------------------------- what can go wrong
@@ -282,31 +234,6 @@ def _no_line(e: BaseException) -> ApiError:
 # ---------------------------------------------------------------- the line to Claude
 
 
-def _certificates() -> Any:
-    """Trust whom the system trusts. On macOS Python knows no certificates of its own, and there and on Windows a company's or a virus
-    scanner's own certificate is known only to the system. On Linux Python asks the system by itself."""
-    try:
-        import truststore
-    except ImportError:
-        return True
-    return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-
-
-def _way_out(host: str) -> str | None:
-    """The proxy that the system prescribes. (aiohttp could look by itself, but it would also read ~/.netrc.) A script that decides
-    about proxies is not carried out: where there is only that, HTTPS_PROXY has to name one."""
-    from urllib.request import getproxies, proxy_bypass
-
-    proxy = getproxies().get("https")
-    if not proxy or proxy_bypass(host):
-        return None
-    proxy = proxy if "://" in proxy else "http://" + proxy
-    if proxy.startswith(("http://", "https://")):
-        return proxy
-    log.warning("a proxy of a kind that we cannot use: %s", proxy.split("://")[0])
-    return None
-
-
 class Line:
     """The key and the open connections to Claude. All conversations of the app share it: opening one takes several trips around the
     world, and a second conversation must not begin with that."""
@@ -339,9 +266,9 @@ class Line:
                 self._waiting.clear()
             if self._http is None or self._http.closed:
                 if self.base.startswith("https"):
-                    self._proxy = await asyncio.to_thread(_way_out, self.base.split("//")[1])
+                    self._proxy = await asyncio.to_thread(way_out, self.base)
                 self._http = aiohttp.ClientSession(
-                    connector=aiohttp.TCPConnector(limit=8, keepalive_timeout=KEEP_OPEN, ttl_dns_cache=600, ssl=_certificates()),
+                    connector=aiohttp.TCPConnector(limit=8, keepalive_timeout=KEEP_OPEN, ttl_dns_cache=600, ssl=trusted()),
                     timeout=aiohttp.ClientTimeout(total=None, sock_connect=CONNECT, sock_read=SILENT), cookie_jar=aiohttp.DummyCookieJar(),
                     # Packed, the words of an answer would wait somewhere until there are enough of them.
                     headers={"anthropic-version": VERSION, "user-agent": AGENT, "accept-encoding": "identity"})
@@ -524,8 +451,8 @@ class ApiBrain:
     @classmethod
     def check(cls) -> list[Check]:
         """For `khubin doctor`: is there a key, does Claude know it, is there money behind it?"""
-        if not (key := saved_key()):
-            return [Check(False, *TEXTS["no_key"], TEXTS["no_key_sub"])]
+        if not (key := keys.read(SECRET)):
+            return [Check(False, *WORDS["no_key."], TEXTS["no_key_sub"])]
 
         async def look() -> KeyCheck:
             line = Line(key, base=ACCOUNT.base)
@@ -868,14 +795,14 @@ class ApiBrain:
         u, usd = self.usage, cost(model, used)
         if usd is None:                                 # a model that is younger than this program: the one before it is the best guess
             u.priced, usd = False, cost(self.profile.model, used) or 0.0
+            if self.purse:
+                self.purse.guessed = True
         u.last_usd = usd
         u.usd += usd
         if self.purse:
             self.purse.add(usd)
             u.today, u.month = self.purse.today, self.purse.month
-            if self.purse.budget:
-                u.limit, u.used, u.resets_at = "budget", u.month / self.purse.budget, round(_first_of_next_month().timestamp())
-                u.warning = u.used >= 0.8
+            self.purse.show(u)
         if self.on_usage:
             self.on_usage(u)
 
@@ -886,10 +813,6 @@ def _said(turn: _Turn) -> str:
 
 def _kind_of(picture: bytes) -> str:
     return "image/webp" if picture[8:12] == b"WEBP" else "image/png" if picture.startswith(b"\x89PNG") else "image/jpeg"
-
-
-def _first_of_next_month() -> datetime:
-    return datetime.combine((date.today().replace(day=1) + timedelta(days=32)).replace(day=1), datetime.min.time())
 
 
 # ---------------------------------------------------------------- is this key any good?
@@ -936,18 +859,7 @@ async def check_key(line: Line, profile: str | ApiProfile = "standard") -> KeyCh
 # ---------------------------------------------------------------- the person's own key
 
 
-def saved_key() -> str:
-    """"" without one. May block for some seconds: the store belongs to the system."""
-    if key := os.environ.get(KEY_HERE):
-        return key
-    try:
-        return host.secret_get(SECRET) or ""
-    except Exception as e:                              # never the text: nobody knows what a store of keys writes into it
-        log.warning("the key could not be read: %s", type(e).__name__)
-        return ""
-
-
-def tidy(text: str) -> str:
+def key_in(text: str) -> str:
     """What people paste: with blanks around it, in quotes, or the whole line of a manual."""
     m = re.search(r"sk-ant-[A-Za-z0-9_\-]+", text)
     return m[0] if m else text.strip().strip("\"'")
@@ -968,37 +880,22 @@ def what_is_wrong(key: str) -> str:
     return "short" if len(key) < 40 or "..." in key else ""
 
 
-@dataclass
-class Taken:
-    """What has become of a key that somebody has pasted."""
-    kept: bool                          # it is in use now, and Mind has to be renewed
-    says: Both                          # one sentence for the person
-    fix: Both | str = ""
-    code: str = ""                      # "" when all is well, or as in BrainError
-
-
 class Account:
     """What all conversations share: the key, the line to Claude and what it has cost."""
 
     def __init__(self, base: str = API):
         self.base = base
         self.users: weakref.WeakSet[ApiBrain] = weakref.WeakSet()       # conversations that have begun and are not closed
-        self._purse: Purse | None = None
         self._line: Line | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._old: list[Line] = []
-        self._unsaved = ""                              # a key that works but could not be saved
 
     @property
     def purse(self) -> Purse:
-        """purse.budget: dollars a month after which we stop, 0 for none."""
-        path = host.state_dir() / "spent.json"
-        if self._purse is None or self._purse.path != path:
-            self._purse = Purse(path, self._purse.budget if self._purse else 0.0)
-        return self._purse
+        return WAY.purse
 
     async def line(self) -> Line:
-        key = self._unsaved or await asyncio.to_thread(saved_key)
+        key = await asyncio.to_thread(keys.read, SECRET)
         if self._line is None or self._line.key != key or self._loop is not asyncio.get_running_loop():
             self._use(Line(key, base=self.base))
         return self._line
@@ -1026,7 +923,7 @@ class Account:
         """A key that somebody has pasted. One that Claude does not know is not kept, and the one before it stays in use. One without
         credit is: the person will buy some, and should not have to paste it again. Afterwards Mind has to be renewed: what Claude
         thought for one account it does not take back from another."""
-        key = tidy(pasted)
+        key = key_in(pasted)
         if wrong := what_is_wrong(key):
             return Taken(False, WORDS[f"key.{wrong}"], code="no_key" if wrong == "no_key" else "bad_key")
         line = Line(key, base=self.base)
@@ -1035,16 +932,11 @@ class Account:
             await line.close()
             return Taken(False, *words(k.error), k.error.code)
         self._use(line)
-        try:
-            await asyncio.to_thread(host.secret_put, SECRET, key)
-            self._unsaved = ""
-        except OSError as e:
-            log.error("the key could not be saved: %s", e)
-            self._unsaved = key
+        saved = await asyncio.to_thread(keys.keep, SECRET, key)
         if k.error:
             return Taken(True, *words(k.error), k.error.code)
-        if self._unsaved:
-            return Taken(True, WORDS["key.not_saved"])
+        if not saved:
+            return Taken(True, NOT_SAVED)
         if k.pictures_a_minute is not None and k.pictures_a_minute < ENOUGH:
             th, en = WORDS["key.slow_account"]
             return Taken(True, (th.format(k.pictures_a_minute), en.format(k.pictures_a_minute)))
@@ -1052,8 +944,7 @@ class Account:
 
     async def forget(self) -> None:
         """Take the key off this computer. In the Console it goes on working until somebody deletes it there."""
-        self._unsaved = ""
-        await asyncio.to_thread(host.secret_delete, SECRET)
+        await asyncio.to_thread(keys.forget, SECRET)
         self._use(Line("", base=self.base))
         if not self.users:
             await self.close()
@@ -1062,6 +953,36 @@ class Account:
 ACCOUNT = Account()
 
 
-def on_a_desk() -> dict[str, Any]:
-    """For the bench: a Khubin on a virtual desktop has a KHUBIN_HOME of its own, and so no key."""
-    return {"env": {KEY_HERE: key}} if (key := saved_key()) else {}
+class Claude(Way):
+    id, name, maker, takes = "claude", ("Claude", "Claude"), "Anthropic", "key"
+    paid = True
+    page = "https://platform.claude.com/keys/api-keys"
+    costs = ("จ่ายตรงกับ Anthropic เริ่มที่ 5 ดอลลาร์ โหมดมาตรฐานราว 4 เซนต์สหรัฐต่องาน โหมดประหยัดราวหนึ่งในสิบเซนต์",
+             "You pay Anthropic directly, from 5 dollars. About 4 US cents a request in the standard mode, about a tenth of a cent in the light one")
+    privacy = ("ภาพหน้าจอส่งตรงถึง Anthropic ไม่นำไปฝึก AI ถ้าคุณไม่อนุญาต โหมดมาตรฐานและโหมดรอบคอบเก็บไว้อย่างน้อย 30 วัน โหมดประหยัดปกติไม่เก็บ",
+               "Pictures of the screen go straight to Anthropic. They are not used for training unless you allow it. The standard and the careful mode keep them for at "
+               "least 30 days, the light one normally not at all")
+
+    def brain(self, about: Mapping[str, Any]) -> type[Brain]:
+        return ApiBrain
+
+    def connected(self, about: Mapping[str, Any]) -> bool:
+        return bool(keys.read(SECRET))
+
+    def consent(self, about: Mapping[str, Any], mode: str) -> Consent | None:
+        """Since 21 December 2026 Anthropic keeps all that Opus 5.6 has seen."""
+        return Consent("claude-30-days", WORDS["consent"]) if ApiBrain.models.get(mode, "") in KEEPS_PICTURES else None
+
+    async def connect(self, given: Mapping[str, str], tell: Tell) -> Taken:
+        tell(Step(ASKING))
+        return await ACCOUNT.take(given.get("key", ""))
+
+    async def disconnect(self, about: Mapping[str, Any]) -> Taken:
+        await ACCOUNT.forget()
+        return Taken(False, GONE)
+
+    async def close(self) -> None:
+        await ACCOUNT.close()
+
+
+WAY = Claude()

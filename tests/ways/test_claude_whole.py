@@ -4,14 +4,15 @@ import time
 
 import pytest
 
-from khubin.core.brain_api import ApiBrain, Line, Purse
+from khubin.core.ways.claude import ApiBrain, Line
+from khubin.core.ways.purse import Purse
 from khubin.core.mind import Mind
 from khubin.core.prompt import system_prompt
 from khubin.core.session import Session
 from khubin.core.settings import Settings
-from tests.fake_claude import GOOD_KEY, Answer, FakeClaude, bad
+from tests.ways.fake_claude import GOOD_KEY, Answer, FakeClaude, bad
 from tests.fakes import FakeDriver, FakeUI
-from tests.test_brain_api import NO_MONEY, OVERLOADED, until
+from tests.ways.test_claude import NO_MONEY, OVERLOADED, until
 
 
 class Driver(FakeDriver):

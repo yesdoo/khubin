@@ -11,9 +11,11 @@ from types import SimpleNamespace
 import pytest
 
 from khubin import host
-from khubin.core import brain_api
-from khubin.core.brain_api import PRICES, Account, ApiBrain, ApiError, ApiProfile, Line, Purse, check_key, cost, explain, words
-from tests.fake_claude import GOOD_KEY, PICTURE, Answer, FakeClaude, bad, model
+from khubin.core.ways import claude as brain_api
+from khubin.core.ways import keys, net, purse
+from khubin.core.ways.claude import PRICES, Account, ApiBrain, ApiError, ApiProfile, Line, check_key, cost, explain, words
+from khubin.core.ways.purse import Purse
+from tests.ways.fake_claude import GOOD_KEY, PICTURE, Answer, FakeClaude, bad, model
 from khubin.core.brain import Brain, BrainError, load
 from khubin.core.mind import Mind
 
@@ -342,7 +344,7 @@ async def test_a_proxy_that_wants_a_password(monkeypatch):
         w.close()
 
     async with await asyncio.start_server(proxy, "127.0.0.1", 0) as server:
-        monkeypatch.setattr(brain_api, "_way_out", lambda host: f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}")
+        monkeypatch.setattr(brain_api, "way_out", lambda host: f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}")
         line = Line(GOOD_KEY, base="https://claude.invalid")
         with pytest.raises(BrainError) as e:
             await read(ApiBrain(SYSTEM, line=line))
@@ -353,10 +355,9 @@ async def test_a_proxy_that_wants_a_password(monkeypatch):
 @pytest.mark.parametrize("found,way", [({}, None), ({"https": "proxy.example:8080"}, "http://proxy.example:8080"), ({"https": "http://p:1"}, "http://p:1"),
                                        ({"https": "socks4://p:1"}, None), ({"http": "http://p:1"}, None)])
 def test_the_way_out(monkeypatch, found, way):
-    import urllib.request
-    monkeypatch.setattr(urllib.request, "getproxies", lambda: found)
-    monkeypatch.setattr(urllib.request, "proxy_bypass", lambda host: False)
-    assert brain_api._way_out("api.anthropic.com") == way
+    monkeypatch.setattr(net, "getproxies", lambda: found)
+    monkeypatch.setattr(net, "proxy_bypass", lambda host: False)
+    assert net.way_out("https://api.anthropic.com") == way
 
 
 async def test_instructions_in_the_cache_before_the_first_question(claude, line):
@@ -534,7 +535,7 @@ def test_the_purse(tmp_path, monkeypatch):
         def today(cls):
             return day[0]
 
-    monkeypatch.setattr(brain_api, "date", Date)
+    monkeypatch.setattr(purse, "date", Date)
     p = Purse(tmp_path / "spent.json", budget=1.0)
     p.add(0.4)
     day[0] = date(2026, 12, 31)
@@ -550,10 +551,10 @@ def test_the_purse(tmp_path, monkeypatch):
 
 
 async def test_a_budget_that_is_used_up_stops_before_the_question(claude, line):
-    purse = Purse(budget=0.02)
-    b = ApiBrain(SYSTEM, line=line, purse=purse)
+    own = Purse(budget=0.02)
+    b = ApiBrain(SYSTEM, line=line, purse=own)
     await read(b)                                       # the first question of the hour writes the instructions down: 3.5 cents
-    assert b.usage.warning and b.usage.limit == "budget" and b.usage.used > 1 and b.usage.month == purse.month > 0.02
+    assert b.usage.warning and b.usage.limit == "budget" and b.usage.used > 1 and b.usage.month == own.month > 0.02
     with pytest.raises(BrainError) as e:
         await read(b)
     assert (e.value.code, e.value.reason) == ("limit", "budget") and len(claude.asked) == 1 and e.value.fix
@@ -789,13 +790,12 @@ async def test_every_error_has_words_for_the_person():
 async def account(claude, home, monkeypatch):
     a = Account(claude.url)
     monkeypatch.setattr(brain_api, "ACCOUNT", a)
-    monkeypatch.delenv(brain_api.KEY_HERE, raising=False)
     yield a
     await a.close()
 
 
 def test_it_is_the_brain_that_everybody_gets():
-    assert load() is ApiBrain and [*ApiBrain.models] == ["standard", "careful", "light"] and set(ApiBrain.models.values()) <= set(PRICES)
+    assert [*ApiBrain.models] == ["standard", "careful", "light"] and set(ApiBrain.models.values()) <= set(PRICES)
     promised = {n for n, x in vars(Brain).items() if not n.startswith("_") and (callable(x) or isinstance(x, (classmethod, property)))} | set(Brain.__annotations__)
     b = ApiBrain(SYSTEM, "light")
     assert not [n for n in promised if not hasattr(b, n)] and not b.healthy
@@ -816,7 +816,7 @@ async def test_a_key_from_the_clipboard_to_the_first_answer(account, claude, hom
     m = Mind(lambda: ApiBrain(SYSTEM))
     await m.start()
     assert await through(m) == "done\n" and claude.asked[-1].port == claude.asked[0].port       # the connection is open already
-    assert account.purse.today > 0 and json.loads((host.state_dir() / "spent.json").read_text())["today"] > 0
+    assert account.purse.today > 0 and json.loads((host.state_dir() / "spent-claude.json").read_text())["today"] > 0
     line = account._line
     await m.close()
     await until(lambda: line._http is None)             # with the last conversation the connections go too
@@ -873,7 +873,7 @@ async def test_a_key_that_has_run_out_is_noticed_at_the_start(account, claude):
     assert [e.code for e in told] == ["bad_key"] and not claude.asked
 
 
-@pytest.mark.parametrize("key,script,ok,has", [("", [], [False], "needs your Claude API key"), (GOOD_KEY, [], [True], "works"), ("sk-ant-api03-" + "w" * 60, [], [False], "does not work"),
+@pytest.mark.parametrize("key,script,ok,has", [("", [], [False], "no Claude API key yet"), (GOOD_KEY, [], [True], "works"), ("sk-ant-api03-" + "w" * 60, [], [False], "does not work"),
                                                (GOOD_KEY, [bad(NO_MONEY)], [False], "credit"),
                                                (GOOD_KEY, [Answer(headers={"anthropic-ratelimit-requests-limit": "10"})], [True, None], "works")])
 async def test_what_the_doctor_says(account, claude, key, script, ok, has):
@@ -886,10 +886,12 @@ async def test_what_the_doctor_says(account, claude, key, script, ok, has):
 
 
 def test_a_key_for_a_desk_of_the_bench(home, monkeypatch):
-    monkeypatch.delenv(brain_api.KEY_HERE, raising=False)
-    assert brain_api.on_a_desk() == {}
-    host.secret_put(brain_api.SECRET, GOOD_KEY)
-    assert brain_api.on_a_desk() == {"env": {brain_api.KEY_HERE: GOOD_KEY}}
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "somebody else's")
-    host.secret_delete(brain_api.SECRET)
-    assert brain_api.saved_key() == ""
+    """The bench hands over the name of a file and writes that down, never the key."""
+    host.secret_put(brain_api.SECRET, "the person's own")
+    assert brain_api.on_a_desk() == {} and keys.read(brain_api.SECRET) == "the person's own"
+    (home / "key").write_text(GOOD_KEY + "\n")
+    monkeypatch.setenv("KHUBIN_KEY_FILE", str(home / "key"))
+    assert keys.read(brain_api.SECRET) == "the person's own", "for which AI is it?"
+    monkeypatch.setenv("KHUBIN_AI", "claude")
+    assert load() is ApiBrain and keys.read(brain_api.SECRET) == GOOD_KEY
+    assert brain_api.on_a_desk() == {"env": {"KHUBIN_AI": "claude", "KHUBIN_KEY_FILE": str(home / "key")}}

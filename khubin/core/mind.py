@@ -159,6 +159,8 @@ class Mind:
         failed: BrainError | None = None
         asked_at = time.monotonic()
         silence, give_up = getattr(main, "second_ask", self.second_ask), getattr(main, "give_up", self.give_up)
+        # Who may stay silent for longer before the spare is asked leaves the person waiting without a word.
+        slow = asyncio.get_running_loop().call_later(getattr(main, "slow_after", self.second_ask), self.on_slow) if self.on_slow and silence > self.second_ask else None
         try:
             while True:
                 try:
@@ -188,6 +190,8 @@ class Mind:
                 if what == "piece":
                     if winner is None:
                         winner = who
+                        if slow:
+                            slow.cancel()
                         self.fresh = False      # not before: an ask that is broken off early may never have reached it
                         silence = 12.0
                         if calling:
@@ -228,6 +232,8 @@ class Mind:
                             calling = asyncio.create_task(call_second(), name="mind-second")
                         silence = give_up
         finally:
+            if slow:
+                slow.cancel()
             if calling:
                 calling.cancel()
             for t in pumps.values():

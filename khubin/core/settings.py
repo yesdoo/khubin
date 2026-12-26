@@ -18,6 +18,7 @@ HOTKEY = re.compile(r"(?:(?:ctrl|alt|shift|super)\+)+(?:[a-z0-9]|f\d{1,2}|space|
 
 DEFAULTS: dict[str, Any] = {
     "language": "th",
+    "ai": {"way": "", "of": {}, "agreed": []},          # see ways/__init__.py
     "model": "standard",
     "speed": "normal",
     "confirm": "ask",
@@ -49,8 +50,22 @@ def _remote(v: Any) -> bool:
         and all(isinstance(d, dict) for d in v["devices"])
 
 
+def _ai(v: Any) -> bool:
+    return (isinstance(v, dict) and set(v) == {"way", "of", "agreed"} and isinstance(v["way"], str) and len(v["way"]) <= 20
+            and isinstance(v["agreed"], list) and len(v["agreed"]) <= 20 and all(isinstance(a, str) and len(a) <= 40 for a in v["agreed"])
+            and isinstance(v["of"], dict) and len(v["of"]) <= 20 and all(isinstance(about, dict) and _about(about) for about in v["of"].values()))
+
+
+def _about(v: dict) -> bool:
+    texts = {k: x for k, x in v.items() if k in ("address", "model", "kind")}
+    budget = v.get("budget", 0)
+    return (all(isinstance(x, str) and len(x) <= 500 for x in texts.values()) and set(v) <= {*texts, "budget", "free", "grid"}
+            and all(isinstance(v.get(k, True), bool) for k in ("free", "grid")) and isinstance(budget, (int, float)) and not isinstance(budget, bool) and 0 <= budget <= 10_000)
+
+
 VALID: dict[str, Callable[[Any], bool]] = {
     "language": _one_of("th", "en"),
+    "ai": _ai,
     "model": _one_of("standard", "careful", "light"),
     "speed": _one_of("slow", "normal", "fast"),
     "confirm": _one_of("ask", "countdown"),

@@ -14,7 +14,8 @@ from typing import Any, Coroutine
 from .. import __version__, host
 from ..host import AlreadyRunning
 from ..wire import MAX_LINE, Child, WireError, encode
-from . import brain
+from . import brain, ways
+from .ai import AI
 from .brain import Brain, BrainError, Usage
 from .eyes import Eyes
 from .mind import Mind
@@ -55,6 +56,7 @@ def picture_size() -> tuple[int, int]:
 class App:
     def __init__(self) -> None:
         self.settings = Settings()
+        ways.follow(self.settings)
         self.children: dict[str, Child] = {}
         self.deaths: dict[str, list[float]] = {}
         self.given_up: set[str] = set()                 # helpers that died too often; tried again when somebody needs them
@@ -62,7 +64,7 @@ class App:
         self.eyes = Eyes()
         self.scale = 0.0                                # screen px per css px of our own windows, once the bar has told us
         self.watchers: set[asyncio.StreamWriter] = set()
-        self.usage: Usage | None = None                 # what Claude last said about the limits of the plan
+        self.usage: Usage | None = None                 # what the AI last said about its limits
         self.usage_told: dict[str, float] = {}          # limit -> until when they know that it is near
         self.remote = None
         self.remote_note: dict[str, Any] = {}
@@ -87,6 +89,8 @@ class App:
         self.ears = Proxy(self, "ears")
         self.picture = picture_size()
         self.mind = self._new_mind()
+        self.ai = AI(self.settings, lambda **p: self.ui.cast("ai", **p), self.change, self.later)
+        self._watching: asyncio.Task | None = None      # the AI keeps an eye on its own way, see _watch_brain
         self.session = Session(self.driver, self.ui, self.ears, self.mind, self.settings, picture=self.picture, emit=self.emit, log=log.warning)
 
     # ================================================================ starting and ending
@@ -120,8 +124,8 @@ class App:
                 print(self.tr("no_start"), file=sys.stderr)
                 await asyncio.to_thread(host.notify, self.tr("no_start"))
                 return 2
-            for work in (self._tick(), self._watch_brain(), self._warm()):
-                self.later(work)
+            self.later(self._tick())                    # no _warm: that comes with the bar. Until then nobody needs an AI, and to wake one costs something
+            self._watching = self.later(self._watch_brain())
             if self.settings["remote"]["on"]:
                 self.later(self.remote_switch(True))
             await quitting
@@ -139,6 +143,7 @@ class App:
         if self.server:
             self.server.close()
         await asyncio.gather(self.mind.close(), self.eyes.close(), *(c.stop() for c in self.children.values()), return_exceptions=True)
+        await ways.close()                              # after the conversations
 
     async def _tick(self) -> None:
         felt = time.monotonic()
@@ -373,7 +378,10 @@ class App:
             self._recording = bool(p.get("on"))
         elif event == "open_settings":
             self._tell_settings(open=True)
+            self.ai.do({"do": "look"})
             self.later(self._count_mics())
+        elif event == "ai":
+            self.ai.do(p)
         elif event == "want_history":
             self.ui.cast("history", items=s.log[::-1])
         elif event == "remote_on":
@@ -519,20 +527,32 @@ class App:
         if key == "language":
             self.ui.cast("language", code=value)
             self.session.refresh()
+            self.ai.tell()
         elif key == "theme":
             self.ui.cast("theme", **value)
         elif key == "hotkey":
             self.later(self._grab_hotkey())
-        elif key in ("model", "instructions"):
-            self.later(self._renew_mind())
+        elif key in ("ai", "model", "instructions"):
+            self.later(self._renew_mind(other=key == "ai"))
+            if key == "ai":
+                self._tell_settings()                   # which models there are
+            elif key == "model":
+                self.ai.tell()                          # one may ask for a consent that the other does not
         elif key == "mic" and self.session.mic_on:
             self.session.mic(True, source=self.mic_source)
 
-    async def _renew_mind(self) -> None:
-        """The AI has to be told new standing instructions, or be another model: that needs new sessions."""
+    async def _renew_mind(self, other: bool = False) -> None:
+        """The AI has to be told new standing instructions, or be another model or, with `other`, another AI: that needs new sessions."""
         old, self.mind = self.mind, self._new_mind()
         self.session.mind = self.mind
         await old.close()
+        if other:
+            self.usage = None                           # the limits of the one before
+            self.ui.cast("usage", limit="", used=None, resets_at=None, warning=False)
+            await ways.close(but={ways.chosen(), self.ai.connecting})
+            if self._watching:
+                self._watching.cancel()
+                self._watching = self.later(self._watch_brain())
         if self.visible:
             await self._warm()
 
@@ -541,7 +561,7 @@ class App:
         self._tell_usage()
         if u.warning and time.time() >= self.usage_told.get(u.limit, 0):
             self.usage_told[u.limit] = u.resets_at or time.time() + 86400
-            self.ui.cast("say", text=self.tr("limit_near"))
+            self.ui.cast("say", text=self.tr("budget_near" if u.limit == "budget" else "limit_near"))
 
     def _tell_usage(self) -> None:
         if u := self.usage:

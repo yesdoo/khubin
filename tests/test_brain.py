@@ -1,6 +1,5 @@
-"""Which AI is used: the one with a key, or a file of the person's own."""
+"""What everybody expects of an AI, and the file with which the person brings their own. The others: tests/ways."""
 import inspect
-import sys
 
 import pytest
 
@@ -40,17 +39,6 @@ def test_a_file_that_does_not_work_is_a_problem_with_words(home, text, says):
     assert e.value.code == "own_brain" and says in str(e.value) and e.value.final and {"own_brain", "own_brain_sub"} <= set(TEXTS)
 
 
-def test_without_it_everybody_gets_the_one_with_a_key(home, monkeypatch):
-    class ApiBrain(ScriptedBrain):
-        pass
-    monkeypatch.setitem(sys.modules, "khubin.core.brain_api", type(sys)("khubin.core.brain_api"))
-    sys.modules["khubin.core.brain_api"].ApiBrain = ApiBrain
-    assert load() is ApiBrain
-    monkeypatch.setitem(sys.modules, "khubin.core.brain_api", type(sys)("khubin.core.brain_api"))
-    with pytest.raises(ImportError):
-        load()                                          # a mistake in it is not "you have no key"
-
-
 def test_a_model_that_this_brain_does_not_have():
     make = type("Small", (), {"models": {"light": "a", "careful": "b"}})
     assert B.chosen(make, "careful") == "careful" and B.chosen(make, "standard") == "light"
@@ -65,7 +53,7 @@ def test_whoever_stands_in_for_a_brain_in_the_tests_keeps_its_promises():
 
 
 def test_a_problem_brings_its_own_words_or_has_some_here():
-    for code in B.FINAL | {"overloaded", "network", "too_long", "unknown"}:
+    for code in B.FINAL - {"consent"} | {"overloaded", "network", "too_long", "unknown"}:
         assert code in TEXTS and BrainError(code).final is (code in B.FINAL)
     e = BrainError("signed_out", says=("ก", "a"), fix=("ข", "b"), final=True)
     assert (e.says, e.fix, e.final, str(e)) == (("ก", "a"), ("ข", "b"), True, "signed_out")

@@ -24,7 +24,7 @@ MORE: dict[str, tuple[str, str]] = {
     "yes_all": ("งานนี้ไม่ต้องถามเรื่องแบบนี้อีก", "Don't ask again about this kind of step in this request"),
     "more_lines": ("ยังมีอีก {0} บรรทัด", "{0} more lines"),
     "answer_here": ("พิมพ์คำตอบ", "Type your answer"),
-    "usage_used": ("ใช้โควตา Claude ไปแล้ว {0}%", "{0}% of your Claude limit used"),
+    "usage_used": ("ใช้โควตา AI ไปแล้ว {0}%", "{0}% of your AI limit used"),
     "usage_resets": ("เริ่มนับใหม่ {0}", "Starts again {0}"),
     "remove_note": ("เอาออก", "Remove"),
     # settings: general
@@ -162,8 +162,8 @@ MORE: dict[str, tuple[str, str]] = {
     "key_stop": ("หยุดทุกอย่างทันที", "Stop everything at once"),
     "key_line": ("ขึ้นบรรทัดใหม่", "Start a new line"),
     "key_last": ("เรียกคำสั่งก่อนหน้า", "Bring back your last request"),
-    "about_private": ("ระหว่างทำงานคู่บินส่งภาพหน้าจอและคำสั่งของคุณไปให้ Claude ผ่านบัญชีของคุณ เสียงพูดแปลงเป็นข้อความในเครื่องนี้ ไม่เก็บภาพหรือเสียงไว้ในเครื่อง",
-                      "While a request runs, pictures of the screen and your words go to Claude through your own account. Speech becomes text on this computer, and neither pictures nor sound are kept on it"),
+    "about_private": ("ระหว่างทำงานคู่บินส่งภาพหน้าจอและคำสั่งของคุณไปให้ AI ที่คุณเลือกเท่านั้น เสียงพูดแปลงเป็นข้อความในเครื่องนี้ ไม่เก็บภาพหรือเสียงไว้ในเครื่อง",
+                      "While a request runs, pictures of the screen and your words go to the AI that you have chosen, and to nobody else. Speech becomes text on this computer, and neither pictures nor sound are kept on it"),
     "set_debug_sub": ("เก็บข้อความที่สั่งและทุกขั้นที่ทำไว้ใน {0}", "Also keeps what you asked and every step in {0}"),
 }
 ALL = {**MORE, **TEXTS}                     # the core's own always win over the ones kept here

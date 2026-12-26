@@ -17,7 +17,7 @@ MOVING = {"thinking", "acting"}             # the AI has its hands on the mouse
 BUSY = MOVING | {"confirm", "ask"}          # its drawings are still part of the work
 # What the pages say that the core has to know, unchanged.
 FROM_BAR = {"submit", "mic", "stop", "resume", "close", "open", "quit", "answer", "reply", "drafting", "open_settings"}
-FROM_PANEL = {"set", "want_history", "remote_on", "remote_code", "revoke", "recording"}
+FROM_PANEL = {"set", "ai", "want_history", "remote_on", "remote_code", "revoke", "recording"}
 ASIDE = 10_000                              # ms: no click of the AI, and no drag, takes longer
 
 
@@ -161,6 +161,10 @@ class App:
             self.panel.open(self._say("settings"))
         self._tell_panel_settings()
 
+    def on_ai(self, p: dict) -> None:
+        self.last["ai"] = p
+        self.panel.send("ai", **p)
+
     def on_history(self, p: dict) -> None:
         self.panel.send("history", items=[told(item, self.language) for item in p["items"]])
 
@@ -253,7 +257,7 @@ class App:
     def _tell_panel_everything(self) -> None:
         self.panel.send("words", **self._all_words())
         self._tell_panel_settings()
-        for name in ("usage", "remote"):
+        for name in ("usage", "remote", "ai"):
             if name in self.last:
                 self.panel.send(name, **self.last[name])
 
