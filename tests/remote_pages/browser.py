@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import contextlib
 import os
-import shutil
 from typing import Any, AsyncIterator
 
 import pytest
 
 from khubin.remote.server import Remote
 
+from ..chrome import ways
 from .kit import until
 
 try:
@@ -58,8 +58,13 @@ async def browser(name: str, *arguments: str) -> AsyncIterator[Browser]:
     async with async_playwright() as p:
         try:
             if name == "chrome":
-                b = await p.chromium.launch(executable_path=shutil.which("google-chrome"), env=_environment(),
-                                            args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", *arguments])
+                for way in (all_ways := ways()):
+                    try:
+                        b = await p.chromium.launch(**way, args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", *arguments])
+                        break
+                    except Error:
+                        if way is all_ways[-1]:
+                            raise
             else:
                 b = await p.webkit.launch(env=_environment())
         except Error as e:

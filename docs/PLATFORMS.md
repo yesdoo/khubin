@@ -392,6 +392,11 @@ whether the login has started us: macOS opens the app then like a double click d
 The keychain of a Mac recognises a program without a certificate from Apple only by the hash of one build: after every update it would ask for the
 password of the Mac. So the key is in a file there, as long as we have none.
 
+**A new version** is found, fetched and checked by shared code: `khubin/update.py` (what is believed) and `core/updates.py` (when, and what the person hears). How it takes
+the place of the running one is `host.installer`, a small module for each system: `installer_linux.py` lets the `install.sh` of the new version do it, `installer_mac.py` takes the app out of
+the disk image, compares it with the running one and has a shell rename both when we have left, `installer_win.py` starts Setup with `/UPDATE=1`. `prepare` does whatever can be done
+while the person goes on working; `replace` begins the rest, waits for us to end, and Khubin comes back by itself. RELEASE.md says how a release is made.
+
 `KHUBIN_HOME` moves all of it below one folder, on every system: for tests. Then the keys are in a file there, never in the person's own
 keyring, and Khubin does not start with their login. `tests/conftest.py` sets it for every test, and as a second lock hides the session bus of the
 desktop: a test that needs a keyring starts one of its own.
@@ -480,4 +485,6 @@ windows are closed. The rest of the prompt is the same.
   `python -m tests.real.mac.rights` one that macOS has not allowed anything yet.
   On a Mac, `python -m tests.real.mac_ui` uses the bar, the drawings and the settings with a real mouse and keyboard over another program, and `python -m tests.real.mac_core` opens
   the core as an app. GitHub's machines with macOS 27 show no web page in any picture, so there WebKit paints the pages into files (`mac_ui_face.py`).
+- GitHub runs them for every push and pull request (`.github/workflows/tests.yml`): all that needs no screen on Ubuntu, macOS and Windows (x64 and ARM64), and what needs one on Ubuntu. What is needed for
+  it stands in `requirements-dev.txt`. Not every machine there is quick: a test that measures time has to allow for that.
 - `bench/` stays Linux: virtual desktops with real programs and the real AI. `KHUBIN_BRAIN=/path/to/brain.py` gives the Khubin there a brain of one's own.

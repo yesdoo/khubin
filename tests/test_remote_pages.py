@@ -9,7 +9,7 @@ from threading import Thread
 import pytest
 
 from tests.remote_pages.browser import LIFE, MAC, PHONE, browser, tab
-from tests.remote_pages.kit import FakeHub, page_server, picture, until
+from tests.remote_pages.kit import at_rest, FakeHub, page_server, picture, until
 
 BOTH = pytest.mark.parametrize("name", ["chrome", "webkit"])
 
@@ -365,8 +365,8 @@ async def test_pause_problem_and_guide_have_their_button_in_the_same_place():
             await t.shows("#card h2", text)
             go = t.page.locator("#card .accent")
             assert (await go.inner_text()).strip() == button
-            await asyncio.sleep(0.3)                    # until the card has come to rest
-            places.append((await go.bounding_box())["y"])
+            await asyncio.sleep(0.3)
+            places.append((await at_rest(go.bounding_box))["y"])
             await go.click()
             await until(lambda: hub.all("resume"))
             hub.asked.clear()

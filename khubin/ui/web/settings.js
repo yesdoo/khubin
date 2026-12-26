@@ -1,7 +1,7 @@
 "use strict";
 // The settings window. A change counts at once: it goes to the core, and what the core says always wins.
 
-const S = { values: {}, options: {}, usage: null, remote: null, ai: null, speech: null, history: null, programs: [] };
+const S = { values: {}, options: {}, usage: null, remote: null, update: null, ai: null, speech: null, history: null, programs: [] };
 
 const set = (key, value) => {
   S.values = { ...S.values, [key]: value };
@@ -92,17 +92,39 @@ function safetySection() {
   return { parts: [el("p.lead", { lines: t("safety_stop") }), group(all.rows[0], all.rows[1]), group(all.rows[2])], show: () => { all.show(); wait(); } };
 }
 
+/** One row about the newest version, with the button that fits, and one to switch the daily question off. */
+function newVersions() {
+  const auto = bound(setting("updates", t("set_updates"), t("set_updates_sub"), toggle));
+  const title = el("div.label"), words = el("div.hint"), press = el("button.word.small", { type: "button", on: { click: () => T.send("update", { do: press.dataset.do }) } });
+  const box = group(el("div.row", {}, el("div.name", {}, title, words), el("div.how", {}, press)), ...auto.rows);
+  const show = () => {
+    const { possible, state = "", version = "", news = {}, share = 0, why } = S.update ?? {};
+    box.hidden = !possible;
+    if (!possible) return;
+    auto.show();
+    const known = version && ["new", "failed"].includes(state);
+    title.textContent = known ? t("update_new", version) : t("update_title");
+    words.textContent = { new: news[document.documentElement.lang] ?? news.en ?? "", failed: t("update_" + why), "": "" }[state] ?? t("update_" + state, version, Math.round(share * 100));
+    press.dataset.do = known ? "install" : "look";
+    press.textContent = known ? t("update_now") : t("update_look");
+    press.classList.toggle("accent", state === "new");
+    press.hidden = !["", "current", "new", "failed"].includes(state);
+  };
+  return { box, show };
+}
+
 function aboutSection() {
   const key = (keys, words) => el("div.row", {}, el("div.label", { text: words }), el("div.how.keys", {}, ...keyCaps(keys)));
   const open = key([], t("key_open")), usage = el("div"), version = el("p.hint");
   const log = setting("debug_log", t("set_debug"), t("set_debug_sub", S.options.log ?? ""), toggle);
-  const all = bound(log);
+  const all = bound(log), versions = newVersions();
   return {
-    parts: [el("div.about", {}, mark(64), el("div", {}, el("h1", { text: "Khubin" }), version, el("p", { text: t("about_what") }))), usage,
+    parts: [el("div.about", {}, mark(64), el("div", {}, el("h1", { text: "Khubin" }), version, el("p", { text: t("about_what") }))), versions.box, usage,
       el("h2", { text: t("about_keys") }), group(open, key(["escape", "escape"], t("key_stop")), key(["up"], t("key_last")), key(["shift", "enter"], t("key_line"))),
       group(el("div.row", {}, icon("shield"), el("div.hint", { lines: t("about_private") })), ...all.rows)],
     show: () => {
       all.show();
+      versions.show();
       version.textContent = t("version", S.options.version ?? "");
       open.lastChild.replaceChildren(...keyCaps((S.values.hotkey ?? "").split("+")));
       const view = usageView(S.usage);
@@ -143,7 +165,7 @@ T.on("settings", ({ values, options }) => {
   setColours({ accent: values.theme?.accent });                 // the window keeps our own background, so it is always easy to read
   shown?.show();
 });
-for (const name of ["usage", "remote", "ai", "speech"]) T.on(name, (p) => { S[name] = p; shown?.show(); });
+for (const name of ["usage", "remote", "ai", "speech", "update"]) T.on(name, (p) => { S[name] = p; shown?.show(); });
 T.on("history", ({ items }) => { S.history = items; shown?.show(); });
 T.on("programs", ({ items }) => { S.programs = items; shown?.show(); });
 T.on("recorded", (p) => shown?.recorded?.(p));

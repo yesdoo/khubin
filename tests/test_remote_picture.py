@@ -5,14 +5,14 @@ import math
 import pytest
 
 from tests.remote_pages.browser import MAC, PHONE, PHONE_FLAT, browser, tab
-from tests.remote_pages.kit import FakeHub, page_server, picture, until
+from tests.remote_pages.kit import at_rest, FakeHub, page_server, picture, until
 
 VIEW = "(() => { const m = new DOMMatrix(getComputedStyle(document.getElementById('film')).transform); return [m.a, m.e, m.f] })()"
 
 
 async def view(t):
-    await asyncio.sleep(0.45)                   # until it has stopped gliding
-    return await t.page.evaluate(VIEW)
+    await asyncio.sleep(0.45)                   # until it has begun to glide, and mostly stopped
+    return await at_rest(lambda: t.page.evaluate(VIEW))
 
 
 async def fingers(t, *paths, steps=8):

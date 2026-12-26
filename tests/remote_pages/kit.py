@@ -231,6 +231,15 @@ async def paired(remote: Remote, **headers: str) -> Phone:
     return phone
 
 
+async def at_rest(where, seconds=5):
+    """What `where` finds as soon as it finds the same twice in a row: a page glides, and on a busy computer it takes its time."""
+    before, end = object(), time.monotonic() + seconds
+    while (now := await where()) != before and time.monotonic() < end:
+        before = now
+        await asyncio.sleep(0.12)
+    return now
+
+
 async def until(what, seconds: float = 3) -> None:
     end = time.monotonic() + seconds
     while not what():
@@ -314,7 +323,8 @@ async def tailscale(to: int, **headers: str) -> AsyncIterator[int]:
         except aiohttp.ClientConnectionError:
             return web.Response(status=502)
 
-    client, port = aiohttp.ClientSession(auto_decompress=False), free_port()
+    # Windows tries for two seconds when nobody is there
+    client, port = aiohttp.ClientSession(auto_decompress=False, timeout=aiohttp.ClientTimeout(total=None, sock_connect=0.3)), free_port()
     app = web.Application()
     app.router.add_route("*", "/{path:.*}", pass_on)
     runner = web.AppRunner(app, access_log=None, shutdown_timeout=0.2)

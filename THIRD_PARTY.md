@@ -24,6 +24,7 @@ Khubin itself is under the MIT License. It would not work without these. The pac
 | aiohttp, multidict, yarl, propcache, frozenlist, aiosignal, flatbuffers | Apache-2.0 |
 | cryptography | Apache-2.0 or BSD |
 | NumPy, protobuf, idna | BSD |
+| pip (only in the download for Ubuntu, to install the others) | MIT |
 | Pillow | MIT-CMU |
 
 Changes: none in the files of others. Speech recognition is taken apart in memory when it runs (`khubin/ears/split.py`); its numbers stay as they are.

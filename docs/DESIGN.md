@@ -192,6 +192,7 @@ expires_at, devices:[{id, name, seen_at}], connected:[name]}` (`url` with a code
 is what the person has to run once when `published` is false; `problem` is one of those in `remote/address.py`); `show
 {focus:bool, age}` (`age`: they wished for it so many seconds ago, when they started us, and may have used the keyboard
 elsewhere since: then it stays there); `hide {}`; `language {code}`; `screen {id, x, y, w, h, scale}` (the monitor that the driver works on);
+`update {possible, state, version, news:{th, en}, share, why}` (a new version, see `core/updates.py`);
 `aside {n, on}` (let clicks through until `on:false`, where only the ui itself can do that, and answer each with `aside_done {n}`)
 
 Events from the ui: `ready {bar, overlay, settings, others:[], scale}` (window ids); `scale {scale}` when it has changed; `open {}`
@@ -199,7 +200,7 @@ Events from the ui: `ready {bar, overlay, settings, others:[], scale}` (window i
 shortcut); `keyboard {on}` (the bar has it, or no longer: on a Mac nobody else can see that); `submit {text}`; `mic {on}`; `stop {}`; `resume {}`; `close {}`
 (minimise); `quit {}`; `answer {id, yes, all:bool}`; `want_history {}`; `reply {id, text}`; `set {key, value}`;
 `open_settings {}`; `ai {do, way, ...}` (connecting and choosing an AI, see core/ai.py; back comes `ai {chosen, ways, busy, said, page}`); `drafting {on}`; `recording {on}` (a shortcut is being chosen: its keys are no wish to open the bar);
-`remote_on {on}`; `remote_code {}` (a new pairing code, please); `revoke {device}`; `aside_done {n}`
+`remote_on {on}`; `remote_code {}` (a new pairing code, please); `revoke {device}`; `update {do:"look|install"}`; `aside_done {n}`
 
 ## Look and behaviour of the bar and the drawings
 
@@ -352,7 +353,7 @@ asked anything for 45 minutes, a fresh warm session takes over with a short text
 `host.serve` and `host.connect`. The `khubin` command and the tests use it. Requests: `submit {text}`, `stop {}`, `resume {}`, `answer {yes, all:false}`, `reply {text}`, `toggle {}`,
 `show {focus:true}`, `hide {}`, `set {key, value}` (a setting), `quit {}`, `history {}` -> `{items}` (as in the UI
 protocol), `speech {kind:"partial|pause|final", text}` (what the ears would send; for tests), `status {}` -> `{ready, state,
-text, task, gen, model, pid, version, parts, trouble, ears, mics, remote}`, `watch {}` -> `{}` and from then on these
+text, task, gen, model, pid, version, parts, trouble, ears, mics, remote, update}`, `update {}` (get the newest version), `watch {}` -> `{}` and from then on these
 events:
 
 - `state {state, text}`
@@ -431,6 +432,7 @@ The voice waits in the page and not in the line, so that Stop, answers and typed
 | `remote` | `{"on":false,"devices":[]}` | the page for phone and Mac |
 | `start_early` | `true` | begin with steps that can be undone while the person is still talking |
 | `blocked_apps` | password managers | programs the AI never clicks or types in |
+| `updates` | `true` | ask GitHub once a day whether there is a new version; installing it is always the person's own click |
 | `debug_log` | `false` | also write what was asked and done to the log |
 
 A file that cannot be read is put aside as `settings.damaged` with the first change, because it may still hold the person's words.

@@ -2,6 +2,8 @@
 import re
 
 import numpy as np
+import sys
+
 import pytest
 
 from khubin.core import quick
@@ -59,6 +61,7 @@ def test_the_list_of_names():
         assert SPELL(f"เปิด {n} ให้หน่อย") == f"เปิด {n} ให้หน่อย"
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads the menu of Linux")
 def test_installed_programs_come_from_the_menu(tmp_path, monkeypatch):
     folder = tmp_path / "applications"
     folder.mkdir()

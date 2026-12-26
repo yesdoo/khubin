@@ -201,7 +201,7 @@ class FakeClaude:
                 await asyncio.sleep(min(0.002, seconds))
 
         async def cut() -> None:
-            await asyncio.sleep(0.03)                   # with the line Windows throws away what the other side has not read yet
+            await asyncio.sleep(0.05)                       # Windows throws away what has arrived but was not read yet
             r.transport.abort()
             raise ConnectionResetError
 

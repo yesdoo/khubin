@@ -8,6 +8,7 @@ import time
 import numpy as np
 import pytest
 
+from khubin import host
 from khubin.ears import service as S
 from khubin.ears.listener import Words
 from khubin.ears.mic import Mic, NoMic
@@ -173,7 +174,7 @@ def test_missing_model_files(folder, monkeypatch):
     (folder / "encoder_int8.onnx").unlink()
     core = Core(folder, monkeypatch, mics=[Mic("m1", "Headset")])
     r = core.call("hello")["r"]
-    assert r["ready"] is False and r["error"] == "engine" and "encoder_int8.onnx" in r["msg"] and "install.sh" in r["msg"]
+    assert r["ready"] is False and r["error"] == "engine" and "encoder_int8.onnx" in r["msg"] and host.TEXTS["models_fix"][1] in r["msg"], "and what to do about it"
     core.cast("listen", on=True, source="mic", mic="")
     assert core.wait_for("trouble")["code"] == "engine" and not FakeRecorder.made and core.loads == 0
 
@@ -208,8 +209,8 @@ def test_the_end_of_a_sentence_does_not_wait_for_words_of_its_middle(folder, mon
     core.call("hello")
     core.hearing.slow = 3
     core.cast("listen", on=True, source="remote")
-    t = time.monotonic()
     core.pcm(QUIET, LOUD, QUIET, pause=0.002)
+    t = time.monotonic()                        # not before: a pause of 2 ms takes 10 on a Mac
     assert core.wait_for("final") == {"text": "word word word word"}
     assert time.monotonic() - t < 2 and "pause" in core.names()
 

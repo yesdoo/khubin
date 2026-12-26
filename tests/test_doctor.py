@@ -1,4 +1,5 @@
 """`khubin doctor`: what it says has to be of use, in both languages."""
+import os
 import re
 
 import pytest
@@ -65,9 +66,11 @@ def test_a_file_of_ones_own_is_named_and_what_it_says_is_believed(home, monkeypa
                     "    @classmethod\n    def check(cls): return [Check(True, 'ต่อแล้ว', 'connected')]\n")
     assert [c.en for c in doctor.ai()] == [f"Reaches the AI through a file of your own ({file})", "connected"]
     file.write_text("class Brain:\n    models = {'standard': 'mine'}\n    def check(): return 1 / 0\n")
+    os.utime(file, (1, 1))                      # quicker than any person, and than the clock of Windows: it would count as the same file
     assert [c.ok for c in doctor.ai()] == [True, False] and "ZeroDivisionError" in doctor.ai()[1].en
-    for broken in ("this is no Python", "import a_module_that_is_not_here", "x = 1"):
+    for n, broken in enumerate(("this is no Python", "import a_module_that_is_not_here", "x = 1"), 2):
         file.write_text(broken)
+        os.utime(file, (n, n))
         check, = doctor.ai()
         assert not check.ok and "brain.py" in check.en and "brain.py" in check.th and len(check.lines(True)) == 1
 

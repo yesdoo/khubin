@@ -249,6 +249,22 @@ async def test_the_menu_shows_usage_and_opens_the_settings(bar):
     await bar.until("$('#menu').classList.contains('on') && !$('.usage')")
 
 
+async def test_a_new_version_is_a_dot_and_the_first_line_of_the_menu(bar):
+    first = "$('#menu').classList.contains('on') && $('#menu button').textContent"
+    bar.send("update", possible=False, state="")
+    await bar.js("buttons.more.click()")
+    assert await bar.until(first) == TH["settings"] and not await bar.js("document.body.classList.contains('newer')")
+    bar.send("update", possible=True, state="new", version="2.10", news={"th": "เร็วขึ้น"})
+    await bar.until("document.body.classList.contains('newer')")
+    await bar.js("toggleMenu(false)")
+    await bar.js("buttons.more.click()")
+    assert await bar.until(first) == TH["update_to"].format("2.10")
+    await bar.js("it.press($('#menu button'))")
+    assert await bar.heard("update") == {"do": "install"}
+    bar.send("update", possible=True, state="fetching", version="2.10", share=0.2)
+    await bar.until("!document.body.classList.contains('newer')")
+
+
 async def test_writing_is_reported_only_while_there_is_text(bar):
     await bar.js("useField()")
     await asyncio.sleep(0.1)
@@ -595,6 +611,24 @@ async def test_about_and_both_languages(settings):
         await section(settings, name)
         text = await settings.js("$('#page').textContent + $('#nav').textContent")
         assert not [k for k in words("en") if "_" in k and k in text], name                       # no key without words
+
+
+async def test_new_versions_in_the_settings(settings):
+    await section(settings, "about")
+    row = "[...document.querySelectorAll('section.group')].find((g) => g.textContent.includes(t('set_updates')))"
+    assert await settings.js(f"{row}.hidden"), "a copy that nobody has installed"
+    for told, words, button in (({"state": ""}, TH["update_title"], TH["update_look"]), ({"state": "looking"}, TH["update_looking"], ""), ({"state": "current"}, TH["update_current"], TH["update_look"]),
+                                ({"state": "new", "version": "2.0", "news": {"th": "เร็วขึ้น"}}, "เร็วขึ้น", TH["update_now"]),
+                                ({"state": "fetching", "version": "2.0", "share": 0.456}, TH["update_fetching"].format("2.0", "46"), ""), ({"state": "waiting", "version": "2.0"}, TH["update_waiting"], ""),
+                                ({"state": "installing", "version": "2.0"}, TH["update_installing"], ""), ({"state": "failed", "why": "network"}, TH["update_network"], TH["update_look"]),
+                                ({"state": "failed", "why": "damaged", "version": "2.0"}, TH["update_damaged"], TH["update_now"])):
+        settings.send("update", possible=True, **told)
+        await settings.until(f"!{row}.hidden && {row}.firstChild.textContent.includes({json.dumps(words)})")
+        assert await settings.js(f"[...{row}.firstChild.querySelectorAll('button')].filter(it.see).map((b) => b.textContent).join()") == button, told
+    await settings.js(f"it.press({row}.querySelector('button'))")
+    assert await settings.heard("update") == {"do": "install"}
+    await settings.js(f"it.press({row}.querySelector('[role=switch]'))")
+    assert await settings.heard("set") == {"key": "updates", "value": False}
 
 
 async def test_escape_closes_the_settings(settings):

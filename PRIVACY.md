@@ -36,7 +36,7 @@
 
 ## คู่บินต่ออินเทอร์เน็ตเมื่อไรอีก
 
-โหลดระบบฟังเสียงและตัวอ่านปุ่มจาก Hugging Face หนึ่งครั้ง ดูว่ามีรุ่นใหม่ที่ GitHub และถ้าเลือก AI ในเครื่อง จะโหลดจาก Hugging Face และ GitHub ด้วย
+โหลดระบบฟังเสียงและตัวอ่านปุ่มจาก Hugging Face หนึ่งครั้ง ดูว่ามีรุ่นใหม่ที่ GitHub วันละครั้ง (ปิดได้ในการตั้งค่า > เกี่ยวกับ และไม่ติดตั้งอะไรจนกว่าคุณจะกด) และถ้าเลือก AI ในเครื่อง จะโหลดจาก Hugging Face และ GitHub ด้วย
 เว็บเหล่านี้เห็นหมายเลข IP ของคุณเหมือนเว็บอื่น ๆ หน้าสำหรับมือถือปิดไว้จนกว่าคุณจะเปิดเอง และใช้ได้เฉพาะเครื่องของคุณเองผ่าน Tailscale
 
 ## ลบทุกอย่าง
@@ -81,7 +81,7 @@ Each company decides that, and may change it. We read their pages on 26 December
 
 ## When else Khubin uses the internet
 
-It fetches the speech recognition and the button reader from Hugging Face once, looks for a new version on GitHub and, if you choose an AI on this computer, gets that from Hugging Face and GitHub
+It fetches the speech recognition and the button reader from Hugging Face once, looks for a new version on GitHub once a day (switch it off in Settings > About; nothing is installed until you press the button) and, if you choose an AI on this computer, gets that from Hugging Face and GitHub
 too. These sites see your IP address, as every site does. The page for your phone is off until you switch it on, and is only reachable from your own devices through Tailscale.
 
 ## Removing everything

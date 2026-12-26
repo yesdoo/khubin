@@ -3,6 +3,8 @@ import pytest
 from khubin.core.actions import parse_line
 from khubin.core.guard import Ask, Focus, Guard, Refuse, Spot, harmless_command, kind_of_label, looks_like_card
 
+pytestmark = pytest.mark.usefixtures("as_on_linux")
+
 RISKY = {
     "send": ["Send data", "Send crash report", "ส่งข้อมูล", "ส่งข้อมูลการใช้งานให้ลูกค้า", "Send", "send", "Send message", "Send button", "Send now", "Submit", "Submit form", "ส่ง", "ส่งข้อความ", "ส่งเมล", "ส่งเลย",
              "ปุ่มส่ง", "ส่งใบเสนอราคา", "ส่งคำขอ", "ยืนยันการส่ง", "ส่งแบบฟอร์ม", "send the message", "ส่งไฟล์", "ส่งให้ลูกค้า", "Send invoice", "Send report", "ส่งรายงาน", "ส่งขออนุมัติ", "Ask to join", "Add friend", "เพิ่มเพื่อน", "Request refund"],

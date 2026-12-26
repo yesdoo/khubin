@@ -2,16 +2,17 @@
 there, else in Chrome (KHUBIN_TEST_CHROME=1: in any case)."""
 from __future__ import annotations
 
-import atexit
+import contextlib
 import functools
 import json
 import os
-import shutil
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
 import pytest
 
 from khubin.ui.page import WEB
+from tests.chrome import ways
 
 # Just enough of a browser for JavaScriptCore, which has none around it.
 STUBS = """
@@ -22,6 +23,8 @@ globalThis.matchMedia = () => ({ matches: false });
 class TextEncoder { encode(s) { const u = unescape(encodeURIComponent(s)); return Uint8Array.from(u, (c) => c.charCodeAt(0)); } }
 const document = { querySelectorAll: () => [], querySelector: () => null, fonts: { load: async () => [] }, documentElement: { lang: "th", style: { setProperty() {} } } };
 """
+
+THREAD = ThreadPoolExecutor(1)              # Playwright leaves a running event loop in its thread, and no asynchronous test could follow in the same one
 
 
 def js(*files: str) -> Callable[[str], Any]:
@@ -55,14 +58,18 @@ def _in_webkit(ctx: Any, scripts: dict[str, str]) -> Callable[[str], Any]:
 @functools.cache
 def _chrome() -> Any:
     playwright = pytest.importorskip("playwright.sync_api", reason="neither WebKitGTK nor Playwright for Python is installed")
-    p = playwright.sync_playwright().start()
-    atexit.register(p.stop)
-    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-    return p.chromium.launch(executable_path=shutil.which("google-chrome"), env=env)
+    p = playwright.sync_playwright().start()                  # it ends together with us
+    for way in ways():
+        with contextlib.suppress(playwright.Error):
+            return p.chromium.launch(**way)
+    pytest.skip("Chrome does not start here")
 
 
 def _in_chrome(scripts: dict[str, str]) -> Callable[[str], Any]:
-    page = _chrome().new_page()
-    for text in scripts.values():
-        page.add_script_tag(content=text)
-    return lambda code: json.loads(page.evaluate(f"JSON.stringify({code})"))
+    def load() -> Any:
+        page = _chrome().new_page()
+        for text in scripts.values():
+            page.add_script_tag(content=text)
+        return page
+    page = THREAD.submit(load).result()
+    return lambda code: json.loads(THREAD.submit(page.evaluate, f"JSON.stringify({code})").result())

@@ -1,5 +1,9 @@
 """Only web and mail addresses, and what the person sees in their own folder."""
 import contextlib
+import shutil
+import sys
+import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -13,7 +17,10 @@ def address_of(path) -> str:
 
 
 @pytest.fixture
-def home(tmp_path, monkeypatch):
+def home(tmp_path, monkeypatch, request):
+    if sys.platform != "linux":                         # there the folder for such things lies in a hidden one, and what lies there stays closed
+        tmp_path = Path(tempfile.mkdtemp(prefix="khubin-test-", dir=Path.home()))
+        request.addfinalizer(lambda: shutil.rmtree(tmp_path, ignore_errors=True))
     h = (tmp_path / "home").resolve()
     for folder in ("Documents", ".ssh", "Documents/.git"):
         (h / folder).mkdir(parents=True)
@@ -61,6 +68,8 @@ def test_files_of_the_person(here, home):
 @pytest.mark.parametrize("name", ["/../../etc/passwd", "/.ssh/id_rsa", "/Documents/.git/config", "/Documents/outside/x.txt", "/Documents/keys/id_rsa", "/nothing", "2/x.txt", "/%2e%2e/%2e%2e/etc/passwd",
                                   "/Documents/run.desktop", "/Documents/x.AppImage"])
 def test_files_that_stay_closed(here, home, name):
+    if sys.platform != "linux" and name.endswith((".desktop", ".AppImage")) and not here.runs_code(str(home) + name):
+        pytest.skip("this is no program here")
     with pytest.raises(BadAddress):
         checked(address_of(home) + name, here)
 

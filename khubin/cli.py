@@ -44,7 +44,7 @@ def complain(key: str) -> str:
     return text
 
 
-COMMANDS = ("run", "background", "toggle", "show", "hide", "stop", "status", "watch", "quit", "doctor", "report", "say")
+COMMANDS = ("run", "background", "toggle", "show", "hide", "stop", "status", "watch", "quit", "doctor", "update", "report", "say")
 
 
 def parser() -> argparse.ArgumentParser:
@@ -81,6 +81,10 @@ def main(argv: list[str] | None = None) -> int:
         elif cmd == "status":
             for k, v in line.ask("status").items():
                 print(f"{k:8} {json.dumps(v, ensure_ascii=False)}")
+        elif cmd == "update":
+            if not line.ask("update")["possible"]:
+                complain("update_not_here")
+                return 1
         elif cmd == "watch":
             line.ask("watch")
             line.f.settimeout(None)

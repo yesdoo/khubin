@@ -116,6 +116,18 @@ TEXTS: dict[str, tuple[str, str]] = {
     "not_running": ("คู่บินยังไม่ได้เปิด เปิดได้ด้วยคำสั่ง: khubin", "Khubin is not running. Start it with: khubin"),
     "already_running": ("คู่บินเปิดอยู่แล้ว", "Khubin is already running"),
     "say_what": ("จะให้ทำอะไร? เช่น: khubin \"เปิดเครื่องคิดเลข\"", "What shall it do? For example: khubin \"open the calculator\""),
+    # a new version; update_<code> for each code of khubin/update.py
+    "update_begins": ("กำลังโหลดรุ่น {0} เสร็จแล้วคู่บินจะปิดและเปิดใหม่เอง", "Getting version {0}. Khubin will close and open again by itself"),
+    "update_done": ("อัปเดตเป็นรุ่น {0} แล้ว", "Updated to version {0}"),
+    "update_network": ("ต่อ GitHub ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่", "Cannot reach GitHub. Check the internet connection and try again"),
+    "update_damaged": ("ไฟล์ที่โหลดมาไม่ตรงกับที่เราปล่อย จึงไม่ได้ติดตั้ง ลองใหม่อีกครั้ง", "The download is not the file we released, so it was not installed. Try again"),
+    "update_stranger": ("ไฟล์นี้ไม่มีลายเซ็นของเรา จึงไม่ได้ติดตั้ง โหลดเองได้ที่ github.com/yesdoo/khubin", "This does not carry our signature, so nothing was installed. Get Khubin at github.com/yesdoo/khubin"),
+    "update_room": ("พื้นที่ในดิสก์ไม่พอ ลบบางอย่างแล้วลองใหม่", "Not enough room on the disk. Free some and try again"),
+    "update_system": ("รุ่นใหม่ต้องใช้ระบบที่ใหม่กว่านี้ อัปเดตระบบของเครื่องก่อน", "The new version needs a newer system. Update this computer first"),
+    "update_place": ("ย้ายคู่บินไปไว้ในโฟลเดอร์แอปพลิเคชันก่อน แล้วเปิดใหม่จากที่นั่น", "Move Khubin into the Applications folder first, and open it from there"),
+    "update_rights": ("คู่บินในเครื่องนี้ติดตั้งโดยผู้ใช้คนอื่น ให้คนนั้นอัปเดต", "Another user has installed Khubin on this computer. Ask them to update it"),
+    "update_not_here": ("คู่บินชุดนี้ไม่ได้ติดตั้งจากไฟล์ที่เราปล่อย จึงอัปเดตเองไม่ได้ โหลดได้ที่ github.com/yesdoo/khubin", "This copy was not installed from a release, so it cannot update itself. Get Khubin at github.com/yesdoo/khubin"),
+    "update_failed": ("อัปเดตไม่สำเร็จ ยังใช้รุ่นเดิมต่อได้ ลองใหม่ หรือโหลดเองที่ github.com/yesdoo/khubin", "The update did not work. You still have the old version. Try again, or get it at github.com/yesdoo/khubin"),
     # settings window
     "settings": ("การตั้งค่า", "Settings"),
     "set_language": ("ภาษาของแอป", "Language"),

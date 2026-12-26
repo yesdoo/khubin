@@ -38,6 +38,18 @@ def pytest_unconfigure():
 
 
 @pytest.fixture
+def as_on_linux(monkeypatch):
+    """For tests that speak of the keys of Linux: Ctrl copies, and Shift+Delete deletes for good. What is different elsewhere is tested everywhere
+    in test_other_systems.py, with the system as an argument."""
+    from khubin.core import quick
+    from khubin.host import linux
+    for name in ("KEYS", "COMMAND", "SHELL", "DEFAULTS"):
+        monkeypatch.setattr(host, name, getattr(linux, name))
+    monkeypatch.setattr(quick, "_TABLE", quick.table(linux))
+    monkeypatch.setattr(quick.match, "__defaults__", ("", quick._TABLE))
+
+
+@pytest.fixture
 def home(monkeypatch):
     """A folder for everything that Khubin keeps, for this test alone. Of somebody who has the first start behind them."""
     folder = Path(tempfile.mkdtemp(prefix="td", dir=SHORT))
