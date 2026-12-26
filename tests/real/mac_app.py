@@ -412,7 +412,7 @@ def khubin() -> None:
     print("  ", {k: now.get(k) for k in ("state", "parts", "trouble", "ears", "mics")})
     for pid, words in ours.items():
         print(f"    {int(run('ps', '-o', 'rss=', '-p', pid, must=False) or 0) / 1024:.0f} MB  {words or 'the core'}")
-    wanted = ("khubin.driver", "khubin.driver.mac.reader", "khubin.driver.mac", "khubin.ui", "khubin.ears")
+    wanted = ("khubin.driver", "khubin.driver.mac.reader", "khubin.driver.mac.watcher", "khubin.ui", "khubin.ears")
     holds("all its helpers run as Khubin", all(any(w.startswith(f"-m {m}") for w in ours.values()) for m in wanted))
     for name, again in (("opened once more", ["open", APP]), ("started in a terminal", [APP / "Contents/MacOS/Khubin"])):
         run(*again, must=False)
