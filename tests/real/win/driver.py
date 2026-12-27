@@ -283,11 +283,14 @@ def late(r: Report) -> None:
     w = W.Watch(p, own, lambda: None)
     w.start()
     W.happened = lambda stamp: heard.append(happened(stamp)) or heard[-1]
+    generation = 0
     with helper("person") as hand:
         for name, before, busy in (("pressed before the beginning", True, 0.3), ("pressed after it", False, 0.3), ("nobody is late", False, 0.0)):
             stopped, early = 0, []
             for _ in range(12):
+                generation += 1
                 p.arm(False)
+                stop.newer(generation)
                 until(lambda: w.sees(), 3)
                 time.sleep(0.05)
                 told.clear(), heard.clear(), hand.said.clear()

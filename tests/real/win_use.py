@@ -170,7 +170,7 @@ def a_switch(s: Seen) -> Play:
             s = yield 'click {} {} "{}"\nlook\n'.format(*s.find(name), name)
             last = "" if s.undone else name
         elif name:                                      # it is open, and goes on further down
-            s = yield f"scroll 640 560 down {5 + n % 3}\nlook\n"
+            s = yield f"scroll 640 560 {'down' if n < 8 else 'up'} {3 + n % 3}\nlook\n"           # and back, when it has gone past it
         else:
             s = yield f"wait {600 + n}\nlook\n"
     s = yield from steps(s, lambda s: "click {} {} \"Transparency effects\"\n".format(*at) if (at := s.find("Transparency effects")) else None)
