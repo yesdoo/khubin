@@ -296,6 +296,12 @@ def things(pid: int) -> list[dict]:
     try:
         ax.patience(2.0)
         waiting = list(ax.get(app, "AXWindows") or [])
+        if (w := bar_window(pid)) and not any(ax.number(el) == w["kCGWindowNumber"] for el in waiting):       # macOS 27 sometimes leaves panels out of this list
+            b = w["kCGWindowBounds"]
+            el = ax.at(app, b["X"] + b["Width"] / 2, b["Y"] + 32)
+            while el is not None and ax.get(el, "AXRole") != "AXWindow":
+                el = ax.get(el, "AXParent")
+            waiting += [el] if el is not None else []
         extra = ax.get(app, "AXExtrasMenuBar")
         waiting += [extra] if extra is not None else []
         while waiting and len(out) < 1500:
@@ -384,9 +390,9 @@ class Watch:
         return found[0] if found else None
 
 
-def bar_window() -> dict | None:
+def bar_window(pid: int = 0) -> dict | None:
     """The window of the bar while it is on the screen. It is ours, and lies as high as the status bar."""
-    ours = pid_of("khubin.ui") if not Person.ui else Person.ui
+    ours = pid or Person.ui or pid_of("khubin.ui")
     for w in Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly, Q.kCGNullWindowID):
         if w["kCGWindowOwnerPID"] == ours and w["kCGWindowLayer"] == Q.CGWindowLevelForKey(Q.kCGStatusWindowLevelKey) and w["kCGWindowBounds"]["Height"] > 100:
             return w
@@ -632,7 +638,7 @@ def calculator(s: Seen, n: int) -> str:
 
 def calculator_says() -> str:
     pid = M.run("pgrep", "-x", "Calculator", must=False).split()
-    return " ".join(re.sub(r"[\u200e\u200f,]", "", t["name"]) for t in things(int(pid[0])) if t["role"] == "AXStaticText") if pid and pid[0].isdigit() else ""
+    return " ".join(re.sub(r"[\u200e\u200f,]", "", str(t["value"])) for t in things(int(pid[0])) if t["role"] == "AXStaticText") if pid and pid[0].isdigit() else ""
 
 
 # ---------------------------------------------------------------- the bar
@@ -795,7 +801,7 @@ def switch(p: Person) -> None:
             return 'done "The Dock hides now."'
         if s.has(label):
             return f'click {s.at(label, "", False)} "{label}"\nlook'
-        if n > 9:
+        if n > 25:                                                      # macOS 26 takes its time until it tells the names of all that is there
             return 'fail "the switch is not there"'
         if not s.has("Desktop & Dock"):
             return "look"
