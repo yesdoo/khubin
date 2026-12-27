@@ -844,7 +844,7 @@ class Gemini(Way):
 
     async def connect(self, given: Mapping[str, str], tell: Tell) -> Taken:
         key, trouble = tidy(given.get("key", "")), None
-        if wrong := of_another(key, self.name[1]):
+        if wrong := of_another(key, "Google Gemini"):
             return wrong
         tell(Step(ASKING))
         try:
