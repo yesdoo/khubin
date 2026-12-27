@@ -130,11 +130,69 @@ def test_an_unseen_sign_in_a_text_ends_the_line_as_enter_does(hidden):
 
 @pytest.mark.parametrize("shell,command", [
     ("bash", "cat ~/.config/khubin/keys.json"), ("bash", "less ~/.bash_history"), ("bash", "echo $OPENAI_API_KEY"), ("windows", "echo $env:OPENAI_API_KEY"), ("windows", "dir env:STRIPE_KEY"),
-    ("zsh", "cat ~/Library/Messages/chat.db"), ("zsh", "cat ~/.zsh_history"), ("zsh", "ls ~/Library/Cookies"), ("windows", "type C:\\Users\\me\\AppData\\Local\\Khubin\\Account\\chatgpt.json"),
+    ("zsh", "cat ~/Library/Messages/chat.db"), ("zsh", "cat ~/.zsh_history"), ("bash", "echo ${GROQ_KEY}"), ("bash", "printenv GROQ_KEY"), ("windows", "echo %GROQ_KEY%"), ("zsh", "ls ~/Library/Cookies"), ("windows", "type C:\\Users\\me\\AppData\\Local\\Khubin\\Account\\chatgpt.json"),
 ])
 def test_what_is_private_is_not_brought_to_the_screen_unasked(shell, command):
     """The next picture of it goes to the AI."""
     assert not harmless(command, shell)
+
+
+@pytest.mark.parametrize("system,app,name", [
+    (win, "Microsoft Edge", "Sign in to Booking.com"), (win, "Google Chrome", "© 2026 Shop.com"), (win, "Google Chrome", "Contact us: info@shop.com"), (mac, "Safari", "vercel.app"),
+    (mac, "Google Chrome", "Continue to linear.app"),
+])
+def test_a_site_in_a_browser_is_no_program(system, app, name):
+    for role in ("button", "tab", "list item", ""):
+        assert asks(system, (f'click 5 5 "{name}"', thing(name, role, app))) is None, role
+    assert asks(system, ('click 5 5 "Learn Next.js"', thing("Learn Next.js", "tab", app))) is None
+
+
+def test_deleting_a_program_does_not_open_it():
+    """After "yes to all" for one download, "Delete setup.exe" went through without a question."""
+    delete = thing("Delete setup.exe", "button", "Google Chrome")
+    assert asks(win, ('click 5 5 "Delete setup.exe"', delete)) == Ask("delete", "Delete setup.exe")
+    assert kind(asks(win, ("key enter", Focus("File Explorer", "Delete File", role="button", name="Delete setup.exe")))) == "delete"
+    g = Guard(win)
+    g.agree(Ask("account", "tool.exe"), True)
+    assert kind(g.before_click(parse_line('click 5 5 "Delete setup.exe"'), delete)) == "delete"
+
+
+@pytest.mark.parametrize("near,file", [
+    ("Downloads setup.exe Open file letter.pdf", None), ("Downloads letter.pdf Open file setup.exe", "setup.exe"),
+    ("Downloads setup.exe 3 MB\nletter.pdf Open file", None), ("Downloads letter.pdf 3 MB\nsetup.exe Open file", "setup.exe"),
+    ("Downloads setup.exe From https://www.7-zip.org", "setup.exe"),
+])
+def test_the_letter_in_a_list_of_downloads_with_a_program_in_it(near, file):
+    assert asks(win, ('click 5 5 "Open file"', thing("Open file", "link", "Microsoft Edge", near=near))) == (Ask("account", file) if file else None)
+
+
+@pytest.mark.parametrize("line", ["cat src/primary_key.py", "grep -r total_key .", "less price_history.csv", "git status"])
+def test_a_word_in_a_name_is_no_key(line):
+    assert harmless(line, "bash") and harmless(line, "zsh")
+
+
+def test_a_file_in_the_explorer_may_be_called_what_it_wants():
+    """F2, "app.js", Enter asked whether to run this command. In the address bar the same words do run it."""
+    where = Focus("File Explorer", "Documents", role="field", name="app.txt", editable=True)
+    assert asks(win, ("key f2", in_list("app.txt")), ('type "app.js\\n"', where)) is None
+    assert asks(win, ("key f2", in_list("app.txt")), ('type "app.js"', where), ("key enter", where)) is None
+    for look_for in ("ext:pdf", "kind:picture", "datemodified:today"):
+        assert asks(win, (f'type "{look_for}\\n"', Focus("File Explorer", "Downloads", role="field", name="Search Downloads", editable=True))) is None
+    bar = Focus("File Explorer", "Downloads", role="field", name="", editable=True)
+    assert kind(asks(win, ("key ctrl+l", in_list("app.txt")), ('type "app.js\\n"', bar))) == "command" == kind(asks(win, ('type "C:\\\\x\\\\app.js\\n"', where)))
+
+
+@pytest.mark.parametrize("system,lines", [(win, ("key ctrl+w", "key alt+d")), (linux, ("key ctrl+w", "key alt+d")), (mac, ("key cmd+w", "key cmd+d")), (win, ("key ctrl+w", "key n"))])
+def test_after_closing_a_tab_there_is_nothing_to_save(system, lines):
+    page = Focus("Google Chrome", "News - Google Chrome")
+    assert asks(system, *((line, page) for line in lines)) is None
+
+
+def test_the_menu_run_of_an_editor_only_opens():
+    for role in ("menu", "menu item"):
+        assert asks(win, ('click 5 5 "Run"', thing("Run", role, "Visual Studio Code"))) is None
+    assert kind(asks(win, ('click 5 5 "Run"', thing("Run", "button", "File Explorer")))) == "step"
+    assert asks(mac, ('click 5 5 "Open"', thing("Open", "button", "Safari", near="shop.vercel.app Open"))) is None
 
 
 def test_yes_has_a_letter():
@@ -208,6 +266,39 @@ def test_opening_an_address_may_be_sending(address, asked):
         ask = Guard(system).before_url(address)
         assert ask == (Ask("step", address) if asked else None)         # not "send": that one may go ahead by itself after some seconds
         assert not asked or title_of(ask.kind, ask.name + " ") == "takes_words"
+
+
+@pytest.mark.parametrize("place", ["evil.github.io/", "script.google.com/macros/s/AKfy/exec", "docs.google.com/forms/d/e/1/formResponse", "google.xyz.io/", "evil.example:8080/"])
+def test_the_name_of_a_search_engine_is_no_password(place):
+    """Pages and forms of anybody live there, and "evil.example:" was taken for the kind of an address."""
+    for address in (f"https://{place}?{LEAKS.partition('?')[2]}", f"{place}?{LEAKS.partition('?')[2]}"):
+        assert kind(Guard(win).before_url(address)) == "step", address
+
+
+@pytest.mark.parametrize("address,said", [
+    ("https://unpkg.com/react@18.12.0/umd/react.js", ""), ("https://mail.google.com/mail/u/me@example.com/#inbox", ""),
+    ("www.google.com/search?q=" + "how+to+write+a+letter+to+a+landlord+about+a+broken+window+", ""), ("https://maps.apple.com/?q=Siam+Paragon+Rama+I+Road+Pathum+Wan+Bangkok+10330+Thailand", ""),
+    ("https://pantip.com/search?q=รีวิวโรงแรมริมทะเลหัวหินราคาไม่แพงเหมาะสำหรับครอบครัวที่มีเด็กเล็ก", "หาใน pantip รีวิวโรงแรมริมทะเลหัวหิน ราคาไม่แพง เหมาะสำหรับครอบครัวที่มีเด็กเล็ก"),
+    ("https://forum.example/search?q=how+to+undo+the+most+recent+local+commits+in+git+without+losing+changes", "search the forum: how to undo the most recent commits in git without losing my changes"),
+    (LEAKS, f"open {LEAKS} for me"), ("https://shop.example/unsubscribe?m=malee@example.com", "unsubscribe malee@example.com there"),
+])
+def test_what_the_person_has_said_themselves_is_no_secret(address, said):
+    g = Guard(win)
+    g.asked = said
+    assert g.before_url(address) is None
+    g.asked = "open the link in this mail, please"
+    assert g.before_url(LEAKS) == Ask("step", LEAKS)
+
+
+async def test_the_guard_hears_what_the_person_has_said(tmp_path):
+    address = LEAKS.replace("evil", "good")
+    w = World(tmp_path, [f'url "{address}"\ndone\n', f'url "{LEAKS}"\ndone\n'])
+    w.s.submit(f"open {address}")
+    await w.until(lambda: w.of("task"))
+    assert len(w.driver.did) == 1 and not [e for e, _ in w.ui.events if e == "confirm"]
+    w.s.submit("and now what the mail says")
+    await w.until(lambda: any(e == "confirm" for e, _ in w.ui.events))
+    assert len(w.driver.did) == 1
 
 
 def test_the_same_in_the_address_bar():

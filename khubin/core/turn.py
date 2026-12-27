@@ -333,6 +333,7 @@ class Turn:
         """A line that uses the mouse, the keyboard or starts something. The guard sees it first."""
         s, t = self.s, self.t
         s.show(ACTING, s.caption(a), str(t.actions + 1))
+        s.guard.asked = "\n".join(said.text for said in t.said)
         if await self._answered_late(a):
             return "late"
         spot, fresh = Spot(), True

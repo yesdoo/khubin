@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from difflib import SequenceMatcher
 from typing import Iterator
 from urllib.parse import unquote_plus, urlsplit
 
@@ -437,18 +438,40 @@ def _excerpt(s: str, a: int, b: int, before: int = 80, after: int = 70) -> str:
     return ("… " if cut[0] else "") + s[start:end].strip() + (" …" if cut[1] else "")
 
 
-# Whoever writes a sentence into the address of one of these looks something up.
-_LOOKS_UP = re.compile(r"(?:^|\.)(?:google|bing|duckduckgo|youtube|yahoo|ecosia|startpage|wikipedia|openstreetmap|deepl|perplexity|chatgpt|shopee|lazada|amazon|ebay|github)\.[a-z.]{2,6}$")
+# Whoever writes a sentence into the address of one of these looks something up. Not with whatever stands before the name: on x.github.io, script.google.com and
+# docs.google.com there are pages and forms of anybody.
+_LOOKS_UP = re.compile(r"(?:(?:www|m|maps|translate|search|news|mail|calendar|[a-z]{2})\.)?(?:(?:google|bing|duckduckgo|youtube|yahoo|ecosia|startpage|openstreetmap|deepl|perplexity|chatgpt|"
+                       r"shopee|lazada|amazon|ebay|reddit|stackoverflow)\.(?:com|org|(?:com?\.)?[a-z]{2})|(?:m\.)?wikipedia\.org|github\.com|apple\.com)")
 
 
-def tells_somebody(address: str) -> bool:
+def tells_somebody(address: str, asked: str = "") -> bool:
     """Does this address carry words or a mail address to a site? Opening it is then the same as sending them: a page that wants what stands in the
-    person's mails only has to talk the AI into opening "https://…/?note=<all of it>"."""
-    u = urlsplit(address.strip())
-    if u.scheme.lower() not in ("http", "https", "") or _LOOKS_UP.search((u.hostname or "").lower()):
+    person's mails only has to talk the AI into opening "https://…/?note=<all of it>". asked: what the person has said. A link that they have given us
+    themselves, or a search for their own words, tells nobody anything."""
+    s = address.strip()
+    try:
+        u = urlsplit(s if re.match(r"mailto:|[a-z][a-z\d+.-]*://", s, re.I) else "//" + s)
+        host = (u.hostname or "").lower()
+    except ValueError:                                  # "https://[…": no browser goes there
+        return False
+    if u.scheme.lower() not in ("http", "https", "") or _LOOKS_UP.fullmatch(host) or s in asked:
         return False
     parts = [unquote_plus(p.partition("=")[2] or p) for p in re.split(r"[&;]", u.query) + u.fragment.split("&") if p] + [unquote_plus(p) for p in u.path.split("/")]
-    return any(len(p) >= 60 and (p.count(" ") >= 5 or len(re.findall(r"[฀-๿]", p)) >= 40) or re.search(r"[^\s@/]+@[\w-]+\.\w{2,}", p) for p in parts if len(p) > 8)
+    return any(_says_much(p) and len(_without(p, asked)) > min(60, 0.4 * len(p)) or any(m not in asked for m in re.findall(r"[^\s@/]+@(?:[\w-]+\.)+[^\W\d_]{2,}", p)) for p in parts if len(p) > 8)
+
+
+def _says_much(s: str) -> bool:
+    return len(s) >= 60 and (s.count(" ") >= 5 or len(re.findall(r"[฀-๿]", s)) >= 40)
+
+
+def _without(s: str, asked: str) -> str:
+    """What is left of it without the words of the person. Thai has no spaces between them: there it goes by longer pieces."""
+    known = set(re.findall(r"\w+", asked.lower()))
+    s, asked = " ".join(w for w in s.lower().split() if not known.issuperset(re.findall(r"\w+", w)))[:2000], asked.lower()[-2000:]
+    for m in reversed(SequenceMatcher(None, s, asked, autojunk=False).get_matching_blocks()):
+        if m.size >= 6 and re.search(r"[฀-๿]", s[m.a:m.a + m.size]):
+            s = s[:m.a] + s[m.a + m.size:]
+    return s
 
 
 def looks_like_card(text: str) -> bool:

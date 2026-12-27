@@ -65,6 +65,7 @@ POWERSHELL = Rules(SHOWS, ARGUMENTS, WHOLE, {}, _NOWHERE, _TRICKS,
 _START_AND_EXPLORER = re.compile(r"^$|explorer|search|^start|task ?m(?:anager|gr)", re.I)
 _RUN_BOX = re.compile(r"^(?:run|เรียกใช้|create new task|สร้างงานใหม่)$", re.I)
 _CHOOSES_A_FILE = re.compile(r"^(?:open|save as|file upload|browse.*|เปิด|บันทึกเป็น|อัปโหลดไฟล์|เรียกดู.*)$", re.I)
+_EXPLORER = re.compile(r"explorer", re.I)
 _ADDRESS_BAR = re.compile(r"^address|address bar|ที่อยู่", re.I)
 # The Explorer hands what begins like "ms-msdt:" to whatever program wants such addresses, and signs in on the computer behind two slashes with the
 # person's name and password: in the own network that is what they have asked for, elsewhere it is not.
@@ -76,4 +77,5 @@ _COMMAND_LINE = re.compile(r"^…|\s[-/]\w|[|<>]|&&|^\W*(?:\S+[\\/])?(?:cmd|powe
 
 def runs_in(app: str, title: str, field: str, text: str) -> bool:
     here = _START_AND_EXPLORER.search(app) or _CHOOSES_A_FILE.search(title) and _ADDRESS_BAR.search(field)
-    return bool(here and (_RUN_BOX.search(title) or _COMMAND_LINE.search(text) or is_program("windows", text) or app and _ELSEWHERE.search(text)))
+    names = _EXPLORER.search(app) and field and not _ADDRESS_BAR.search(field) and not re.search(r"[\\/]", text)       # a file is renamed there, or looked for: "ext:pdf"
+    return bool(here and (_RUN_BOX.search(title) or _COMMAND_LINE.search(text) or not names and (is_program("windows", text) or app and _ELSEWHERE.search(text))))
