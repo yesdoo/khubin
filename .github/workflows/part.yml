@@ -1,0 +1,7 @@
+name: Part
+on: {workflow_call: {inputs: {walk: {type: boolean, default: false}}, secrets: {A: {required: false}}}}
+jobs:
+  build: {runs-on: ubuntu-24.04, environment: "${{ inputs.sign && 'x' || '' }}", steps: [{run: "echo ok"}]}
+  image: {needs: build, if: "false", runs-on: ubuntu-24.04, steps: [{run: "echo ok"}]}
+  prove: {needs: [build, image], if: "always() && needs.build.result == 'success'", runs-on: ubuntu-24.04, steps: [{run: "echo ok"}]}
+  walk: {needs: prove, if: "${{ !cancelled() && inputs.walk && needs.prove.result == 'success' }}", runs-on: ubuntu-24.04, steps: [{run: "exit 1"}]}

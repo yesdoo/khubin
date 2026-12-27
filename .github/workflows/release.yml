@@ -1,0 +1,6 @@
+name: Block
+on: {push: {branches: [try-gates-block]}}
+permissions: {contents: read}
+jobs:
+  part: {uses: ./.github/workflows/part.yml, with: {walk: true}, secrets: {A: "${{ secrets.A }}"}}
+  draft: {needs: [part], if: "github.ref_type == 'branch'", runs-on: ubuntu-24.04, steps: [{run: "echo DRAFT"}]}
