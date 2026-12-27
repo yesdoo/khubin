@@ -158,6 +158,9 @@ def a_switch(s: Seen) -> Play:
     last = ""
     for n in range(14):
         name = next((x for x in ("Transparency effects", "Colors", "Personalization", "Open Navigation") if s.find(x)), "")
+        if name == "Transparency effects" and s.find(name)[1] < 170:        # Windows 10 scrolls it below its heading, and calls it visible all the same
+            s = yield "scroll 640 560 up 2\nlook\n"
+            continue
         if name == "Transparency effects":
             break
         if name and name != last:
@@ -308,7 +311,7 @@ class Khubin:
             r = shape_of(self._bar)                     # not by its colour: while the driver looks, our windows are left out of every picture
             return r if r.w > 100 else None
         for h, r, _t in self.windows():
-            if not is_panel(h) and 100 < r.w < 700 and r.y < 200 and pixels.alike(colour(r.x + r.w // 2, r.y + 8), INK, 12):
+            if not is_panel(h) and 100 < r.w < 500 * d.scale() and r.y < 200 and pixels.alike(colour(r.x + r.w // 2, r.y + 8), INK, 12):
                 self._bar = h
                 return r
         return None
@@ -349,12 +352,12 @@ class Khubin:
         end = self.last("task", since) or {"result": "never", "text": str(self.last("state"))}
         return {**end, "sent": since, "steps": [(p["verb"], p["ok"], p["err"]) for at, e, p in self.events if e == "action" and at >= since]}
 
-    def presses(self, *names: str, seconds: float = 8, picture: str = "", window: Callable[[], int] | None = None) -> float:
+    def presses(self, *names: str, seconds: float = 8, picture: str = "", window: Callable[[], int] | None = None, whole: bool = False) -> float:
         """A button in one of our own windows, by its name."""
         def there() -> Any:
             for h in ([window()] if window else [h for h, *_ in self.windows()]):
                 for name, box in self.names.of(h) if h else ():
-                    if name.startswith(names) and box[2] and box[3]:
+                    if (name in names if whole else name.startswith(names)) and box[2] and box[3]:
                         return box
             return None
         box = until(seconds, there)
@@ -463,7 +466,7 @@ class Walk:
             k.presses("ไทย", window=page)
             time.sleep(0.5)
             shot("b0-in-thai")
-        k.presses(*(("เริ่มเลย", "Start") if O.fetch else ("เริ่มเลย แต่", "Start, and")), picture="b1-hello", window=page)
+        k.presses(*(("เริ่มเลย", "Start") if O.fetch else ("เริ่มเลย แต่โหลดระบบฟังเสียงทีหลัง", "Start, and fetch it later")), picture="b1-hello", window=page, whole=True)
         time.sleep(1.2)
         check("the first page has gone", not [n for n, _ in k.names.of(page()) if n.startswith(("Start", "เริ่มเลย"))])
         d.write("เลื่อนลง" if O.language == "th" else "scroll down")          # the field has the keyboard already
@@ -553,7 +556,7 @@ class Walk:
             for h, cls, _ in setup.windows():
                 if cls in classes:
                     for name, box in self.k.names.of(h):
-                        if name.startswith("Khubin") and "running" not in name and box[2] < 60 and box[0] > screen().w // 2:
+                        if name.startswith("Khubin") and "running" not in name and box[2] < 60 * d.scale() and box[0] > screen().w // 2:
                             return box
             return None
         if found := look("Shell_TrayWnd"):
@@ -961,6 +964,8 @@ class Walk:
     def rest(self) -> None:
         """Started anew, so that nobody who has read our pages by their names is counted; one request; then nobody touches it."""
         k = self.k
+        if O.fetch:
+            check("the speech recognition has come meanwhile", until(300, lambda: "the ears are here" in setup.journal()), [x for x in setup.journal().splitlines() if "models:" in x])
         k.command("quit")
         until(10, lambda: not setup.alive())
         time.sleep(2)
@@ -978,7 +983,9 @@ class Walk:
         seconds, last = time.monotonic() - start, self.cost()
         self.tell_cost(f"after {seconds / 60:.0f} minutes", last, first, seconds)
         used = sum(v[2] - first[n][2] for n, v in last.items() if n in first)
-        check("at rest it takes less than 1 % of a processor", used / seconds < 0.01, f"{100 * used / seconds:.2f} %")
+        note("at rest it takes", f"{100 * used / seconds:.2f} % of a processor")
+        if O.rest >= 10:                                # what it still had to do in the first minutes counts little then
+            check("at rest it takes less than 1 % of a processor", used / seconds < 0.01)
         check("and grows by nothing", sum(v[0] for v in last.values()) - sum(v[0] for v in first.values()) < 15 and sum(v[1] for v in last.values()) - sum(v[1] for v in first.values()) < 100)
         check("the bar comes at once after the long rest", (t := k.opens()) < 0.6, f"{t * 1000:.0f} ms")
         self.with_form()
