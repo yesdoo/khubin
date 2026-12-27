@@ -38,7 +38,8 @@ ROW = 12                        # css px above and below a button that a person 
 ANOTHER, CLOCK = 4, 48          # css px of its width that look new: more than a caret is another row; a running clock is no more than 48
 FLIGHT = 240                    # css px around its place in the picture in which a thing that moves is looked for
 FOUND = 0.84                    # of 1, see _likeness. Measured: a thing has at least 0.867 with itself, a cross 0.811 with a star of the same size
-SHADE = 20                      # of 255 in one colour; the same thing drawn once more differs by less
+SHADE = 10                      # of 255 in one colour; the same thing drawn once more differs by less
+PALE = 40                       # letters and icons that may have become paler or darker, all others being as they were
 LIT, EVEN, BESIDE = 60, 8, 10   # of 255: what a thing below the mouse may be lighter or darker, everywhere by as much; css px around the place where it was pressed
 LEVELS = np.array([0.114, 0.587, 0.299], np.float32)
 
@@ -170,7 +171,43 @@ def unchanged(before: Row, now: Row, scale: float, pressed: Iterable[tuple[int, 
             if np.abs(light).max() <= LIT:
                 part = np.s_[rows.min():rows.max() + 1, cols.min():cols.max() + 1]          # also what its letters cut off
                 different[part] &= ~((by[part] >= np.minimum(light, 0) - EVEN) & (by[part] <= np.maximum(light, 0) + EVEN)).all(axis=2)
-    return not different.any()
+    return _only_paler(before.pixels, now.pixels, different)
+
+
+def _only_paler(before: np.ndarray, now: np.ndarray, spots: np.ndarray) -> bool:
+    """Are these the same letters and icons on the same paper, only paler or darker? Finder wakes the buttons above the files as soon as one is marked, but
+    not while its menu is open. A place where nothing was drawn before, or nothing is now, is never the same."""
+    left = _wider(_wider(spots))
+    for _ in range(PALE):
+        if not left.any():
+            return True
+        rows, cols = np.nonzero(left)
+        thing = _hangs_together(left, cols[0], rows[0], 1)
+        left = left & ~thing
+        rows, cols = np.nonzero(thing)
+        part = np.s_[rows.min():rows.max() + 1, cols.min():cols.max() + 1]
+        a, b, paper = before[part].astype(np.float32), now[part].astype(np.float32), ~thing[part] | ~_wider(spots)[part]
+        if not paper.any():
+            return False
+        sheet = np.median(a[paper], axis=0), np.median(b[paper], axis=0)
+        ink, inked = a - sheet[0], b - sheet[1]
+        drawn = np.abs(ink).max(axis=2) > SHADE
+        if np.abs(sheet[0] - sheet[1]).max() > SHADE or not drawn.any():
+            return False
+        darker = float((inked[drawn] * ink[drawn]).sum() / (ink[drawn] ** 2).sum())
+        if darker < 0.2 or 0.8 < darker < 1.25 or np.abs(inked - darker * ink).max() > 0.15 * np.abs(inked).max():
+            return False                                # hardly paler, and yet it differs: a 3 that has become an 8
+    return False                                        # so many things at once: that is another page
+
+
+def _wider(spots: np.ndarray) -> np.ndarray:
+    out = spots.copy()
+    out[1:] |= spots[:-1]
+    out[:-1] |= spots[1:]
+    across = out.copy()
+    out[:, 1:] |= across[:, :-1]
+    out[:, :-1] |= across[:, 1:]
+    return out
 
 
 def _hangs_together(spots: np.ndarray, x: int, y: int, reach: int) -> np.ndarray:
