@@ -84,6 +84,16 @@ def test_a_window_that_comes_without_the_keyboard_is_given_it(desk, notes, meanw
     assert (desk.win(desk.keys_at).title == "Shy") is (meanwhile == "nothing")
 
 
+def test_one_that_has_the_keyboard_but_lies_below_another_comes_up(desk, notes):
+    """Chrome, over a window of Files: the keyboard was Chrome's, but Files went on covering the page, for us as well."""
+    desk.open("Files")
+    desk.our_bar()
+    desk.starts = lambda p, addresses: desk.later(0.3, lambda: desk.open("A page", app="My notes", front=False))
+    notes.launch("my notes", lambda screen: screen.active())
+    until(lambda: not desk.screens and "A page" in shown(desk), 3)
+    assert shown(desk) == ["bar", "A page", "Files"]
+
+
 def test_of_several_the_one_they_have_chosen_then_the_open_one_then_the_first(desk):
     for id_ in ("first", "second", "third"):
         desk.install(id_, f"{id_} browser", categories="WebBrowser")

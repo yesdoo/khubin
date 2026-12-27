@@ -126,11 +126,17 @@ class Apps:
                 if its:
                     self._begun.pop(p.id, None)
                     time.sleep(WITHOUT_KEYBOARD)
-                    if waits_for_it and waits_for_it(screen):
+                    if waits_for_it and waits_for_it(screen) or self._below_others(screen, its):
                         screen.activate(its[0].id)
         finally:
             if screen:
                 screen.close()
+
+    @staticmethod
+    def _below_others(screen: Screen, its: list[Window]) -> bool:
+        """It has the keyboard, but another program covers it: GNOME does that to Chrome."""
+        first = next((w.id for w in screen.windows() if OURSELVES not in w.app.lower()), 0)
+        return screen.active() == its[0].id != first
 
     # ---------------------------------------------------------------- addresses
 

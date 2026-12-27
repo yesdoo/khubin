@@ -3,8 +3,8 @@
 
     python tools/fetch_ears_model.py        (KHUBIN_MODELS=/some/folder puts them elsewhere)
 
-Khubin does the same by itself after its first start (khubin/core/models.py, with the list of the files). This is for the installer, for tests and for
-computers without a screen. It goes on where it stopped. Licences: khubin/ears/LICENCES.md
+Khubin does the same by itself after its first start (khubin/core/models.py, with the list of the files). This is for tests and
+for whoever works on Khubin. It goes on where it stopped. Licences: khubin/ears/LICENCES.md
 """
 import sys
 from pathlib import Path

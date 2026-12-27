@@ -368,6 +368,9 @@ class Settler:
         front, known = self.windows
         at = self._screen.active()
         if at and at != front and at not in self._own.windows:
+            shown = self._screen.clients()
+            if at not in known and any(w in known and w not in self._own.windows for w in shown[:shown.index(at) if at in shown else 0]):
+                self._screen.activate(at)               # Chrome takes the keyboard by itself, but GNOME has put it below the window that had it
             return True
         new = [w for w in self._screen.clients() if w not in known and w not in self._own.windows and not self._screen.is_splash(w)]
         if not new:

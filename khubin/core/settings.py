@@ -97,6 +97,7 @@ class Settings:
         self.path = path or host.config_dir() / "settings.json"
         self._v: dict[str, Any] = json.loads(json.dumps(DEFAULTS))
         self.problem = ""               # why the file on disk could not be used, if so
+        self.older = False              # it was written before there was a choice of AIs: only one could be connected, see App._take_over
         self._load()
 
     def _load(self) -> None:
@@ -113,6 +114,9 @@ class Settings:
         for k, v in raw.items():
             if k in DEFAULTS and VALID[k](v):
                 self._v[k] = v          # anything unknown or out of range keeps its default
+        self.older = "ai" not in raw
+        if "first" not in raw:          # written before there was a first start. Its owner has nothing to learn, only something to agree to
+            self._v["first"] = {"past": ["try", "show", "do", "voice"]}
 
     def __getitem__(self, key: str) -> Any:
         return self._v[key]

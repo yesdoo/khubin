@@ -205,6 +205,14 @@ def test_a_picture_that_only_says_that_a_program_is_starting_is_not_its_window(r
     assert t > 1.2 and rig.desk.wins[0].title == "New"
 
 
+def test_a_window_that_has_the_keyboard_below_the_others_is_brought_forward(rig):
+    """GNOME does that to Chrome: the AI's next picture showed the program that had been in front before."""
+    bar = rig.desk.our_bar()
+    rig.own.windows = {bar.id}
+    rig.after(starts(rig, 0.2, front=False), "url")
+    assert [w.title for w in rig.desk.wins] == ["bar", "New", "Page"]
+
+
 def test_a_double_click_may_start_a_program_or_only_open_a_folder(rig):
     def perhaps(does):
         def go():

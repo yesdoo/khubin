@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -472,6 +473,32 @@ def test_a_damaged_settings_file_is_put_aside(tmp_path):
     assert json.loads(file.read_text())["speed"] == "fast" and "sign with Egg" in (tmp_path / "settings.damaged").read_text()
     s.set("speed", "slow")
     assert "sign with Egg" in (tmp_path / "settings.damaged").read_text()
+
+
+BEFORE = {"language": "en", "model": "careful", "speed": "fast", "confirm": "ask", "countdown_s": 5, "instructions": "Always sign with Egg", "hotkey": "super+k", "listen_on_open": True,
+          "mic": "", "theme": {"background": "", "text": "", "accent": "#00ff00"}, "position": "left", "remote": {"on": False, "devices": [{"id": "x", "name": "phone"}]},
+          "start_early": True, "blocked_apps": ["1Password"], "debug_log": False}         # a file of 26 December 2026, before there was a choice of AIs and a first start
+
+
+@pytest.mark.parametrize("key", ["sk-ant-something", ""])
+async def test_who_comes_from_an_older_version_goes_on(home, monkeypatch, key):
+    """They would have had to connect again the AI that is connected, and to learn what they do every day; and the microphone did not open with the bar any more."""
+    (home / "config/settings.json").write_text(json.dumps(BEFORE))
+    asked = []
+    monkeypatch.setattr(host, "secret_get", lambda name: asked.append(name) or (key if name == "anthropic" else ""))
+    app = A.App()
+    assert {k: app.settings[k] for k in BEFORE} == BEFORE
+    await app._take_over()
+    await asyncio.gather(*app._chores)
+    assert Settings()["ai"]["way"] == ("claude" if key else "") and asked and Settings().older is not bool(key)
+    f, first = replace(app.welcome.facts, ai=True, mic="yes", ears="here"), app.welcome.first
+    assert first.now(f) == "hello", "who gets the pictures is new: they are asked once"
+    first.press("start", f)
+    assert first.now(f) == "ready" and first.now(replace(f, ai=False)) == "ai"
+    app.ears_ready, app.mics, heard = True, [{"id": "a"}], []
+    monkeypatch.setattr(app, "listen_here", heard.append)
+    app._listen_if_wanted()
+    assert heard == [True]
 
 
 def ports():

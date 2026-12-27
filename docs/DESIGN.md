@@ -473,7 +473,7 @@ On virtual desktops like the target machine, with GNOME's animations on, real pr
 - A thing that drifts at 45 px/s was hit 45 of 45 times, at 110 px/s 43 of 45.
 - The guard asked 8 needless questions in 260 ordinary steps.
 - From the phone's page Stop takes 0.04 s, and a spoken request was carried out 12 s after the tap on the microphone.
-- `./install.sh` takes about 2 minutes, an update 4 s.
+- `./install.sh` takes 11 s with a fast line. The speech recognition comes later, while one goes on.
 
 Not measured, because no test may touch the person's own desktop and none of these was at hand: their real screen and its
 graphics card, a real phone, a real microphone, AnyDesk, the page through `tailscale serve`, a real lock screen.

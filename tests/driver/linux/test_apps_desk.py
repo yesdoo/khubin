@@ -131,6 +131,18 @@ def test_an_address(clean):
     assert "bad" in clean.open_url(what="file:///etc/passwd")["value"] and "bad" in clean.open_url(what="--help")["value"]
 
 
+def test_a_browser_that_starts_comes_above_the_window_of_before(clean):
+    """GNOME gives a new Chrome the keyboard and puts it below: the page stood behind Files."""
+    clean.launch(what="files")
+    until(lambda: (w := windows_of(clean, "org.gnome.Nautilus")) and clean.state(xid=w[0]["xid"])["active"] == w[0]["xid"])
+    page = clean.desk.home / "Documents/above.html"
+    page.parent.mkdir(exist_ok=True)
+    page.write_text("<title>Above</title>", "utf-8")
+    clean.open_url(what=f"file://{page}")
+    until(lambda: windows_of(clean, "Google-chrome"))
+    until(lambda: [w["cls"] for w in clean.windows() if w["cls"] in ("Google-chrome", "org.gnome.Nautilus")][0] == "Google-chrome", 5)
+
+
 def test_nothing_is_started_for_these(clean):
     before = [w["xid"] for w in clean.windows()]
     for what in ("รายงาน", "report", "the file", "youtube", "เว็บ", "google", "", "$(gnome-calculator)", "gnome-calculator; xterm", "x" * 3000):

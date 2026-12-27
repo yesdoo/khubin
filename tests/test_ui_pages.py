@@ -93,6 +93,15 @@ async def test_each_state_shows_what_the_core_says(bar, state, text, sub, view, 
     assert buttons == {"idle": ["mic", "more"], "listening": ["mic", "stop"], "paused": ["go", "stop"], "done": []}.get(state, ["stop"])
 
 
+async def test_a_caption_that_is_cut_calls_up_no_tooltip(bar):
+    """WebKit shows cut words whole in a tooltip and leaves it there while the mouse rests. It lay on "The table is saved as …"."""
+    bar.send("state", state="acting", text="พิมพ์ “" + "ยาวมาก " * 40 + "”", sub="3")
+    await bar.until("document.body.classList.contains('cut') || document.querySelector('.cut')")
+    below = """(() => { const r = $('#words').getBoundingClientRect(); let e = document.elementFromPoint(r.x + 20, r.y + r.height / 2), out = [];
+                 for (; e; e = e.parentElement) out.push(getComputedStyle(e).textOverflow); return out; })()"""
+    assert (found := await bar.js(below)) and "ellipsis" not in found
+
+
 async def test_a_state_without_text_still_says_something(bar):
     bar.send("state", state="thinking")
     await bar.until(f"$('#words').textContent === {json.dumps(TH['working'])}")

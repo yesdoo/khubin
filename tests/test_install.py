@@ -1,4 +1,4 @@
-"""install.sh, run for real in a home folder that is made up, without the network. The packages and the models are stand-ins, and GitHub is a
+"""install.sh, run for real in a home folder that is made up, without the network. The packages are stand-ins, and GitHub is a
 folder with a small server in front of it."""
 import functools
 import hashlib
@@ -20,7 +20,6 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from khubin.host import installer_linux
 
 PROJECT = Path(__file__).resolve().parents[1]
-FETCH = "import sys\nprint('fetching')\nsys.exit({})\n"
 OURS, THEIRS = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
 PIP = next(iter(sorted(Path("/usr/share/python-wheels").glob("pip-*.whl"))), None)          # Ubuntu's own
 
@@ -34,12 +33,11 @@ class Computer:
 
     def __init__(self, folder: Path):
         self.project, self.home = folder / "โปรเจกต์ ของ ฉัน", folder / "บ้าน ของฉัน"
-        for d in (self.project / "tools", self.project / "packaging/linux", self.home, folder / "run"):
+        for d in (self.project / "packaging/linux", self.home, folder / "run"):
             d.mkdir(parents=True)
         shutil.copytree(PROJECT / "khubin", self.project / "khubin", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy(PROJECT / "install.sh", self.project)
         self.needs("")
-        self.models(there=True)
         self.app = self.home / ".local/share/khubin"
         self.command, self.menu = self.home / ".local/bin/khubin", self.home / ".local/share/applications/khubin.desktop"
         # Its own runtime folder, or "khubin quit" would reach a Khubin that the person at this computer is using.
@@ -47,10 +45,6 @@ class Computer:
 
     def needs(self, packages: str) -> None:
         (self.project / "packaging/linux/requirements.txt").write_text(packages + "\n")
-
-    def models(self, there: bool) -> None:
-        for name in ("fetch_ears_model.py", "fetch_eyes_model.py"):
-            (self.project / "tools" / name).write_text(FETCH.format(0 if there else 1))
 
     def is_now(self, version: str) -> None:
         """What the project's folder holds."""
@@ -84,19 +78,27 @@ def test_an_unknown_option_installs_nothing(computer):
     assert r.returncode == 2 and "--uninstall" in r.stdout and not computer.app.exists()
 
 
-def test_without_the_models_one_can_type_already(computer):
-    """The installation broke off before the last step: no command, no entry in the menu."""
-    computer.models(there=False)
+def test_it_is_there_at_once_and_says_whether_it_can_run(computer):
+    """Ten minutes of a terminal with 680 MB went before the first look at it, for something that Khubin fetches while they go on. And what belongs to the first
+    start, an AI and the speech recognition, stood there as three things to fix."""
     r = computer.install()
-    assert r.returncode == 1 and "a model is still missing" in r.stdout and "ยังขาดโมเดล" in r.stdout, r.stderr
-    assert "Not finished" not in r.stderr and computer.version().startswith("Khubin ") and f'Exec="{computer.command}"' in computer.menu.read_text()
+    assert r.returncode == 0 and "Done." in r.stdout and "✗" not in r.stdout, r.stderr
+    assert computer.version().startswith("Khubin ") and f'Exec="{computer.command}"' in computer.menu.read_text()
+    computer.env |= {"DISPLAY": ":77", "XDG_SESSION_TYPE": "wayland", "WAYLAND_DISPLAY": "wayland-0"}
+    r = computer.install()
+    for name in ("DISPLAY", "XDG_SESSION_TYPE", "WAYLAND_DISPLAY"):
+        del computer.env[name]
+    assert r.returncode == 0 and r.stdout.count("✗") == 1 and "Ubuntu on Xorg" in r.stdout, r.stdout + r.stderr
 
 
-def test_the_second_time_it_is_complete(computer):
-    computer.models(there=True)
-    r = computer.install()
-    assert r.returncode == 0 and "Done." in r.stdout, r.stderr
+def test_what_the_first_versions_had_beside_the_new_place_goes(computer):
+    """Their environment alone had 200 MB. What was fetched stays."""
+    for name in ("app/khubin/x.py", "venv/bin/python", "models/ears/tokens.txt"):
+        (computer.app / name).parent.mkdir(parents=True, exist_ok=True)
+        (computer.app / name).touch()
+    assert computer.install().returncode == 0
     assert len(computer.versions()) == 1, "the older one has gone"
+    assert sorted(p.name for p in computer.app.iterdir()) == ["current", "lock", "models", "versions"] and (computer.app / "models/ears/tokens.txt").exists()
 
 
 def test_an_update_that_fails_leaves_the_older_version_alone(computer):
