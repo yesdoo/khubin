@@ -123,7 +123,7 @@ thread, while an event loop turns there; it gives `work` to another one.
 whether the same window still has the keyboard, and stops between two characters when it is told to. The pace is the same on every system
 (`keys.PACES`), because the core has to know how long a text may take. A Ctrl that the person holds is waited for with
 `person.wait_for_modifiers` before anything goes out. On a Mac `fields.py` asks afterwards whether the text stands in the field that was clicked, and says `garbled` when it does
-not; before the first letter it waits until that field has the keyboard, which takes a while on a page that is still loading.
+not; before the first letter it waits until that field has the keyboard, which takes a while on a page that is still loading, and types nothing when something else keeps it.
 
 **Programs.** A system lists what is installed (`programs`), knows which of them a window can belong to (`owners`) and what the person
 has chosen for an address or a file (`default_for`), and starts one. Which one is meant, whether it is on its way already, and whether its
