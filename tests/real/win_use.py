@@ -2,7 +2,7 @@
 programs, and then everything that goes wrong. The AI is a stand-in on this computer (win_reader.py) that gets what a real one gets.
 
     set KHUBIN_REAL_DESKTOP=yes
-    python -m tests.real.win_use dist/Khubin-Setup.exe --out out [--parts note,chrome] [--language th] [--rest 15] [--fetch] [--ours FOLDER]
+    python -m tests.real.win_use dist/Khubin-Setup.exe --out out [--parts note,chrome] [--language th] [--rest 15] [--often 12] [--fetch] [--ours FOLDER]
 
 --rest: minutes at rest at the end. --fetch: let it fetch its speech recognition. --ours: a folder khubin to be put over the installed one, to try a repair without
 building the installer again. Only for GitHub's machines: it changes settings of Windows and presses keys. Needs Pillow, aiohttp and psutil."""
@@ -515,11 +515,12 @@ class Walk:
         k.opens()
         d.press("win+shift+j")
         check("the shortcut closes it", until(3, lambda: not k.bar()))
-        for _ in range(12):
+        for _ in range(O.often):
             time.sleep(0.8)
             times.append(k.opens())
             start = time.perf_counter() - times[-1]
-            until(2, lambda: front.in_front() == k._bar)
+            if not until(2, lambda: front.in_front() == k._bar):
+                check("the bar that was called takes the keyboard", False, f"round {len(times)}: {class_of(front.in_front())} has it")
             ready.append(time.perf_counter() - start)
             d.press("win+shift+j")
             until(3, lambda: not k.bar())
@@ -892,7 +893,7 @@ class Walk:
         check("it says that only they can use it, and types nothing", k.state == "error" and not p.text, {"state": k.last("state"), "typed": len(p.text), "end": k.last("task", sent)})
         k.presses("ปิด", "Close")
         for h, cls, _ in setup.windows():               # all that is there runs as administrator, also the browsers. The person puts it away, as the card says
-            if is_a_program(h):
+            if is_a_program(h) or h == p.id:
                 w.C.windll.user32.ShowWindowAsync(w.C.c_void_p(h), 6)
         time.sleep(1.5)
         end = k.asks("write a note about the meeting and save it")
@@ -1013,6 +1014,7 @@ if __name__ == "__main__":
     ap.add_argument("--parts", type=lambda s: s.split(","), default=[])
     ap.add_argument("--language", choices=("en", "th"), default="en")
     ap.add_argument("--rest", type=float, default=0)
+    ap.add_argument("--often", type=int, default=12, help="how often the bar is called and closed again")
     ap.add_argument("--fetch", action="store_true")
     ap.add_argument("--ours", type=Path)
     O = ap.parse_args()

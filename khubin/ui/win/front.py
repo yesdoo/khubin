@@ -93,7 +93,9 @@ def to_front(hwnd: int) -> bool:
         w.SetForegroundWindow(hwnd)
         if in_front() == hwnd and number > 1:
             log(f"Windows gave us the keyboard on way {number}")
-    return in_front() == hwnd
+    if lost := in_front() != hwnd:
+        log("Windows did not give us the keyboard")
+    return not lost
 
 
 def _as_if_touched() -> None:
