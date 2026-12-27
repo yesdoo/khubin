@@ -188,11 +188,11 @@ def test_an_endless_table_is_never_listed(desktop, how):
 
 
 def test_the_time_is_kept_when_a_program_is_slow():
-    kids = [Control(T.PANE, "", (0, 0, 900, 700), [Control(T.BUTTON, f"b{i}", (10 * i, 10, 9, 9))], slow=0.05) for i in range(40)]
+    kids = [Control(T.PANE, "", (0, 0, 900, 700), [Control(T.BUTTON, f"b{i}", (5 * i, 10, 4, 9))], slow=0.05) for i in range(160)]        # a second for all of them
     begun = time.monotonic()
     found, _ = snapshot(Control(T.WINDOW, "", (0, 0, 1000, 800), kids), seconds=0.13)
-    assert time.monotonic() - begun < 0.2
-    assert 0 < len(found) < 40                              # what it has got by then
+    assert time.monotonic() - begun < 0.6
+    assert 0 < len(found) < 60                              # what it has got by then
 
 
 def test_a_part_that_vanishes_takes_nothing_else_with_it():

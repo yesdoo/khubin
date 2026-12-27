@@ -120,6 +120,8 @@ def test_what_they_type_is_counted_and_who_had_the_keyboard_is_known(t, desk, pa
     t.service._rest()                                   # two minutes later: work and clicks are over, too
     until(lambda: not t.service.watch.sees())
     desk.person.presses("rm")                           # nobody has heard this
+    desk.tell(True, "monitor")
+    t.until(lambda: t.of("monitor"))                    # but it is over
     t.cast("awake", on=True)
     until(t.service.watch.sees)
     assert t.call("focused")["typed"] == first + 1, "they may have typed something: it is another number than before"
