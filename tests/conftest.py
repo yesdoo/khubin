@@ -1,6 +1,7 @@
 """No test may touch what the person at this computer has: their settings, the keys in their keyring, the Khubin that they are using."""
 import os
 import shutil
+import socket
 import sys
 import tempfile
 from pathlib import Path
@@ -10,6 +11,7 @@ import pytest
 from khubin import host
 from khubin.host import secret_service
 
+collect_ignore = [] if os.environ.get("KHUBIN_REAL_DESKTOP") == "yes" else ["real"]     # they would take the mouse and the keyboard of this computer
 SHORT = None if sys.platform == "win32" else "/tmp"     # the path of a socket may have some hundred letters; on a Mac pytest's own folder has more
 if not sys.platform.startswith("linux"):
     collect_ignore_glob = ["test_bench_*.py", "test_install.py", "test_ears_microphone.py"]     # the bench, install.sh and PipeWire belong to Linux
@@ -21,6 +23,7 @@ HOME = os.environ["KHUBIN_HOME"] = tempfile.mkdtemp(prefix="tests", dir=SHORT)
 THEIRS = tuple(filter(None, (os.environ.get("DBUS_SESSION_BUS_ADDRESS"), "unix:path=/run/user/")))
 os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={HOME}/no-bus"
 _address = secret_service.bus
+socket.getfqdn = lambda name="": name or "localhost"         # http.server asks for the name of 127.0.0.1; on GitHub's Macs the answer takes 35 s
 
 
 def _only_a_bus_of_our_own() -> str:

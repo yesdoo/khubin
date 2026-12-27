@@ -6,6 +6,7 @@ import pytest
 
 from khubin.ears import service as S
 from khubin.ears.mic import Mic, NoMic
+from tests.pace import SLOW
 from tests.test_ears_service import LOUD, QUIET, Core, FakeRecorder, folder  # noqa: F401  (folder is a fixture)
 
 BUILT_IN, HEADSET = Mic("m1", "Built in"), Mic("m2", "Headset")
@@ -112,7 +113,7 @@ def test_the_permission_is_taken_back_while_we_listen(core, monkeypatch):
     monkeypatch.setattr(S, "microphones", denied)
     t = time.monotonic()
     r.lost(True, "broke off", False)
-    assert core.wait_for("trouble") == {"code": "mic_denied", "msg": "not allowed any more"} and time.monotonic() - t < 0.1
+    assert core.wait_for("trouble") == {"code": "mic_denied", "msg": "not allowed any more"} and time.monotonic() - t < 0.1 * SLOW
 
 
 def test_a_mistake_of_ours_is_told_too(core, monkeypatch):

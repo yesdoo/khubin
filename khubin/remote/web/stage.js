@@ -139,9 +139,9 @@ export class Stage {
     }
     const p = this.#at(e);
     this.#fingers.set(e.pointerId, p);
-    this.#speed = { x: 0, y: 0, at: performance.now() };
+    this.#speed = { x: 0, y: 0, at: e.timeStamp };              // by the clock of the glass: a busy page hears of everything late and at once
     if (this.#fingers.size > 1) this.#tap = null;
-    else if (this.#tap && performance.now() - this.#tap.at < 320 && Math.hypot(p.x - this.#tap.x, p.y - this.#tap.y) < 40) this.#tap = { ...p, second: true };
+    else if (this.#tap && e.timeStamp - this.#tap.at < 320 && Math.hypot(p.x - this.#tap.x, p.y - this.#tap.y) < 40) this.#tap = { ...p, second: true };
     else this.#tap = { ...p, first: true };
   }
 
@@ -152,7 +152,7 @@ export class Stage {
     if (this.#fingers.size === 1) {
       const [dx, dy] = [p.x - before.x, p.y - before.y];
       if (this.#tap && Math.hypot(p.x - this.#tap.x, p.y - this.#tap.y) > 10) this.#tap = null;
-      const now = performance.now();
+      const now = e.timeStamp;
       const dt = Math.max(1, now - this.#speed.at);
       this.#speed = { x: 0.6 * dx / dt + 0.4 * this.#speed.x, y: 0.6 * dy / dt + 0.4 * this.#speed.y, at: now };
       if (!this.#fitted) {
@@ -180,9 +180,9 @@ export class Stage {
       else this.fit();
       this.#tap = null;
     } else if (this.#tap) {
-      this.#tap.at = performance.now();
+      this.#tap.at = e.timeStamp;
       this.#on.touched();
-    } else if (performance.now() - this.#speed.at < 60) {
+    } else if (e.timeStamp - this.#speed.at < 60) {
       this.#coast(performance.now());
     }
   }

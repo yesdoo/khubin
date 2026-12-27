@@ -216,8 +216,8 @@ def test_khubin_brings_a_new_version_of_itself(computer, github, monkeypatch):
     time.sleep(2)
     assert computer.version() == "Khubin 8.0", "not before we have ended"
     we.kill()
-    for _ in range(100):
-        if computer.version() == "Khubin 9.0" and computer.versions() == ["9.0"]:
+    for _ in range(200):                # nobody asks the command meanwhile: the old version would run once more while it is removed, and write into its folder
+        if computer.versions() == ["9.0"]:
             break
         time.sleep(0.1)
     assert computer.version() == "Khubin 9.0" and computer.versions() == ["9.0"]

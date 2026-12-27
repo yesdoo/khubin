@@ -77,8 +77,9 @@ def test_the_hands_stop_although_the_driver_computes(t, desk, page):
         over.set()
         for b in busy:
             b.join()
-    # On Windows we ourselves come too late: this clock runs beside the three threads. What counts there is measured in tests/real, on the real driver.
-    assert sorted(took)[2] < (0.25 if sys.platform != "win32" else 1), took
+    # On Windows and on GitHub's Macs, which have three slow processors, we ourselves come too late: this clock runs beside the three threads. What counts there
+    # is measured in tests/real, on the real driver.
+    assert sorted(took)[2] < (0.25 if sys.platform.startswith("linux") else 1), took
 
 
 def test_our_own_hands_are_not_the_person(t, desk, page):
@@ -119,6 +120,8 @@ def test_what_they_type_is_counted_and_who_had_the_keyboard_is_known(t, desk, pa
     t.service._rest()                                   # two minutes later: work and clicks are over, too
     until(lambda: not t.service.watch.sees())
     desk.person.presses("rm")                           # nobody has heard this
+    desk.tell(True, "monitor")
+    t.until(lambda: t.of("monitor"))                    # but it is over
     t.cast("awake", on=True)
     until(t.service.watch.sees)
     assert t.call("focused")["typed"] == first + 1, "they may have typed something: it is another number than before"

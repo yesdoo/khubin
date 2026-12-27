@@ -4,6 +4,7 @@ import time
 
 import pytest
 
+from tests.pace import SLOW
 from . import world
 from .world import El
 
@@ -371,7 +372,7 @@ def test_a_program_that_hangs(ask, large, mac):
     mac.a11y_api.patience(0.05)
     began = time.monotonic()
     assert ask.list(2, seconds=0.13) == {}
-    assert world.questions == 1 and time.monotonic() - began < 0.3, "one question, and no more after that"
+    assert world.questions == 1 and time.monotonic() - began < 0.3 * SLOW, "one question, and no more after that"
     world.questions = 0
     assert ask.at(500, 400) == {} and world.questions == 1
 

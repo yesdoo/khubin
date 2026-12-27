@@ -15,6 +15,7 @@ from khubin.core.mind import Mind
 from khubin.core.ways import local_brain as brain_local
 from khubin.core.ways.grid import Grid
 from khubin.core.ways.local_brain import AS_TEXT, HAND, LocalBrain, Place, hear, instructions
+from tests.pace import SLOW
 from tests.ways.fake_local import Stand, js, lmstudio, ollama
 
 JPEG = b"\xff\xd8picture\xff\xd9"
@@ -128,7 +129,7 @@ def test_stop_closes_the_line_at_once(kind):
             await asyncio.sleep(0.1)
             t0 = time.monotonic()
             await b.interrupt()
-            assert await task == "" and time.monotonic() - t0 < 0.1
+            assert await task == "" and time.monotonic() - t0 < 0.1 * SLOW
             await asyncio.wait_for(t.left.wait(), 1)
             assert t.written < 30                       # it did not go on writing for nobody
             assert b.healthy and await said(b) == WANT
@@ -178,9 +179,13 @@ def test_an_error_in_the_middle_and_a_server_that_is_gone(monkeypatch):
             with pytest.raises(BrainError) as e:
                 await said(b)
             assert e.value.code == "overloaded"
-        with pytest.raises(BrainError) as e:
-            await said(b)
-        assert e.value.code == "network" and not b.healthy
+        for _ in range(2):                          # the line of the last answer may still seem to be open: then it breaks, and only the next one finds nobody there
+            with pytest.raises(BrainError) as e:
+                await said(b)
+            assert e.value.code == "network"
+            if not b.healthy:
+                break
+        assert not b.healthy
         await b.close()
         b = LocalBrain(Place("llamacpp", "http://127.0.0.1:1", "m"))
         with pytest.raises(BrainError) as e:

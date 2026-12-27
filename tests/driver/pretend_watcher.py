@@ -50,7 +50,7 @@ class Watch(Nearby):
     def __init__(self, person: Any, own: Any, layout_changed: Any):
         threading.Thread.__init__(self, daemon=True)
         self._person, self._layout_changed, self.hotkey = person, layout_changed, None
-        self._ends, self._rests, self._deaf = threading.Event(), False, False
+        self._ends, self._rests, self._deaf = threading.Event(), False, True       # deaf until it listens
 
     def sees(self) -> bool:
         return self.is_alive() and not self._rests and not self._deaf
@@ -67,6 +67,7 @@ class Watch(Nearby):
         file = Path(os.environ["KHUBIN_PRETEND_WATCH"])
         with file.open(encoding="utf-8") as f:
             f.seek(0, 2)                                # what was before that nobody has heard
+            self._deaf = False
             while not self._ends.is_set():
                 line = f.readline()
                 if not line:

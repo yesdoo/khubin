@@ -56,6 +56,7 @@ BUSY = 4.5                      # how long a sign of loading that has just appea
 ENDLESS = 0.3                   # part of the longest wait that is left on a page that did not come to rest last time (a game)
 SMALL = 14                      # squares; what moves in no more of them is a turning circle or a progress bar
 ALWAYS = 6.0                    # pictures one after the other, about, in which something has moved in a square: it always does
+SELDOM = 0.1                    # seconds between two pictures from which on each counts for more: with five a second no square would ever get that warm
 
 
 class Restless:
@@ -87,7 +88,7 @@ class Restless:
             self._heat[moving] = np.maximum(self._heat[moving], ALWAYS + 2)
             self._last[moving] = now
 
-    def learn(self, moved: np.ndarray, now: float) -> bool:
+    def learn(self, moved: np.ndarray, now: float, weight: float = 1.0) -> bool:
         """True when something moved outside the squares that always do."""
         if moved.shape != self._heat.shape:
             self._heat, self._last, self._before = np.zeros(moved.shape, np.float32), np.zeros(moved.shape), np.zeros(moved.shape, bool)
@@ -95,9 +96,15 @@ class Restless:
         always = self._heat > ALWAYS
         if always.sum() > SMALL:                        # large things that drift about go on into the squares beside these
             always = _and_around(always)
-        self._heat += moved
+        self._heat += moved * weight
         self._last[moved] = now
         return bool((moved & ~always).any())
+
+    def forget(self, since: float) -> None:
+        """The screen has come to rest at this moment. What has not moved since then is gone, like the turning circle that stood there until the answer came:
+        the next one in the same place means again that something is loading. Not when large things fly about: those come back."""
+        if (self._heat > 1.5).sum() <= SMALL:
+            self._heat[self._last <= since] = 0
 
     def going_on(self, now: float) -> np.ndarray:
         """The squares in which something moves and has done so for a while. A button that has lit up is at rest again."""
@@ -164,6 +171,7 @@ class Settler:
         self._only_a_caret = False                      # the last thing that moved was no wider than a caret
         self._way: list[Rect] = []                      # where the AI's arrow flies now, after the mouse
         self._flies_until = 0.0
+        self._weight = 1.0                              # what a movement counts for, see SELDOM
         self._monitor = screen.where().id               # the one that all of this has been seen on
 
     def _another_monitor(self) -> None:
@@ -224,9 +232,11 @@ class Settler:
         changed_at = 0.0                                # the last movement, 0 for none yet
         before = self._before if self._before is not None else self._screen.grab().copy()
         all_is_here = False                             # nothing is on its way to us any more, see Screen.catch_up
+        looked = start
         while True:
             self._stop.check(generation)
             now_picture, now = self._screen.grab(), time.monotonic()
+            self._weight, looked = min(3.0, max(1.0, (now - looked) / SELDOM)), now
             since = now - self.acted
             waited = now - start if limit else since
             if before.shape != now_picture.shape:
@@ -267,6 +277,8 @@ class Settler:
                 return {"settled": False, "changed": bool(changed_at), "ms": round((now - start) * 1000)}
             if not all_is_here:
                 self._stop.wait(0.012 if not final else 0.02, generation)
+        if changed_at:
+            self._restless.forget(changed_at)
         self._over(before, now, final, self._endless and not final)
         return {"settled": True, "changed": bool(changed_at), "ms": round((time.monotonic() - start) * 1000)}
 
@@ -387,7 +399,7 @@ class Settler:
         # Every second line, so half the height. A caret may stand where four squares meet.
         self._only_a_caret = 0 < squares.sum() <= 4 and all(
             different[r * CELL // 2:(r + 1) * CELL // 2, c * CELL:(c + 1) * CELL].any(axis=0).sum() <= CARET * self.scale for r, c in np.argwhere(squares))
-        return float(squares.mean()) if squares.any() and self._restless.learn(squares, now) else 0.0
+        return float(squares.mean()) if squares.any() and self._restless.learn(squares, now, self._weight) else 0.0
 
     def _not_ours_to_judge(self, w: int, h: int) -> list[Rect]:
         if not self._screen.sees_us:

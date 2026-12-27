@@ -67,6 +67,7 @@ def test_our_tables_are_those_of_microsoft():
 
 class Stranger:
     """An object with one function behind the usual three, that writes down what it was given."""
+    kept: list = []                     # nobody else holds it: whoever has only the pointer calls into what somebody else has written there since
 
     def __init__(self, function):
         self.counts = []
@@ -75,6 +76,7 @@ class Stranger:
         self._table = (C.c_void_p * 4)(*(C.cast(f, C.c_void_p).value for f in self._functions))
         self._object = C.c_void_p(C.addressof(self._table))
         self.pointer = C.addressof(self._object)
+        self.kept.append(self)
 
 
 @pytest.fixture

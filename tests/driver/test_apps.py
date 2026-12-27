@@ -1,4 +1,6 @@
 """Starting programs and bringing them to the front, on the desktop of pretend.py."""
+import threading
+
 import pytest
 
 from khubin.driver import apps as module
@@ -69,6 +71,7 @@ def test_one_that_does_not_start_is_not_on_its_way(desk, trouble):
 def test_a_window_that_comes_without_the_keyboard_is_given_it(desk, notes, meanwhile):
     """The person has asked for this program and would write into the one behind it; but not when they are busy there."""
     desk.open("Behind")
+    others = set(threading.enumerate())
     desk.starts = lambda p, addresses: desk.later(0.3, lambda: desk.open("Shy", app="My notes", keys=False))
     typed = []
     notes.launch("my notes", lambda screen: (screen.active(), len(typed)))
@@ -77,7 +80,7 @@ def test_a_window_that_comes_without_the_keyboard_is_given_it(desk, notes, meanw
     elif meanwhile == "they turn to something else":
         desk.open("Another")
     until(lambda: "Shy" in shown(desk))
-    until(lambda: not desk.screens, 3)                          # nobody waits for it any more
+    until(lambda: not any(t.name == "app comes" for t in set(threading.enumerate()) - others), 5)           # nobody waits for it any more
     assert (desk.win(desk.keys_at).title == "Shy") is (meanwhile == "nothing")
 
 

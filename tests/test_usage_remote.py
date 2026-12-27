@@ -144,9 +144,12 @@ async def test_a_question_that_came_while_they_wrote_is_new_when_it_can_be_seen(
         ask(r, hub)
         await asyncio.sleep(1.2)
         assert not await t.page.is_visible("#card")
-        await t.page.evaluate("document.activeElement.blur(); keyboard(0)")
+        # The first tap from inside the page, at the first moment: before a slow computer has found the button, the 0.7 s may be over.
+        await t.page.evaluate("""async () => { document.activeElement.blur(); keyboard(0);
+          const yes = [...document.querySelectorAll("#card .choices button")].at(-1);
+          while (!yes.checkVisibility() || !yes.getBoundingClientRect().width) await new Promise(requestAnimationFrame);
+          yes.click() }""")
         yes = t.page.locator("#card .choices button").last
-        await yes.click()
         await asyncio.sleep(0.2)
         assert not hub.all("answer")
         await asyncio.sleep(0.8)
@@ -271,11 +274,14 @@ async def test_a_line_that_keeps_breaking_is_back_just_as_quickly():
 async def test_whoever_presses_stop_hears_that_it_has_not_arrived():
     hub = FakeHub()
     async with on_the_way(hub) as (line, r, t):
+        # Written down by the page itself: when the way back is found quickly, it stands there for less time than Playwright takes between two looks.
+        await t.page.evaluate("""() => { const box = document.getElementById("note"); window.said = [];
+          new MutationObserver(() => box.hidden || window.said.push(box.textContent)).observe(box, { attributes: true, childList: true }) }""")
         line.goes_quiet()
         await t.page.click("#stop")
-        await t.shows("#note", "It stops as soon as the connection is back", 1.5)
-        await until(lambda: hub.all("stop"), 4)
-        await t.gone("#note", 1)
+        await until(lambda: hub.all("stop"), 8)
+        assert "It stops as soon as the connection is back" in await t.page.evaluate("window.said")
+        await t.gone("#note", 2)
 
 
 async def test_an_answer_that_got_lost_is_asked_for_again():

@@ -217,7 +217,9 @@ class Keyboard:
 
     def press(self, combo: Combo, generation: int, check: Callable[[], None] | None = None) -> None:
         box, window, held = focus(), front(), bool(combo.mods) and "Super_L" not in combo.mods
-        before = boxes.caret(box) if held and boxes.is_new_kind(box) else None
+        since, before = time.monotonic(), None
+        while held and boxes.is_new_kind(box) and (before := boxes.caret(box)) is None and boxes.has_caret(box) and time.monotonic() - since < TAKES:
+            self._stop.wait(PLAIN, generation)                  # it is busy; else its first answer would look like a caret that has moved
         with self.hold(combo, generation, check=check):
             time.sleep(TAP if combo.mods else PLAIN)            # not to be interrupted: it must become a whole keystroke
             if held:

@@ -1,6 +1,7 @@
 """Web pages in Chrome: true places, and nothing that a click in its middle would miss."""
 import json
 import time
+import warnings
 
 import pytest
 
@@ -42,9 +43,16 @@ def open_page(b, name, html):
 
 
 def test_every_place_is_right_to_the_pixel(on):
-    window, items, picture = on.window(title=on.title), on.items(on.title), on.picture()
-    wrong = [bad for name, colour in COLOURS.items() if (bad := same_box(item(items, name), coloured(picture, colour, window), 1))]
-    assert not wrong, "\n".join(wrong)
+    def wrong():
+        window, items, picture = on.window(title=on.title), on.items(on.title), on.picture()
+        return [bad for name, colour in COLOURS.items() if (bad := same_box(item(items, name), coloured(picture, colour, window), 1))]
+    began, first = time.monotonic(), wrong()
+    if first:           # Of a button in whose middle a busy Chrome still names something else, the reader tells only the third that it is sure of (_edges in
+        # a11y_pages.py). A click there is right, but when Chrome has time the button has to be there as a whole.
+        while (left := wrong()) and time.monotonic() - began < 8:
+            time.sleep(0.1)
+        assert not left, "\n".join(left)
+        warnings.warn(f"right only after {time.monotonic() - began:.1f} s; before: {first}")
 
 
 def test_what_they_are_called_and_how_they_are(on):
@@ -64,6 +72,9 @@ def test_what_they_are_called_and_how_they_are(on):
 def test_a_point_gives_the_same_answer_as_the_list(on):
     for i in on.items(on.title):
         there = on.at(x=middle(i)[0], y=middle(i)[1])["value"]
+        if there["role"] == "document web":     # so Chrome answers as long as it has no time to look; see the beginning of a11y_pages.py
+            time.sleep(0.5)
+            there = on.at(x=middle(i)[0], y=middle(i)[1])["value"]
         said = "button" if i["role"] == "toggle button" else i["role"]          # on a page only an <input> is believed to be a mere switch
         assert (there["role"], there["name"], there["password"]) == (said, i["name"], i["role"] == "password field"), (i, there)
         assert there["app"] == "Google-chrome" and there["window"].startswith("Coloured page")

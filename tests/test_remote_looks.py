@@ -9,7 +9,7 @@ import pytest
 from khubin.remote import access
 from khubin.remote.server import WEB
 from tests.remote_pages.browser import PHONE, SIZES, browser, tab
-from tests.remote_pages.kit import at_rest, FakeHub, page_server, picture, until
+from tests.remote_pages.kit import at_rest, calm, FakeHub, page_server, picture, until
 
 MEASURE = r"""() => {
   const wrong = [], $ = (s) => document.querySelector(s);
@@ -81,6 +81,7 @@ WEBSITE = "https://very-long-name-of-a-website.example.com/" + "a" * 90
 
 async def measured(t, what, found):
     await asyncio.sleep(0.45)                       # until everything has come to rest, and what is still fading is measured once more
+    await calm(t.page)
     found += [f"{what}: {w}" for w in await at_rest(lambda: t.page.evaluate(MEASURE))]
 
 
@@ -136,6 +137,7 @@ async def test_every_state_on_every_size(size, theme, language):
     async with page_server(hub) as r, browser("chrome") as b, tab(b, r, SIZES[size], color_scheme=theme) as t:
         r.story.language = language
         await t.open()
+        await t.shows("#pairing")
         await measured(t, "pairing", found)
         await t.pair()
         await through_all_states(r, t, found)

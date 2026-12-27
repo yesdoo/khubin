@@ -15,6 +15,7 @@ from khubin import host
 from khubin.core import app as A
 from khubin.core import ways, welcome
 from khubin.core.ways import openai_key, openai_protocol
+from tests.pace import SLOW
 from tests.ui.desktop import Desktop
 from tests.ui.pages import chrome
 from tests.ways import fake_claude
@@ -110,7 +111,7 @@ async def newcomer(home, monkeypatch):
     """newcomer(computer): somebody who starts Khubin there for the first time."""
     (home / "config/settings.json").unlink()
     monkeypatch.setattr(welcome, "LOOK", 0.05)
-    monkeypatch.setattr(welcome, "TO_LOOK_AT", {"show": 0.1, "do": 0.1})
+    monkeypatch.setattr(welcome, "TO_LOOK_AT", {"show": 0.1 * SLOW, "do": 0.1 * SLOW})        # long enough for whoever looks every 10 ms whether it is away
     monkeypatch.setattr("khubin.core.ways.local_programs.find", nothing)
     async with chrome() as b, Desktop(b, calm=True) as d:
         all_ = []

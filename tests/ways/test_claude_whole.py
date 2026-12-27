@@ -10,6 +10,7 @@ from khubin.core.mind import Mind
 from khubin.core.prompt import system_prompt
 from khubin.core.session import Session
 from khubin.core.settings import Settings
+from tests.pace import SLOW
 from tests.ways.fake_claude import GOOD_KEY, Answer, FakeClaude, bad
 from tests.fakes import FakeDriver, FakeUI
 from tests.ways.test_claude import NO_MONEY, OVERLOADED, until
@@ -79,7 +80,7 @@ async def test_stop_hangs_up(world):
     began = time.monotonic()
     world.s.stop()
     await until(lambda: c.asked[0].hung_up_at)
-    assert c.asked[0].hung_up_at - began < 0.05
+    assert c.asked[0].hung_up_at - began < 0.05 * SLOW
     assert (await world.ask("something else"))["result"] == "done" and len(c.asked[1].body["messages"]) == 3
 
 

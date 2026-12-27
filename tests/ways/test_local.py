@@ -77,6 +77,40 @@ async def test_one_program_for_all_conversations_and_a_new_one_when_it_has_died(
     assert not own.running, "another AI has been chosen: it gives its memory back"
 
 
+class Late:
+    """A process of whose end the system tells us late, as on a computer that has much to do."""
+
+    def __init__(self, process):
+        self.process, self.seconds, self.returncode = process, 0.3, None
+
+    async def wait(self):
+        code = await self.process.wait()
+        await asyncio.sleep(self.seconds)
+        self.returncode = code
+        return code
+
+    def __getattr__(self, name):
+        return getattr(self.process, name)
+
+
+@pytest.mark.parametrize("ends", ["in an answer", "at rest"])
+async def test_the_line_breaks_before_we_hear_of_the_end(own, ends):
+    m = Mind(lambda: load()(system_prompt((1456, 819))))
+    await m.start()
+    assert await said(m) == 'click 728 410 "Save"\nlook\n'
+    await asyncio.sleep(0.1)                                # the spare one is there too
+    first, own._p.process = own.endpoint, Late(own._p.process)
+    if ends == "at rest":
+        own._p.process.process.kill()
+        await own._p.process.process.wait()
+    else:
+        with pytest.raises(BrainError):
+            await said(m, "REQUEST (typed): crash")
+    assert await said(m) == 'click 728 410 "Save"\nlook\n' and own.endpoint is not first
+    assert ends != "at rest" or not m.switches, "the second conversation has only 12 s to begin, and a large model takes longer to load"
+    await m.close()
+
+
 async def test_connecting_and_leaving_our_own(own, monkeypatch):
     steps = []
     t = await local.WAY.connect({}, steps.append)

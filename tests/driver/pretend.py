@@ -17,7 +17,6 @@ import itertools
 import json
 import math
 import os
-import os
 import threading
 import time
 from pathlib import Path
@@ -27,6 +26,8 @@ import numpy as np
 
 from khubin.driver.keys import NAMES, Combo
 from khubin.driver.system import Monitor, inside
+
+from ..pace import SLOW  # noqa: F401  (the tests of the driver take it from here)
 
 if TYPE_CHECKING:
     from .pretend_system import Program, Seen, System, Watch
@@ -41,9 +42,6 @@ DOT = 2                         # css px of one dot of a letter
 ALONE = Monitor(0, 0, 0, 800 * 2, 500 * 2, 2.0)
 RETINA = Monitor(11, 0, 0, 800, 500, 2.0, density=2.0)
 BESIDE = Monitor(12, -640, 30, 640, 400, 1.0)           # left of the main one, so its places are negative
-
-SLOW = 4 if os.environ.get("CI") else 1                 # what "at once" and "soon" are multiplied with: GitHub's computers do many things at a time
-
 
 def until(what: Callable[[], Any], seconds: float = 10) -> Any:
     """Wait until this is so, and return it. For what happens on another thread."""

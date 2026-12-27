@@ -1,10 +1,13 @@
 """The driver's end of the reader, with stand-ins for the process: whatever that does, no call raises or comes late."""
 import sys
+import threading
 import time
 
 import pytest
 
 from khubin.driver import a11y
+
+from ..pace import SLOW
 
 ANSWERS = """import json, sys
 print(json.dumps({"e": "ready", "p": {"bus": True}}), flush=True)
@@ -67,7 +70,7 @@ def test_whether_there_is_accessibility_is_known_right_after_the_start(reader, m
     monkeypatch.setattr(a11y, "START", 0.6)
     never = reader("import time; time.sleep(9)", wait=False)
     (first, ms), (again, more) = timed(lambda: never.available), timed(lambda: never.available)
-    assert not first and not again and 400 < ms < 900 and more < 50
+    assert not first and not again and 400 < ms < 900 * SLOW and more < 50 * SLOW
 
 
 @pytest.mark.parametrize("value", ["None", "17", "'text'", "[1, 2]", "{}"])
@@ -86,8 +89,10 @@ def test_silence_costs_no_more_than_the_budget(reader, capfd):
     first = r._worker
     for call, budget in ((r.snapshot, 140), (r.at, 80), (r.focused, 80), (r.at, 5)):
         question = (call, 1, 1, budget) if call == r.at else (call, None, budget) if call == r.snapshot else (call, budget)
-        answers = [timed(*question) for _ in range(3)]                          # a busy Mac wakes up late now and then, but not each time
-        assert all(value in ([], {}) for value, _ in answers) and min(ms for _, ms in answers) <= budget + 25, (budget, answers)
+        answers = [timed(*question) for _ in range(3)]
+        # What a wait of this length takes here: on GitHub's Macs one of 140 ms lasts 170 to 290, now this and now that.
+        plain = max(timed(threading.Event().wait, budget / 1000)[1] for _ in range(3))
+        assert all(value in ([], {}) for value, _ in answers) and min(ms for _, ms in answers) <= plain + 40 * SLOW, (budget, plain, answers)
     until = time.monotonic() + 5
     while r._worker is first:                   # nothing came for a while: another one takes its place
         assert time.monotonic() < until

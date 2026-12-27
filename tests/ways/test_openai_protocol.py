@@ -16,6 +16,7 @@ import pytest
 from khubin.core.ways import openai_protocol as O
 from khubin.core.ways import net
 from khubin.core.ways.openai_protocol import GONE, HOME, KNOWN, OPENAI, OpenAIBrain, ServiceError, check, explain, price, service_for
+from tests.pace import SLOW
 from tests.ways.fake_openai import Answer, StandIn, Trouble
 from khubin.core.actions import LineReader, parse_line
 from khubin.core.brain import BrainError
@@ -202,7 +203,7 @@ async def test_interrupt_hangs_up_at_once_and_keeps_what_was_said(speaks):
         t0 = time.monotonic()
         await b.interrupt()
         await asyncio.wait_for(r, 1)
-        assert time.monotonic() - t0 < 0.05, "ends without error, and at once"
+        assert time.monotonic() - t0 < 0.05 * SLOW, "ends without error, and at once"
         n = len(got)
         while s.asked[0].gone is None:
             assert time.monotonic() - t0 < 1, "the service goes on writing, and the person pays"

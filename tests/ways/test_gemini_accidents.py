@@ -9,6 +9,7 @@ import pytest
 from aiohttp import web
 
 from khubin.core.ways import gemini as gb
+from tests.pace import SLOW
 from tests.ways.fake_gemini import BAD_KEY, BAD_NEW_KEY, KEY, NO_ROOM, Answer, Fake, error, quota
 from khubin.core.ways.gemini import GeminiBrain, GeminiError, Profile, check_key, explain
 from khubin.core.ways.grid import Grid, Places
@@ -245,7 +246,7 @@ async def test_a_stop_while_it_waits_out_a_limit(g):
     await asyncio.sleep(0.2)
     since = time.monotonic()
     await b.interrupt()
-    assert await t == "" and time.monotonic() - since < 0.05
+    assert await t == "" and time.monotonic() - since < 0.05 * SLOW
     await asyncio.sleep(0.1)
     assert len(g.asked) == 1 and b._turn is None
     await b.close()

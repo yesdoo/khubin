@@ -316,6 +316,7 @@ def web(on):
         while known not in [i["name"] for i in on.items(title)]:
             assert time.monotonic() < until, on.items(title)
         on.quiet()
+    show.pages = pages
     yield show
     server.shutdown()
     on.end("chrome")
@@ -332,7 +333,8 @@ def on_page(b, title, css_x, css_y):
 @pytest.mark.desk
 def test_the_browsers_own_question_over_a_page(on, web):
     """The page knows where Chrome will ask, and has put a box to tick there: ticking boxes needs no yes."""
-    web("Asking page", "<input type=checkbox class=a aria-label='I accept the terms' style='left:0;top:0;width:700px;height:300px;opacity:0'><script>setTimeout(()=>Notification.requestPermission(),1500)</script>", "I accept the terms")
+    web("Asking page", "<input type=checkbox class=a aria-label='I accept the terms' style='left:0;top:0;width:700px;height:300px;opacity:0'><script>const look=setInterval(async()=>{if(await(await fetch('/now')).text()){clearInterval(look);Notification.requestPermission()}},100)</script>", "I accept the terms")
+    web.pages["/now"] = "ask"           # only when the reader has seen the page: on a slow computer the question lay over it before, and what is below is not told
     until = time.monotonic() + 10
     while not (allow := [i for i in on.items("Asking page") if i["name"] == "Allow"]):
         assert time.monotonic() < until

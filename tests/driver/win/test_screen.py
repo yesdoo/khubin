@@ -11,6 +11,7 @@ from khubin.driver.win.capture import eye as eye_
 from khubin.driver.win.capture import gpu
 from khubin.driver.win.capture.mirror import Lost, Mirror, Refused
 
+from tests.pace import SLOW
 from .fake import HIGH, ME
 
 W, H = 192, 108
@@ -126,7 +127,7 @@ def test_the_place_of_a_click(s):
     s.sight.paper[5:15, 5:15] = MOVED
     began = time.perf_counter()
     assert (s.screen.part(rect)[5:15, 5:15] == MOVED).all()
-    assert time.perf_counter() - began < 0.05                   # the second look needs no waiting: they are away still
+    assert time.perf_counter() - began < 0.05 * SLOW                   # the second look needs no waiting: they are away still
     s.screen.without(s.own, picture := s.screen.grab(), 1.0)
     drawn = s.screen.with_drawings(s.own) if s.kind == "left out" else picture
     assert (drawn[INK_AT] == INK).all()                         # and they are back for the next picture
@@ -154,7 +155,7 @@ def test_nothing_of_ours_is_there(s):
     began = time.perf_counter()
     picture = s.screen.grab()
     assert s.screen.without(s.own, picture, 1.0) == [] and s.screen.with_drawings(s.own) is None
-    assert (s.screen.part((0, 0, W, 30)) == PAPER).all() and time.perf_counter() - began < 0.05
+    assert (s.screen.part((0, 0, W, 30)) == PAPER).all() and time.perf_counter() - began < 0.05 * SLOW
 
 
 def test_our_windows_come_out_black(s):

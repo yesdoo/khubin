@@ -36,6 +36,11 @@ def is_new_kind(box: int) -> bool:
     return class_of(box).startswith((NOTEPAD, INPUT_SITE))
 
 
+def has_caret(box: int) -> bool:
+    """caret() answers here, now or when the program has time for it."""
+    return bool(BOX.search(class_of(box)))
+
+
 def waking(window: int, box: int) -> bool:
     """Notepad of Windows 11 shows itself some time before its text box is there, has the keyboard and answers."""
     kind = class_of(box)
@@ -70,7 +75,7 @@ def _ask(box: int, message: int, w: int = 0, l: int = 0, ms: int = SLICE) -> int
 def caret(box: int) -> Caret | None:
     """None: it is none of Windows' text boxes, or it does not answer."""
     start, stop = DWORD(), DWORD()
-    if not BOX.search(class_of(box)) or _ask(box, EM_GETSEL, C.addressof(start), C.addressof(stop)) is None:
+    if not has_caret(box) or _ask(box, EM_GETSEL, C.addressof(start), C.addressof(stop)) is None:
         return None
     return Caret(start.value, stop.value)
 

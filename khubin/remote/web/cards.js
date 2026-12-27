@@ -159,10 +159,11 @@ export class Cards {
       if (behind() > 2) this.#box.scrollBy({ top: behind() + 12, behavior: "smooth" });
       else about.scrollBy({ top: 0.8 * about.clientHeight, behavior: "smooth" });
     };
-    no.addEventListener("click", () => performance.now() - born > DEAD_NO && say("false"));
-    yes.addEventListener("click", () => {
+    // When the finger did it, not when a page that was busy heard of it: that tap was meant for what stood here before.
+    no.addEventListener("click", (e) => e.timeStamp - born > DEAD_NO && say("false"));
+    yes.addEventListener("click", (e) => {
       if (unread) readOn();
-      else if (performance.now() >= ripe) say(all.checked ? "all" : "true");
+      else if (e.timeStamp >= ripe) say(all.checked ? "all" : "true");
     });
 
     return [

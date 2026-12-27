@@ -336,7 +336,8 @@ def test_a_checked_file_is_not_read_again_but_a_changed_one_is(tmp_path, monkeyp
 
 FAKE = """\
 #!{python}
-import http.server, json, os, sys, threading, time
+import http.server, json, os, socket, sys, threading, time
+socket.getfqdn = str             # see conftest.py
 a = sys.argv[1:]
 mode = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mode")).read().strip()
 if "--list-devices" in a:

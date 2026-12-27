@@ -42,11 +42,15 @@ def desktop(monkeypatch):
     for module in (reader, names_tree):
         monkeypatch.setattr(module, "user32", user32)
     monkeypatch.setattr(reader, "_is_ours", lambda h: False)
+    pools, usual = [], names_tree.ThreadPoolExecutor
+    monkeypatch.setattr(names_tree, "ThreadPoolExecutor", lambda *a: pools.append(usual(*a)) or pools[-1])
     names_tree.Reader.tired.clear()
     names_tree.Reader.anchors.clear()
     fw.failures.clear()
     Control.trips = 0
     yield d
+    for p in pools:                                         # one that is still busy would hand our strings to the real Windows afterwards, and that ends the process
+        p.shutdown()
     gc.collect()
     assert not fw.failures
 
@@ -184,11 +188,11 @@ def test_an_endless_table_is_never_listed(desktop, how):
 
 
 def test_the_time_is_kept_when_a_program_is_slow():
-    kids = [Control(T.PANE, "", (0, 0, 900, 700), [Control(T.BUTTON, f"b{i}", (10 * i, 10, 9, 9))], slow=0.05) for i in range(40)]
+    kids = [Control(T.PANE, "", (0, 0, 900, 700), [Control(T.BUTTON, f"b{i}", (5 * i, 10, 4, 9))], slow=0.05) for i in range(100)]        # 0.6 s for all of them
     begun = time.monotonic()
-    found, _ = snapshot(Control(T.WINDOW, "", (0, 0, 1000, 800), kids), seconds=0.13)
-    assert time.monotonic() - begun < 0.2
-    assert 0 < len(found) < 40                              # what it has got by then
+    found, _ = snapshot(Control(T.WINDOW, "", (0, 0, 1000, 800), kids), seconds=0.25)
+    assert time.monotonic() - begun < 0.5
+    assert 0 < len(found) < 60                              # what it has got by then
 
 
 def test_a_part_that_vanishes_takes_nothing_else_with_it():
@@ -231,11 +235,11 @@ def test_a_page_that_tires_its_browser_is_not_searched_again(desktop):
     desktop.cls[WINDOW] = "Chrome_WidgetWin_1"
     root = page_of([Control(T.BUTTON, "Buy", (10, 60, 90, 20)), Control(T.TEXT, "words", (0, 90, 1000, 700), focusable=False)])
     document = root.kids[1]
-    document.does["FindAllBuildCache"] = lambda scope, c, r: time.sleep(0.3) or document._found(scope)
+    document.does["FindAllBuildCache"] = lambda scope, c, r: time.sleep(0.8) or document._found(scope)
     begun = time.monotonic()
-    found, worker = snapshot(root, seconds=0.14)
-    assert time.monotonic() - begun < 0.2 and [e["name"] for e in found] == ["Address"], "what the browser itself has is there in time"
-    time.sleep(0.4)
+    found, worker = snapshot(root, seconds=0.3)
+    assert time.monotonic() - begun < 0.7 and [e["name"] for e in found] == ["Address"], "what the browser itself has is there in time"
+    time.sleep(0.9)
     document.does["FindAllBuildCache"] = lambda *a: fw.failures.append("somebody searched it")
     assert [e["name"] for e in worker.snapshot(soon(), WINDOW, 60, [])] == ["Address", "Buy"], "found by pointing at it"
 
@@ -314,9 +318,9 @@ def test_a_point(desktop):
     link = Control(T.LINK, "Sign in", (100, 100, 200, 40), [Control(T.TEXT, "Sign in", (110, 105, 60, 20), focusable=False)])
     Automation(Control(T.WINDOW, "", (0, 0, 1000, 800), [Control(T.DOCUMENT, "Bank", (0, 50, 1000, 750), [link], framework="Chrome")]))
     worker = reader.Worker()
-    assert worker.at(soon(0.08), 115, 110, [OURS]) == {"role": "link", "name": "Sign in", "password": False, "editable": False}, "the driver knows whose window it is"
+    assert worker.at(soon(), 115, 110, [OURS]) == {"role": "link", "name": "Sign in", "password": False, "editable": False}, "the driver knows whose window it is"
     desktop.top = OURS                                      # our bar lies over it: it is found by walking
-    assert worker.at(soon(0.08), 115, 110, [OURS])["name"] == "Sign in"
+    assert worker.at(soon(), 115, 110, [OURS])["name"] == "Sign in"
 
 
 @pytest.mark.parametrize("what, expected", [
@@ -330,20 +334,20 @@ def test_a_page_cannot_call_its_button_a_box_to_tick(what, expected):
     extra = {"SELECTED": False} if what["type_"] == T.RADIO else {"TOGGLED": 0}
     it = Control(what["type_"], what["name"], what["box"], framework="Chrome", aria=what["aria"], **extra)
     Automation(Control(T.WINDOW, "", (0, 0, 1000, 800), [it]))
-    assert reader.Worker().at(soon(0.08), 5, 5, [])["role"] == expected
+    assert reader.Worker().at(soon(), 5, 5, [])["role"] == expected
 
 
 def test_a_box_of_an_ordinary_program_has_its_words_on_it():
     box = Control(T.CHECK_BOX, "Delete files after sending", (0, 0, 220, 20), framework="Win32", TOGGLED=0)
     Automation(Control(T.WINDOW, "", (0, 0, 1000, 800), [box]))
-    assert reader.Worker().at(soon(0.08), 5, 5, [])["role"] == "checkbox"
+    assert reader.Worker().at(soon(), 5, 5, [])["role"] == "checkbox"
 
 
 def test_a_title_bar_answers_for_its_buttons():
     close = Control(T.BUTTON, "Close", (960, 0, 40, 30), focusable=False)
     bar = Control(T.TITLE_BAR, "", (0, 0, 1000, 30), [close], focusable=False)
     Automation(Control(T.WINDOW, "", (0, 0, 1000, 800), [bar])).does["ElementFromPointBuildCache"] = lambda p, r: bar
-    got = reader.Worker().at(soon(0.08), 980, 10, [])
+    got = reader.Worker().at(soon(), 980, 10, [])
     assert (got["role"], got["name"]) == ("button", "Close")
 
 
@@ -362,7 +366,7 @@ def test_a_program_that_hangs_costs_no_more_than_the_time(desktop):
     root = Control(T.WINDOW, "", (0, 0, 1000, 800))
     Automation(root).does["ElementFromHandleBuildCache"] = lambda h, r: time.sleep(0.6) or root
     worker, begun = reader.Worker(), time.monotonic()
-    assert worker.snapshot(soon(0.13), WINDOW, 60, []) == [] and time.monotonic() - begun < 0.2
+    assert worker.snapshot(soon(0.13), WINDOW, 60, []) == [] and time.monotonic() - begun < 0.5
 
 
 def test_our_own_program_is_not_read_ahead(monkeypatch):

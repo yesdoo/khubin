@@ -18,6 +18,7 @@ from khubin.core.brain import BrainError
 from khubin.core.ways import chatgpt
 from khubin.core.ways.chatgpt import Account, ChatGPTBrain, Places
 from khubin.host.kept_file import KeptFile
+from tests.pace import SLOW
 from tests.ways import fake_chatgpt
 from tests.ways.fake_chatgpt import Key, Person, StandIn
 
@@ -520,7 +521,7 @@ async def test_interrupted_at_once(world, sockets):
     asked, n = time.monotonic(), len(got)
     await b.interrupt()
     await job
-    assert time.monotonic() - asked < 0.05 and len(got) == n
+    assert time.monotonic() - asked < 0.05 * SLOW and len(got) == n
     await until(lambda: world.openai.broken_off == 1)           # they do not go on writing at the expense of the plan
     assert time.monotonic() - asked < 1.0
     if sockets is True:
@@ -550,7 +551,7 @@ async def test_interrupted_before_the_first_word(world):
     await until(lambda: world.openai.requests)
     t = time.monotonic()
     await b.interrupt()
-    assert await job == "" and time.monotonic() - t < 0.05
+    assert await job == "" and time.monotonic() - t < 0.05 * SLOW
     world.openai.first = 0
     assert await heard(b, "again") == "done\n"
     assert [i["role"] for i in world.openai.requests[-1][1]["input"]] == ["developer", "user", "user"]
@@ -824,7 +825,7 @@ async def test_anything_in_any_order(world, monkeypatch, seed):
     for what, seconds in (("KNOCK", 0.1), ("DEAD", 0.15), ("STUCK", 0.4)):
         monkeypatch.setattr(chatgpt._Line, what, seconds)
     monkeypatch.setattr(chatgpt, "LET_GO", 0.05)
-    world.openai.soonest, world.openai.pace = 0, 0.001
+    world.openai.soonest, world.openai.pace, world.openai.slow = 0, 0.001, 0.02
     a = await world.signed_in()
     b = await brain_of(world, a, warm_up=rng.random() < 0.5)
     o, asked, n = world.openai, [], 0
@@ -839,6 +840,8 @@ async def test_anything_in_any_order(world, monkeypatch, seed):
             case 2:
                 older(a, 3600)
             case 3:
+                if a._renewing:                         # one that expires on its way to us has never been a good one
+                    await asyncio.wait([a._renewing])
                 o.expire()
                 older(a, 3500)
             case 4:
@@ -931,12 +934,18 @@ async def test_stopped_while_it_still_waits_for_the_line(world):
     assert await job == "" and world.openai.lines == 1 and b.usage.pictures == 0
     world.openai.first, world.openai.pace, world.openai.answers = 0, 0.02, ["x " * 500, "done"]
     n = len(world.openai.requests)
-    old = asyncio.create_task(heard(b, "long"))
-    await until(lambda: len(world.openai.requests) == n + 1)
+    got = []
+
+    async def long():
+        async for p in b.ask("long"):
+            got.append(p)
+    old = asyncio.create_task(long())
+    await until(lambda: got)
     waiting = asyncio.create_task(heard(b, "never sent either"))
     await asyncio.sleep(0.1)
     await b.interrupt()
-    assert await waiting == "" and (await old).startswith("x") and len(world.openai.requests) == n + 1
+    await old
+    assert await waiting == "" and got[0].startswith("x") and len(world.openai.requests) == n + 1
     assert await heard(b, "and now") == "done"
     assert not any("never" in str(q["input"]) for _, q, _, _ in world.openai.requests)
 

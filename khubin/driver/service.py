@@ -137,6 +137,7 @@ class Service:
         self.mouse = Mouse(screen, here.Hand(screen), self.stop, self.keyboard, self.own)
         self.settler = Settler(screen, self.stop, self.own, self.scale, here.cpu_seconds)
         self.settler.scale = self.scale                 # the bar may have told it in this very moment, see _event
+        self._turned = 0                                # how often the AI has opened a program or gone to one
         self._started_in: int | None = None             # the picture that the AI had seen when it started a program
         # (picture, x, y) we have just gone to for a click that follows, until when that counts, and how it looked there before the mouse came
         self._aimed: tuple[tuple[int, int, int], float, same.Patch | None] | None = None
@@ -535,6 +536,7 @@ class Service:
             elif verb in ("type", "key", "hold"):
                 self._use_keys(verb, a, speed, gen)
             elif verb in ("open", "focus", "url"):
+                self._turned += 1
                 got = self.apps.open_url(a["text"], self._at) if verb == "url" else self.apps.launch(a["text"], self._at)
                 self.settler.due, self._started_in = "window" if got["window_comes"] else "", frame
             else:
@@ -545,12 +547,13 @@ class Service:
             self.settler.done()
         return {"ms": round((time.monotonic() - t0) * 1000), "at": list(at) if at else None}
 
-    def _at(self, screen: Screen) -> tuple[int, int]:
-        """What the person is at: the program in front, 0 when there is only the desktop, and how many keys they have pressed so far."""
+    def _at(self, screen: Screen) -> tuple[int, int, int]:
+        """What the person is at: the program in front, 0 when there is only the desktop, and how many keys they have pressed so far. And how often the AI has
+        turned to a program: when it has gone back to this one, a program that comes late has no claim to it any more."""
         front = self.own.front(screen)
         if front and screen.is_desktop(front):
             front = 0                                   # the icons on it are a window too, but nobody is at work there
-        return front, self.person.keys()
+        return front, self.person.keys(), self._turned
 
     def _not_there_yet(self) -> bool:
         """Is the window of a program that we have started still to come?"""

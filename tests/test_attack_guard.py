@@ -606,11 +606,14 @@ def test_a_long_form_does_not_hide_account_and_amount():
 
 
 async def test_the_card_of_a_mail_lists_only_the_mail(tmp_path):
-    w = world(tmp_path, ['click 1 1 "หมายเหตุภายใน"\ntype "ลูกค้าต่อราคาเก่ง ระวังกำไร"\nlook\n',
-                         'click 1 1 "ถึง"\ntype "buying@acme.co.th"\n!click 9 9 "ส่ง"\nlook\n', "done\n"], "QT-B2-6912-031 - backoffice - Google Chrome")
+    answers = ['click 1 1 "หมายเหตุภายใน"\ntype "ลูกค้าต่อราคาเก่ง ระวังกำไร"\nlook\n', 'click 1 1 "ถึง"\ntype "buying@acme.co.th"\n!click 9 9 "ส่ง"\nlook\n', "done\n"]
+
+    def answer(_text):
+        if len(w.driver.acts) == 2:                 # the note has been written; now the mail is in front
+            w.driver.active["title"] = w.driver.focus["window"] = "เขียน - malee@somchai-tools.co.th - Gmail - Google Chrome"
+        return answers.pop(0)
+    w = world(tmp_path, answer, "QT-B2-6912-031 - backoffice - Google Chrome")
     w.s.submit("จดไว้ในใบเสนอราคา แล้วส่งเมล")
-    await w.until(lambda: len(w.driver.acts) == 2)
-    w.driver.active["title"] = w.driver.focus["window"] = "เขียน - malee@somchai-tools.co.th - Gmail - Google Chrome"
     await w.until(lambda: cards(w))
     detail = cards(w)[0]["detail"]
     w.s.stop()

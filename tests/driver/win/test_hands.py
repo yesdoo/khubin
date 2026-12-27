@@ -78,11 +78,16 @@ def test_text(d, speed):
 
 def test_text_stops_at_once(d):
     d.program(kind="Chrome_WidgetWin_1")
-    threading.Timer(0.1, lambda: d.w.person_mouse(300, 0)).start()
-    t = time.monotonic()
+    then = []
+
+    def hand() -> None:
+        d.w.person_mouse(300, 0)
+        then.append(len(d.typed()))
+    threading.Timer(0.1, hand).start()
     with pytest.raises(Refused) as e:
         d.keyboard.type("x" * 5000, "normal", d.g, d.w.front, nowhere)
-    assert e.value.code == "person" and time.monotonic() - t < 0.2 and 0 < len(d.typed()) < 400
+    # Counted in characters and not in time: a thread that has to wait for a processor is late, but then it does not type either.
+    assert e.value.code == "person" and 0 < then[0] <= len(d.typed()) <= then[0] + 4
 
 
 def test_text_does_not_go_elsewhere(d):
@@ -254,16 +259,31 @@ def test_combinations(d):
     assert d.after() == []
 
 
-def test_a_program_that_is_too_busy_to_answer_has_not_done_it_yet(d, monkeypatch):
-    """While the first text goes into a new Notepad, it says nothing for up to a second. That was taken for a caret that had moved."""
+@pytest.mark.parametrize("answers_at_first", [0, 1])
+def test_a_program_that_is_too_busy_to_answer_has_not_done_it_yet(d, monkeypatch, answers_at_first):
+    """While the first text goes into a new Notepad, it says nothing for up to a second. That was taken for a caret that had moved; and when it said nothing
+    from the beginning, its first answer was."""
     d.program(kind="RichEditD2DPT")
     d.w.program = fake.Program(False)
     box = d.w.program.box = fake.Box("abc")
-    real, quiet = boxes.caret, time.monotonic() + 0.2
-    monkeypatch.setattr(boxes, "caret", lambda h: None if 0.02 < quiet - time.monotonic() < 0.17 else real(h))
-    threading.Timer(0.3, lambda: setattr(box, "marked", (0, 3))).start()
+    real, asked = boxes.caret, []
+    monkeypatch.setattr(boxes, "caret", lambda h: asked.append(h) or (None if answers_at_first < len(asked) < 8 else real(h)))
+
+    def does_it() -> None:
+        while len(asked) < 10:
+            time.sleep(0.005)
+        time.sleep(0.05)
+        box.marked = (0, 3)
+    threading.Thread(target=does_it, daemon=True).start()
     combo(d, "ctrl+a")
     assert box.marked == (0, 3)
+
+
+def test_a_new_program_without_such_a_text_box_is_not_waited_for(d):
+    d.program(kind="Windows.UI.Input.InputSite.WindowClass")
+    began = time.monotonic()
+    combo(d, "ctrl+a")
+    assert time.monotonic() - began < 1
 
 
 def test_ctrl_is_held_until_a_new_program_has_seen_it(d):

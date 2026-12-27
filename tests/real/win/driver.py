@@ -350,11 +350,12 @@ def after_pasting(r: Report) -> None:
             time.sleep((0.2, 1, 3, 6)[i])
             in_front(d, window)                         # on windows-11-arm a terminal comes up by itself some time after the start
             box, seen = windows.focus(), []
+            there = _box(window)()                      # Notepad remembers what has not been saved: once the text of the check before stood there again
             d.act("type", text=LONG)
             (r.folder / f"after_pasting{i}.jpg").write_bytes(d.look().data)
             where, box = [windows.class_of(box), windows.class_of(windows.focus())], windows.focus()
             read = _box(window)
-            r(f"round {i}: all there", until(lambda: read() == LONG, 3), [*where, _wrong(read(), LONG)])
+            r(f"round {i}: all there", until(lambda: read() == LONG + there, 3), [*where, _wrong(read(), LONG + there), there[:40]])
             for key in ("ctrl+a", "delete"):
                 begun = time.monotonic()
                 d.act("key", text=key)

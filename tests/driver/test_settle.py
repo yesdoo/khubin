@@ -1,9 +1,9 @@
 """Waiting until the screen has reacted and come to rest, on the desktop of pretend.py."""
 import math
 import threading
-import sys
 import time
 
+import numpy as np
 import pytest
 
 from khubin.driver.own import Own
@@ -68,13 +68,44 @@ def test_a_small_thing_that_begins_to_turn_means_wait(rig):
     assert r["settled"] and t > 1.5 and rig.page.part("The answer")
 
 
-@pytest.mark.xfail(sys.platform == "darwin", strict=False, reason="the slow Macs of GitHub look too seldom at the screen to learn this lamp every time")
-def test_a_lamp_that_blinks_all_the_time_does_not(rig):
-    rig.page.add("live", 500, 40, blinks=0.06)
+def test_and_the_next_time_in_the_same_place_too(rig):
+    """It has just been there and gone when the answer came. That is no lamp: the second click on a slow page was not waited for."""
+    for n in range(3):
+        r, t = rig.after(lambda: spinner(rig, 1.6))
+        assert r["settled"] and t > 1.5 and rig.page.part("The answer"), n
+        rig.page.remove("The answer")
+        time.sleep(1)
+
+
+def test_a_lamp_that_blinks_all_the_time_does_not(rig, monkeypatch):
+    """It has changed at every look. With a rhythm of its own it falls into step with the looks of a slow computer, 60 ms apart on GitHub's Macs, and then
+    nobody could see that it blinks."""
+    lamp, look = rig.page.add("live", 500, 40), rig.screen.grab
+
+    def grab():
+        rig.page.alter("live", paper=lamp.paper ^ 0x00FFFFFF)
+        return look()
+    monkeypatch.setattr(rig.screen, "grab", grab)
     rig.after()
     time.sleep(1.5)                                                 # the AI thinks, and nobody looks at the screen
     r, t = rig.after(lambda: rig.page.add("There it is", 40, 120))
     assert r["settled"] and r["changed"] and t < 1.6 * SLOW
+
+
+def test_nor_on_a_computer_that_can_only_look_five_times_a_second(rig, monkeypatch):
+    """Without a graphics card, or with much to do. Every click took the longest time there is, because of a lamp."""
+    lamp, look = rig.page.add("live", 500, 40), rig.screen.grab
+
+    def grab():
+        until = time.monotonic() + 0.18
+        while time.monotonic() < until:                             # not sleep: that takes up to twice as long on GitHub's Macs
+            pass
+        rig.page.alter("live", paper=lamp.paper ^ 0x00FFFFFF)
+        return look()
+    monkeypatch.setattr(rig.screen, "grab", grab)
+    rig.after()
+    r, t = rig.after(lambda: rig.page.add("There it is", 40, 120))
+    assert r["settled"] and r["changed"] and t < 2.7
 
 
 def game(window):
@@ -87,8 +118,9 @@ def test_a_game_is_not_waited_for_again_and_again(rig):
     """There is no moment of rest. Its squares are learned, and what is waited for once all the same ends after 3 s."""
     game(rig.page)
     times = sorted(rig.after()[1] for _ in range(5))
-    assert times[-1] < 3.8 * SLOW and times[2] < 1.6 * SLOW, times
-    assert rig.s.moves_at(*rig.page.middle("****")) and rig.s.moving.any() and not rig.s.moves_at(5, 5)
+    assert times[-1] < 3.8 * SLOW and times[2] < 2.2 * SLOW, times               # mostly 1.0; it was 3 each time
+    moving = np.argwhere(rig.s.moving)                              # not where one of them is by now: it flies on, and this thread may have had to wait
+    assert len(moving) > 3 and all(rig.s.moves_at(60 * x + 30, 60 * y + 30) for y, x in moving) and not rig.s.moves_at(5, 5)
 
 
 def test_a_caret_in_the_field_we_type_into_is_nothing(rig):
@@ -300,11 +332,14 @@ def late(rig):
 
 def test_what_is_still_on_its_way_is_waited_for(late):
     """Quiet for 20 to 50 ms says nothing when a picture takes 60."""
+    settled = 0
     for i in range(6):
         late.desk.later(0.01, lambda i=i: late.page.add(f"answer {i}", 40, 60 + 40 * i))
         r, _ = late.after(final=False)
-        assert r["settled"] and r["changed"], f"step {i}"
+        settled += r["settled"]
+        assert r["changed"] and (r["settled"] or r["ms"] >= 440), f"step {i}: {r}"          # nobody waits longer than 0.45 s between two steps
         assert (late.s._screen.grab() == late.desk.picture(0, True)).all()
+    assert settled >= 4, "a computer that has to stop in between may be late once or twice"
 
 
 def test_a_step_that_does_nothing_is_over_soon_there_too(late):

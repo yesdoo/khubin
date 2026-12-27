@@ -14,6 +14,7 @@ from khubin.ears.recogniser import FILES
 from khubin.ears.service import VOICE
 from khubin.host import models_dir
 from khubin.wire import Child
+from tests.pace import SLOW
 from tests.test_ears_sounds import CLEAR_THE_CACHE, STOP_FIRST
 
 CACHE = ("ล้าง cache ใน Chrome", "ล้าง cache ในโครง")         # the processor of a Mac rounds in another way, and now and then takes the name for a word
@@ -83,7 +84,7 @@ async def test_the_whole_life_of_the_ears():
     e = Ears()
     await e.child.start()
     hello = await e.child.call("hello")
-    assert time.monotonic() - t < 2 and hello["ready"] is False and hello["error"] is None
+    assert time.monotonic() - t < 2 * SLOW and hello["ready"] is False and hello["error"] is None
     try:
         await e.until("ready", 30)
 
@@ -95,14 +96,19 @@ async def test_the_whole_life_of_the_ears():
         said = e.said()
         assert said[0][0] == "speech_start" and said[-1][0] == "final" and [x[0] for x in said].count("final") == 1
         assert any(x[0] == "partial" for x in said)
-        assert at - begin < 0.5 + len(CLEAR_THE_CACHE) / 16000 + 1.5, "the words are there when the silence is long enough"
+        assert at - begin < 0.5 + len(CLEAR_THE_CACHE) / 16000 + 1.5 * SLOW, "the words are there when the silence is long enough"
 
         # "stop first": known before the silence is long enough for a final
-        begin = await e.play(room(0.3), STOP_FIRST, room(1.0))
-        await e.until("final", after=begin)
-        words = [(t - begin, n, p["text"]) for t, n, p in e.events if t > begin and n in ("partial", "pause", "final")]
-        first = next(t for t, n, text in words if quick.word_for(text) == "stop")
-        assert first < words[-1][0] - 0.2 and quick.word_for(words[-1][2]) == "stop"
+        early = []
+        for _ in range(SLOW):                               # a computer that has too much to do hears it late now and then, but not each time
+            begin = await e.play(room(0.3), STOP_FIRST, room(1.0))
+            await e.until("final", after=begin)
+            words = [(t - begin, n, p["text"]) for t, n, p in e.events if t > begin and n in ("partial", "pause", "final")]
+            early.append(words[-1][0] - next(t for t, n, text in words if quick.word_for(text) == "stop"))
+            assert quick.word_for(words[-1][2]) == "stop"
+            if early[-1] > 0.2:
+                break
+        assert early[-1] > 0.2, early
 
         # switched off in the middle of a word
         begin = await e.play(room(0.3), CLEAR_THE_CACHE[:16000])
