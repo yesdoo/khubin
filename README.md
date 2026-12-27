@@ -2,9 +2,9 @@
 
 **Say or type what you want, and watch it done on your own screen.** For Mac, Windows and Ubuntu, in Thai and English. *Khubin* (คู่บิน) is Thai for the one who flies beside you.
 
-> **Work in progress: there is nothing to download yet.** The links below work once the first preview is out.
-> Tried so far on test computers with Ubuntu 24.04, macOS 15, 26 and 27.0, Windows 11 and Windows Server. Not tried yet: Windows 10 itself, macOS 27.3, several monitors on a Mac or on Windows, and connecting
-> a real ChatGPT account or a real key.
+> **This is a first preview.** Stay beside it while it works, and tell us what goes wrong.
+> Tried so far on test computers with Ubuntu 24.04, macOS 15, 26 and 27.0, Windows 11 and Windows Server. Not tried yet: Windows 10 itself, macOS 27.3, several monitors on a Mac or on Windows, and most of the AI
+> services with a real account.
 
 [ภาษาไทย](README.th.md) · [Download](#download) · [What leaves your computer](PRIVACY.md) · [Security](SECURITY.md)
 
