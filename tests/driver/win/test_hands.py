@@ -301,7 +301,7 @@ def test_ctrl_is_held_until_a_new_program_has_seen_it(d):
         box.marked = (i, i)
         threading.Timer(0.25, lambda: setattr(box, "marked", (0, 3))).start()
         assert 0.2 < took("ctrl+a") < 0.25 + 0.15 * SLOW           # without the caret it would be 1.5 s
-    assert took("ctrl+s") > 1.5 and took("ctrl+s") < 0.5        # it does nothing to the caret: nobody waits so long for that again
+    assert took("ctrl+s") > 1.5 and took("ctrl+s") < 1.0        # it does nothing to the caret: nobody waits so long for that again, but 0.3 s, and a slow Mac needed 0.5
 
 
 def test_every_name_has_a_key_or_is_known_to_have_none():
