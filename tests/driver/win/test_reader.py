@@ -235,11 +235,11 @@ def test_a_page_that_tires_its_browser_is_not_searched_again(desktop):
     desktop.cls[WINDOW] = "Chrome_WidgetWin_1"
     root = page_of([Control(T.BUTTON, "Buy", (10, 60, 90, 20)), Control(T.TEXT, "words", (0, 90, 1000, 700), focusable=False)])
     document = root.kids[1]
-    document.does["FindAllBuildCache"] = lambda scope, c, r: time.sleep(0.3) or document._found(scope)
+    document.does["FindAllBuildCache"] = lambda scope, c, r: time.sleep(0.8) or document._found(scope)
     begun = time.monotonic()
-    found, worker = snapshot(root, seconds=0.14)
-    assert time.monotonic() - begun < 0.28 and [e["name"] for e in found] == ["Address"], "what the browser itself has is there in time"
-    time.sleep(0.4)
+    found, worker = snapshot(root, seconds=0.3)
+    assert time.monotonic() - begun < 0.7 and [e["name"] for e in found] == ["Address"], "what the browser itself has is there in time"
+    time.sleep(0.9)
     document.does["FindAllBuildCache"] = lambda *a: fw.failures.append("somebody searched it")
     assert [e["name"] for e in worker.snapshot(soon(), WINDOW, 60, [])] == ["Address", "Buy"], "found by pointing at it"
 

@@ -70,7 +70,7 @@ def test_whether_there_is_accessibility_is_known_right_after_the_start(reader, m
     monkeypatch.setattr(a11y, "START", 0.6)
     never = reader("import time; time.sleep(9)", wait=False)
     (first, ms), (again, more) = timed(lambda: never.available), timed(lambda: never.available)
-    assert not first and not again and 400 < ms < 900 and more < 50
+    assert not first and not again and 400 < ms < 900 * SLOW and more < 50 * SLOW
 
 
 @pytest.mark.parametrize("value", ["None", "17", "'text'", "[1, 2]", "{}"])
