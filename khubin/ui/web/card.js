@@ -89,7 +89,7 @@ function fields(p, act, main) {
     look();
     give();
   };
-  setTimeout(() => { if (p.choices.length) $(".few button").focus(); else boxes[0][1].focus({ preventScroll: true }); look(); });
+  setTimeout(() => { if (p.choices.length) $(".few button").focus(); else (boxes.find(([, box]) => !box.value) ?? boxes[0])[1].focus({ preventScroll: true }); look(); });
   return boxes.map(([, box]) => el("div.wish", {}, box));
 }
 
