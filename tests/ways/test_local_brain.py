@@ -179,9 +179,13 @@ def test_an_error_in_the_middle_and_a_server_that_is_gone(monkeypatch):
             with pytest.raises(BrainError) as e:
                 await said(b)
             assert e.value.code == "overloaded"
-        with pytest.raises(BrainError) as e:
-            await said(b)
-        assert e.value.code == "network" and not b.healthy
+        for _ in range(2):                          # the line of the last answer may still seem to be open: then it breaks, and only the next one finds nobody there
+            with pytest.raises(BrainError) as e:
+                await said(b)
+            assert e.value.code == "network"
+            if not b.healthy:
+                break
+        assert not b.healthy
         await b.close()
         b = LocalBrain(Place("llamacpp", "http://127.0.0.1:1", "m"))
         with pytest.raises(BrainError) as e:
