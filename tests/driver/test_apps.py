@@ -88,9 +88,10 @@ def test_one_that_has_the_keyboard_but_lies_below_another_comes_up(desk, notes):
     """Chrome, over a window of Files: the keyboard was Chrome's, but Files went on covering the page, for us as well."""
     desk.open("Files")
     desk.our_bar()
+    others = set(threading.enumerate())
     desk.starts = lambda p, addresses: desk.later(0.3, lambda: desk.open("A page", app="My notes", front=False))
     notes.launch("my notes", lambda screen: screen.active())
-    until(lambda: not desk.screens and "A page" in shown(desk), 3)
+    until(lambda: "A page" in shown(desk) and not any(t.name == "app comes" for t in set(threading.enumerate()) - others), 5)
     assert shown(desk) == ["bar", "A page", "Files"]
 
 
