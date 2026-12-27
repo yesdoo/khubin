@@ -131,7 +131,7 @@ def prepare() -> None:
     page of the country, which has no Thai or no check mark. And we are started in the folder of the program: as long as we stay there nobody can
     update it."""
     os.environ["PYTHONUTF8"] = "1"                      # for the helpers: they read it when they start
-    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # NumPy sets some 30 MB aside for each processor, in every helper, for sums that nobody does here
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # NumPy sets some 30 MB aside for each processor, in every helper; ours are small sums
     win_processes.join()
     for name, mode in (("stdin", "r"), ("stdout", "w"), ("stderr", "w")):
         if (stream := getattr(sys, name)) is None:
