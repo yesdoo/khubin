@@ -641,12 +641,16 @@ def fields():
     chrome = ["--args", "--no-first-run", "--no-default-browser-check", "--user-data-dir=/tmp/chrome-fields", page]
     for name, id_, command in (("Google Chrome", "com.google.Chrome", ["open", "-a", "Google Chrome", *chrome]), ("Safari", "com.apple.Safari", ["open", "-a", "Safari", page])):
         _open(command)
+        at = None
         for _ in range(60):
             time.sleep(1)
             d.core.new_gen()
-            r = d.core.look()
+            r = d.core.look(save=str(OUT / f"fields-{name.split()[-1].lower()}.jpg"))
             if r["active"] and r["active"]["app"] == name and "Fields" in r["active"]["title"] and (at := _page_at(_pid(id_))):
                 break
+        if at is None:
+            say(f"{name} shows the page", False, active=r["active"])
+            continue
         time.sleep(1)
         for round_ in (1, 2):
             for i, (field, text, wanted, says) in enumerate((("plain", "สวัสดี hello", "สวัสดี hello", ""), ("phone", "0812345678", "081-234-5678", ""), ("five", "abcdefgh", "abcde", "garbled"),
