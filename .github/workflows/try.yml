@@ -1,0 +1,38 @@
+name: menus
+on: {push: {branches: [try-menu-win]}}
+permissions: {contents: read}
+jobs:
+  win:
+    strategy: {fail-fast: false, matrix: {on: [windows-2022, windows-2025, windows-11-arm]}}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    defaults: {run: {shell: pwsh}}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with: {python-version: "3.14.11"}
+      - name: The first page of Windows 11 away
+        if: matrix.on == 'windows-11-arm'
+        run: |
+          New-Item -Force "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE" | Out-Null
+          Set-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE" DisablePrivacyExperience 1 -Type DWord
+          Get-Process WWAHost, OOBEFodSetup, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          (New-Object -ComObject WScript.Shell).SendKeys("{ESC}")
+          Start-Sleep 5
+          exit 0
+      - run: |
+          python -m pip install --quiet --disable-pip-version-check -r packaging/win/requirements.in pillow psutil
+          python tools/fetch_webview2.py
+          python tools/fetch_eyes_model.py
+          exit 0
+      - timeout-minutes: 8
+        env: {KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", PYTHONUNBUFFERED: "1"}
+        run: |
+          Start-Job { while ($true) { Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1 } } | Out-Null
+          python -m tests.real.menus out 
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with: {name: "out-${{ matrix.on }}", path: out}
