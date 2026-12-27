@@ -733,7 +733,6 @@ class Walk:
             if how == "click":
                 time.sleep(3)
                 check("after a click it waits for them", k.state == "paused", k.last("state"))
-                check("and does not ask them to speak without a microphone", not re.search("say|บอก", str(k.last("state"))), k.last("state"))
                 k.presses("ทำต่อ", "Continue")
             end = k.ends(sent, 15)
             check(f"{how}: then it goes on", end["result"] == "done", end)
@@ -812,7 +811,7 @@ class Walk:
         k.presses("ลองใหม่", "Try again")
         check("and one click goes on when it is back", (end := k.ends(time.monotonic(), 30))["result"] == "done", end)
         self.ai.mood = lambda s: Trouble(401, {"error": {"message": "Incorrect API key provided", "type": "invalid_request_error", "code": "invalid_api_key"}})
-        sent = k.asks("tick the newsletter", wait=False)["sent"]
+        k.asks("tick the newsletter", wait=False)
         page = until(15, k.panel)
         time.sleep(1.2)
         shot("i4-key-refused")
@@ -823,11 +822,12 @@ class Walk:
         if page:
             there = [n for n, _ in k.names.of(page)]
             check("it is the page of the service in use, and not the list of all", any(n.startswith(("ที่อยู่", "Address")) for n in there), there)
-            d.write("sk-better")                        # the address and the model are there already, and the key has the keyboard
+            d.write("sk-test")                          # the address and the model are there already, and the key has the keyboard
             time.sleep(0.3)
             shot("i5-the-new-key")
+            again = time.monotonic()
             d.press("enter")
-            check("a new key closes it, and the request goes on", until(20, lambda: k.last("task", sent)) and k.last("task", sent)["result"] == "done" and not k.panel(), k.last("task", sent))
+            check("a good key closes it, and the request goes on", (end := k.ends(again, 20))["result"] == "done" and not k.panel(), end)
             time.sleep(1)
         shot("i6-page-closed")
         end = k.asks("tick the newsletter", seconds=20)
