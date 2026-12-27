@@ -12,6 +12,7 @@ from khubin.core.turn import MOST_FAILURES
 from khubin.driver.keys import PACES, PATIENCE
 from khubin.wire import WireError
 from tests.fakes import World
+from tests.pace import SLOW
 
 pytestmark = pytest.mark.usefixtures("as_on_linux")
 
@@ -274,7 +275,7 @@ async def test_a_spoken_stop_works_before_the_sentence_is_finished(tmp_path, phr
 
 
 async def test_a_nudge_of_the_mouse_pauses_and_it_goes_on_by_itself(tmp_path, monkeypatch):
-    monkeypatch.setattr(S, "QUIET_HAND", 0.08)
+    monkeypatch.setattr(S, "QUIET_HAND", 0.08 * SLOW)
     w = World(tmp_path, lambda text: 'done "ok"\n' if "used the mouse" in text else 'click 1 1 "x"\n' * 50, per_line=0.02)
     w.s.submit("go")
     await w.until(lambda: w.driver.acts)

@@ -694,7 +694,7 @@ def test_our_age_counts_from_the_moment_we_were_started():
     code = "import time; t = time.time(); from khubin.host import our_age; a = our_age(); print(a - (time.time() - t))"
     begun = time.time()
     before = float(subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout)
-    assert 0 <= before + 0.02 < time.time() - begun     # what Python itself needed until our first line
+    assert -0.02 <= before < time.time() - begun + 0.02     # what Python itself needed until our first line; Linux counts in hundredths
 
 
 async def test_the_shortcut_may_come_from_the_ui(running):

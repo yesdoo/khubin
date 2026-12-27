@@ -145,8 +145,9 @@ async def test_a_page_that_dies_comes_back_as_it_was(d):
     view = d.app.bar.page.view
     view.died("ended")
     await d.until(lambda: len(d.got("ready")) == 2)
+    await d.until(lambda: d.shape() == before)                                          # it grows into it for a quarter of a second
     await d.rest()
-    assert d.shape() == before and await view.page.evaluate("$('#line').textContent") == "Click Send" + EN["step_n"].format(7)
+    assert await view.page.evaluate("$('#line').textContent") == "Click Send" + EN["step_n"].format(7)
 
 
 async def test_a_click_of_the_ai_goes_to_what_lies_below(d):
