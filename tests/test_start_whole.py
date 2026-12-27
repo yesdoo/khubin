@@ -280,10 +280,12 @@ async def test_a_request_without_an_ai_leads_to_one_and_is_then_done(newcomer, s
     n.app.change("ai", n.app.settings["ai"])
     await asyncio.sleep(0.2)
     n.s.submit("save this form")
-    await n.title("Choose")
+    await n.title("Your OpenAI key")
     assert "does not accept this key" in await n.start.inner_text(".trouble")
     n.s.submit("scroll down")                                           # plain commands still work
     await n.d.until(lambda: n.driver.acts[-1]["verb"] == "scroll")
+    await n.press("Back")                                               # to the others
+    await n.title("Choose")
     await n.press("Not now")
     await n.d.until(lambda: n.start is None)
 
