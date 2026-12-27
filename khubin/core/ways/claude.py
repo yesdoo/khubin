@@ -956,11 +956,11 @@ ACCOUNT = Account()
 
 
 class Claude(Way):
-    id, name, maker, takes = "claude", ("Claude", "Claude"), "Anthropic", "key"
+    id, name, maker, takes = "claude", ("คีย์ของ Claude", "Claude key"), "Anthropic", "key"
     paid = True
     page = "https://platform.claude.com/keys/api-keys"
-    costs = ("จ่ายตรงกับ Anthropic เริ่มที่ 5 ดอลลาร์ โหมดมาตรฐานราว 4 เซนต์สหรัฐต่องาน โหมดประหยัดราวหนึ่งในสิบเซนต์",
-             "You pay Anthropic directly, from 5 dollars. About 4 US cents a request in the standard mode, about a tenth of a cent in the light one")
+    costs = ("จ่ายตรงกับ Anthropic เริ่มที่ 5 ดอลลาร์ โหมดมาตรฐานราว 1 ถึง 2 บาทต่องาน โหมดประหยัดไม่ถึง 10 สตางค์",
+             "You pay Anthropic directly, from 5 dollars. About 4 to 5 US cents a request in the standard mode, about a tenth of a cent in the light one")
     privacy = ("ภาพหน้าจอส่งตรงถึง Anthropic ไม่นำไปฝึก AI ถ้าคุณไม่อนุญาต โหมดมาตรฐานและโหมดรอบคอบเก็บไว้อย่างน้อย 30 วัน โหมดประหยัดปกติไม่เก็บ",
                "Pictures of the screen go straight to Anthropic. They are not used for training unless you allow it. The standard and the careful mode keep them for at "
                "least 30 days, the light one normally not at all")

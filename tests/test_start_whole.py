@@ -14,6 +14,7 @@ import pytest
 from khubin import host
 from khubin.core import app as A
 from khubin.core import ways, welcome
+from khubin.core.first_words import WORDS
 from khubin.core.ways import openai_key, openai_protocol
 from tests.pace import SLOW
 from tests.ui.desktop import Desktop
@@ -235,7 +236,7 @@ async def test_who_does_nothing_closes_and_comes_again_later(newcomer):
     await n.press("Skip")
     await n.press("Not now")
     await n.title("Ready")
-    assert await n.start.inner_text(".has .no") == "Not connected to an AI yet"
+    assert await n.start.inner_text(".has .no") == WORDS["has_no_ai"].title[1]
 
 
 async def test_without_internet_it_says_so_and_nothing_typed_is_lost(newcomer, monkeypatch):

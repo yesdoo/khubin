@@ -111,10 +111,10 @@ KEEPS_THE_KEY = {"credit", "budget", "own_budget", "rate", "server"}        # th
 
 
 class OpenAI(Way):
-    id, name, maker, takes = "openai", ("OpenAI API", "OpenAI API"), "OpenAI", "key"
+    id, name, maker, takes = "openai", ("คีย์ของ OpenAI", "OpenAI key"), "OpenAI", "key"
     paid = True
     page = "https://platform.openai.com/api-keys"
-    costs = ("จ่ายตรงกับ OpenAI ราว 1 ถึง 3 เซนต์สหรัฐต่องาน เติมขั้นต่ำ 5 ดอลลาร์ และควรปิด auto-reload",
+    costs = ("จ่ายตรงกับ OpenAI ราว 1 บาทต่องานหรือน้อยกว่า เติมขั้นต่ำ 5 ดอลลาร์ และควรปิด auto-reload",
              "You pay OpenAI directly, about 1 to 3 US cents a request. The least is 5 dollars; switch off auto-reload")
     privacy = ("ภาพหน้าจอส่งตรงถึง OpenAI ไม่นำไปฝึก AI แต่อาจเก็บไว้ไม่เกิน 30 วันเพื่อตรวจการใช้งานผิดกฎ",
                "Pictures of the screen go straight to OpenAI. They are not used for training, but may be kept for up to 30 days to look for abuse")

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Khubin</title>
-<meta name="description" content="Say or type what you want, and watch it done on your own screen. / พูดหรือพิมพ์สิ่งที่อยากให้ทำ แล้วดูมันทำให้บนหน้าจอของคุณเอง">
+<meta name="description" content="Say or type what you want, and watch it done on your own screen. / พูดหรือพิมพ์สิ่งที่อยากให้ทำ แล้วดูคู่บินทำให้บนหน้าจอของคุณเอง">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
@@ -17,7 +17,8 @@
 <main>
   <h1 data-t="title"></h1>
   <p class="lead" data-t="lead"></p>
-  <video src="demo.mp4" poster="demo.jpg" controls muted playsinline preload="none"></video>
+  <img id="demo" src="demo.gif" width="1152" height="648" alt="Khubin opens a map, searches for coffee and marks the shop that is open now">
+  <p class="quiet" data-t="film"></p>
   <section id="get">
     <a id="button" class="button"></a>
     <button id="share" class="button" type="button" hidden data-t="share"></button>
@@ -25,7 +26,7 @@
     <p id="others" class="quiet"></p>
   </section>
   <section id="next" hidden aria-live="polite"><h2 data-t="next"></h2><ol id="steps"></ol><p id="else" class="quiet"></p></section>
-  <section><h2 data-t="know"></h2><ul><li data-t="know1"></li><li data-t="know2"></li><li data-t="know3"></li></ul></section>
+  <section><h2 data-t="know"></h2><ul><li data-t="know1"></li><li data-t="know2"></li><li data-t="know3"></li><li data-t="know4"></li></ul></section>
 </main>
 <footer>
   <a href="https://github.com/yesdoo/khubin" data-t="code"></a>
