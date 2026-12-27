@@ -1006,6 +1006,9 @@ class Walk:
             end = self.k.asks("tick the newsletter")
             if end["result"] != "done":
                 check(f"request {i} of many", False, end)
+            if i == 10:                                 # a minute after its start it looks for a new version. That takes about 180 handles, once: measured with 30 looks
+                started = min(psutil.Process(pid).create_time() for pid, what in self.k.family().items() if what == "core")
+                time.sleep(max(0, started + 75 - time.time()))
             if i in (10, 40):
                 time.sleep(3)
                 costs.append(self.cost())
