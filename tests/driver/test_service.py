@@ -392,6 +392,21 @@ def test_opening_programs_and_addresses(t, desk, page):
     assert t.call("apps", query="calculator", limit=1) == {"apps": [{"name": "Calculator", "id": "org.calculator", "exec": ""}]}
 
 
+def test_a_program_that_comes_late_does_not_take_the_keyboard_back(t, desk, page):
+    """A page was opened, and the AI went back to the calculator at once. 0.4 s after its window had come the browser was brought forward all the same,
+    because the program in front was the one from before."""
+    desk.install("org.calculator", "Calculator")
+    desk.install("browser", "Browser", categories="WebBrowser")
+    desk.open("1 + 1", app="Calculator")
+    desk.starts = lambda p, addresses: desk.later(0.1, lambda: desk.open("New", app=p.name))
+    t.look()
+    t.act("url", text="example.com")
+    until(lambda: any(w["app"] == "Browser" for w in t.look()["windows"]))
+    t.act("focus", text="calculator")
+    time.sleep(1)
+    assert t.look()["active"]["app"] == "Calculator"
+
+
 def test_a_click_on_the_dock_and_a_double_click_on_a_file_may_start_a_program(t, desk, page):
     desk.dock = (0, 0, 50, 500)
     files = desk.open("Documents", app="Files")
