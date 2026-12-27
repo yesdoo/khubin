@@ -333,6 +333,7 @@ def notepad(r: Report) -> None:
         r("no takeover", not [e for e in d.events if e[1] == "takeover"])
         d.act("key", text="ctrl+a")
         d.act("key", text="delete")
+        time.sleep(2)                               # it remembers what has not been saved, and the next Notepad would begin with it
         end(window)
 
 
@@ -350,6 +351,7 @@ def after_pasting(r: Report) -> None:
             time.sleep((0.2, 1, 3, 6)[i])
             in_front(d, window)                         # on windows-11-arm a terminal comes up by itself some time after the start
             box, seen = windows.focus(), []
+            r.note("it begins with", _box(window)()[:40])
             d.act("type", text=LONG)
             (r.folder / f"after_pasting{i}.jpg").write_bytes(d.look().data)
             where, box = [windows.class_of(box), windows.class_of(windows.focus())], windows.focus()

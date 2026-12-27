@@ -97,7 +97,9 @@ def test_nor_on_a_computer_that_can_only_look_five_times_a_second(rig, monkeypat
     lamp, look = rig.page.add("live", 500, 40), rig.screen.grab
 
     def grab():
-        time.sleep(0.18)
+        until = time.monotonic() + 0.18
+        while time.monotonic() < until:                             # not sleep: that takes up to twice as long on GitHub's Macs
+            pass
         rig.page.alter("live", paper=lamp.paper ^ 0x00FFFFFF)
         return look()
     monkeypatch.setattr(rig.screen, "grab", grab)

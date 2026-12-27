@@ -96,7 +96,7 @@ async def test_the_whole_life_of_the_ears():
         said = e.said()
         assert said[0][0] == "speech_start" and said[-1][0] == "final" and [x[0] for x in said].count("final") == 1
         assert any(x[0] == "partial" for x in said)
-        assert at - begin < 0.5 + len(CLEAR_THE_CACHE) / 16000 + 1.5, "the words are there when the silence is long enough"
+        assert at - begin < 0.5 + len(CLEAR_THE_CACHE) / 16000 + 1.5 * SLOW, "the words are there when the silence is long enough"
 
         # "stop first": known before the silence is long enough for a final
         early = []
