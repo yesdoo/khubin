@@ -1,0 +1,41 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Rooms</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>
+:root { --accent: #3056a6; --soft: #e8eefb } .page { max-width: 1480px } .plan { margin-top: 20px; overflow: hidden; user-select: none } .hours, .room { display: grid; grid-template-columns: 170px 1fr } .hours > div:last-child { display: flex } .hours span { flex: 1; font-size: 13px; color: var(--quiet); padding: 9px 0 9px 6px; border-left: 1px solid var(--line) }
+.room { border-top: 1px solid var(--line) } .room > div:first-child { padding: 16px 20px } .lane { position: relative; height: 84px; cursor: cell; touch-action: none; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc(100% / 10)) } .lane .fresh { position: absolute; top: 8px; bottom: 8px; background: rgba(48, 86, 166, .18); border: 1.5px dashed var(--accent); border-radius: 8px }
+.booked { position: absolute; top: 8px; bottom: 8px; border-radius: 8px; padding: 7px 12px; color: #fff; overflow: hidden; cursor: grab; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, .25) } .booked b { display: block; font-size: 14px } .booked span { font-size: 12px; opacity: .9 } .booked.lifted { opacity: .75; z-index: 5; cursor: grabbing }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ห</span><span id="brand"></span></span></header>
+<div class="page"><div class="row"><h1 id="day"></h1><span class="space"></span><button id="today"></button><button id="less" class="icon">‹</button><button id="more" class="icon">›</button></div><div class="card plan" id="plan"></div></div>
+<script>
+const FROM = 8, HOURS = 10, INK = ["#3056a6", "#0f766e", "#9a4b12", "#7c3a8c"]; let S, day = 0;
+document.title = t("จองห้องประชุม – บ้านเรา ออโตเมชัน", "Meeting rooms – Baanrao Automation"); $("#brand").textContent = t("จองห้องประชุม", "Meeting rooms"); $("#today").textContent = t("วันนี้", "Today");
+const clock = h => `${String(Math.floor(h)).padStart(2, "0")}:${h % 1 ? "30" : "00"}`, at = (lane, e) => { const r = lane.getBoundingClientRect(); return FROM + (e.clientX - r.left) / r.width * HOURS; };
+const load = async () => { S = await get(); draw(); };
+function draw() {
+  $("#day").textContent = fromToday(day).toLocaleDateString(t("th-TH", "en-GB"), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + (day === 0 ? t(" (วันนี้)", " (today)") : day === 1 ? t(" (พรุ่งนี้)", " (tomorrow)") : "");
+  $("#plan").innerHTML = `<div class="hours"><div></div><div>${Array.from({ length: HOURS }, (_, i) => `<span>${clock(FROM + i)}</span>`).join("")}</div></div>` + S.rooms.map(r => `<div class="room"><div><b>${r.name}</b><br><span class="quiet small">${r.seats} ${t("ที่นั่ง", "seats")}</span></div><div class="lane" data-room="${r.id}">
+    ${S.bookings.filter(b => b.day === day && b.room === r.id).map(b => `<div class="booked" data-b="${b.id}" style="left:${(b.from - FROM) / HOURS * 100}%;width:${(b.to - b.from) / HOURS * 100}%;background:${INK[b.id.charCodeAt(1) % INK.length]}"><b>${esc(b.title)}</b><span>${clock(b.from)}–${clock(b.to)} · ${b.who}</span></div>`).join("")}</div></div>`).join("");
+  $$(".lane").forEach(lane => lane.onpointerdown = e => e.target === lane ? mark(lane, e) : lift(e.target.closest(".booked"), e));
+}
+function mark(lane, e) {                        // draw a new booking over the hours that are to be taken
+  const start = Math.floor(at(lane, e) * 2) / 2, el = html(`<div class="fresh"></div>`); let end = start + .5; lane.append(el); lane.setPointerCapture(e.pointerId);
+  const span = () => [Math.min(start, end), Math.max(start + .5, end)], show = () => { const [a, b] = span(); el.style.left = (a - FROM) / HOURS * 100 + "%"; el.style.width = (b - a) / HOURS * 100 + "%"; };
+  show(); lane.onpointermove = m => { const h = at(lane, m); end = h > start ? Math.ceil(h * 2) / 2 : Math.floor(h * 2) / 2; show(); };
+  lane.onpointerup = () => { lane.onpointermove = lane.onpointerup = null; let [a, b] = span(); if (b - a <= .5) b = a + 1; ask(lane.dataset.room, a, Math.min(b, FROM + HOURS)); };
+}
+function ask(room, from, to) {
+  const times = Array.from({ length: HOURS * 2 + 1 }, (_, i) => FROM + i / 2), pick = (id, v) => `<select id="${id}">${times.map(h => `<option value="${h}" ${h === v ? "selected" : ""}>${clock(h)}</option>`).join("")}</select>`;
+  const d = over(`<h2>${t("จองห้อง", "Book a room")}</h2><div class="quiet">${S.rooms.find(r => r.id === room).name} · ${$("#day").textContent}</div><div class="f"><b>${t("เรื่อง", "Title")}</b><input id="title"></div><div class="row"><div class="f space"><b>${t("ตั้งแต่", "From")}</b>${pick("from", from)}</div><div class="f space"><b>${t("ถึง", "To")}</b>${pick("to", to)}</div></div><span class="error"></span>`,
+    [[t("ยกเลิก", "Cancel"), () => draw()], [t("จองห้อง", "Book"), async v => { try { await act("book", { day, room, from: +$("#from", v).value, to: +$("#to", v).value, title: $("#title", v).value }); } catch (e) { $(".error", v).textContent = e.message; return false; } toast(t("จองแล้ว", "Booked")); await load(); }, "main"]]);
+  setTimeout(() => $("#title", d).focus(), 60);
+}
+function lift(el, e) {
+  const b = S.bookings.find(x => x.id === el.dataset.b), hold = at(el.parentNode, e) - b.from, home = el.getBoundingClientRect(); let moved = false; el.setPointerCapture(e.pointerId);
+  el.onpointermove = m => { moved ||= Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) > 5; if (moved) { el.classList.add("lifted"); el.style.transform = `translate(${m.clientX - e.clientX}px, ${m.clientY - e.clientY}px)`; } };
+  el.onpointerup = async u => { el.onpointermove = el.onpointerup = null; const lane = document.elementsFromPoint(u.clientX, u.clientY).find(x => x.classList.contains("lane"));
+    if (!moved) return over(`<h2>${esc(b.title)}</h2><div class="quiet">${S.rooms.find(r => r.id === b.room).name} · ${clock(b.from)}–${clock(b.to)} · ${b.who}</div>`, [[t("ลบการจอง", "Delete booking"), async () => { await act("cancel", { id: b.id }); await load(); }, "danger"], [t("ปิด", "Close"), null, "main"]]);
+    if (lane) try { await act("move", { id: b.id, room: lane.dataset.room, from: Math.round((at(lane, u) - hold) * 2) / 2 }); toast(t("ย้ายแล้ว", "Moved")); } catch (x) { toast(x.message); } await load(); };
+}
+$("#less").onclick = () => { day--; draw(); }; $("#more").onclick = () => { day++; draw(); }; $("#today").onclick = () => { day = 0; draw(); }; load();
+</script></body></html>
