@@ -68,7 +68,7 @@ def _shells(window: int) -> list[str]:
     for tab, pid in tabs_of(window):
         path = path_of(pid)
         if path.lower().endswith("\\openconsole.exe"):
-            if (tab, pid) not in _hosted and (shell := _ask_consoles(lambda c: c.shell(tab))):
+            if (tab, pid) not in _hosted and (shell := _ask_consoles(lambda c: c.shell(tab, pid))):
                 _hosted[tab, pid] = shell
             path = _hosted.get((tab, pid), "")
         found.append(known(path, "")[0])
@@ -234,8 +234,8 @@ class Consoles(a11y.A11y):
         found = self._call("runs", 250, window=window)
         return found if isinstance(found, str) else None
 
-    def shell(self, tab: int) -> str:
-        return self._call("shell", 250, tab=tab) or ""
+    def shell(self, tab: int, pid: int) -> str:
+        return self._call("shell", 250, tab=tab, pid=pid) or ""
 
 
 _consoles: Consoles | None = None

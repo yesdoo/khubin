@@ -431,7 +431,7 @@ def test_what_runs_in_a_terminal(here, reader, opens, which):
     w = desk.describe(h)
     assert here.is_terminal(w)
     here.in_front_of_terminal(w)                            # the first question starts the helper
-    got = until(lambda: here.in_front_of_terminal(desk.describe(h)) == expected and [expected], 8)
+    got = until(lambda: here.in_front_of_terminal(desk.describe(h)) == expected and [expected], 25)          # PowerShell needs so long the first time
     ms = []
     for _ in range(9):
         t = time.perf_counter()

@@ -126,7 +126,7 @@ def test_who_stays_out_of_the_command_prompt_stays_out_of_it_in_windows_terminal
     monkeypatch.setattr(programs, "program_of", lambda h: 5)
     monkeypatch.setattr(programs, "path_of", lambda pid: FILES + r"\WindowsApps\y\WindowsTerminal.exe" if pid == 5 else pid)
     monkeypatch.setattr(programs, "id_of_window", lambda h: "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App")
-    monkeypatch.setattr(programs, "_consoles", types.SimpleNamespace(shell=lambda tab: asked.append(tab) or ("cmd" if len(asked) > 1 else "")))
+    monkeypatch.setattr(programs, "_consoles", types.SimpleNamespace(shell=lambda tab, pid: asked.append(tab) or ("cmd" if len(asked) > 1 else "")))
     monkeypatch.setattr(programs, "_hosted", {})
     settings = Settings()
     stays_out = lambda name: settings.set("blocked_apps", [name]) or Hands(types.SimpleNamespace(settings=settings)).blocked(programs.called(7)[0], "C:\\Users\\me")
@@ -244,4 +244,4 @@ def test_a_tab_whose_window_belongs_to_the_terminal_itself(monkeypatch):
     monkeypatch.setattr(terminals, "tabs_of", lambda h: [(7, 50)])
     monkeypatch.setattr(terminals, "processes", lambda: {50: Process(1, "openconsole"), 60: Process(1, "cmd"), 61: Process(1, "cmd"), 62: Process(61, "python")})
     monkeypatch.setattr(terminals, "join", lambda pid, window=0: terminals.Console([61, 62], "x", ">>> ") if (pid, window) == (61, 7) else None)
-    assert terminals.in_front(9) == "python" and terminals.shell_in(7) == "cmd"
+    assert terminals.in_front(9) == "python" and terminals.shell_in(7, 50) == "cmd"
