@@ -68,6 +68,15 @@ def test_a_small_thing_that_begins_to_turn_means_wait(rig):
     assert r["settled"] and t > 1.5 and rig.page.part("The answer")
 
 
+def test_and_the_next_time_in_the_same_place_too(rig):
+    """It has just been there and gone when the answer came. That is no lamp: the second click on a slow page was not waited for."""
+    for n in range(3):
+        r, t = rig.after(lambda: spinner(rig, 1.6))
+        assert r["settled"] and t > 1.5 and rig.page.part("The answer"), n
+        rig.page.remove("The answer")
+        time.sleep(1)
+
+
 def test_a_lamp_that_blinks_all_the_time_does_not(rig, monkeypatch):
     """It has changed at every look. With a rhythm of its own it falls into step with the looks of a slow computer, 60 ms apart on GitHub's Macs, and then
     nobody could see that it blinks."""

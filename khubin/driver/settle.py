@@ -99,6 +99,11 @@ class Restless:
         self._last[moved] = now
         return bool((moved & ~always).any())
 
+    def forget(self, since: float) -> None:
+        """The screen has come to rest at this moment. What has not moved since then is gone, like the turning circle that stood there until the answer came:
+        the next one in the same place means again that something is loading."""
+        self._heat[self._last <= since] = 0
+
     def going_on(self, now: float) -> np.ndarray:
         """The squares in which something moves and has done so for a while. A button that has lit up is at rest again."""
         return (self._heat > 3.0) & (now - self._last < 0.3)
@@ -267,6 +272,8 @@ class Settler:
                 return {"settled": False, "changed": bool(changed_at), "ms": round((now - start) * 1000)}
             if not all_is_here:
                 self._stop.wait(0.012 if not final else 0.02, generation)
+        if changed_at:
+            self._restless.forget(changed_at)
         self._over(before, now, final, self._endless and not final)
         return {"settled": True, "changed": bool(changed_at), "ms": round((time.monotonic() - start) * 1000)}
 

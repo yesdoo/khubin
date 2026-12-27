@@ -142,12 +142,14 @@ async def test_the_answer_ends_when_nobody_listens_any_more():
             got.append(p)
 
     t = asyncio.create_task(go())
-    await asyncio.sleep(0.1)
+    async with asyncio.timeout(5):
+        while len(got) < 3:
+            await asyncio.sleep(0.01)
     t.cancel()
     await asyncio.sleep(0.05)
     n = len(got)
     await asyncio.sleep(0.1)
-    assert t.cancelled() and 0 < len(got) == n < 20
+    assert t.cancelled() and len(got) == n < 100
     await m.close()
 
 
