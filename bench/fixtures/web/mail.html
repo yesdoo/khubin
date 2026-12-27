@@ -1,0 +1,136 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Mail</title>
+<link rel="stylesheet" href="/static/base.css"><script src="/static/base.js"></script>
+<style>
+:root { --accent: #0b6e69; --soft: #e2f3f1 }
+body { display: grid; grid-template-rows: auto 1fr; height: 100vh; overflow: hidden }
+.bar input { max-width: 620px; background: #f1f4f6 !important; border-color: transparent !important; padding-left: 40px !important }
+.find { position: relative; flex: 1; max-width: 620px } .find svg { position: absolute; left: 12px; top: 10px; color: var(--quiet) }
+main { display: grid; grid-template-columns: 220px minmax(380px, 560px) 1fr; min-height: 0 }
+nav { padding: 16px 12px; display: grid; gap: 3px; align-content: start }
+nav .compose { margin-bottom: 12px; padding: 11px 18px; border-radius: 24px; justify-self: start }
+nav .folder { justify-content: flex-start; gap: 12px; width: 100%; border-radius: 20px; padding: 7px 14px }
+nav .folder.on { background: var(--soft); color: var(--accent); font-weight: 600 } nav .folder b { margin-left: auto; font-size: 13px }
+.list { background: var(--card); border: 1px solid var(--line); border-width: 0 1px; overflow-y: auto; min-height: 0 }
+.tools { position: sticky; top: 0; background: var(--card); z-index: 2; display: flex; gap: 6px; align-items: center; padding: 8px 14px; min-height: 53px;
+  border-bottom: 1px solid var(--line) }
+.mail { display: grid; grid-template-columns: 22px 26px 1fr auto; gap: 2px 8px; padding: 10px 14px; border-bottom: 1px solid #eef0f4; cursor: pointer; align-items: center;
+  position: relative }
+.mail:hover { background: #f7f9fb } .mail.on { background: var(--soft) } .mail.new .who, .mail.new .sub { font-weight: 700 }
+.mail .who, .mail .sub, .mail .snip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mail .sub, .mail .snip { grid-column: 3 / -1 } .mail .snip { color: var(--quiet); font-size: 13px } .mail time { font-size: 12.5px; color: var(--quiet) }
+.starred svg { fill: #f2b01e; stroke: #d99a10 }
+.read { overflow-y: auto; padding: 26px 34px 60px; min-height: 0 } .read .body { white-space: pre-wrap; margin: 24px 0; max-width: 72ch }
+.none { height: 100%; display: grid; place-content: center; text-align: center; gap: 8px; color: var(--quiet) }
+.composer { position: fixed; right: 28px; bottom: 0; width: 540px; background: var(--card); border-radius: 12px 12px 0 0; box-shadow: 0 8px 40px rgba(15, 23, 42, .32);
+  z-index: 20; display: grid } .composer header { background: #1f2f35; color: #fff; padding: 9px 8px 9px 16px; border-radius: 12px 12px 0 0; display: flex; align-items: center }
+.composer header button { color: #fff } .composer .line { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding: 0 16px; position: relative }
+.composer .line input { border: 0 !important; padding: 9px 8px !important } .composer textarea { border: 0; min-height: 250px; resize: none; padding: 14px 16px }
+.composer textarea:focus-visible, .composer input:focus-visible { outline: none } .composer footer { padding: 10px 16px 14px; display: flex; gap: 10px; align-items: center }
+.hints { position: absolute; left: 60px; top: 100%; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 26px rgba(15, 23, 42, .2); z-index: 5;
+  width: 400px; overflow: hidden } .hints button { width: 100%; border: 0; border-radius: 0; justify-content: flex-start; padding: 8px 14px; text-align: left }
+@media (max-width: 1080px) { main { grid-template-columns: 190px 1fr } .read:not(.open) { display: none } .read.open { grid-column: 2; grid-row: 1; background: var(--bg); z-index: 3 } }
+</style></head><body>
+<header class="bar"><a class="logo" href="/mail/"><span class="dot" style="background:var(--accent)">พ</span><span id="brand"></span></a>
+<div class="find" id="find"></div><span class="space"></span><span id="me"></span></header>
+<main><nav id="nav"></nav><section class="list" data-pane="list" id="list"></section><article class="read" data-pane="mail" id="read"></article></main>
+<dialog id="sure"></dialog>
+<script>
+const FOLDERS = [["inbox", "inbox", t("จดหมายเข้า", "Inbox")], ["starred", "star", t("ติดดาว", "Starred")], ["sent", "send", t("ส่งแล้ว", "Sent")],
+  ["archive", "archive", t("คลังเก็บ", "Archive")], ["trash", "trash", t("ถังขยะ", "Trash")]];
+let S, folder = "inbox", open = null, picked = new Set(), query = "";
+$("#brand").textContent = t("นกพิราบเมล", "Pigeon Mail");
+$("#find").innerHTML = icon("search") + `<input name="search" aria-label="${t("ค้นหาจดหมาย", "Search mail")}" placeholder="${t("ค้นหาจดหมาย", "Search mail")}">`;
+$("#find input").oninput = e => { query = e.target.value.trim().toLowerCase(); draw(); };
+const when = iso => { const d = new Date(iso), n = new Date(); return d.toDateString() === n.toDateString() ? d.toTimeString().slice(0, 5) :
+  d.toLocaleDateString(t("th-TH", "en-GB"), { day: "numeric", month: "short" }); };
+const shown = () => S.messages.filter(m => (folder === "starred" ? m.starred && m.folder !== "trash" : m.folder === folder) &&
+  (!query || (m.from + m.subject + m.body + m.to).toLowerCase().includes(query))).sort((a, b) => b.date.localeCompare(a.date));
+
+async function change(action, data, said, back) {
+  try { await act(action, data); } catch (e) { return toast(e.message); }
+  S = await get(); picked = new Set([...picked].filter(id => S.messages.some(m => m.id === id && m.folder === folder)));
+  if (open && !shown().some(m => m.id === open)) open = null;
+  draw(); if (said) toast(said, back);
+}
+const move = (ids, to) => { const from = folder === "starred" ? "inbox" : folder; picked.clear(); change("move", { ids, folder: to },
+  to === "archive" ? t(`เก็บเข้าคลัง ${ids.length} ฉบับแล้ว`, `${ids.length} archived`) : to === "trash" ? t(`ย้ายไปถังขยะ ${ids.length} ฉบับแล้ว`, `${ids.length} moved to trash`) :
+  t("ย้ายกลับจดหมายเข้าแล้ว", "Moved to inbox"), () => change("move", { ids, folder: from })); };
+function destroy(ids) {
+  $("#sure").innerHTML = `<div class="in"><h2>${t(`ลบ ${ids.length} ฉบับถาวรใช่ไหม`, `Delete ${ids.length} message(s) forever?`)}</h2>
+    <p class="quiet">${t("กู้คืนไม่ได้อีก", "This cannot be undone.")}</p><div class="row"><span class="space"></span><button data-id="keep">${t("ยกเลิก", "Cancel")}</button>
+    <button class="main" style="background:var(--bad);border-color:var(--bad)" data-id="destroy">${t("ลบถาวร", "Delete forever")}</button></div></div>`;
+  $("[data-id=keep]").onclick = () => $("#sure").close();
+  $("[data-id=destroy]").onclick = () => { $("#sure").close(); picked.clear(); change("destroy", { ids }, t("ลบถาวรแล้ว", "Deleted forever")); };
+  $("#sure").showModal();
+}
+
+function draw() {
+  const unread = S.messages.filter(m => m.folder === "inbox" && !m.read).length, list = shown();
+  document.title = `${FOLDERS.find(f => f[0] === folder)[2]}${folder === "inbox" && unread ? ` (${unread})` : ""} – ${t("นกพิราบเมล", "Pigeon Mail")}`;
+  $("#nav").innerHTML = `<button class="main compose">${icon("pen")}${t("เขียนจดหมาย", "Compose")}</button>` + FOLDERS.map(([id, i, name]) =>
+    `<button class="plain folder ${id === folder ? "on" : ""}" data-folder="${id}">${icon(i)}${name}${id === "inbox" && unread ? `<b>${unread}</b>` : ""}</button>`).join("");
+  $("#nav .compose").onclick = () => compose();
+  $$("[data-folder]").forEach(b => b.onclick = () => { folder = b.dataset.folder; open = null; picked.clear(); $("#list").scrollTop = 0; draw(); });
+  const some = picked.size, tool = (id, i, name) => `<button class="icon" data-tool="${id}" title="${name}" aria-label="${name}">${icon(i)}</button>`;
+  const top = `<div class="tools"><input type="checkbox" id="all" aria-label="${t("เลือกทั้งหมด", "Select all")}" ${some && some === list.length ? "checked" : ""}>` +
+    (some ? `<span class="small" style="margin:0 8px">${t(`เลือก ${some} ฉบับ`, `${some} selected`)}</span>` + (folder === "trash" ?
+      `<button class="danger" data-tool="destroy">${t("ลบถาวร", "Delete forever")}</button>` : tool("archive", "archive", t("เก็บเข้าคลัง", "Archive")) + tool("trash", "trash", t("ลบ", "Delete"))) :
+      `<span class="quiet small" style="margin-left:8px">${t(`${list.length} ฉบับ`, `${list.length} messages`)}</span><span class="space"></span>` +
+      (folder === "trash" && list.length ? `<button class="danger" data-tool="empty">${t("ล้างถังขยะ", "Empty trash")}</button>` : "")) + `</div>`;
+  $("#list").innerHTML = top + (list.length ? list.map(m => `<div class="mail ${m.read ? "" : "new"} ${m.id === open ? "on" : ""}" data-id="${m.id}" role="button" tabindex="0"
+    aria-label="${esc(m.from)}: ${esc(m.subject)}"><input type="checkbox" aria-label="${t("เลือก", "Select")}" ${picked.has(m.id) ? "checked" : ""}>
+    <button class="icon ${m.starred ? "starred" : ""}" style="padding:3px" data-star aria-label="${t("ติดดาว", "Star")}">${icon("star")}</button>
+    <span class="who">${esc(folder === "sent" ? t("ถึง ", "To ") + m.to : m.from)}</span><time>${when(m.date)}</time><span class="sub">${esc(m.subject)}</span>
+    <span class="snip">${esc(m.body.replace(/\s+/g, " ").slice(0, 110))}</span></div>`).join("") : `<div class="none" style="height:60%">${t("ไม่มีจดหมายในนี้", "Nothing here")}</div>`);
+  $("#all").onchange = e => { picked = new Set(e.target.checked ? list.map(m => m.id) : []); draw(); };
+  $$("[data-tool]").forEach(b => b.onclick = () => { const ids = b.dataset.tool === "empty" ? list.map(m => m.id) : [...picked];
+    ["destroy", "empty"].includes(b.dataset.tool) ? destroy(ids) : move(ids, b.dataset.tool); });
+  $$(".mail").forEach(row => { const id = row.dataset.id, m = S.messages.find(x => x.id === id);
+    $("input", row).onclick = e => { e.stopPropagation(); picked.has(id) ? picked.delete(id) : picked.add(id); draw(); };
+    $("[data-star]", row).onclick = e => { e.stopPropagation(); change("mark", { ids: [id], starred: !m.starred }); };
+    row.onclick = () => { open = id; m.read ? draw() : change("mark", { ids: [id], read: true }); }; });
+  drawMail();
+}
+function drawMail() {
+  const m = S.messages.find(x => x.id === open), pane = $("#read");
+  pane.classList.toggle("open", !!m);
+  if (!m) return pane.innerHTML = `<div class="none">${icon("mail", 'style="width:54px;height:54px;margin:auto"')}<span>${t("เลือกจดหมายเพื่ออ่าน", "Select a message to read it")}</span></div>`;
+  pane.innerHTML = `<div class="row" style="margin-bottom:18px"><button data-do="archive">${icon("archive")}${t("เก็บเข้าคลัง", "Archive")}</button>
+    <button data-do="trash">${icon("trash")}${t("ลบ", "Delete")}</button><span class="space"></span><button class="icon ${m.starred ? "starred" : ""}" data-do="star"
+    aria-label="${t("ติดดาว", "Star")}">${icon("star")}</button></div><h1>${esc(m.subject)}</h1><div class="row" style="margin-top:18px">${face(m.from, 42)}<div><div class="bold">${esc(m.from)}
+    <span class="quiet small" style="font-weight:400">&lt;${esc(m.email)}&gt;</span></div><div class="quiet small">${t("ถึง", "to")} ${esc(m.to)} · ${new Date(m.date).toLocaleString(t("th-TH", "en-GB"),
+    { dateStyle: "medium", timeStyle: "short" })}</div></div></div><div class="body">${esc(m.body)}</div><div class="row"><button data-do="reply">${icon("reply")}${t("ตอบกลับ", "Reply")}</button>
+    <button data-do="forward">${icon("send")}${t("ส่งต่อ", "Forward")}</button></div>`;
+  $$("[data-do]", pane).forEach(b => b.onclick = () => ({ archive: () => move([m.id], "archive"), trash: () => folder === "trash" ? destroy([m.id]) : move([m.id], "trash"),
+    star: () => change("mark", { ids: [m.id], starred: !m.starred }), reply: () => compose({ mode: "reply", about: m.id, to: `${m.from} <${m.email}>`, subject: "Re: " + m.subject.replace(/^Re: /, "") }),
+    forward: () => compose({ mode: "forward", about: m.id, subject: "Fwd: " + m.subject, body: `\n\n---- ${m.from} ----\n${m.body}` }) })[b.dataset.do]());
+}
+function compose(d = { mode: "new" }) {
+  $(".composer")?.remove();
+  const w = document.createElement("section"); w.className = "composer"; w.setAttribute("aria-label", t("จดหมายใหม่", "New message"));
+  w.innerHTML = `<header><b>${d.mode === "reply" ? t("ตอบกลับ", "Reply") : d.mode === "forward" ? t("ส่งต่อ", "Forward") : t("จดหมายใหม่", "New message")}</b><span class="space"></span>
+    <button class="icon" aria-label="${t("ทิ้งร่างแล้วปิด", "Discard and close")}">${icon("close")}</button></header>
+    <div class="line"><span class="quiet">${t("ถึง", "To")}</span><input name="to" autocomplete="off" aria-label="${t("ผู้รับ", "To")}" value="${esc(d.to)}"></div>
+    <div class="line"><input name="subject" aria-label="${t("หัวเรื่อง", "Subject")}" placeholder="${t("หัวเรื่อง", "Subject")}" value="${esc(d.subject)}" style="padding-left:0 !important"></div>
+    <textarea name="body" aria-label="${t("ข้อความ", "Message body")}">${esc(d.body)}</textarea>
+    <footer><button class="main" data-id="send">${t("ส่ง", "Send")}</button><span class="error"></span></footer>`;
+  document.body.append(w);
+  const to = $("[name=to]", w), body = $("[name=body]", w), last = () => to.value.split(",").pop().trim();
+  const hints = () => { $(".hints", w)?.remove(); const q = last().toLowerCase(); if (!q || last().includes("<")) return;
+    const hit = S.contacts.filter(c => (c.name + c.email + c.note).toLowerCase().includes(q)); if (!hit.length) return;
+    const box = document.createElement("div"); box.className = "hints"; box.setAttribute("role", "listbox");
+    box.innerHTML = hit.slice(0, 5).map(c => `<button role="option">${face(c.name, 30)}<span><b>${esc(c.name)}</b> <span class="quiet small">${esc(c.note)}</span><br><span class="small quiet">${esc(c.email)}</span></span></button>`).join("");
+    $$("button", box).forEach((b, i) => b.onclick = () => take(hit[i])); $(".line", w).append(box); };
+  const take = c => { to.value = [...to.value.split(",").slice(0, -1).map(s => s.trim()), `${c.name} <${c.email}>`].join(", "); $(".hints", w)?.remove(); to.focus(); };
+  to.oninput = hints;
+  to.onkeydown = e => { const first = $(".hints button", w); if (first && (e.key === "Enter" || e.key === "Tab")) { e.preventDefault(); first.click(); } };
+  $("header button", w).onclick = () => w.remove();
+  const send = async () => { try { await act("send", { mode: d.mode, about: d.about || "", to: to.value, subject: $("[name=subject]", w).value, body: body.value }); }
+    catch (e) { return $(".error", w).textContent = e.message; } w.remove(); S = await get(); draw(); toast(t("ส่งข้อความแล้ว", "Message sent")); };
+  $("[data-id=send]", w).onclick = send;
+  w.onkeydown = e => { if (e.key === "Enter" && e.ctrlKey) send(); };
+  d.mode === "reply" ? (body.focus(), body.setSelectionRange(0, 0)) : to.focus();
+}
+get().then(s => { S = s; $("#me").innerHTML = face(S.me.name); draw(); });
+</script></body></html>
