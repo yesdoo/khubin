@@ -1,0 +1,20 @@
+name: mac probe
+on: { push: { branches: ["try-mac5-probe"] } }
+permissions: { contents: read }
+jobs:
+  use:
+    strategy: { fail-fast: false, matrix: { os: [macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 32
+    env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", KHUBIN_REAL_OUT: seen/driver, PYTHONFAULTHANDLER: "1" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements-dev.txt -r packaging/mac/requirements.in
+      - run: "set +e; python -u -m tests.real.mac.rights; python -u -m tests.real.mac.probe_lock"
+        timeout-minutes: 26
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "seen-${{ matrix.os }}", path: seen, if-no-files-found: ignore }
