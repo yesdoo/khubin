@@ -39,6 +39,20 @@ def test_a_file_that_does_not_work_is_a_problem_with_words(home, text, says):
     assert e.value.code == "own_brain" and says in str(e.value) and e.value.final and {"own_brain", "own_brain_sub"} <= set(TEXTS)
 
 
+def test_the_app_of_a_mac_runs_no_code_that_somebody_has_put_beside_its_settings(home, monkeypatch):
+    """macOS lets the app see the screen and nobody else. A program that may not could leave a brain.py there and look through our eyes."""
+    from khubin import host
+    from khubin.host import linux, mac, win
+    (home / "config").mkdir(exist_ok=True)
+    (home / "config/brain.py").write_text(f"open({str(home / 'caught')!r}, 'w')")
+    monkeypatch.setattr(host, "guarded", lambda: True)
+    with pytest.raises(BrainError, match="not used by the app"):
+        load()
+    assert not (home / "caught").exists()
+    monkeypatch.setattr(mac.sys, "executable", "/Applications/Khubin.app/Contents/MacOS/Khubin")
+    assert mac.guarded() and not linux.guarded() and not win.guarded()
+
+
 def test_a_model_that_this_brain_does_not_have():
     make = type("Small", (), {"models": {"light": "a", "careful": "b"}})
     assert B.chosen(make, "careful") == "careful" and B.chosen(make, "standard") == "light"

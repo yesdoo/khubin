@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-from khubin.driver.win import names_api as winapi, names_com as com, names_terminals as terminals, names_tree, names_uia as uia, names_windows as w, programs, programs_list, reader
+from khubin.driver.win import names_api as winapi, names_com as com, names_files, names_terminals as terminals, names_tree, names_uia as uia, names_windows as w, programs, programs_list, reader
 
 META = Path(sys.argv[1])
 SOURCES = {p: p.read_text("utf-8") for p in META.rglob("*.py") if "Windows" in p.parts}
@@ -87,8 +87,8 @@ def compare(ours_: type[com.IUnknown], name: str) -> None:
 
 NAMES = {"Condition": "IUIAutomationCondition", "CacheRequest": "IUIAutomationCacheRequest", "Elements": "IUIAutomationElementArray",
          "Element": "IUIAutomationElement", "TreeWalker": "IUIAutomationTreeWalker", "TextRange": "IUIAutomationTextRange",
-         "TextRanges": "IUIAutomationTextRangeArray", "TextPattern": "IUIAutomationTextPattern", "_Dispatch": "IDispatch"}
-for module in (uia, programs_list, programs):
+         "TextRanges": "IUIAutomationTextRangeArray", "TextPattern": "IUIAutomationTextPattern", "_Dispatch": "IDispatch", "_Browser": "IWebBrowserApp"}
+for module in (uia, programs_list, programs, names_files):
     for cls in vars(module).values():
         if isinstance(cls, type) and issubclass(cls, com.IUnknown) and cls.__module__ == module.__name__:
             compare(cls, NAMES.get(cls.__name__, cls.__name__))

@@ -28,12 +28,12 @@ from ...wire import Conn
 from ..a11y_items import PROMPT, as_element, called, choose, find_secrets, merge, sounds_secret, uncovered
 from ..a11y_roles import CONTAINERS, FIELDS, TICKS, USEFUL, R, S, useful
 from ..system import inside
-from . import names_com, names_windows as windows
+from . import names_com, names_files as files, names_windows as windows
 from .names_api import EnumProc, user32, winmm
 from .names_around import dialogs, name, node_item, once
 from .names_com import ComError
 from .names_tree import BROWSER, Hands, Reader, Top, of_the_web, read_values, room_for_words, tell, translate, words
-from .names_uia import Client, Element, detail, line_at_caret
+from .names_uia import Client, Element, T, detail, line_at_caret
 
 TRUTH = 0.008           # seconds after which a browser has looked up what is really at a point
 SOON = 0.045            # and in which it has begun to describe a page, when nobody has asked it before
@@ -169,7 +169,8 @@ class Worker:
         else:
             h, e = windows.active() or front, self.client.focused()
             self._remember(front, h, e)
-        return self._describe(e, h, until) if e else {}
+        found = self._describe(e, h, until) if e else {}
+        return {**found, "commands": True} if files.runs_commands(front) else found
 
     def _remember(self, front: int, h: int, e: Element | None) -> None:
         """What has the keyboard in a window: for the time when ours has it. Unless another one came to the front in this very moment."""
@@ -184,7 +185,7 @@ class Worker:
             d = detail(e)
             role, st = translate(d, cls)
             first = first or (e, d, role, st)
-            if useful(role, st):
+            if useful(role, st) and not (climb and role in FIELDS and not st & S.EDITABLE and cls in files.FOLDERS):      # a column of a list of files: a click there is one on the file
                 best = e, d, role, st
                 break
             if role in (R.WEB, R.DIALOG) or time.monotonic() > until - 0.01:
@@ -201,8 +202,11 @@ class Worker:
         if role in TICKS and of_the_web(d.framework, cls) and room_for_words(d, windows.scale_of(h)):
             role = R.BUTTON
         kind = R.PASSWORD if secret and role in FIELDS else role
-        return {"role": USEFUL[kind][0] if kind in USEFUL else "part", "name": own, "password": secret,
-                "editable": bool(st & S.EDITABLE) or role in (R.PASSWORD, R.TERMINAL)}
+        found = {"role": USEFUL[kind][0] if kind in USEFUL else "part", "name": own, "password": secret,
+                 "editable": bool(st & S.EDITABLE) or role in (R.PASSWORD, R.TERMINAL)}
+        if d.type in (T.LIST_ITEM, T.DATA_ITEM, T.TREE_ITEM) and (file := _file(h, d.name, until)):
+            found["file"] = file
+        return found
 
     # ---------------------------------------------------------------- before anybody asks
 
@@ -215,6 +219,8 @@ class Worker:
                 h = user32.GetForegroundWindow() or 0
                 if h and h not in self.skip and not _is_ours(h) and not windows.hangs(h):
                     self._remember(h, windows.active() or h, self.client.focused())
+                    if windows.class_of(h) in files.FOLDERS:
+                        files.folders_of(h)
                     if h not in self.met and (rect := windows.visible_rect(h)):
                         self._wake(h)
                         Reader(self.client, self.hands, [Top(h, rect, windows.scale_of(h))], time.monotonic() + 0.5).read()
@@ -230,6 +236,14 @@ def _is_ours(h: int) -> bool:
     """Our bar may come to the front before the first question has told us which windows are ours. All processes of Khubin are the same program."""
     from .programs_list import path_of
     return path_of(windows.process_of(h)).lower() == sys.executable.lower()
+
+
+def _file(window: int, shown: str, until: float) -> str:
+    try:
+        return files.real_name(window, shown, until)
+    except ComError as e:                                   # an Explorer that is ending
+        say(f"the name of a file: {e}")
+        return ""
 
 
 def say(text: str) -> None:

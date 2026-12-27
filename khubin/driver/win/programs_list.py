@@ -22,7 +22,8 @@ from .names_api import kernel32, shell32, version
 from .names_com import APARTMENT, NO_DDE, PROPERTYKEY, PTR, UINT, VARIANT, ComError, IUnknown, TaskString, check, guid, method
 
 IDS = {"FOLDERID_AppsFolder": "1e87508d-89c2-42f0-8a7e-645a0f50ca58", "FOLDERID_Programs": "a77f5d77-2e2b-44c3-a6a2-aba601054a51",
-       "FOLDERID_CommonPrograms": "0139d44e-6afe-49f2-8690-3dafcae6ffb8", "BHID_EnumItems": "94f60519-2850-4924-aa5a-d15e84868039"}
+       "FOLDERID_CommonPrograms": "0139d44e-6afe-49f2-8690-3dafcae6ffb8", "BHID_EnumItems": "94f60519-2850-4924-aa5a-d15e84868039",
+       "FOLDERID_Desktop": "b4bfcc3a-db2c-424c-b029-7fe99a87c641", "FOLDERID_PublicDesktop": "c4aa340d-f20f-4863-afef-f87ef2e6ba25"}
 KEYS = {"PKEY_AppUserModel_ID": ("9f4c2855-9f79-4b39-a8d0-e1d42de1d5f3", 5), "PKEY_Link_TargetParsingPath": ("b9b4b3fc-2b51-4a42-b5d8-324146afcf25", 2),
         "PKEY_Link_Arguments": ("436f2667-14e2-4feb-b30a-146c53b5b674", 100)}
 SIGDN_PARENTRELATIVEPARSING, MUI_LANGUAGE_NAME, QUERY = 0x80018001, 8, 0x1000          # the last: PROCESS_QUERY_LIMITED_INFORMATION, allowed for everybody's

@@ -18,7 +18,12 @@ def session() -> Check:
 
 
 def ai() -> list[Check]:
-    """What the brain needs, whatever that is: a key, a sign-in, a program."""
+    """What the brain needs, whatever that is: a key, a sign-in, a program. Its lines come from many hands, and one of them may be the person's own: so a
+    report is only told how many are fine. The log has the codes of what went wrong."""
+    return [c._replace(told={True: "The AI: fine", False: "The AI: something is wrong", None: "The AI: a remark"}[c.ok]) for c in _ai()]
+
+
+def _ai() -> list[Check]:
     own = [Check(True, f"ต่อกับ AI ผ่านไฟล์ของคุณเอง ({own_file()})", f"Reaches the AI through a file of your own ({own_file()})")] if own_file().is_file() else []
     try:
         return own + load().check()

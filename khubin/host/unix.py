@@ -26,10 +26,20 @@ class Server:
         self._path.unlink(missing_ok=True)
 
 
+def _nobody_else(folder: Path) -> None:
+    """Without a folder for the session (XDG_RUNTIME_DIR) ours lies in /tmp, where another person may have made one of this name before us. Whoever owns
+    the folder around it can put a socket of their own in the place of ours."""
+    for place in (folder, folder.parent):
+        s = os.stat(place)
+        if s.st_uid not in (os.getuid(), 0) or s.st_mode & 0o002 and not s.st_mode & 0o1000:
+            raise PermissionError(f"{place} belongs to another person of this computer, or lets everybody in")
+
+
 async def serve(folder: Path, handler: Handler, limit: int) -> Server:
     import asyncio
 
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    _nobody_else(folder)
     os.chmod(folder, 0o700)
     path = folder / SOCKET
     if path.exists():
@@ -50,6 +60,10 @@ class Line:
     """The channel, from the side of the `khubin` command."""
 
     def __init__(self, folder: Path, timeout: float | None):
+        try:
+            _nobody_else(folder)
+        except FileNotFoundError as e:
+            raise NotRunning from e
         self._s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self._s.settimeout(timeout)
         try:

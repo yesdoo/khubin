@@ -42,6 +42,23 @@ def under(r: Reader, el: Any, x: float, y: float) -> dict:
 
 
 def focused(r: Reader) -> dict:
+    found = _focused(r)
+    button = "" if r.sort in BROWSERS or r.sort == "terminal" else _default(r)
+    return {**found, "default": button} if button else found
+
+
+def _default(r: Reader) -> str:
+    """The blue button of the window or of the sheet in it. A Mac says of no button that it has the keyboard, but Return presses this one."""
+    window = r.ask(api.get, r.app, "AXFocusedWindow")
+    if window is None:
+        return ""
+    sheets = [k for k in r.ask(api.some, window, "AXChildren", 0, 12) or [] if r.ask(api.get, k, "AXRole") == "AXSheet"]
+    button = r.ask(api.get, sheets[0] if sheets else window, "AXDefaultButton")
+    said = r.ask(api.several, button, ("AXTitle", "AXDescription", "AXEnabled"), otherwise={}) if button is not None else {}
+    return tidy(said.get("AXTitle") or said.get("AXDescription") or "") if said.get("AXEnabled", True) else ""
+
+
+def _focused(r: Reader) -> dict:
     el = r.ask(api.get, r.app, "AXFocusedUIElement")
     if el is None:
         return {}

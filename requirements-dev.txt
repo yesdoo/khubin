@@ -7,5 +7,6 @@ pytest-asyncio==1.5.0
 pytest-timeout==2.4.0
 pytest-xdist==3.9.0
 playwright==1.66.1
+pyyaml==6.0.5                           # what the workflows say
 # H.264 for the phone. Never in a download of ours: it brings x264 and x265, which are under the GPL. Without it the phone gets JPEG
 av==19.1.0

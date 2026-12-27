@@ -153,6 +153,10 @@ def away() -> bool:
     return Path(sys.executable).name == "Khubin" and bool(os.statvfs(sys.executable).f_flag & os.ST_RDONLY)
 
 
+def guarded() -> bool:
+    return _is_app()                                    # see also packaging/mac/launcher.c
+
+
 def our_age() -> float:
     """The launcher of the app becomes this process, so there is nobody else to ask."""
     what, info, size = (ctypes.c_int * 4)(1, 14, 1, os.getpid()), (ctypes.c_long * 128)(), ctypes.c_size_t(1024)     # CTL_KERN, KERN_PROC, KERN_PROC_PID

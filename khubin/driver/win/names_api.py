@@ -48,6 +48,7 @@ FUNCTIONS: dict[str, dict[str, tuple[Any, list]]] = {
         "GetForegroundWindow": (PTR, []),
         "AllowSetForegroundWindow": (INT, [UINT]),
         "GetAncestor": (PTR, [PTR, UINT]),
+        "GetDlgItem": (PTR, [PTR, INT]),
         "GetWindow": (PTR, [PTR, UINT]),
         "GetWindowLongPtrW": (LONG_PTR, [PTR, INT]),
         "GetWindowRect": (INT, [PTR, PTR]),

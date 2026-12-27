@@ -89,9 +89,11 @@ Requests (answers may fail with the codes in brackets):
   longer. `final:false` is the short wait between two steps of one answer (typically 30 to 250 ms; after open and url until
   the window or page is there); `final:true` is the wait before the next picture. The driver knows good times for each case.
   [`cancelled`, `person`]
-- `point {frame, x, y}` -> `{role, name, app, window, password:bool, editable:bool}` or `{}` within 80 ms
+- `point {frame, x, y}` -> `{role, name, app, window, password:bool, editable:bool, file}` or `{}` within 80 ms (`file`, only on Windows: what the file
+  there is really called, when the end of its name is not shown)
 - `focused {}` -> the same for the element with keyboard focus; `app`, `window`, `xid` and `typed` are always there (from X11),
-  the rest only when the program tells. `typed` counts the keys that the person has pressed in this window so far: what
+  the rest only when the program tells. `default` (a Mac): the button that Enter presses. `commands` (Windows): this is the window "Run", in whatever
+  language. `typed` counts the keys that the person has pressed in this window so far: what
   stands on the command line of a terminal may be theirs. `runs`, only in a terminal: the programs that have the keyboard there
   (`"nano"`, `"cat less"`), `""` when its shell waits at the prompt, null when nobody can tell (several tabs). While the
   overview of GNOME is open, no program has the keyboard: `app` is empty
@@ -337,7 +339,10 @@ line, and in a pager it turns to the next one (but not after `!`, or after Ctrl+
 name after Ctrl+O); any other program gets an answer, and the card says so. In the box for commands (Alt+F2, Win+R) Enter always
 asks, whoever has put something in. Windows runs commands in more places: the search of Start, and the address bar of the Explorer and
 of the windows where a file is chosen; there it asks about what looks like a command line and about whatever was pasted, because pages
-that pretend to be a captcha have people do just that. Below "Save changes?" a plain "No", as many programs of Windows offer it, counts
+that pretend to be a captcha have people do just that. An old window of a Windows terminal runs every line at once when something is pasted, so there the
+pasting itself asks. The console of a web page runs what is written there as the page would. Whoever opens a file that is a program is asked, and the
+driver says what it is really called, because Windows shows `invoice.pdf` for `invoice.pdf.exe`. An address that has a sentence or a mail address in it is
+asked about too: a page only has to talk the AI into opening it, and the words are gone. Below "Save changes?" a plain "No", as many programs of Windows offer it, counts
 as throwing the work away.
 
 **Speech.** `pause` starts a turn early: only steps that can be undone may run before `final`. If the person keeps

@@ -341,7 +341,9 @@ class Turn:
             s.emit("spot", role=spot.role, name=spot.name, text=spot.text, near=spot.near[:200], unread=spot.unread)
             if s.hands.blocked(spot.app, title):
                 return "blocked"
-            verdict = s.guard.before_click(a, spot) if a.verb != "right" else s.guard.before_other(a)
+            if s.guard.opens_a_download(a, spot) and not spot.near:
+                spot.near = await s.hands.around(a.x, a.y, self.frame)
+            verdict = s.guard.before_click(a, spot)
             if isinstance(verdict, Ask) and verdict.kind == "step" and spot.unread and not a.serious:
                 # The only reason is that nobody has read what the button belongs to. Reading the whole screen takes a third of a
                 # second, and a question to the person takes many.

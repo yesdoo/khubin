@@ -71,7 +71,7 @@ UNQUOTED = r"^(?:[^'\"\\]|\\.|'[^']*'|\"(?:[^\"\\]|\\.)*\")*"         # before a
 # In $'\'' the first ' behind the $ does not end the quote. We took what follows for a word, and the shell ran it.
 TRICKS = r"[`>\n]|\$\(|<\(|\\$|\bsudo\b|!(?=[^\s=])|\bprintf\s+-v|" + UNQUOTED + r"\$'"
 # Reading these is no harm, but what is on the screen goes to the AI.
-PRIVATE = re.compile(r"\.ssh\b|\.gnupg|\.aws\b|\.netrc|\.pgpass|\.env\b|\bid_(?:rsa|ed25519|ecdsa)|credential|secret|passw|token|/shadow\b|\.(?:pem|key|kdbx|p12|pfx)\b", re.I)
+PRIVATE = re.compile(r"\.ssh\b|\.gnupg|\.aws\b|\.netrc|(?:api|private|access)[_-]?key|\w_key\b|_history\b|\bkeys\.json|chatgpt\.json|logins\.json|\bcookies\b|\.pgpass|\.env\b|\bid_(?:rsa|ed25519|ecdsa)|credential|secret|passw|token|/shadow\b|\.(?:pem|key|kdbx|p12|pfx)\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -116,6 +116,21 @@ def runs_in(shell: str, app: str, title: str, field: str, text: str) -> bool:
         return False
     from . import commands_windows
     return commands_windows.runs_in(app, title, field, text)
+
+
+# Files that do something of their own as soon as they are opened. A shell script is none on Linux, where the file manager shows its text.
+PROGRAM_FILES = {
+    "bash": r"appimage|run|desktop|deb|rpm|flatpakref|flatpakrepo|snap|jar",
+    "zsh": r"app|command|tool|terminal|pkg|mpkg|scptd?|applescript|workflow|action|shortcut|mobileconfig|prefpane|inetloc|fileloc|jar",
+    "windows": r"exe|com|bat|cmd|ps1|vb[se]?|jse?|ws[fh]|hta|ms[ip]|msix(?:bundle)?|appx(?:bundle)?|appinstaller|application|appref-ms|scr|pif|cpl|msc|reg|jar|pyw?|"
+               r"lnk|url|search-ms|library-ms|settingcontent-ms|diagcab|chm|xll|iso|img|vhdx?",
+}
+
+
+def is_program(shell: str, name: str) -> bool:
+    """Is this the name, or the path, of a file that runs when somebody opens it?"""
+    s = name.strip(" .\"'“”")
+    return bool(re.search(rf"[^\s/\\]\.(?:{PROGRAM_FILES[shell]})$", s, re.I)) and not re.fullmatch(r"(?:https?:/*|[^\s@]+@)?(?:[\w-]+\.)+com", s, re.I)
 
 
 def _harmless(command: str, r: Rules) -> bool:

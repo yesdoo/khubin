@@ -15,14 +15,14 @@ DATA=${XDG_DATA_HOME:-$HOME/.local/share}
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 APP=$DATA/khubin
 BIN=$HOME/.local/bin
-PY=/usr/bin/python3
+PY=/usr/bin/python3        # always with -I: this is run in the folder of the downloads, and a json.py that lies there would be taken for Python's own
 AGAIN="wget -qO- $SITE/latest/download/install.sh | bash"
 TEMP= NEW=
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 
 check() {
-  $PY - <<'PY' || { echo "Khubin needs Ubuntu 24.04 with its usual desktop. Missing packages can be installed with: / แพ็กเกจที่ขาด ติดตั้งได้ด้วย:"; echo "  sudo apt install python3-gi python3-dbus python3-pil gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-atspi-2.0"; exit 1; }
+  $PY -I - <<'PY' || { echo "Khubin needs Ubuntu 24.04 with its usual desktop. Missing packages can be installed with: / แพ็กเกจที่ขาด ติดตั้งได้ด้วย:"; echo "  sudo apt install python3-gi python3-dbus python3-pil gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-atspi-2.0"; exit 1; }
 import sys
 assert sys.version_info >= (3, 12), "Python 3.12 or newer is needed"
 import dbus, PIL, gi
@@ -36,7 +36,7 @@ download() {
   TEMP=$(mktemp -d)
   local have
   have=$(sed -n 's/^__version__ = "\([0-9.]*\)"$/\1/p' "$APP/current/app/khubin/__init__.py" 2>/dev/null || true)
-  $PY - "$SITE" "$KEYS" "$TEMP" "$have" <<'PY' || { echo "Nothing was installed. / ยังไม่ได้ติดตั้งอะไร"; exit 1; }
+  $PY -I - "$SITE" "$KEYS" "$TEMP" "$have" <<'PY' || { echo "Nothing was installed. / ยังไม่ได้ติดตั้งอะไร"; exit 1; }
 import base64, hashlib, json, subprocess, sys, tarfile, urllib.request
 from pathlib import Path
 site, keys, folder, have = sys.argv[1], sys.argv[2].split(), Path(sys.argv[3]), sys.argv[4]

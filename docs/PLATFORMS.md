@@ -451,7 +451,7 @@ with everything there is to show, in the person's language: its docstrings say w
 For the bench, whose desktops have no settings and no store of keys: `KHUBIN_AI=openai KHUBIN_KEY_FILE=/a/file` (see `core/ways/keys.py`).
 
 Who wants to connect something else puts a file `brain.py` into the settings folder with a class `Brain` that follows the interface; `khubin
-doctor` says when one is in use. Nobody outside a brain knows whether there is a key, a sign-in or a program behind it:
+doctor` says when one is in use. The app for the Mac does not run it (`host.guarded`): with a file there any other program would have the permissions that macOS has given to Khubin alone. Nobody outside a brain knows whether there is a key, a sign-in or a program behind it:
 
 - `models`: what can be chosen in the settings (`standard`, `careful`, `light`; the first one counts when it has not the chosen one).
   The settings window gets them as `options.models`.

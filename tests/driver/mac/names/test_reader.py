@@ -407,3 +407,16 @@ def test_single_programs_only_is_not_enough(mac):
     assert mac.reader.allowed()
     world.trusted.update(all=False)
     assert not mac.reader.allowed(), "AXIsProcessTrusted alone would say yes"
+
+
+def test_the_button_that_return_presses(ask, form):
+    """A Mac says of no button that it has the keyboard."""
+    window = form.kids[0]
+    form.more["AXFocusedWindow"] = window
+    assert "default" not in ask.focused()
+    window.more["AXDefaultButton"] = El("AXButton", AXTitle="Send")
+    assert ask.focused()["default"] == "Send" and ask.focused()["name"] == "Email"
+    window.add(El("AXSheet", at=(300, 100, 300, 200), AXDefaultButton=El("AXButton", AXTitle="Delete")))
+    assert ask.focused()["default"] == "Delete", "the sheet has the keyboard"
+    del form.more["AXFocusedUIElement"]
+    assert ask.focused() == {"default": "Delete"}
