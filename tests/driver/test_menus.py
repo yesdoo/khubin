@@ -102,7 +102,7 @@ def test_a_menu_that_is_still_open_is_not_opened_again(t, files):
 
 
 def test_a_menu_that_is_only_fading_away_is_not_clicked(t, desk, files):
-    """On a Mac it could still be seen 0.4 s after their click on our card. It took nothing any more, and the click went to the row below it."""
+    """On a Mac it may still be seen 0.4 s after their click on our card. A click on it then would choose nothing, or go through it to the row below."""
     step(t, "right", files.window, "1042 Baan Rim Nam")
     here = asks(t, files)
     for part in files.menus[-1].parts:
