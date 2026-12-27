@@ -1,0 +1,27 @@
+name: whole mac driver
+on: { push: { branches: ["try-whole-mac-d"] } }
+permissions: { contents: read }
+jobs:
+  use:
+    strategy: { fail-fast: false, matrix: { os: [macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements-dev.txt -r packaging/mac/requirements.in
+      - run: python -m pytest -q --timeout 120 tests/driver/mac tests/test_mac_lazy.py tests/driver/test_contract.py tests/driver/test_service.py tests/ui/mac
+        if: always()
+      - run: python -u -m tests.real.mac.rights
+        if: always()
+        timeout-minutes: 5
+        env: { KHUBIN_REAL_DESKTOP: "yes" }
+      - run: python -u -m tests.real.mac.driver
+        if: always()
+        timeout-minutes: 12
+        env: { KHUBIN_REAL_DESKTOP: "yes" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "seen-${{ matrix.os }}", path: "*pictures*", if-no-files-found: ignore }
