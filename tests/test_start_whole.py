@@ -200,7 +200,7 @@ async def test_a_mac_in_thai_where_everything_has_to_be_allowed(newcomer, servic
     await n.title("macOS จะถามอีกครั้ง")
     mac.allowed["screen"] = True
     await n.title("ลองถามว่า")
-    assert n.restarted == ["driver"]
+    assert not n.restarted, "a new driver could make macOS ask once more"
     await n.press("ข้าม")
     await n.title("ให้คู่บินคลิก")
     assert "การข้ามการป้องกันระบบและแอป" in await n.start.inner_text(".steps")
@@ -210,6 +210,7 @@ async def test_a_mac_in_thai_where_everything_has_to_be_allowed(newcomer, servic
     await n.title("ยังขาดอีกนิดเดียว")
     mac.allowed["control"] = True
     await n.title("คราวนี้ให้ทำให้")
+    assert n.restarted == ["driver"]
     await n.press("ข้าม")
     await n.title("พูดแทนพิมพ์")
     assert "OpenAI" in await n.start.inner_text("#card") and not n.s.mic_on
