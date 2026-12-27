@@ -1,5 +1,6 @@
 """What our windows on Windows decide by themselves, without a Windows."""
 import ctypes as C
+from types import SimpleNamespace
 
 import pytest
 
@@ -68,6 +69,24 @@ def test_a_window_is_cut_from_top_to_bottom(monkeypatch):
     assert size == len(data) == 32 + 16 * head.nCount and (head.rcBound.left, head.rcBound.top, head.rcBound.right, head.rcBound.bottom) == (5, 7, 105, 51)
     assert [r.top for r in rects] == sorted(r.top for r in rects) and all(a.bottom == b.top for a, b in zip(rects, rects[1:]))
     assert window.paint("#12151C") == 0x1C1512 and Rect(1, 2, 3, 4).w == 3
+
+
+@pytest.mark.parametrize("front,given", [(7, [0]), (8, [])])
+def test_a_page_that_comes_after_its_window_gets_the_keyboard(monkeypatch, front, given):
+    """The field for the key looked ready to be written into, and the letters went nowhere."""
+    from khubin.ui.win import view
+    focused, heard = [], []
+    monkeypatch.setattr(view.View, "runtime", SimpleNamespace(soon=lambda f: f()), raising=False)
+    monkeypatch.setattr(view.w, "GetForegroundWindow", lambda: front, raising=False)
+    page = view.View("welcome", heard.append, heard.append)
+    page._window = 7
+    page.focus()                                                # Windows gives the keyboard to our window: there is no page yet
+    page._controller = SimpleNamespace(MoveFocus=focused.append)
+    message = SimpleNamespace(get_Source=lambda: page._address, TryGetWebMessageAsString=lambda: "ready")
+    page._on_message(message)
+    page._on_message(message)
+    view.View.all.discard(page)
+    assert focused == given and heard == ["ready", "ready"]
 
 
 def test_the_pages_have_no_origin_and_nothing_from_elsewhere():
