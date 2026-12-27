@@ -46,6 +46,7 @@ LOOK_AFTER = 0.05               # seconds between two looks whether we still hea
 SAME = 1.0                      # a tool for the mouse (Mos) takes our scrolling and sends it again, smoother, under its own number
 KEYS = (Q.kCGEventKeyDown, Q.kCGEventKeyUp, Q.kCGEventFlagsChanged)
 HEARD = (*DOWN.values(), *MOVES, *KEYS, Q.kCGEventScrollWheel)
+TICK, LATEST = 125 / 3 * 1e-9, 10.0                      # seconds; no news is older than that
 OFF = (Q.kCGEventTapDisabledByTimeout, Q.kCGEventTapDisabledByUserInput)
 NUMBER = {0: 1, 1: 3, 2: 2}     # of the buttons, as Person knows them
 TURNED = (Q.kCGScrollWheelEventPointDeltaAxis1, Q.kCGScrollWheelEventPointDeltaAxis2, Q.kCGScrollWheelEventDeltaAxis1, Q.kCGScrollWheelEventDeltaAxis2)
@@ -63,6 +64,13 @@ class KhubinNews(AppKit.NSObject):
             self.call()
         except Exception as e:
             traceback.print_exception(e)
+
+
+def happened(stamp: int) -> float:
+    """The time on an event, as time.monotonic() counts. On a computer that is busy we hear of a key up to a tenth of a second late. Some events carry
+    nanoseconds and some the ticks of the processor, which are 42 times as long; only one of the two can have been a moment ago."""
+    now = time.monotonic()
+    return next((at for at in (stamp * 1e-9, stamp * TICK) if 0 <= now - at < LATEST), now)
 
 
 def _news(call: Callable[[], None]) -> Any:
@@ -254,9 +262,11 @@ class Watch:
             if kind in OFF:
                 self._look_after()
             else:
+                self._person.at = happened(Q.CGEventGetTimestamp(event))
                 self._take(kind, event)
         except Exception as e:
             traceback.print_exception(e)
+        self._person.at = math.inf
         return event
 
     def _take(self, kind: int, event: Any) -> None:

@@ -1,4 +1,5 @@
 """How mouse, keys and the watch over the person work on a Mac, on the stand-in of standin.py."""
+import time
 import unicodedata
 from types import SimpleNamespace
 
@@ -454,6 +455,21 @@ def test_the_hands_stop_without_asking_the_window_server(m, s, screen, monkeypat
     w._person.arm(True)
     w._take(10, standin.Event(10, (100, 200), kCGKeyboardEventKeycode=4))
     assert stop.ended_by_person and w._person.typed == {3: 1}
+
+
+@pytest.mark.parametrize("unit", [1e-9, 125 / 3 * 1e-9])
+def test_the_time_on_an_event_counts_and_not_when_we_hear_of_it(m, s, screen, unit):
+    """In nanoseconds or in ticks of the processor: which of them is never said."""
+    own, stop, told = Own(), Stop(), []
+    w = m.watch.Watch(Person(None, stop, own, 2.0, lambda what, **about: told.append(what)), own, lambda: None)
+    enter = standin.Event(10, (100, 200), kCGKeyboardEventKeycode=0x24)
+    enter.stamp = round((time.monotonic() - 0.05) / unit)
+    w._person.arm(True)
+    w._came(None, 10, enter, None)
+    assert told == [] and w._person.at == float("inf")
+    enter.stamp = round(time.monotonic() / unit) + 1
+    w._came(None, 10, enter, None)
+    assert told == ["takeover"]
 
 
 def test_what_macos_asks_is_for_the_person(s, screen):

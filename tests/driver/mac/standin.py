@@ -92,6 +92,8 @@ def _quartz() -> types.ModuleType:
     @f
     def CGEventSetLocation(e, at): e.at = tuple(at)
     @f
+    def CGEventGetTimestamp(e): return getattr(e, "stamp", 0)
+    @f
     def CGEventGetFlags(e): return e.flags
     @f
     def CGEventSetFlags(e, flags): e.flags = flags

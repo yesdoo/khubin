@@ -918,6 +918,29 @@ def esc_twice(p: Person) -> None:
     quit_app("TextEdit")
 
 
+@part
+def enter_is_no_hand(p: Person) -> None:
+    M.step("The Enter that sends a request is not the hand that stops it")
+    somebody_writes()
+    p.ai.plays["wait a moment"] = lambda s, n: Answer('done "Yes."', late=0.4)
+    stopped = 0
+    p.opens_bar()
+    for _ in range(40):
+        write("wait a moment")
+        at = key("enter")
+        p.watch.wait(at, "task", 4)
+        if p.watch.since(at, "state", state="paused"):
+            stopped += 1
+            press(MORE["stop"][1], 3)
+            p.watch.wait(at, "task", 3)
+        p.closes_bar()
+        p.opens_bar()
+        time.sleep(0.3)
+    p.closes_bar()
+    measured["stopped_by_enter"] = stopped
+    M.holds("forty requests, one after the other", not stopped, f"{stopped} waited for the person")
+
+
 def simple(p: Person, request: str) -> bool:
     """Does an ordinary request still work? It opens a program and writes something there."""
     somebody_writes()
