@@ -47,8 +47,9 @@ def test_every_place_is_right_to_the_pixel(on):
         window, items, picture = on.window(title=on.title), on.items(on.title), on.picture()
         return [bad for name, colour in COLOURS.items() if (bad := same_box(item(items, name), coloured(picture, colour, window), 1))]
     began, first = time.monotonic(), wrong()
-    if first:           # Once in five runs on GitHub the place of the last button was not yet the one in the picture. Chrome seems to tell of a layout after it has drawn it
-        while (left := wrong()) and time.monotonic() - began < 3:
+    if first:           # Of a button in whose middle a busy Chrome still names something else, the reader tells only the third that it is sure of (_edges in
+        # a11y_pages.py). A click there is right, but when Chrome has time the button has to be there as a whole.
+        while (left := wrong()) and time.monotonic() - began < 8:
             time.sleep(0.1)
         assert not left, "\n".join(left)
         warnings.warn(f"right only after {time.monotonic() - began:.1f} s; before: {first}")
