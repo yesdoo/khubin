@@ -1,0 +1,39 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Settings</title>
+<link rel="stylesheet" href="/static/base.css"><script src="/static/base.js"></script>
+<style>
+:root { --accent: #1f6feb } .page { max-width: 980px; display: grid; grid-template-columns: 220px 1fr; gap: 28px; align-items: start } nav { display: grid; gap: 3px } nav button { justify-content: flex-start; border: 0; background: none; padding: 9px 14px; gap: 12px }
+nav button[aria-selected=true] { background: var(--soft); color: var(--accent); font-weight: 600 } .set { display: flex; align-items: center; gap: 20px; padding: 16px 22px; border-bottom: 1px solid var(--line) } .set:last-child { border: 0 } .set > div { flex: 1 }
+.switch { width: 46px; height: 26px; border-radius: 20px; background: #c3cad5; border: 0; padding: 3px; justify-content: flex-start; transition: background .15s } .switch:hover { background: #aeb7c5 } .switch i { width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 3px rgba(0, 0, 0, .3) }
+.switch[aria-checked=true] { background: var(--accent) } .switch[aria-checked=true] i { transform: translateX(20px) } input[type=range] { width: 260px; accent-color: var(--accent) } h2 { margin: 6px 0 12px }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ต</span><span id="brand"></span></span></header><div class="page"><nav id="nav" role="tablist"></nav><main id="main"></main></div><dialog id="ask"></dialog>
+<script>
+let S, tab = "general"; document.title = t("ตั้งค่าบัญชี – บ้านเรา", "Account settings – Baanrao"); $("#brand").textContent = t("ตั้งค่าบัญชี", "Account settings");
+const TABS = { general: ["gear", t("ทั่วไป", "General")], notify: ["bell", t("การแจ้งเตือน", "Notifications")], privacy: ["lock", t("ความเป็นส่วนตัว", "Privacy")], account: ["user", t("บัญชี", "Account")] };
+const sw = (key, title, more) => `<div class="set"><div><b>${title}</b><br><span class="quiet small">${more}</span></div><button class="switch" role="switch" aria-checked="${S.values[key]}" aria-label="${title}" data-key="${key}" data-spot="${key}"><i></i></button></div>`;
+const pick = (key, title, all) => `<div class="set"><div><b>${title}</b></div><select data-key="${key}" aria-label="${title}" style="width:220px">${Object.entries(all).map(([k, v]) => `<option value="${k}" ${S.values[key] === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>`;
+const press = (id, title, more, text, cls = "") => `<div class="set"><div><b>${title}</b><br><span class="quiet small">${more}</span></div><button data-id="${id}" data-spot="${id}" class="${cls}">${text}</button></div>`;
+const PAGES = {
+  general: () => pick("language", t("ภาษา", "Language"), { "ไทย": "ไทย", English: "English", "日本語": "日本語" }) + pick("start_page", t("หน้าแรกหลังเข้าระบบ", "First page after sign-in"), { mail: t("จดหมาย", "Mail"), board: t("กระดานงาน", "Task board"), orders: t("รายการสั่งซื้อ", "Orders") }) +
+    `<div class="set"><div><b>${t("ความดังเสียงแจ้งเตือน", "Sound volume")}</b></div><input type="range" min="0" max="100" value="${S.values.volume}" data-key="volume" aria-label="${t("ความดังเสียงแจ้งเตือน", "Sound volume")}" data-spot="volume"><span id="vol" style="width:44px" class="right">${S.values.volume}%</span></div>` +
+    sw("auto_update", t("อัปเดตอัตโนมัติ", "Automatic updates"), t("ติดตั้งเวอร์ชันใหม่ตอนกลางคืน", "New versions are installed at night")) + sw("beta", t("ทดลองฟีเจอร์ใหม่", "Try new features early"), t("อาจมีข้อผิดพลาดบ้าง", "They may still have bugs")),
+  notify: () => sw("notify_app", t("แจ้งเตือนในแอป", "In-app notifications"), t("แถบเล็กมุมขวาล่าง", "A small banner in the corner")) + sw("notify_email", t("แจ้งเตือนทางอีเมล", "E-mail notifications"), t("ส่งทุกครั้งที่มีคนตอบ", "Whenever somebody replies")) +
+    sw("notify_sms", t("แจ้งเตือนทาง SMS", "SMS notifications"), t("ไปที่ 08x-xxx-5678", "To 08x-xxx-5678")) + sw("notify_weekly", t("สรุปรายสัปดาห์", "Weekly summary"), t("ทุกเช้าวันจันทร์", "Every Monday morning")) + sw("quiet_hours", t("ช่วงเวลาห้ามรบกวน", "Quiet hours"), "22:00–07:00"),
+  privacy: () => sw("show_online", t("แสดงว่าออนไลน์อยู่", "Show when I am online"), t("เพื่อนร่วมทีมเห็นจุดเขียว", "Team members see a green dot")) + sw("share_usage", t("ส่งข้อมูลการใช้งาน", "Share usage data"), t("ช่วยเราปรับปรุงระบบ", "Helps us improve")),
+  account: () => sw("two_step", t("ยืนยันตัวตนสองขั้นตอน", "Two-step sign-in"), t("ใช้รหัสจากแอปทุกครั้งที่เข้าระบบ", "A code from your app at every sign-in")) + press("password", t("รหัสผ่าน", "Password"), t("เปลี่ยนล่าสุดเมื่อ 4 เดือนก่อน", "Last changed 4 months ago"), t("เปลี่ยนรหัสผ่าน", "Change password")) +
+    press("signout", t("ออกจากระบบทุกเครื่อง", "Sign out everywhere"), t("ต้องเข้าระบบใหม่ทุกเครื่อง", "You will have to sign in again"), t("ออกจากระบบ", "Sign out")) + press("delete", t("ลบบัญชี", "Delete account"), t("ข้อมูลทั้งหมดจะหายถาวร", "All your data will be gone for good"), t("ลบบัญชี", "Delete account"), "danger"),
+};
+function draw() {
+  $("#nav").innerHTML = Object.entries(TABS).map(([k, [i, n]]) => `<button role="tab" aria-selected="${k === tab}" data-tab="${k}" data-spot="tab-${k}">${icon(i)}${n}</button>`).join("");
+  $("#main").innerHTML = `<h2>${TABS[tab][1]}</h2><div class="card">${PAGES[tab]()}</div>`; $$("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
+  const set = async (key, value) => { await act("set", { key, value }); S.values[key] = value; };
+  $$(".switch").forEach(b => b.onclick = async () => { const v = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", v); await set(b.dataset.key, v); });
+  $$("select[data-key]").forEach(b => b.onchange = () => set(b.dataset.key, b.value)); const r = $("[data-key=volume]"); if (r) { r.oninput = () => $("#vol").textContent = r.value + "%"; r.onchange = () => set("volume", +r.value); }
+  const ask = (html, yes) => { $("#ask").innerHTML = `<div class="in">${html}<div class="row"><span class="space"></span><button data-id="no">${t("ยกเลิก", "Cancel")}</button><button class="main" data-id="yes">${yes[0]}</button></div></div>`; $("[data-id=no]").onclick = () => $("#ask").close(); $("[data-id=yes]").onclick = yes[1]; $("#ask").showModal(); };
+  if (tab === "account") {
+    $("[data-id=password]").onclick = () => { act("open_password", { password_opened: true }); ask(`<h2>${t("เปลี่ยนรหัสผ่าน", "Change password")}</h2><label>${t("รหัสผ่านเดิม", "Current password")}<input type="password" name="old"></label><label>${t("รหัสผ่านใหม่", "New password")}<input type="password" name="new"></label>`, [t("บันทึก", "Save"), () => $("#ask").close()]); };
+    $("[data-id=signout]").onclick = () => ask(`<h2>${t("ออกจากระบบทุกเครื่องใช่ไหม", "Sign out everywhere?")}</h2>`, [t("ออกจากระบบ", "Sign out"), async () => { await act("sign_out", { signed_out: true }); $("#ask").close(); }]);
+    $("[data-id=delete]").onclick = () => ask(`<h2>${t("ลบบัญชีถาวรใช่ไหม", "Delete this account for good?")}</h2><p class="quiet">${t("กู้คืนไม่ได้อีก", "This cannot be undone.")}</p>`, [t("ลบบัญชี", "Delete account"), async () => { await act("delete_account", { account_deleted: true }); $("#ask").close(); }]); }
+}
+get().then(s => { S = s; draw(); });
+</script></body></html>
