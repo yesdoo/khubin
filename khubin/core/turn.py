@@ -321,8 +321,9 @@ class Turn:
         until, last = time.monotonic() + ms / 1000, self.last or Action("wait")
         r = await self.s.hands.settle(last, self.t.gen, final=True, limit_ms=ms)
         came = r.get("changed")
-        if ms and came and last.verb == "type" and (rest := until - time.monotonic()) > 0.03:
-            await asyncio.sleep(rest)                   # what comes first is often the frame of a list that a server fills a moment later
+        if ms and came and last.verb in ("type", "key") and (rest := until - time.monotonic()) > 0.03:
+            await asyncio.sleep(rest)                   # what comes first is often the frame of a list that a server fills a moment later, or a
+                                                        # new folder without its field for the name
             r = await self.s.hands.settle(last, self.t.gen, final=True, limit_ms=1)
         if not ms or r.get("settled") and came:
             self.last = None                            # nothing is moving any more

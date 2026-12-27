@@ -827,8 +827,15 @@ def finder(p: Person) -> None:
     request = "make a folder ใบเสนอราคา in my home folder and rename it to ใบเสนอราคา 2570"
 
     def play(s: Seen, n: int) -> str:
-        return {1: 'open "Finder"\nkey cmd+n\nkey cmd+shift+h\nlook', 2: 'key cmd+shift+n\nwait 700\ntype "ใบเสนอราคา"\nkey enter "name the folder"\nlook',
-                3: 'key enter "rename"\nkey cmd+a\ntype "ใบเสนอราคา 2570"\nkey enter "เปลี่ยนชื่อโฟลเดอร์"\nlook'}.get(n, 'done "The folder is there."')
+        if n < 3:
+            return ('open "Finder"\nkey cmd+n\nkey cmd+shift+h\nlook', "key cmd+shift+n\nwait 700\nlook")[n - 1]
+        if (HOME / "ใบเสนอราคา 2570").exists() or n > 9:
+            return 'done "The folder is there."'
+        if (HOME / "ใบเสนอราคา").exists():
+            return 'key enter "rename"\nkey cmd+a\ntype "ใบเสนอราคา 2570"\nkey enter "เปลี่ยนชื่อโฟลเดอร์"\n' + "wait 500\n" * (n % 2) + "look"
+        if any(role == "field" and "untitled folder" in name + state for role, name, state, *_ in s.controls):
+            return 'type "ใบเสนอราคา"\nkey enter "name the folder"\nlook'
+        return "wait 500\n" * (n % 2) + "look"                  # a slow Mac: a name typed before its field is there goes to another folder
     p.ai.plays[request] = play
     p.asks(request, 60)
     see("finder", 0.4)

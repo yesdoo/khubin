@@ -155,10 +155,11 @@ def test_those_words():
 # ------------------------------------------------------------------ saving twice
 
 
-@pytest.mark.parametrize("step,to_the_end", [('type "ไร่ชาภูผา"', True), ("scroll 600 500 down 8", False)])
-async def test_after_typing_a_wait_lasts_as_long_as_it_says(tmp_path, step, to_the_end):
+@pytest.mark.parametrize("step,to_the_end", [('type "ไร่ชาภูผา"', True), ("key cmd+shift+n", True), ("scroll 600 500 down 8", False)])
+async def test_after_typing_and_after_a_key_a_wait_lasts_as_long_as_it_says(tmp_path, step, to_the_end):
     """Real: below a field for customers the offer to create a new one came at once, and the names from the server only 0.6 s
-    later. The wait of 0.8 s ended after 0.5, and the person was told that there is no such customer. After other steps a wait
+    later. The wait of 0.8 s ended after 0.5, and the person was told that there is no such customer. And in the Finder of a slow
+    Mac the wait for a new folder's name field ended before the folder was there: the name went to another one. After other steps a wait
     ends when something has come and is at rest: seven of them while a long list was loading would take 5 s more."""
     w = World(tmp_path, [step + "\nwait 300\nlook\n", "done\n"])
     w.driver.settled = [{"settled": True, "changed": True}] * 3
