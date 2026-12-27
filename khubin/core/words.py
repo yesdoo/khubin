@@ -243,7 +243,7 @@ RUN_MENU = _rx(r"^(?:run|เรียกใช้|รัน)$")
 SCRIPT_EDITORS = re.compile(r"\bpowershell ise\b|^(?:script editor|automator|shortcuts)$", re.I)
 CONSOLES = re.compile(r"\bconsole prompt\b|^devtools\b|^developer tools\b|\bweb console\b|เครื่องมือสำหรับนักพัฒนา", re.I)
 # These programs ask themselves before several lines are pasted; the other terminals of Windows run each line as soon as it is there.
-ASKS_BEFORE_PASTING = re.compile(r"^(?:windows )?terminal$", re.I)
+ASKS_BEFORE_PASTING = re.compile(r"^(?:windows )?terminal(?: \(.*\))?$", re.I)             # "Terminal (Command Prompt)"
 MAILS = _rx(r"\b(?:gmail|mail|outlook|thunderbird|roundcube|proton)\b", r"อีเมล", r"จดหมาย", r"^เมล(?=\s|$)")
 WRITES_TO_PEOPLE = _rx(r"\b(?:comment|reply|write (?:a |to )|type a message|send a message|message #|what's on your mind)\b", r"ความคิดเห็น", r"คอมเมนต์", r"ตอบกลับ", r"พิมพ์ข้อความ",
                        r"^ข้อความ ?#", r"คุณกำลังคิดอะไร", r"\bmessenger\b")

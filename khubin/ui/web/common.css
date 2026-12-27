@@ -23,6 +23,7 @@
   --font: "Khubin", "Noto Sans", "Noto Sans Thai", "Ubuntu Sans", sans-serif;
   --mono: "Ubuntu Sans Mono", "Noto Sans Mono", "Noto Sans Thai", "SF Mono", "Menlo", "Cascadia Mono", "Consolas", monospace;
   forced-color-adjust: none;                                    /* the contrast themes of Windows would take the edges away: our own colours can be chosen, and are always readable */
+  --scheme: dark;                                               /* light on a light background: for what the browser itself draws into a field */
   --ease: cubic-bezier(.4, 0, .2, 1);
   --morph: .22s var(--ease);
 }
@@ -49,6 +50,8 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 button > span { position: relative; top: .5px; }
 
 textarea, input { -webkit-user-select: text; user-select: text; cursor: text; }
+
+input[type="password"] { color-scheme: var(--scheme); }         /* Edge has an eye in there, else black on our dark page */
 
 .icon { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .icon.solid { fill: currentColor; stroke: none; }

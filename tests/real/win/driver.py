@@ -271,6 +271,44 @@ def person(r: Report) -> None:
         r("their keys are counted", until(lambda: d.call("focused").get("typed") != before, 2), {"before": before})
 
 
+def late(r: Report) -> None:
+    """The Enter that has sent the request, heard only after the request has begun: what counts is the time that Windows writes on it."""
+    from khubin.driver.own import Own
+    from khubin.driver.person import Person
+    from khubin.driver.stop import Stop
+    from khubin.driver.win import watch as W
+    from khubin.driver.win.screen import Screen
+    told, heard, own, stop, happened = [], [], Own(), Stop(), W.happened
+    p = Person(Screen(), stop, own, 1.0, lambda what, **about: told.append(what))
+    w = W.Watch(p, own, lambda: None)
+    w.start()
+    W.happened = lambda stamp: heard.append(happened(stamp)) or heard[-1]
+    with helper("person") as hand:
+        for name, before, busy in (("pressed before the beginning", True, 0.3), ("pressed after it", False, 0.3), ("nobody is late", False, 0.0)):
+            stopped, early = 0, []
+            for _ in range(12):
+                p.arm(False)
+                until(lambda: w.sees(), 3)
+                time.sleep(0.05)
+                told.clear(), heard.clear(), hand.said.clear()
+                if not before:
+                    p.arm(True)
+                    time.sleep(0.05)
+                w._inside(lambda: time.sleep(busy))
+                time.sleep(0.02)
+                hand.ask(do="key")
+                at = hand.wait(lambda m: m.get("did") == "key")["at"]
+                if before:
+                    time.sleep(0.004)
+                    p.arm(True)
+                until(lambda: len(heard) > 1, 2)
+                time.sleep(0.05)
+                stopped += "takeover" in told
+                early.append(round(1000 * (at - heard[0])))
+            r(name, stopped == (0 if before else 12), {"stopped": f"{stopped} of 12", "so many ms too early was the time on it": sorted(early)})
+    w.end()
+
+
 # ------------------------------------------------------------------ text
 
 
@@ -555,7 +593,7 @@ def nobody_watches(r: Report) -> None:
 
 
 CHECKS = {
-    "hello": (hello, 60), "ours": (ours, 90), "mouse": (mouse, 120), "person": (person, 90), "notepad": (notepad, 120), "after_pasting": (after_pasting, 120),
+    "hello": (hello, 60), "ours": (ours, 90), "mouse": (mouse, 120), "person": (person, 90), "late": (late, 90), "notepad": (notepad, 120), "after_pasting": (after_pasting, 120),
     "tk": (tk, 90), "edge": (edge, 150), "chrome": (chrome, 150), "firefox": (firefox, 150), "console": (console, 90), "programs": (programs, 90),
     "monitors": (monitors, 60), "nobody_watches": (nobody_watches, 60)}
 

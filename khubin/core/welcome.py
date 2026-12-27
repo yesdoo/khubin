@@ -126,6 +126,8 @@ class Welcome:
         self.facts = dataclasses.replace(self.facts, **self._do.app_facts())        # the page has to say why it opens: this request has only just found out
         if step != "ai" and self._gone_on[0] == step and time.monotonic() - self._gone_on[1] < NOT_TWICE and not self.first.missing(step, self.facts):
             return False
+        if step == "ai":
+            self.first.put_right(self.facts.spoiled)
         if self.shown and not self.only:
             self.first.back_to(step)                    # they are on the way through the start: there it comes next
             self.open()

@@ -339,6 +339,8 @@ class Session:
         self._voice_at = time.monotonic()
         self.ears.cast("listen", on=on, source=source, mic=self.settings["mic"], dropped=dropped)
         self.tell_mic()
+        if self.paused and self.state == PAUSED:
+            self._say_paused()
         if not self.busy and not self._card and self.state in (IDLE, LISTENING, DONE):
             self._rest()
 
@@ -408,7 +410,7 @@ class Session:
         if self.paused:
             if self._soft_pause and not soft:
                 self._soft_pause = False                # from a nudge to real work: now wait to be told
-                self.show(PAUSED, self.tr("paused"), self.tr("paused_sub"))
+                self._say_paused()
             return
         self.task.notes.append("The person used the mouse or keyboard themselves in between; look at what is there now.")
         self._pause(soft)
@@ -424,7 +426,11 @@ class Session:
         self._resumed.clear()
         self.arm(False)
         self._break_off()
-        self.show(PAUSED, self.tr("paused"), "" if soft else self.tr("paused_sub"))
+        self._say_paused()
+
+    def _say_paused(self) -> None:
+        """Nobody is told to say something while nobody listens, or on a computer without a microphone."""
+        self.show(PAUSED, self.tr("paused"), "" if self._soft_pause else self.tr("paused_sub" if self.mic_on else "paused_sub_deaf"))
 
     def _unpause(self) -> None:
         self.paused = self._soft_pause = False

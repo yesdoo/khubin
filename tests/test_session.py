@@ -302,6 +302,23 @@ async def test_a_click_of_the_person_waits_until_told(tmp_path, monkeypatch):
     assert (await w.finished())["text"] == "ok"
 
 
+async def test_the_paused_bar_speaks_of_talking_only_while_somebody_listens(tmp_path):
+    w = World(tmp_path, ['click 1 1 "x"\n' * 50], per_line=0.02)
+    w.s.submit("do a")
+    await w.until(lambda: w.driver.acts)
+    w.s.takeover("key")
+    assert w.s.state == S.PAUSED and w.s.sub == "Press ▶ when you are ready", "no microphone here, or it is off"
+    w.s.mic(True)
+    assert w.s.state == S.PAUSED and "say “continue”" in w.s.sub
+    w.s.mic(False)
+    assert "say" not in w.s.sub
+    w.s.resume()
+    w.s.takeover("move")
+    w.s.mic(True)
+    assert w.s.paused and w.s.sub == "", "after a nudge it goes on by itself"
+    w.s.stop()
+
+
 async def test_typing_something_new_ends_the_pause(tmp_path):
     w = World(tmp_path, lambda text: 'done "b"\n' if "do b" in text else 'click 1 1 "x"\n' * 50, per_line=0.02)
     w.s.submit("do a")

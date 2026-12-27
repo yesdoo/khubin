@@ -195,6 +195,26 @@ async def test_the_page_says_at_once_why_it_opens(made):
     assert p.page()["trouble"] == "This key is not accepted"
 
 
+@pytest.mark.parametrize("way,title", [("claude", "Your Claude key"), ("other", "Connect another service"), ("local", "Use an AI on this computer"), ("chatgpt", "Choose the AI that helps you"),
+                                       ("", "Choose the AI that helps you")])
+async def test_a_refused_key_opens_the_page_of_the_way_in_use(made, way, title):
+    """It opened the list of all of them, with "Another service" hidden behind "More ways"."""
+    p, w = made(First("en", AGREED, done=True, ways=WAYS), WINDOWS)
+    p.apps |= {"trouble": "This key is not accepted", "spoiled": way, "other": {"address": "https://example.com/v1", "model": "eyes-1"}}
+    w.lacks("ai")
+    page = p.page()
+    assert (page["title"], page["trouble"]) == (title, "This key is not accepted")
+    if way == "other":
+        assert [f["value"] for f in page["fields"]] == ["https://example.com/v1", "", "eyes-1"], "only the key has to be typed again"
+    if way == "claude":
+        w.on_page({"do": "back"})
+        assert p.page()["title"] == "Choose the AI that helps you"
+    w.close()
+    p.apps |= {"spoiled": ""}
+    w.lacks("ai")
+    assert p.page()["title"] == "Choose the AI that helps you", "the next time it is about something else"
+
+
 async def test_a_request_in_the_middle_of_the_start_leads_back_to_what_was_put_off(made):
     p, w = made(First("en", AGREED, ["try", "ai"], ways=WAYS), LINUX)
     await w.start()
