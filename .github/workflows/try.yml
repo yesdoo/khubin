@@ -1,0 +1,21 @@
+name: addresses
+on: { push: { branches: [try-safari-m1] } }
+permissions: { contents: read }
+jobs:
+  measure:
+    strategy: { fail-fast: false, matrix: { system: [macos-15, macos-26], browser: [Safari, Google Chrome] } }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with: { python-version: "3.14" }
+      - run: python -m pip install --disable-pip-version-check -q -r packaging/mac/requirements.in
+      - run: sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app" || true
+      - run: python -u -m tests.real.mac.addresses 40 "${{ matrix.browser }}"
+        timeout-minutes: 26
+        env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONFAULTHANDLER: "1" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with: { name: "addresses-${{ matrix.system }}-${{ matrix.browser }}", path: out, if-no-files-found: ignore, retention-days: 5 }
