@@ -646,6 +646,8 @@ def fields():
     server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _Fields)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     page = f"http://127.0.0.1:{server.server_address[1]}/"
+    bar, glass = (int(n) for n in d.bar.ask("where").split()[1:])
+    d.core.cast("own", windows=[bar, glass], bar=[bar], overlay=glass, scale=1)         # it lies over some of them
     chrome = ["--args", "--no-first-run", "--no-default-browser-check", "--user-data-dir=/tmp/chrome-fields", page]
     for name, id_, command in (("Google Chrome", "com.google.Chrome", ["open", "-a", "Google Chrome", *chrome]), ("Safari", "com.apple.Safari", ["open", "-a", "Safari", page])):
         _open(command)
@@ -689,6 +691,7 @@ def fields():
         d.core.look(save=str(OUT / f"fields-{name.split()[-1].lower()}.jpg"))
         d.core.refusal(lambda: d.core.act("key", text="cmd+q"))
         time.sleep(1.5)
+    d.core.cast("own", windows=[], bar=[], overlay=0, scale=1)
 
 
 @check
