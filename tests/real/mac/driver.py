@@ -592,6 +592,86 @@ def browsers():
         time.sleep(1.5)
 
 
+# Each field in its row, 40 px below the one before. What stands in them is told to the server after every change.
+FIELDS = """<!doctype html><meta charset=utf-8><title>Fields</title>
+<style>body{margin:0} input,textarea,div{position:absolute;left:20px;width:300px;height:30px;box-sizing:border-box;border:1px solid #888;font-size:16px}</style>
+<input id=plain><input id=phone><input id=five maxlength=5><textarea id=area></textarea><div id=rich contenteditable></div>
+<div id=drawn>drawn:<textarea id=hidden style="left:2px;top:4px;width:1px;height:16px;border:0;opacity:0"></textarea></div><input id=deaf><input id=late>
+<script>
+const say = (id, text) => fetch("/" + id, {method: "POST", body: text});
+document.querySelectorAll("body > *:not(script)").forEach((e, i) => { e.style.top = 10 + 40 * i + "px"; e.addEventListener("input", () => setTimeout(() => say(e.id, e.value ?? e.innerText))); });
+phone.addEventListener("input", () => { const n = phone.value.replace(/\\D/g, ""); phone.value = [n.slice(0, 3), n.slice(3, 6), n.slice(6)].filter(x => x).join("-"); });
+drawn.onmousedown = e => { e.preventDefault(); hidden.focus(); };
+hidden.oninput = () => { drawn.firstChild.data += hidden.value; hidden.value = ""; };
+deaf.onkeydown = deaf.onkeypress = deaf.onbeforeinput = e => e.preventDefault();
+document.addEventListener("mousedown", e => { if (e.target === late) { const t = Date.now(); while (Date.now() - t < 1000); } });
+</script>""".encode()
+
+
+class _Fields(_Page):
+    there: dict[str, str] = {}
+
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(FIELDS)
+
+    def do_POST(self) -> None:
+        _Fields.there[self.path[1:]] = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        self.send_response(200)
+        self.end_headers()
+
+
+def _page_at(pid: int) -> tuple[float, float] | None:
+    todo = [_ax(HI.AXUIElementCreateApplication(pid), "AXFocusedWindow")]
+    while todo:
+        el = todo.pop(0)
+        if el is not None and _ax(el, "AXRole") == "AXWebArea":
+            return tuple(HI.AXValueGetValue(_ax(el, "AXPosition"), 1, None)[1])
+        todo += _ax(el, "AXChildren") or [] if el is not None else []
+    return None
+
+
+@check
+def fields():
+    """What was typed into a field that has been clicked stands there, or the AI hears that it does not. And nobody waits for that."""
+    server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _Fields)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    page = f"http://127.0.0.1:{server.server_address[1]}/"
+    chrome = ["--args", "--no-first-run", "--no-default-browser-check", "--user-data-dir=/tmp/chrome-fields", page]
+    for name, id_, command in (("Google Chrome", "com.google.Chrome", ["open", "-a", "Google Chrome", *chrome]), ("Safari", "com.apple.Safari", ["open", "-a", "Safari", page])):
+        _open(command)
+        for _ in range(60):
+            time.sleep(1)
+            d.core.new_gen()
+            r = d.core.look()
+            if r["active"] and r["active"]["app"] == name and "Fields" in r["active"]["title"] and (at := _page_at(_pid(id_))):
+                break
+        time.sleep(1)
+        for round_ in (1, 2):
+            for i, (field, text, wanted, says) in enumerate((("plain", "สวัสดี hello", "สวัสดี hello", ""), ("phone", "0812345678", "081-234-5678", ""), ("five", "abcdefgh", "abcde", "garbled"),
+                                                             ("area", "Größe “2” 👍🏽", "Größe “2” 👍🏽", ""), ("rich", "rich text", "rich text", ""), ("drawn", "let x", "drawn:let x", ""),
+                                                             ("deaf", "nobody hears", None, "garbled" if round_ == 1 else ""), ("late", "after a while", "after a while", ""))):
+                _Fields.there.pop(field, None)
+                d.core.new_gen()
+                d.core.look()
+                d.core.act("click", **d.core.at(at[0] + 150, at[1] + 25 + 40 * i))
+                d.core.call("settle", gen=d.core.gen, after="click")
+                if round_ == 2 and field != "drawn":
+                    d.core.act("key", text="cmd+a")
+                begun = time.monotonic()
+                said = d.core.refusal(lambda: d.core.act("type", text=text))
+                took = time.monotonic() - begun
+                time.sleep(0.6)
+                there = _Fields.there.get(field)
+                if round_ == 2 and field == "drawn":
+                    wanted = "drawn:let xlet x"
+                say(f"{name}, field {field}, {round_}", said == says and there == wanted, says=said, there=there, ms=round(1000 * took))
+        d.core.look(save=str(OUT / f"fields-{name.split()[-1].lower()}.jpg"))
+        d.core.refusal(lambda: d.core.act("key", text="cmd+q"))
+        time.sleep(1.5)
+
+
 @check
 def terminal():
     """`cat` writes down what arrives."""
@@ -639,7 +719,7 @@ def main() -> int:
         if wanted and f.__name__ not in wanted and f is not leaving:
             continue
         print(f"-- {f.__name__}", flush=True)
-        faulthandler.dump_traceback_later(LIMIT * (4 if f in (browsers, a_question_of_macos) else 1), exit=True)
+        faulthandler.dump_traceback_later(LIMIT * (4 if f in (browsers, fields, a_question_of_macos) else 1), exit=True)
         try:
             f()
         except Exception as e:

@@ -269,14 +269,17 @@ def macos():
     vars(skylight).update(front_pid=lambda: S.front, key_pid=lambda: S.keys or S.front, window_at=lambda x, y, below=0: None)
     ax = types.ModuleType("khubin.driver.mac.ax")
     ax.app, ax.get = lambda pid: pid, lambda app, name: None
+    api = types.ModuleType("khubin.driver.mac.a11y_api")
+    vars(api).update(NoAnswer=type("NoAnswer", (Exception,), {}), NotAllowed=type("NotAllowed", (Exception,), {}), app=lambda pid: pid, get=lambda el, name: None, at=lambda within, x, y: None)
     apart = {n: m for n, m in sys.modules.items() if not n.startswith("khubin.driver.mac")}
-    new = {"Quartz": (q := _quartz()), **_capture(q), "objc": objc, "AppKit": appkit, "PyObjCTools": tools, whose.__name__: whose, skylight.__name__: skylight, ax.__name__: ax}
+    new = {"Quartz": (q := _quartz()), **_capture(q), "objc": objc, "AppKit": appkit, "PyObjCTools": tools, whose.__name__: whose, skylight.__name__: skylight, ax.__name__: ax,
+           api.__name__: api}
     with mock.patch.dict(sys.modules, {**apart, **new}, clear=True):
         import khubin.driver
         before = vars(khubin.driver).pop("mac", None)
         package = importlib.import_module("khubin.driver.mac")
-        vars(package).update(whose=whose, skylight=skylight, ax=ax)
-        m = {n: importlib.import_module(f"khubin.driver.mac.{n}") for n in ("quartz", "carbon", "keymap", "hand", "keyboard", "hotkey", "watch", "windows", "screen", "camera")}
+        vars(package).update(whose=whose, skylight=skylight, ax=ax, a11y_api=api)
+        m = {n: importlib.import_module(f"khubin.driver.mac.{n}") for n in ("quartz", "carbon", "keymap", "hand", "fields", "keyboard", "hotkey", "watch", "windows", "screen", "camera")}
         m["quartz"].nap = lambda seconds: None
         m["carbon"].secure_input = lambda: S.secure
         try:

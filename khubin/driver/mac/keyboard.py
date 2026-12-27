@@ -22,7 +22,8 @@ from typing import TYPE_CHECKING, Callable, Iterator, Sequence
 from ..keys import PACES, Combo, typeable
 from ..person import wait_for_modifiers
 from ..stop import Refused, Stop
-from . import ax, carbon, quartz
+from . import ax, carbon, fields, quartz
+from .apps_files import TERMINALS
 from .keymap import MEDIA, MODIFIERS, NAMED, OWN, RETURN, STATES, TAB, TYPING, Layout, Stroke
 from .mainloop import on_main
 
@@ -92,14 +93,19 @@ class Keyboard:
         self._screen, self._hands, self._stop, self._modifier_at = screen, screen.hands(), stop, modifier_at
         self._layout = Layout(lambda: on_main(lambda: carbon.translate_layout(STATES, TYPING)))
         self._down: list[tuple[int, int]] = []          # (key code, flags once it is up again), in the order in which they went down
+        self._keys_at: quartz.Point | None = None       # where the mouse was when we last pressed a key that may have led elsewhere
         self._hanging = 0                               # modifiers that somebody left, such as a remote desktop: they have no effect on what we send
 
     # ---- text
 
     def type(self, text: str, speed: str, generation: int, window: int, same_place: Callable[[], None], check: Callable[[], None] | None = None) -> None:
-        pace, due, text = PACES[speed], time.monotonic(), typeable(text)
+        """Raises "garbled" when it does not stand in the field that was clicked. What it says goes to the AI."""
+        pace, text = PACES[speed], typeable(text)
         self.free(generation)
         w = self._screen.describe(window)
+        tells = fields.ready(w.pid, quartz.pointer() != self._keys_at, self._stop, generation) if w and not (KEYS_ONLY | TERMINALS) & set(w.names) else None
+        self._keys_at = quartz.pointer() if {*"\n\t"} & {*text} else self._keys_at
+        due = time.monotonic()
         asked = seen = 0                                # so many characters ago
         most = pace.batch if w and IN_PIECES & set(w.names) else 1
         for stroke in self._keys_for(text) if w and KEYS_ONLY & set(w.names) else strokes(text, most):
@@ -121,6 +127,8 @@ class Keyboard:
             now = len(stroke) if isinstance(stroke, str) else 1
             asked, seen = (asked + now if asked + now < min(pace.batch, ASK) else 0), seen + now
             due = max(due + pace.pause * now / pace.batch, time.monotonic())
+        if tells:
+            fields.look(text, tells, self._stop, generation)
 
     def _keys_for(self, text: str) -> list[Stroke]:
         found = [Stroke({"\n": RETURN, "\t": TAB}[c]) if c in "\n\t" else self._layout.find(c) for c in text]
@@ -168,6 +176,7 @@ class Keyboard:
     def _pressed(self, combo: Combo, generation: int, check: Callable[[], None] | None) -> Iterator[int | None]:
         """Gives the code of the key that is down, None when that is no key that repeats."""
         self._visible()
+        self._keys_at = quartz.pointer()
         mods, stroke = self._resolve(combo)
         if check:
             check()

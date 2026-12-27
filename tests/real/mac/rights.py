@@ -38,15 +38,19 @@ def switch(what: str, on: bool, who: list[tuple[str, int]], tries: int = 4) -> N
     time.sleep(0.5)
 
 
-def second_question(hand: Lines) -> None:
-    """With the first picture macOS asks once more, and until the person has answered the screen does not count as allowed."""
+def on_top() -> list[dict]:
     import Quartz as Q
+    return [w for w in Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly, Q.kCGNullWindowID) if w["kCGWindowLayer"] > 0]
 
+
+def second_question(core: Core, hand: Lines) -> None:
+    """With the first picture macOS asks once more, and until the person has answered the screen does not count as allowed."""
     from khubin.driver.mac import a11y_api as ax
-    until = time.monotonic() + 8
+    until = time.monotonic() + 15
     while time.monotonic() < until:
         time.sleep(0.5)
-        for w in Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly, Q.kCGNullWindowID):
+        core.call("allowed")                    # as the page about it does: that finds out about the switch, and takes the first picture
+        for w in on_top():
             waiting = [ax.app(w["kCGWindowOwnerPID"])] if w.get("kCGWindowOwnerName") == "UserNotificationCenter" else []
             while waiting:
                 about = ax.several(waiting.pop(0), ("AXRole", "AXTitle", "AXPosition", "AXSize", "AXChildren"))
@@ -112,9 +116,11 @@ def main() -> None:
         noticed = core.until("takeover", begun, 0.5)
     say("and the person is noticed", noticed is not None, seconds=noticed and round(noticed[0] - begun, 2))
     switch("screen", True, who)
-    core.call("allowed")
-    second_question(hand)
+    second_question(core, hand)
     took = until_allowed(core, "screen", True)
+    if took is None:
+        print(core.call("allowed"), "asks:", [w.get("kCGWindowOwnerName") for w in on_top()])
+        subprocess.run(["screencapture", "-x", str(OUT / "not-allowed.png")], check=False)
     say("the screen is allowed while we run", took is not None, seconds=took)
     errors: list[Any] = []
     for _ in range(8):
