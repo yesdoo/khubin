@@ -1,0 +1,36 @@
+name: whole mac
+on: { push: { branches: ["try-mac5-walk"] } }
+permissions: { contents: read, actions: read }
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with: { enable-cache: false }
+      - run: |
+          python3 packaging/mac/build.py
+          packaging/mac/sign.sh dist/Khubin.app -
+          uv run --no-project --python 3.12 --with dmgbuild==2.0.0 packaging/mac/make_dmg.py dist/Khubin.app Khubin-mac.dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: Khubin-mac, path: Khubin-mac.dmg, compression-level: 0 }
+  use:
+    needs: build
+    strategy: { fail-fast: false, matrix: { os: [macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12\n3.14" }
+      - run: pip install -q pyobjc-core==13.1 pyobjc-framework-ApplicationServices==13.1 pyobjc-framework-Quartz==13.1 pyobjc-framework-Cocoa==13.1 numpy pillow aiohttp truststore cryptography
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: { name: Khubin-mac }
+      - run: python -u -m tests.real.mac_use Khubin-mac.dmg out 
+        env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONFAULTHANDLER: "1" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "seen-${{ matrix.os }}", path: out, if-no-files-found: ignore }
