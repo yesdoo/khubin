@@ -73,6 +73,7 @@ class Hands:
     def __init__(self) -> None:
         self.flags = 0                          # of the modifiers that we hold: they have to stand on every event, mouse included
         self.clicked: tuple[Point, int] | None = None       # the place of the last click and the program there, until a key may have led elsewhere
+        self.written = 0.0                      # when we wrote the last character; 0 when we have done something else since
         self._source = Q.CGEventSourceCreate(SESSION)
         if self._source is None:
             raise OSError("no window server")
@@ -90,6 +91,7 @@ class Hands:
         return self._number
 
     def mouse(self, kind: int, at: Point, button: int = LEFT, number: int = 0, clicks: int = 0, way: Point = (0, 0)) -> None:
+        self.written = 0.0
         e = Q.CGEventCreateMouseEvent(self._source, kind, at, button)
         if number:
             Q.CGEventSetIntegerValueField(e, Q.kCGMouseEventNumber, number)
@@ -110,7 +112,7 @@ class Hands:
     def key(self, code: int, pressed: bool, flags: int, own: int = 0, repeat: bool = False) -> None:
         """own: the flags that a real keyboard sends with this very key (arrows, F keys). Only with the press: after the release they would stay in
         force for the keys that follow, and Cmd+Space after an arrow key would be no Cmd+Space any more."""
-        self.clicked = None
+        self.clicked, self.written = None, 0.0
         e = Q.CGEventCreateKeyboardEvent(self._source, code, pressed)
         if repeat:
             Q.CGEventSetIntegerValueField(e, Q.kCGKeyboardEventAutorepeat, 1)
@@ -126,6 +128,7 @@ class Hands:
             self._post(e, 0)
             if pressed:
                 nap(0.002)                      # some programs lose what comes in the same breath
+        self.written = time.monotonic()
 
     def media(self, key: int) -> None:
         """Louder, softer, play: no key codes but events of their own kind (NX_KEYTYPE_* in ev_keymap.h)."""

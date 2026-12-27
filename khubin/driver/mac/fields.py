@@ -25,6 +25,7 @@ WAKES = 1.5                     # seconds that a clicked field may take to get t
 ARRIVES = 1.5                   # seconds until the text must stand there
 LOOK = 0.01                     # between two looks
 SMALLEST = 20, 8                # points; the hidden ones have 1 or 2
+SAFARIS = "WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD"
 CLIMB = 3                       # Safari finds a part of the field below the mouse
 
 
@@ -103,6 +104,16 @@ def ready(pid: int, stop: Stop, generation: int) -> Before | None:
         raise Refused("garbled", "nothing was typed or pressed, because the field that was clicked has not got the keyboard: "
                                  "look what is in the way, then click it again or go there with tab")
     return None
+
+
+def addresses(pid: int) -> bool:
+    """Is it Safari's address bar that has the keyboard?"""
+    with objc.autorelease_pool():
+        try:
+            el = ax.get(ax.app(pid), "AXFocusedUIElement")
+            return el is not None and ax.get(el, "AXIdentifier") == SAFARIS
+        except (ax.NoAnswer, ax.NotAllowed):
+            return False
 
 
 def look(text: str, before: Before, stop: Stop, generation: int) -> None:

@@ -38,6 +38,9 @@ GAP = 0.008                     # between the strokes of a shortcut; closer toge
 REPEAT_AFTER, REPEAT = 0.4, 0.033       # a key that is held: only real keyboards repeat by themselves
 IN_PIECES = frozenset({"com.google.Chrome", "com.apple.Terminal", "com.apple.TextEdit"})
 IN_A_FIELD = frozenset({Combo(("Super_L",), "a"), Combo(("Super_L",), "v"), Combo((), "BackSpace"), Combo((), "Delete")})      # else they would act on something else
+PROPOSES = frozenset({"com.apple.Safari", "com.apple.SafariTechnologyPreview"})         # see _proposed
+PROPOSED = 0.2                  # seconds after the last letter until Safari has done with it
+ENTER = frozenset({Combo((), "Return"), Combo((), "KP_Enter")})
 KEYS_ONLY = frozenset({"com.apple.ScreenSharing", "com.apple.ScreenContinuity", "com.apple.iphonesimulator", "com.microsoft.rdc.macos",
                        "com.parallels.desktop.console",
                        "com.vmware.fusion", "com.utmapp.UTM", "org.virtualbox.app.VirtualBoxVM", "com.philandro.anydesk", "com.teamviewer.TeamViewer",
@@ -121,6 +124,8 @@ class Keyboard:
             if isinstance(stroke, str):
                 self._hands.text(stroke)
             else:
+                if stroke == RETURN and w and PROPOSES & set(w.names):
+                    self._proposed(w.pid, generation)
                 self._tap(*(stroke if isinstance(stroke, Stroke) else Stroke(stroke)))
             quartz.nap(AFTER)
             now = len(stroke) if isinstance(stroke, str) else 1
@@ -151,9 +156,18 @@ class Keyboard:
         if self._hands.clicked and combo in IN_A_FIELD and (w := self._screen.describe(self._screen.active())) and self._clicked(w.pid):
             clicked = self._hands.clicked
             fields.ready(w.pid, self._stop, generation)
+        if combo in ENTER and self._hands.written and (w := self._screen.describe(self._screen.active())) and PROPOSES & set(w.names):
+            self._proposed(w.pid, generation)
         with self._pressed(combo, generation, check):
             quartz.nap(GAP)                     # not to be interrupted: a press must become a whole stroke
         self._hands.clicked = clicked           # with these the keyboard stays in the field
+
+    def _proposed(self, pid: int, generation: int) -> None:
+        """Right before an Enter. Safari proposes an address for the letters so far, and Enter takes the proposal. That comes late: every tenth time it was
+        still one for the first letters, and another page was opened, although the right address had stood in the field for 0.2 s. So nobody sees in the
+        field when it is over; only time helps."""
+        if self._hands.written and fields.addresses(pid):
+            self._stop.wait(self._hands.written + PROPOSED - time.monotonic(), generation)
 
     @contextmanager
     def hold(self, combo: Combo, generation: int, check: Callable[[], None] | None = None) -> Iterator[None]:
