@@ -10,7 +10,7 @@
 set -euo pipefail
 
 SITE=https://github.com/yesdoo/khubin/releases
-KEYS=""                 # the same as KEYS in khubin/update.py; tools/release_key.py writes both
+KEYS="0c0c396e0b4e3cee0da0950e407166018dc4cbff378a2cb866a5b11b6e1f79af"                 # the same as KEYS in khubin/update.py; tools/release_key.py writes both
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 APP=$DATA/khubin

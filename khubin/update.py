@@ -28,7 +28,7 @@ from . import __version__, host
 SITE = "https://github.com/yesdoo/khubin/releases"
 # The public halves of the owner's keys, as 64 hex digits; tools/release_key.py writes them. One signature by one of them is enough: so a new key can
 # come with one release, and the old one go with a later one. As long as there is none, nobody is told about new versions.
-KEYS: tuple[str, ...] = ()
+KEYS: tuple[str, ...] = ("0c0c396e0b4e3cee0da0950e407166018dc4cbff378a2cb866a5b11b6e1f79af",)
 LARGEST = 400_000_000           # bytes. Now they have 5 to 60 MB
 TIMEOUT = 30                    # seconds without an answer
 
