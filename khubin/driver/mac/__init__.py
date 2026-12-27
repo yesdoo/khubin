@@ -13,7 +13,11 @@ macOS counts in points, over all monitors. Only this folder knows them: every px
 """
 from __future__ import annotations
 
+from contextlib import suppress
 from typing import Any
+
+with suppress(ImportError):                             # on another system, where only this folder's rules are tried
+    from ...host import mac_lazy  # noqa: F401  (before the first framework)
 
 
 def __getattr__(name: str) -> Any:

@@ -325,6 +325,7 @@ class Camera:
                 raise NoPicture("asleep")
             display = monitors.display_of(self.monitor)
             shown, without = self._filter(display, fresh=True)
+            rights.second.stream_opens()
             self._stream = _Stream(shown, monitors.as_it_is(self.monitor), display, without)
             self._checked_at = time.monotonic()
             _rests()

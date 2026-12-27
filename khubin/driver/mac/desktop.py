@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import os
 import sys
+from contextlib import suppress
 from functools import cached_property
 from types import ModuleType
 from typing import Any, Callable, Sequence
 
 from ..keys import Combo
-from ..system import NotHere, Program, Window
+from ..system import NotAllowed, NotHere, Program, Window
 from . import carbon, hotkey, mainloop, rights, session, whose
 from .hand import Hand
 from .keyboard import Keyboard
@@ -56,7 +57,12 @@ class Desktop:
         return {"wm": f"macOS {'.'.join(map(str, rights.version()))}", "layouts": _on_main(carbon.layouts, [])}
 
     def allowed(self) -> dict[str, bool]:
-        return rights.allowed()
+        return rights.second.told(rights.allowed(), self._first_look)
+
+    def _first_look(self) -> None:
+        from . import camera, monitors
+        with suppress(camera.NoPicture, NotAllowed):
+            camera.camera(False, monitors.monitors()[0]).picture()
 
     def allow(self, what: str) -> None:
         rights.allow(what)

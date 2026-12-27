@@ -258,6 +258,6 @@ stand_ins = {
                       CGWindowListCopyWindowInfo=lambda options, relative: [dict(w) for w in windows], CGMainDisplayID=lambda: 7,
                       CGGetActiveDisplayList=lambda most, none, also_none: (0, (7, 9), 2),
                       CGDisplayBounds=lambda display: _rect(0, 0, 1512, 982) if display == 7 else _rect(-1920, 0, 1920, 1080)),
-    "objc": _module("objc", autorelease_pool=contextlib.nullcontext, loadBundle=lambda *a, **k: "bundle",
+    "objc": _module("objc", createFrameworkDirAndGetattr=None, autorelease_pool=contextlib.nullcontext, loadBundle=lambda *a, **k: "bundle",
                     loadBundleFunctions=lambda bundle, into, functions: into.update(
                         _AXUIElementGetWindow=lambda el, none: (0, el.more["number"]) if "number" in el.more else (-25201, 0)))}

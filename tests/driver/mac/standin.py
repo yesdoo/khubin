@@ -254,6 +254,7 @@ def _capture(q) -> dict[str, types.ModuleType]:
 def macos():
     """The modules of khubin/driver/mac, read anew on top of the stand-ins."""
     objc = types.ModuleType("objc")
+    objc.createFrameworkDirAndGetattr = None
     objc.autorelease_pool, objc.NULL, objc.protocolNamed = contextlib.nullcontext, object(), lambda name: name
     appkit = types.ModuleType("AppKit")
     appkit.NSObject = object

@@ -672,6 +672,20 @@ def test_our_bar_has_the_keyboard_and_only_our_ui_can_see_it_or_give_it_back(tal
     assert page.typed == "hello" and bar.typed == "" and desk.passing == [True, False], "it is asked only when it has the keyboard"
 
 
+def test_the_window_behind_our_bar_is_the_one_in_front_now(talk, monkeypatch):
+    """macOS says when another program comes to the front, and one that has just started has no window by then. Nobody says when that comes."""
+    desk = Desk(asks_ui=True, sees_us=False)
+    finder, bar = desk.open("Downloads", app="Finder"), desk.our_bar()
+    t = talk(desk)
+    t.own(bar)
+    t.service.person.turned_to(finder.id)
+    monkeypatch.setattr(t.service.person, "turned_to", lambda window: None)
+    desk.open("letter.rtf", app="TextEdit")
+    desk.keys_at = bar.id
+    t.cast("keyboard", on=True)
+    assert t.look()["active"]["title"] == "letter.rtf"
+
+
 def test_the_ai_sees_its_drawings_also_where_we_are_not_in_the_pictures(talk):
     desk = Desk(sees_us=False)
     page, glass = desk.open("Inbox", app="Mail"), desk.our_glass()
