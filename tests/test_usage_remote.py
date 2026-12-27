@@ -144,9 +144,12 @@ async def test_a_question_that_came_while_they_wrote_is_new_when_it_can_be_seen(
         ask(r, hub)
         await asyncio.sleep(1.2)
         assert not await t.page.is_visible("#card")
-        await t.page.evaluate("document.activeElement.blur(); keyboard(0)")
+        # The first tap from inside the page, at the first moment: before a slow computer has found the button, the 0.7 s may be over.
+        await t.page.evaluate("""async () => { document.activeElement.blur(); keyboard(0);
+          const yes = [...document.querySelectorAll("#card .choices button")].at(-1);
+          while (!yes.checkVisibility() || !yes.getBoundingClientRect().width) await new Promise(requestAnimationFrame);
+          yes.click() }""")
         yes = t.page.locator("#card .choices button").last
-        await yes.click()
         await asyncio.sleep(0.2)
         assert not hub.all("answer")
         await asyncio.sleep(0.8)
