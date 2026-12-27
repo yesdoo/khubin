@@ -139,7 +139,7 @@ def fill_in(s: Seen, button: str) -> Play:
 def by_address(address: str) -> Callable[[Seen], Play]:
     def play(s: Seen) -> Play:
         s = yield f'url {quoted(address)}\nlook\n'
-        at, s = yield from until_there(s, lambda s: s.find("Full name"))
+        at, s = yield from until_there(s, lambda s: s.find("Save draft"))          # Edge's little window about a tab under the mouse can lie over the fields
         yield 'done "The form is open"\n'
     return play
 
