@@ -1,0 +1,21 @@
+name: Try
+on: {push: {branches: [try-keys-probe]}}
+permissions: {contents: read}
+jobs:
+  probe:
+    strategy: {fail-fast: false, matrix: {on: [windows-2022, windows-2025, windows-11-arm]}}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 50
+    env: {KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1"}
+    defaults: {run: {shell: pwsh}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.14.11"}
+      - run: |
+          python -m pip install --quiet pillow psutil comtypes aiohttp numpy
+          python tools/fetch_webview2.py
+      - {name: old, timeout-minutes: 12, continue-on-error: true, run: "copy bar.old.js khubin/ui/web/bar.js; python -u -m tests.real.probe_keys 30 0; exit $LASTEXITCODE"}
+      - {name: new, timeout-minutes: 25, if: always(), continue-on-error: true, run: "copy bar.new.js khubin/ui/web/bar.js; python -u -m tests.real.probe_keys 45 150; exit $LASTEXITCODE"}
+      - {name: part-old, timeout-minutes: 3, if: always(), continue-on-error: true, run: "copy bar.old.js khubin/ui/web/bar.js; python -u -m tests.real.win_ui a_click_while_it_glides; exit $LASTEXITCODE"}
+      - {name: part-new, timeout-minutes: 3, if: always(), run: "copy bar.new.js khubin/ui/web/bar.js; python -u -m tests.real.win_ui a_click_while_it_glides; exit $LASTEXITCODE"}

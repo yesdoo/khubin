@@ -1,0 +1,87 @@
+/* Colours, type and the controls that every page uses. Sizes are css px; the target screen shows each as 2 real ones. */
+
+/* IBM Plex Sans Thai (SIL Open Font License, see fonts/OFL.txt): IBM's own files, whole. With glyphs taken out they would no longer be allowed to be called Plex. */
+@font-face { font-family: "Khubin"; font-weight: 400; src: url("fonts/IBMPlexSansThai-Regular.woff2"); }
+@font-face { font-family: "Khubin"; font-weight: 600; src: url("fonts/IBMPlexSansThai-SemiBold.woff2"); }
+
+:root {
+  --solid: #12151C;                                             /* opaque: without blur the page below would show through the words */
+  --ink: 244 245 247;
+  --text: #F4F5F7;
+  --quiet: #9BA3B2;
+  --line: rgb(var(--ink) / .10);
+  --rim: rgb(var(--ink) / .24);                                 /* around whatever lies on the screen: it has to end somewhere on a dark program too */
+  --shade: 0 5px 14px rgb(0 0 0 / .34);
+  --fill: rgb(var(--ink) / .08);
+  --fill-more: rgb(var(--ink) / .15);
+  --accent: #FF7A1A;
+  --on-accent: #12151C;
+  --good: #3CCB7F;
+  --warn: #FFC247;
+  --stop: #FF4D4D;                                              /* behind white or as a tint */
+  --bad: #FF7A7A;                                               /* as a line or letters */
+  --font: "Khubin", "Noto Sans", "Noto Sans Thai", "Ubuntu Sans", sans-serif;
+  --mono: "Ubuntu Sans Mono", "Noto Sans Mono", "Noto Sans Thai", "SF Mono", "Menlo", "Cascadia Mono", "Consolas", monospace;
+  forced-color-adjust: none;                                    /* the contrast themes of Windows would take the edges away: our own colours can be chosen, and are always readable */
+  --scheme: dark;                                               /* light on a light background: for what the browser itself draws into a field */
+  --ease: cubic-bezier(.4, 0, .2, 1);
+  --morph: .22s var(--ease);
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; height: 100%; }
+
+/* 1.6 leaves room for Thai vowels and tone marks stacked above and below. */
+body {
+  font: 400 15px/24px var(--font);
+  color: var(--text);
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+b, h1, h2, h3, button.word { font-weight: 600; }
+
+button, input, textarea, select { font: inherit; color: inherit; }
+
+button { padding: 0; border: 0; background: none; cursor: pointer; }
+/* This font sits a little high in its line (measured: capitals 1.25 px above the middle). One real pixel down looks centred. */
+button > span { position: relative; top: .5px; }
+
+textarea, input { -webkit-user-select: text; user-select: text; cursor: text; }
+
+input[type="password"] { color-scheme: var(--scheme); }         /* Edge has an eye in there, else black on our dark page */
+
+.icon { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.icon.solid { fill: currentColor; stroke: none; }
+.icon.menu { stroke-width: 2.6; }
+.icon.play { fill: currentColor; }
+.icon.check { stroke-width: 2; }
+
+.mark path { stroke-linejoin: round; }
+.mark .front path { fill: var(--text); stroke: var(--text); stroke-width: 1.7; }
+.mark .back path { fill: var(--accent); stroke: var(--accent); stroke-width: 2; }
+
+:focus { outline: none; }
+:focus-visible:not(textarea, input) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.phrases { word-break: keep-all; }                              /* a line of Thai ends where a phrase does, see lay() */
+
+::placeholder { color: var(--quiet); opacity: 1; }
+::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 5px; background: rgb(var(--ink) / .28) content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--ink) / .45); }
+::-webkit-scrollbar-corner, ::-webkit-scrollbar-track { background: transparent; }
+
+.usage { font-size: 13px; line-height: 20px; color: var(--quiet); }
+.usage.near { color: var(--warn); }
+.meter { height: 4px; margin: 6px 0; border-radius: 2px; background: var(--fill-more); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 2px; background: var(--quiet); }
+.near .meter i { background: var(--warn); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+}
