@@ -1,0 +1,11 @@
+# For the tests, on every system: python -m pip install -r requirements-dev.txt
+# On a Mac also: -r packaging/mac/requirements.in, on Windows: -r packaging/win/requirements.in. With those the system itself is reached.
+-r requirements.txt
+pillow==13.0.0; sys_platform != "linux"
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-timeout==2.4.0
+pytest-xdist==3.9.0
+playwright==1.66.1
+# H.264 for the phone. Never in a download of ours: it brings x264 and x265, which are under the GPL. Without it the phone gets JPEG
+av==19.1.0
