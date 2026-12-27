@@ -62,9 +62,11 @@ jobs:
           enableCrossOsArchive: true
       - name: The models
         run: python tools/fetch_ears_model.py && python tools/fetch_eyes_model.py
+      # By a thread: it says where every thread stands and ends that Python. The gentler way only interrupts the test, and once a Mac then waited for its Chrome to
+      # close until the 45 minutes were over, without a word about which test it was
       - name: All tests that need no screen
         run: |
-          python tests/twice.py -m "not desk" --timeout 300 -ra --durations 15 -- -n 3 --dist loadfile --ignore=tests/driver/linux --ignore=tests/ui/linux \
+          python tests/twice.py -m "not desk" --timeout 200 --timeout-method thread -ra --durations 15 -- -n 3 --dist loadfile --ignore=tests/driver/linux --ignore=tests/ui/linux \
             --ignore=tests/test_ui_bar.py --ignore=tests/test_attack_ui.py --ignore=tests/test_bench_desk.py --ignore=tests/real
 
   desktop:
