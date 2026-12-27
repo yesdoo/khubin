@@ -95,7 +95,8 @@ async def lamp(rig, page):
     await fresh(rig, page)
     page.run("beat=document.createElement('style');beat.textContent='@keyframes beat{50%{opacity:.2}}#spin{animation:beat 1s linear infinite}';document.head.append(beat);1")
     await asyncio.sleep(0.5)
-    await settle(rig, "click")
+    for _ in range(2):                                  # as after two steps: a computer that takes few pictures has not seen it blink often enough in one
+        await settle(rig, "click")
     await rig.look()
     await asyncio.sleep(2.6)                            # the AI thinks, and nobody looks at the screen
     yield
