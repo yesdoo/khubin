@@ -170,6 +170,7 @@ MORE: dict[str, tuple[str, str]] = {
     "did_speed": ("เปลี่ยนความเร็ว", "Changed the speed"),
     "did_mute": ("ปิดไมโครโฟน", "Turned the microphone off"),
     "why_stale": ("หน้าจอตรงนั้นเปลี่ยนไปก่อน", "That part of the screen had changed"),
+    "why_menu_gone": ("เมนูปิดไปก่อน และเปิดกลับมาไม่เหมือนเดิม เลยไม่ได้กด", "The menu had closed and did not open again as it was"),
     "why_late": ("ปุ่มที่กดไปก่อนหน้าเพิ่งทำงาน เลยไม่กดซ้ำ", "The button pressed before had only just answered"),
     "why_cancelled": ("หยุดก่อนถึงขั้นนี้", "Stopped before this step"),
     "why_person": ("คุณจับเมาส์ก่อน", "You took the mouse"),

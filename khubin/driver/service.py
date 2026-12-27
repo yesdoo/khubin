@@ -19,7 +19,7 @@ import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from typing import TYPE_CHECKING, Any, Callable, Iterator, NamedTuple
+from typing import TYPE_CHECKING, Any, Callable, Iterator, NamedTuple, Sequence
 
 import numpy as np
 
@@ -49,11 +49,32 @@ OWN_WORK = 36                   # css px; the same right around the place, or al
 ONE_THING = 120                 # css px from a box to the middle of its words
 OPENS_ITS_EYES = 1.0            # seconds that the watch over the person may take for that after a rest
 IN_USE = 120.0                  # seconds without us after which it rests, on a system where that makes a difference
+FADES_OUT = 0.6                 # seconds after a yes in which a menu that looks open may be on its way out. On a Mac it closed 0.4 s after their click
+SHOWS_IT = 0.3                  # and that a program gets after it, to draw what has changed meanwhile: while a menu is open it may not (Tk on a Mac)
+OPENS_A_MENU = 1.5              # seconds that a program may take to open the menu again that has closed under a question, and to draw it
+CLOSES_A_MENU = 0.6             # and to look again as it did before that menu
+WAY = 5                         # steps from a window into its menus that are remembered: a menu, and those that open beside it
 STILL_ACTING = 0.3              # seconds that a change to another monitor waits for the end of a step that has been stopped
 
 
 class Bad(ValueError):
     """The request itself makes no sense."""
+
+
+class OnTheWay(NamedTuple):
+    """A step with the mouse that may have opened a menu."""
+    verb: str
+    mods: list[str]
+    x: int
+    y: int
+    top: int                        # what it went to: a window, a menu
+    before: same.Row | None         # how that window looked before a click with the left button: such a one may do more than open a menu
+
+
+class Menu(NamedTuple):
+    """The menu in which the place lies that the person is being asked about."""
+    way: tuple[OnTheWay, ...]
+    scene: list[same.Row]           # the menus, the window they belong to and the one in front, all of them
 
 
 class Looked(NamedTuple):
@@ -62,6 +83,7 @@ class Looked(NamedTuple):
     look: same.Patch
     row: same.Row
     ours_had_keys: bool             # one of our own windows had the keyboard
+    menu: Menu | None = None
 
 
 class Line(threading.Thread):
@@ -143,6 +165,8 @@ class Service:
         self._aimed: tuple[tuple[int, int, int], float, same.Patch | None] | None = None
         self._seen: same.Patch | None = None            # how the place looked that was found to be the same as in the picture
         self._looked: Looked | None = None
+        self._way: list[OnTheWay] = []                  # the last steps with the mouse, and the generation they belong to
+        self._way_of = 0
         self._refused: tuple[int, int] | None = None     # the row where a click with a yes came to nothing
         self._touched: tuple[int, list[Rect]] = (0, [])  # a picture, and where we have clicked and dragged since then: x, y, x2, y2
 
@@ -508,7 +532,7 @@ class Service:
             if same.covered(then, now, self.scale) or self._moved_on(shot, then, now, px, py):
                 raise Refused("stale", "something else has come there since the picture was taken")
         self._looked = Looked((shot.n, px, py), self._now(shot, px, py),
-                              same.row_now(self.screen, self.own, px, py, self.scale), self.screen.active() in self.own.windows)
+                              same.row_now(self.screen, self.own, px, py, self.scale), self.screen.active() in self.own.windows, self._menu(px, py))
         return {}
 
     def do_act(self, gen: int, a: dict, frame: int | None = None, speed: str = "normal", check: bool = True, aimed: bool = False) -> dict:
@@ -527,6 +551,8 @@ class Service:
         at = None
         if verb in ("type", "key", "hold") and frame is not None and frame == self._started_in and self._not_there_yet():
             raise Refused("no_window", "the window of the program that was started has not come")       # these keys are meant for it
+        if gen != self._way_of or verb not in CLICKS and verb not in ("aim", "move"):
+            self._way, self._way_of = [], gen           # whatever is open now, nobody knows how to open it again
         try:
             self.settler.about_to()
             if verb in CLICKS or verb in ("aim", "move", "drag") or (verb == "scroll" and a.get("x") is not None):
@@ -569,6 +595,12 @@ class Service:
             self._within_reach(self.screen.top_at(*place, self.own.windows))
         if verb not in ("move", "aim"):
             self.keyboard.free(gen)                     # this may take a while, so it comes before the look at the place
+        if verb in CLICKS and (looked := self._looked) and looked.place == (shot.n, x, y) and looked.menu \
+                and self._until(FADES_OUT, gen, lambda: not self._menu_at(x, y)):
+            self._open_again(looked, speed, gen)        # their click on our card has closed it, on every system
+        if verb in CLICKS or verb == "move":
+            top = self.screen.top_at(x, y, self.own.windows)
+            self._way = [*self._way, OnTheWay(verb, a.get("mods") or [], x, y, top, None if verb in ("right", "move") or self._is_menu(top) else self._window_in(self.settler.first(), top))][-WAY:]
         # A button lights up below the mouse. One we have just aimed at was compared before that.
         before, self._aimed = self._aimed, None
         fresh = aimed and before and before[0] == (shot.n, x, y) and time.monotonic() < before[1]
@@ -596,6 +628,78 @@ class Service:
                 self.mouse.drag(x, y, x2, y2, speed, gen, lambda: self.settler.still(gen, x, y))
             self._remember_touch(shot, x, y, x2, y2)
         return x, y
+
+    def _is_menu(self, top: int) -> bool:
+        """Is this neither the desktop nor a window of a program?"""
+        return bool(top) and not self.screen.is_desktop(top) and all(top not in (w, self.screen.frame(w)) for w in self.screen.clients())
+
+    def _window_in(self, picture: np.ndarray, top: int) -> same.Row:
+        """This window in a picture of the screen, but for what is ours. Asked before every click, so it has to be quick."""
+        w, (high, wide) = self.screen.describe(top) if top else None, picture.shape
+        return same.window_then(picture, w.rect if w else (0, 0, wide, high), self.settler.not_ours_to_judge(wide, high))
+
+    def _menu_at(self, x: int, y: int) -> int:
+        top = self.screen.top_at(x, y, self.own.windows)
+        return top if self._is_menu(top) else 0
+
+    def _menu(self, x: int, y: int) -> Menu | None:
+        if not (top := self._menu_at(x, y)):
+            return None
+        way = self._way[max((i for i, step in enumerate(self._way) if not self._is_menu(step.top)), default=0):]
+        return Menu(tuple(way), same.windows_now(self.screen, self.own, [*(step.top for step in way), self.own.front(self.screen), top]))
+
+    def _open_again(self, looked: Looked, speed: str, gen: int) -> None:
+        """The person has said yes to an entry of a menu, and with that click the menu has closed: a program keeps it open only as long as
+        nobody clicks elsewhere. So we go once more the way on which it was opened. Their yes was for what they saw. It counts only when all of
+        that is there again: the entry, the rest of the menu, the marked row below it, how many there are. After a change of any
+        of it nothing is pressed."""
+        self._looked = None
+        self._quiet(looked, gen)
+        self.stop.wait(SHOWS_IT, gen)
+        way, scene = looked.menu
+        # What a menu lay on is there again; a step within a menu went to something that has gone.
+        first = next((i for i in reversed(range(len(way))) if way[i].verb != "move" and self.screen.top_at(way[i].x, way[i].y, self.own.windows) == way[i].top), len(way))
+        places = [*((s.x, s.y) for s in way[first + 1:]), looked.place[1:]]
+        blind = any(b.pixels.std() < 1 for b in scene)          # a window that hides from pictures: nobody could tell another row
+        if first < len(way) and not blind and all(self._go_on(step, *place, speed, gen) for step, place in zip(way[first:], places)):
+            def lies_there() -> bool:                   # the entry below the mouse is lit, so the menu knows of the mouse
+                self.mouse.go(*looked.place[1:], speed, gen)
+                return self._is_as(scene, way)
+            if self._until(OPENS_A_MENU, gen, lies_there):
+                self._looked = looked
+                return
+        for place in reversed(places):                  # nobody has asked for this one
+            if self._menu_at(*place):
+                self.keyboard.press(keys.parse("escape")[0], gen)
+                self._until(CLOSES_A_MENU, gen, lambda: not self._menu_at(*place))
+        raise Refused("menu_gone", "the menu has closed under the question, and it could not be opened again as it was")
+
+    def _go_on(self, step: OnTheWay, x: int, y: int, speed: str, gen: int) -> bool:
+        """Do this step once more. True when a menu is then at x, y."""
+        if self.own.is_at(self.screen, step.x, step.y):
+            return False
+        self.mouse.go(step.x, step.y, speed, gen)
+        if step.before and not self._until(CLOSES_A_MENU, gen, lambda: self._looks_as_before(step)):
+            return False                                # it did not only open a menu, and must not be done twice
+        if step.verb != "move":
+            self.mouse.click(step.x, step.y, *CLICKS[step.verb], [_modifier(m) for m in step.mods], speed, gen)
+        return self._until(OPENS_A_MENU, gen, lambda: self._menu_at(x, y))
+
+    def _looks_as_before(self, step: OnTheWay) -> bool:
+        now = self._window_in(self.screen.grab(), step.top)
+        return now.rect == step.before.rect and same.unchanged(step.before, now, self.scale, [(step.x, step.y)], self.settler.moving, CELL)
+
+    def _is_as(self, before: list[same.Row], way: Sequence[OnTheWay]) -> bool:
+        pressed = [(step.x, step.y) for step in way]
+        return all(same.unchanged(b, same.place_now(self.screen, self.own, b.rect), self.scale, pressed, self.settler.moving, CELL) for b in before)
+
+    def _until(self, seconds: float, gen: int, what: Callable[[], Any]) -> bool:
+        until = time.monotonic() + seconds
+        while not what():
+            if time.monotonic() > until:
+                return False
+            self.stop.wait(0.03, gen)
+        return True
 
     def _compare(self, shot: Shot, x: int, y: int, gen: int) -> tuple[int, int]:
         """Refuse when something else is there now than in the picture. It may also look as it did when the person was asked
@@ -681,11 +785,7 @@ class Service:
     def _another_row(self, shot: Shot, x: int, y: int, looked: Looked, gen: int) -> bool:
         """The question was open for a while. Is this still the row that it was about? It may look as it did then, with the
         mouse on the button, or as in the AI's picture. Only a second try forgives a running clock."""
-        until = time.monotonic() + 2.0                  # the hand that has said yes goes back to its place; a pushed mouse misses
-        while time.monotonic() - self.person.moved_at < 0.15 and time.monotonic() < until:
-            self.stop.wait(0.02, gen)
-        if not looked.ours_had_keys:
-            self.own.give_back(self.screen)             # without the keyboard a program looks different
+        self._quiet(looked, gen)
         again, self._refused = self._refused, None
         most = same.CLOCK if again and abs(again[0] - x) + abs(again[1] - y) < 24 * self.scale else same.ANOTHER
         until = time.monotonic() + 0.5
@@ -697,6 +797,13 @@ class Service:
                 self._refused = (x, y)
                 return True
             self.stop.wait(0.04, gen)
+
+    def _quiet(self, looked: Looked, gen: int) -> None:
+        until = time.monotonic() + 2.0                  # the hand that has said yes goes back to its place; a pushed mouse misses
+        while time.monotonic() - self.person.moved_at < 0.15 and time.monotonic() < until:
+            self.stop.wait(0.02, gen)
+        if not looked.ours_had_keys:
+            self.own.give_back(self.screen)             # without the keyboard a program looks different
 
     def _remember_touch(self, shot: Shot, x: int, y: int, x2: int, y2: int) -> None:
         n, places = self._touched

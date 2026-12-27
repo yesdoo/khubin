@@ -323,7 +323,11 @@ asks to warn. For an approval and other steps the question has to be about the s
 not mark the button again, and every amount and number in the window has stood on the card. A yes that is spoken counts only
 when it was begun after the card opened, and for paying, commands, answers in a terminal, power, accounts and marked steps
 (an approval, a document) only with a clear word. After a yes the whole row of the list is compared, not only the button: a
-yes for one row must never reach another. A countdown (only for messages, only when switched on) ends for good as soon as
+yes for one row must never reach another. An entry of a menu: the click on the card closes the menu, on every system. So the
+driver goes the way on which it was opened once more, by itself (only a click that did nothing but open it is repeated), and presses the entry only when
+the menu, the window it belongs to and the one in front look exactly as they did when the card came. Otherwise nothing is pressed
+(`menu_gone`), and the yes is over. On X11 the menu even swallows that click; so while a card is open the bar listens to the mouse
+itself and hands the page what it missed. A countdown (only for messages, only when switched on) ends for good as soon as
 the person speaks or writes.
 
 **Pressed twice.** A button that saves, sends or makes something may take seconds without a sign. When nothing at all has

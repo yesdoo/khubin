@@ -182,6 +182,8 @@ class Screen:
 
 WHY = {
     "stale": "that part of the screen changed before the click, so nothing was clicked",
+    "menu_gone": "the menu closed while the person was asked, and it did not open again just as it was, so nothing was clicked and their yes is over. "
+                 "Do it without the menu if you can, with a button in the window or a key; or open the menu again, and they are asked once more",
     "late": "the screen has reacted only now to the same step before, so it was not done a second time: look what has come",
     "cancelled": "it was stopped before this line",
     "person": "the person took the mouse before this line",

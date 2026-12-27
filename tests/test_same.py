@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
+from khubin.driver import same
 from khubin.driver.pictures import Shot
 from khubin.driver.same import FLIGHT, LINES, NEAR, NUDGE, Patch, differs, has_something, covered, moved_on, where_now
 
@@ -272,3 +273,32 @@ def test_what_has_gone_or_become_something_else_is_not_found():
 def test_it_is_known_in_another_light():
     x, y = followed(Sky((700, 420)), Sky((760, 420), light=0.7), 700, 420)
     assert abs(x - 760) <= 4 and abs(y - 420) <= 4
+
+
+# ------------------------------------------------------------------ after a yes: the menu once more, and all that lies behind it
+
+
+def _place(words, ink, paper=(255, 255, 255), size=13):
+    im = Image.new("RGB", (400, 60), paper)
+    ImageDraw.Draw(im).text((20, 20), words, font=ImageFont.load_default(size), fill=ink)
+    pixels = np.asarray(im.reduce(2))
+    return same.Row((0, 0, 400, 60), pixels, np.zeros(pixels.shape[:2], bool))
+
+
+def _unchanged(a, b):
+    return same.unchanged(a, b, 1, [], np.zeros((0, 0), bool), 60)
+
+
+@pytest.mark.parametrize("paper, inks", [((255, 255, 255), ((30, 30, 30), (90, 90, 90), (160, 160, 160))), ((30, 30, 30), ((250, 250, 250), (150, 150, 150)))])
+@pytest.mark.parametrize("size", [11, 13, 16])
+def test_the_same_words_may_be_paler_but_one_digit_less_is_another_thing(paper, inks, size):
+    """Finder wakes its buttons when a file is marked, and "8 selected" is not "3 selected", however pale."""
+    places = {(n, ink): _place(f"{n} selected", ink, paper, size) for n in (*range(10), 11, "Mali", "Mall") for ink in inks}
+    for (n, was), before in places.items():
+        for (m, is_), now in places.items():
+            assert _unchanged(before, now) == (n == m), (n, was, m, is_)
+
+
+def test_a_marked_row_is_no_paler_row():
+    assert not _unchanged(_place("1043 Khao Hom", (30, 30, 30)), _place("1043 Khao Hom", (30, 30, 30), (205, 228, 250)))
+    assert not _unchanged(_place("", (0, 0, 0)), _place("·", (90, 90, 90)))

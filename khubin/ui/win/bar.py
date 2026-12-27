@@ -68,6 +68,9 @@ class BarHost(Window):
             shapes.append(rounded(left, top, right - left, bottom - top, round((r.get("r", 0) + RING) * k)))
         cut(self.id, shapes)
 
+    def asks(self, on: bool) -> None:
+        """A click on us closes a menu of another program and counts here too."""
+
     def let_through(self, on: bool) -> None:
         """The picture does not change, and neither does the shape."""
         both = w.WS_EX_TRANSPARENT | w.WS_EX_LAYERED

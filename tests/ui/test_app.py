@@ -125,6 +125,16 @@ def test_the_bar_comes_back_as_it_was(app, bar, tell):
     assert told["colours"] == {"accent": "#112233"} and told["open"]["focus"] is False and told["anchor"] == {"at": 0.0}
 
 
+def test_the_bar_knows_that_it_asks_something(app, tell):
+    """A menu of another program would swallow the click on our button."""
+    tell("confirm", id="c", title="Delete it?")
+    assert app.bar.host.asking
+    tell("close_card", id="older")
+    assert app.bar.host.asking
+    tell("close_card", id="c")
+    assert not app.bar.host.asking
+
+
 # ---------------------------------------------------------------- drawings
 
 

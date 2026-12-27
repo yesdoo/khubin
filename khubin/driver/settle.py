@@ -198,6 +198,10 @@ class Settler:
             self._keep(self._before, picture, time.monotonic())
         self._restless.remember(time.monotonic(), self._moving)
 
+    def first(self) -> np.ndarray:
+        """The screen right before the step, with our bar and our arrow in it. Not to be kept."""
+        return self._first
+
     def done(self) -> None:
         self.acted = time.monotonic()
 
@@ -372,7 +376,7 @@ class Settler:
         if x0 >= x1 or y0 >= y1:
             return True
         new = self._first[y0:y1, x0:x1] != picture[y0:y1, x0:x1]
-        for bx, by, bw, bh in self._not_ours_to_judge(all_, h):         # our bar changes all the time
+        for bx, by, bw, bh in self.not_ours_to_judge(all_, h):         # our bar changes all the time
             new[max(0, by - y0):max(0, by + bh - y0), max(0, bx - x0):max(0, bx + bw - x0)] = False
         return bool(new.any())
 
@@ -415,7 +419,7 @@ class Settler:
             starts = np.arange(0, w, CELL)
             by_square = np.logical_or.reduceat(different[lines], starts, axis=1)
             np.logical_or.at(squares, lines * 2 // CELL, by_square)
-        self._unjudged = [np.s_[y // CELL:(y + rh + CELL - 1) // CELL, x // CELL:(x + rw + CELL - 1) // CELL] for x, y, rw, rh in self._not_ours_to_judge(w, h)]
+        self._unjudged = [np.s_[y // CELL:(y + rh + CELL - 1) // CELL, x // CELL:(x + rw + CELL - 1) // CELL] for x, y, rw, rh in self.not_ours_to_judge(w, h)]
         for place in self._unjudged:
             squares[place] = False
         # Every second line, so half the height. A caret may stand where four squares meet.
@@ -423,7 +427,8 @@ class Settler:
             different[r * CELL // 2:(r + 1) * CELL // 2, c * CELL:(c + 1) * CELL].any(axis=0).sum() <= CARET * self.scale for r, c in np.argwhere(squares))
         return float(squares.mean()) if squares.any() and self._restless.learn(squares, now, self._weight) else 0.0
 
-    def _not_ours_to_judge(self, w: int, h: int) -> list[Rect]:
+    def not_ours_to_judge(self, w: int, h: int) -> list[Rect]:
+        """Where our bar and our arrow are now in a picture."""
         if not self._screen.sees_us:
             return []
         m = BESIDE_BAR

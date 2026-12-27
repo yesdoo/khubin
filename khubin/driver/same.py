@@ -9,7 +9,7 @@ and edges is different.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Iterable
 
 import numpy as np
 from PIL import Image
@@ -38,6 +38,9 @@ ROW = 12                        # css px above and below a button that a person 
 ANOTHER, CLOCK = 4, 48          # css px of its width that look new: more than a caret is another row; a running clock is no more than 48
 FLIGHT = 240                    # css px around its place in the picture in which a thing that moves is looked for
 FOUND = 0.84                    # of 1, see _likeness. Measured: a thing has at least 0.867 with itself, a cross 0.811 with a star of the same size
+SHADE = 10                      # of 255 in one colour; the same thing drawn once more differs by less
+PALE = 40                       # letters and icons that may have become paler or darker, all others being as they were
+LIT, EVEN, BESIDE = 60, 8, 10   # of 255: what a thing below the mouse may be lighter or darker, everywhere by as much; css px around the place where it was pressed
 LEVELS = np.array([0.114, 0.587, 0.299], np.float32)
 
 
@@ -114,10 +117,119 @@ def row_now(screen: Screen, own: Own, x: int, y: int, scale: float) -> Row:
     left, up, w, h = window.rect if window else (0, 0, sw, sh)
     x0, x1, y0, y1 = max(0, left + 1) & ~1, min(sw, left + w) & ~1, max(0, up + 1, y - dy) & ~1, min(sh, up + h, y + dy) & ~1
     rect = (x0, y0, max(2, x1 - x0), max(2, y1 - y0))
+    return place_now(screen, own, rect)
+
+
+def window_then(picture: np.ndarray, rect: Rect, ours: Iterable[Rect]) -> Row:
+    """A window in a picture of the whole screen. ours: what lies in it that is not the program's."""
+    x0, y0, x1, y1 = max(0, rect[0] + 1) & ~1, max(0, rect[1] + 1) & ~1, min(picture.shape[1], rect[0] + rect[2]) & ~1, min(picture.shape[0], rect[1] + rect[3]) & ~1
+    hidden = np.zeros((max(0, y1 - y0) // 2, max(0, x1 - x0) // 2), bool)
+    for x, y, w, h in ours:
+        hidden[max(0, y - y0) // 2:max(0, y + h - y0 + 1) // 2, max(0, x - x0) // 2:max(0, x + w - x0 + 1) // 2] = True
+    return Row((x0, y0, x1 - x0, y1 - y0), _half(np.ascontiguousarray(picture[y0:y1, x0:x1])) if hidden.size else np.zeros((0, 0, 3), np.uint8), hidden)
+
+
+def place_now(screen: Screen, own: Own, rect: Rect) -> Row:
+    """rect: its corners have even numbers."""
     if (drawn := screen.programs(own, rect)) is None:
         return Row(rect, _half(screen.part(rect)), screen.hidden(own, rect))
     half = _half(drawn)
     return Row(rect, half, np.zeros(half.shape[:2], bool))
+
+
+def windows_now(screen: Screen, own: Own, ids: Iterable[int]) -> list[Row]:
+    """These windows from edge to edge, as far as they are on the screen. 0, the desktop, is all of it."""
+    (sw, sh), out = screen.size(), []
+    for id in dict.fromkeys(ids):
+        w = screen.describe(id) if id else None
+        if id and not w:
+            continue
+        x, y, wide, high = w.rect if w else (0, 0, sw, sh)
+        x0, y0, x1, y1 = max(0, x) & ~1, max(0, y) & ~1, min(sw, x + wide) & ~1, min(sh, y + high) & ~1
+        if x1 > x0 and y1 > y0:
+            out.append(place_now(screen, own, (x0, y0, x1 - x0, y1 - y0)))
+    return out
+
+
+def unchanged(before: Row, now: Row, scale: float, pressed: Iterable[tuple[int, int]], moving: np.ndarray, cell: int) -> bool:
+    """Is all of this place as it was? Much stricter than a look before a click: one digit less in "12 files selected" is another thing.
+    pressed: places on the screen. The thing right there may be a little lighter or darker, because it knows of the mouse (Files does that), as long as
+    it says the same. Another row that is marked now, or no longer, does not hang together with it.
+    What moves all the time (see leave_out) says nothing. Whoever asks again and again meets a caret that blinks in the state in which it was."""
+    by = now.pixels.astype(np.int16) - before.pixels
+    different = (np.abs(by).max(axis=2) > SHADE) & ~before.hidden & ~now.hidden
+    x, y = now.rect[:2]
+    if moving.any():
+        rows, cols = (np.minimum(np.arange(n) * 2 + at, 10 ** 6) // cell for n, at in zip(different.shape, (y, x)))
+        different &= ~moving[np.ix_(np.minimum(rows, moving.shape[0] - 1), np.minimum(cols, moving.shape[1] - 1))]
+    for px, py in pressed:
+        if not different.any():
+            break
+        thing = _hangs_together(different, (px - x) // 2, (py - y) // 2, round(BESIDE * scale / 2))
+        if thing.any():
+            light, (rows, cols) = np.median(by[thing], axis=0), np.nonzero(thing)
+            if np.abs(light).max() <= LIT:
+                part = np.s_[rows.min():rows.max() + 1, cols.min():cols.max() + 1]          # also what its letters cut off
+                different[part] &= ~((by[part] >= np.minimum(light, 0) - EVEN) & (by[part] <= np.maximum(light, 0) + EVEN)).all(axis=2)
+    return _only_paler(before.pixels, now.pixels, different)
+
+
+def _only_paler(before: np.ndarray, now: np.ndarray, spots: np.ndarray) -> bool:
+    """Are these the same letters and icons on the same paper, only paler or darker? Finder wakes the buttons above the files as soon as one is marked, but
+    not while its menu is open. A place where nothing was drawn before, or nothing is now, is never the same."""
+    left = _wider(_wider(spots))
+    for _ in range(PALE):
+        if not left.any():
+            return True
+        rows, cols = np.nonzero(left)
+        thing = _hangs_together(left, cols[0], rows[0], 1)
+        left = left & ~thing
+        rows, cols = np.nonzero(thing)
+        part = np.s_[rows.min():rows.max() + 1, cols.min():cols.max() + 1]
+        a, b, paper = before[part].astype(np.float32), now[part].astype(np.float32), ~thing[part] | ~_wider(spots)[part]
+        if not paper.any():
+            return False
+        sheet = np.median(a[paper], axis=0), np.median(b[paper], axis=0)
+        ink, inked = a - sheet[0], b - sheet[1]
+        drawn = np.abs(ink).max(axis=2) > SHADE
+        if np.abs(sheet[0] - sheet[1]).max() > SHADE or not drawn.any():
+            return False
+        darker = float((inked[drawn] * ink[drawn]).sum() / (ink[drawn] ** 2).sum())
+        if darker < 0.2 or 0.8 < darker < 1.25 or np.abs(inked - darker * ink).max() > 0.15 * np.abs(inked).max():
+            return False                                # hardly paler, and yet it differs: a 3 that has become an 8
+    return False                                        # so many things at once: that is another page
+
+
+def _wider(spots: np.ndarray) -> np.ndarray:
+    out = spots.copy()
+    out[1:] |= spots[:-1]
+    out[:-1] |= spots[1:]
+    across = out.copy()
+    out[:, 1:] |= across[:, :-1]
+    out[:, :-1] |= across[:, 1:]
+    return out
+
+
+def _hangs_together(spots: np.ndarray, x: int, y: int, reach: int) -> np.ndarray:
+    """Those of the spots that one can reach from this point without leaving them."""
+    out = np.zeros_like(spots)
+    near = np.s_[max(0, y - reach):max(0, y + reach), max(0, x - reach):max(0, x + reach)]
+    out[near] = spots[near]
+    rows, cols = np.nonzero(spots)
+    if not out.any():
+        return out
+    part = np.s_[rows.min():rows.max() + 1, cols.min():cols.max() + 1]
+    all_, some = spots[part], out[part]                                         # what is written in here is written in `out`
+    while True:
+        wider = some.copy()
+        wider[1:] |= some[:-1]
+        wider[:-1] |= some[1:]
+        wider[:, 1:] |= some[:, :-1]
+        wider[:, :-1] |= some[:, 1:]
+        wider &= all_
+        if (wider == some).all():
+            return out
+        some[:] = wider
 
 
 def row_then(shot: Shot, rect: Rect) -> Row:

@@ -102,6 +102,9 @@ class BarHost(Protocol):
     def take_input(self, rects: list[dict]) -> None: ...            # {x, y, w, h, r} in the window; r: how round the corners are, see rounded() in bar.py
     # The AI is about to click on what lies below: we stay in sight, but nothing of us takes the mouse, whatever take_input says. It is so when this returns
     def let_through(self, on: bool) -> None: ...
+    # The bar asks something that the person may answer with the mouse. Where the menu of a program takes every click for itself as long as it is open,
+    # one on us counts all the same
+    def asks(self, on: bool) -> None: ...
     # The person wants to write, perhaps before `show`. age: they wished for it so many seconds ago, with a click or a key; whoever has used these
     # again since goes on where they are. When it comes to nothing: on_focus(False, False) within two seconds, or the page waits for letters for ever
     def take_focus(self, age: float) -> None: ...
