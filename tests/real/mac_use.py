@@ -138,6 +138,12 @@ class AI:
         self.known[text] = lines
         return lines
 
+    def note(self, what: str) -> None:
+        """Nothing that fails the walk, but something to look at: it is said again at its end."""
+        print(f"     NOTE {what}", flush=True)
+        self.log.write(f"\nNOTE {what}\n")
+        measured.setdefault("notes", []).append(what)
+
     @staticmethod
     def finds(names: list[str], picture: str) -> str:
         """The twelve buttons of the test: really read from the picture, with the letters that it was written in."""
@@ -752,18 +758,26 @@ def note(p: Person) -> None:
 
 def filled(p: Person, browser: str, what: str, last: str) -> str:
     """Fill in a form: open the browser, go to the page, all fields in one answer."""
-    request = f"fill in the form ({what}) in {browser}"
+    request, button = f"fill in the form ({what}) in {browser}", "Save" if what == "save" else "Send message"
 
     def play(s: Seen, n: int) -> str:
         if "the person said no" in s.text:
             return 'done "Then it stays unsent."'
         if p.pages.came:
             return 'done "It is filled in, and it has arrived."'
-        if s.has("Full name") and n > 1:
+        if n > 1 and s.has("Full name") and s.has(button, "button", exact=True):
             return (f'click {s.at("Full name", "", False)} "Full name"\nkey cmd+a\ntype "สมชาย ใจดี"\nclick {s.at("Phone", "", False)} "Phone"\nkey cmd+a\ntype "081-234-5678"\n'
                     f'click {s.at("Newsletter", "", False)} "Newsletter"\nclick {s.at("Message", "field", False)} "Message"\nkey cmd+a\ntype "สวัสดีครับ พรุ่งนี้เจอกัน 14:00 น. ที่เดิม"\n'
-                    + last.replace("AT", s.at("Save" if what == "save" else "Send message", "button")) + "\nlook")
-        return f'open "{browser}"\nkey cmd+l\ntype "127.0.0.1:{p.pages.port}/{what}?{time.monotonic():.0f}"\nkey enter\nlook'
+                    + last.replace("AT", s.at(button, "button")) + "\nlook")
+        first = "wait 500\n" * (n // 2)                 # another number of lines each time, or the result reads as before and AI.known answers it
+        if n > 1:                                       # as a real AI does: one more look, then the address again. But nobody shall overlook it
+            if n > 6:
+                raise LookupError(f"the page with {button!r} does not come")
+            address = next((state for role, name, state, *_ in s.controls if role == "field" and "search" in name.lower()), "")
+            p.ai.note(f"{browser} shows {s.front[0]!r} {address} and not the form ({what}): " + ("one more look" if n % 2 == 0 else "the address once more"))
+            if n % 2 == 0:
+                return first + "look"
+        return f'{first}open "{browser}"\nkey cmd+l\ntype "127.0.0.1:{p.pages.port}/{what}?{time.monotonic():.0f}"\nkey enter\nlook'
     p.pages.came.clear()
     p.ai.count.pop(request, None)
     p.ai.plays[request] = play
