@@ -127,6 +127,20 @@ async def test_what_goes_wrong_changes_nothing(one, taken, says, caplog):
         assert (said["fix"], said["code"], said["choices"]) == ("Again", "bad_key", ["m"])
 
 
+async def test_a_key_that_is_no_longer_good_is_told_with_its_way(one):
+    """So that its page can open. And what is kept of "Another service" beside the key is told, but nothing else."""
+    one.ai.do({"do": "connect", "way": "one", "key": "secret"})
+    one.one.go.set()
+    await one.done()
+    one.ai._set(of={"other": {"address": "https://example.com/v1", "model": "eyes-1", "free": True}})
+    assert one.ai.facts()["spoiled"] == "" and one.ai.facts()["other"] == {"address": "https://example.com/v1", "model": "eyes-1"}
+    assert not one.ai.spoiled(BrainError("limit")) and one.ai.facts()["spoiled"] == ""
+    assert one.ai.spoiled(BrainError("bad_key")) and one.ai.facts()["spoiled"] == "one" and one.ai.facts()["trouble"]
+    one.ai.do({"do": "connect", "way": "one", "key": "better"})
+    await one.done()
+    assert one.ai.facts()["spoiled"] == ""
+
+
 async def test_looking_and_leaving(one):
     one.one.there = True
     one.ai.do({"do": "look"})

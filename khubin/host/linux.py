@@ -272,8 +272,13 @@ def _ask_keyring(what: str, *args: str) -> tuple[bool, str | None]:
         with Keyring() as keyring:
             return True, getattr(keyring, what)(*args)
     except OSError as e:
-        log.info("the keyring is not used: %s", e)
+        if str(e) not in _said:                             # it is asked in every request
+            _said.add(str(e))
+            log.info("the keyring is not used: %s", e)
         return False, None
+
+
+_said: set[str] = set()                                     # why the keyring is not used, as far as it stands in the log
 
 
 def secret_get(name: str) -> str | None:

@@ -29,6 +29,7 @@ import psutil
 from aiohttp import web
 from PIL import ImageGrab
 
+from khubin import host
 from khubin.driver.win import reach
 from khubin.driver.win.names_com import begin
 from khubin.driver.win.names_uia import DESCENDANTS, Client
@@ -170,7 +171,7 @@ def a_switch(s: Seen) -> Play:
             s = yield 'click {} {} "{}"\nlook\n'.format(*s.find(name), name)
             last = "" if s.undone else name
         elif name:                                      # it is open, and goes on further down
-            s = yield f"scroll 640 560 down {5 + n % 3}\nlook\n"
+            s = yield f"scroll 640 560 {'down' if n < 8 else 'up'} {3 + n % 3}\nlook\n"           # and back, when it has gone past it
         else:
             s = yield f"wait {600 + n}\nlook\n"
     s = yield from steps(s, lambda s: "click {} {} \"Transparency effects\"\n".format(*at) if (at := s.find("Transparency effects")) else None)
@@ -439,7 +440,8 @@ class Walk:
             "15%": says('open "Calculator"\nkey 1\nkey 9\nkey 3\nlook\n', 'done "15% of 1,290 is 193.50"\n'),
             "note": in_notepad, "in Edge": in_browser("Microsoft Edge", self.form.address), "in Chrome": in_browser("Google Chrome", self.form.address),
             "open the form": by_address(self.form.address), "folder": a_folder, "transparency": a_switch, "where do I save": show_me, "teach me": guide_me,
-            "send the order": send_it, "tick": quick_click, "write a lot": long_text})
+            "send the order": send_it, "tick": quick_click, "write a lot": long_text,
+            "greet": says('type "echo hello"\nlook\n', 'done "hello"\n')})
         self.k = Khubin()
 
     # ---- the beginning
@@ -818,10 +820,16 @@ class Walk:
         check("a key that is no longer good opens the page where it can be put right", page, k.last("state"))
         self.ai.mood = None
         if page:
-            note("on that page", [n for n, _ in k.names.of(page)])
-            w.PostMessageW(page, w.WM_CLOSE, 0, 0)
+            there = [n for n, _ in k.names.of(page)]
+            check("it is the page of the service in use, and not the list of all", any(n.startswith(("ที่อยู่", "Address")) for n in there), there)
+            d.write("sk-test")                          # the address and the model are there already, and the key has the keyboard
+            time.sleep(0.3)
+            shot("i5-the-new-key")
+            again = time.monotonic()
+            d.press("enter")
+            check("a good key closes it, and the request goes on", (end := k.ends(again, 20))["result"] == "done" and not k.panel(), end)
             time.sleep(1)
-        shot("i5-page-closed")
+        shot("i6-page-closed")
         end = k.asks("tick the newsletter", seconds=20)
         note("the next request, when the key is good again", end)
 
@@ -877,6 +885,29 @@ class Walk:
               [p.poll() for p in both])
         k.watch()
         time.sleep(1)
+
+    def stays_out(self) -> None:
+        """Of the Command Prompt, also where Windows Terminal shows it."""
+        k, file = self.k, host.config_dir() / "settings.json"
+        if not shutil.which("wt"):
+            note("staying out of the Command Prompt is not tried", "there is no Windows Terminal here")
+            return
+        for blocked in (["Command Prompt"], ["Windows PowerShell"]):
+            k.command("quit")
+            until(10, lambda: not setup.alive())
+            file.write_text(json.dumps({**json.loads(file.read_text("utf-8")), "blocked_apps": blocked}), "utf-8")
+            self.starts()
+            before = {h for h, *_ in setup.windows()}
+            subprocess.Popen(["wt.exe", "-w", "new", "cmd.exe"])
+            h = until(20, lambda: next((h for h, cls, _ in setup.windows() if cls == "CASCADIA_HOSTING_WINDOW_CLASS" and h not in before), 0))
+            time.sleep(2)
+            front.to_front(h)
+            typed = [x for x in k.asks("greet the terminal")["steps"] if x[0] == "type"]
+            shot(f"j3-without-{blocked[0]}")
+            expected = ("type", False, "blocked") if blocked == ["Command Prompt"] else ("type", True, "")
+            check(f"told to stay out of {blocked[0]}, it types into the Command Prompt in Windows Terminal: {expected[1]}", typed == [expected], typed)
+            w.PostMessageW(h, w.WM_CLOSE, 0, 0)         # our own window, and never the program: that of the machine itself may live in it
+            time.sleep(1)
 
     def administrator(self) -> None:
         """Khubin with the rights that people have, and a program that runs as administrator in front."""
@@ -1005,7 +1036,7 @@ def main() -> int:
     setup.clear_the_screen()
     DOCUMENTS.mkdir(exist_ok=True)
     walk = Walk()
-    parts = "install first_start the_bar note edge chrome address folder switch drawing asks_first speed takes_the_mouse helpers_die ai_accidents quits two_at_once administrator many rest"
+    parts = "install first_start the_bar note edge chrome address folder switch drawing asks_first speed takes_the_mouse helpers_die ai_accidents quits two_at_once stays_out administrator many rest"
     for name in parts.split():
         if name not in ("install", "first_start") and (O.parts and name not in O.parts or name == "rest" and not O.rest):
             continue

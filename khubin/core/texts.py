@@ -18,6 +18,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "stopped": ("หยุดแล้ว", "Stopped"),
     "paused": ("หยุดรอคุณอยู่", "Paused for you"),
     "paused_sub": ("กด ▶ หรือบอก “ทำต่อ” เมื่อพร้อม", "Press ▶ or say “continue” when you are ready"),
+    "paused_sub_deaf": ("กด ▶ เมื่อพร้อม", "Press ▶ when you are ready"),
     "done": ("เสร็จแล้ว", "Done"),
     "waiting_you": ("รอคุณคลิกจุดที่วงไว้", "Click the circled spot to go on"),
     "nothing_to_do": ("ไม่มีงานที่ค้างอยู่", "Nothing is running"),

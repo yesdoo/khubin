@@ -32,6 +32,8 @@ class Facts:
     ai: bool = False                    # one is connected and may be used
     ai_name: str = ""                   # who gets the pictures and the words
     local: bool = False                 # it runs on this computer: nobody gets them
+    spoiled: str = ""                   # the way in use, when its key or its sign-in is no longer good
+    other: dict[str, str] = field(default_factory=dict)     # the address and the model of "Another service", as they are kept: nobody types them twice
     connected: tuple[str, ...] = ()     # the ways whose key or sign-in we have, in use or not
     consent: str = ""                   # in the person's language: what they have to agree to before it sees the first picture
     fetching: float | None = None       # it is being connected: the share of a download, or -1 when nobody knows how long it takes
@@ -166,7 +168,7 @@ class First:
             out |= {"lines": [note if way.agree else self._t(way.sub, {})], "steps": [self._t(x, {}) for x in way.steps], "note": "" if way.agree else note,
                     "field": self._say("paste"), "send": self._say("agree" if way.agree else "connect")}        # what they agree to stands first, never below the edge
         elif which == "ai_other" and way:
-            out |= {"fields": [{"id": id, "text": self._t(name, {}), "hidden": id == "key", "need": id == "address"} for id, name in way.fields], "send": self._say("connect"),
+            out |= {"fields": [{"id": id, "text": self._t(name, {}), "hidden": id == "key", "need": id == "address", "value": f.other.get(id, "")} for id, name in way.fields], "send": self._say("connect"),
                     "choices": [{"id": m, "text": m} for m in f.choices], "choose": self._say("choose_model")}
         elif which == "ai_local" and f.offers:                  # it is on this computer already: one click instead of gigabytes
             out["choices"] = [{"id": json.dumps({"address": address, "model": model}), "text": self._say("running", model=model, program=program)} for address, program, model in f.offers]
@@ -351,6 +353,10 @@ class First:
     def back_to(self, step: str) -> None:
         """They have put this step off, and now something needs it."""
         self.past = [s for s in self.past if s != step]
+
+    def put_right(self, way: str) -> None:
+        """The AI in use needs a new key: its own page opens, and not the list of all."""
+        self.way = way if any(w.id == way and w.own_page for w in self.ways) else self.way
 
     # ---------------------------------------------------------------- the settings file
 

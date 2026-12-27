@@ -208,6 +208,8 @@ class View:
     def _on_message(self, args: Com) -> None:
         if args.get_Source() != self._address:
             return log(f"{self.name}: a message of somebody else")
+        if not self._speaks and w.GetForegroundWindow() == self._window:
+            self.runtime.soon(self.focus)       # our window has got the keyboard before there was a page to pass it on to
         self._speaks = True
         try:
             text = args.TryGetWebMessageAsString()

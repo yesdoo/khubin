@@ -73,7 +73,7 @@ function secret(p, act, main) {
 
 /** Another service: address, key and model. */
 function fields(p, act, main) {
-  const boxes = p.fields.map((f) => [f, el("input", { type: f.hidden ? "password" : "text", ...PLAIN, "aria-label": f.text, placeholder: f.text, value: typed.get(p.way + f.id) })]);
+  const boxes = p.fields.map((f) => [f, el("input", { type: f.hidden ? "password" : "text", ...PLAIN, "aria-label": f.text, placeholder: f.text, value: typed.get(p.way + f.id) ?? f.value })]);
   const ready = () => boxes.every(([f, box]) => box.value.trim() || !f.need);
   const give = () => { if (ready()) act("key", JSON.stringify(Object.fromEntries(boxes.map(([f, box]) => [f.id, box.value])))); };
   const look = () => {
@@ -89,7 +89,7 @@ function fields(p, act, main) {
     look();
     give();
   };
-  setTimeout(() => { if (p.choices.length) $(".few button").focus(); else boxes[0][1].focus({ preventScroll: true }); look(); });
+  setTimeout(() => { if (p.choices.length) $(".few button").focus(); else (boxes.find(([, box]) => !box.value) ?? boxes[0])[1].focus({ preventScroll: true }); look(); });
   return boxes.map(([, box]) => el("div.wish", {}, box));
 }
 

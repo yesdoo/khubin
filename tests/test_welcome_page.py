@@ -27,7 +27,7 @@ class Played(InChrome):
 
     def __init__(self, browser, first, facts, does):
         super().__init__(browser)
-        self.first, self.facts, self.does, self.orders, self.only = first, facts, does, [], ""
+        self.first, self.facts, self.does, self.orders, self.only = first, facts, does, [], "ai" if first.done else ""
 
     async def opened(self, size=(900, 680), theme=None):
         await self.start("welcome")
@@ -231,6 +231,18 @@ async def test_another_service_needs_an_address_and_offers_its_models(play):
     await page.click(".few button:has-text('large')")
     await played.rest()
     assert json.loads(played.orders[-1][1]) == {"way": "other", "address": "https://x.example/v1", "key": "sk-9", "model": "large"}, "nothing has to be typed twice"
+
+
+@pytest.mark.parametrize("theme,scheme", [(None, "dark"), (PAPER, "light")])
+async def test_a_refused_key_of_another_service_is_all_that_has_to_be_typed_again(play, theme, scheme):
+    facts = dataclasses.replace(JOURNEYS["windows"][0], trouble="This key is not accepted", other={"address": "https://x.example/v1", "model": "large"})
+    played = await play(First("en", AGREED, done=True, ways=WAYS, way="other"), facts, {}, theme=theme)
+    await played.until("document.activeElement.matches('.wish input[type=password]')")
+    assert await played.js("getComputedStyle(document.activeElement).colorScheme") == scheme, "Edge draws an eye in there, and black on black nobody finds it"
+    await played.page.keyboard.type("sk-9")
+    await played.page.keyboard.press("Enter")
+    await played.heard("welcome")
+    assert json.loads(played.orders[-1][1]) == {"way": "other", "address": "https://x.example/v1", "key": "sk-9", "model": "large"}
 
 
 async def test_without_a_browser_there_is_an_address_and_a_field(play):

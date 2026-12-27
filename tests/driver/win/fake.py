@@ -157,7 +157,7 @@ class Windows:
             self.provider = 0                       # which process has sent the last input
             self.menu = False
             self.raw: dict[int, int] = {}           # usage -> window
-            self.queue: deque[tuple[int, bytes]] = deque()          # thread, event: each thread sees only what is for its own windows
+            self.queue: deque[tuple[int, bytes, int]] = deque()     # thread, event, time: each thread sees only what is for its own windows
             self.rings: set[int] = set()            # threads for which Windows believes that there is raw input. GetRawInputBuffer does not change that
             self.taken_out: dict[int, bytes] = {}   # raw input whose message has left the queue
             self.waits = 0
@@ -207,7 +207,7 @@ class Windows:
         if usage in self.raw and self._level(self.front) <= self.levels[ME]:
             size = api.RAWINPUTHEADER.dwType.size * 0 + C.sizeof(api.RAWINPUTHEADER) + (24 if usage == 2 else 16)
             blob.header.dwSize = size
-            self.queue.append((self.owner[self.raw[usage]], bytes(blob)[:size]))
+            self.queue.append((self.owner[self.raw[usage]], bytes(blob)[:size], self.tick))
             self.rings.add(self.owner[self.raw[usage]])
         self.bell.notify_all()
 
@@ -382,7 +382,7 @@ class Windows:
         return len(blob)
 
     def GetTickCount(self) -> int:
-        return self.tick
+        return self.tick & 0xFFFFFFFF
 
     def RegisterHotKey(self, window: int, number: int, mods: int, vk: int) -> int:
         with self.lock:
@@ -443,6 +443,7 @@ class Windows:
                         self.queue.remove(entry)
                         self.taken_out[handle] = entry[1]
                     p[0].hwnd, p[0].message, p[0].wParam, p[0].lParam = next(iter(self.raw.values()), 0), api.WM_INPUT, 1, handle
+                    p[0].time = entry[2] & 0xFFFFFFFF
                     return 1
                 self.rings.discard(me)
         return 0

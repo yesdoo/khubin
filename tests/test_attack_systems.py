@@ -79,9 +79,9 @@ def test_what_is_pasted_into_an_old_terminal_of_windows_runs_at_once():
                  ('right 5 5 "x"', Spot(role="terminal", app="Command Prompt")), ('right 5 5 "x"', Spot(role="terminal", app="Windows PowerShell"))):
         assert asks(win, step) == Ask("command", "…"), step
     # These hold it back, and then it waits for Enter as everywhere. And a right click elsewhere opens a menu.
-    for step in (("key ctrl+shift+v", TERMINAL), ("key ctrl+v", OLD_POWERSHELL), ('right 5 5 "x"', Spot(role="terminal", app="Terminal")), ('right 5 5 "a.pdf"', thing("a.pdf"))):
+    for step in (("key ctrl+shift+v", TERMINAL), ("key ctrl+shift+v", Focus("Terminal (Command Prompt)", "~", role="terminal")), ("key ctrl+v", OLD_POWERSHELL), ('right 5 5 "x"', Spot(role="terminal", app="Terminal")), ('right 5 5 "a.pdf"', thing("a.pdf"))):
         assert asks(win, step) is None, step
-        if step[1].app in ("Terminal", "Windows PowerShell") and step[0].startswith("key"):
+        if step[1].app.startswith(("Terminal", "Windows PowerShell")) and step[0].startswith("key"):
             assert asks(win, step, ("key enter", step[1])).kind == "command"
     assert kind_of_label("Paste anyway") == "command"
 

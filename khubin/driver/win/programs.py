@@ -18,9 +18,9 @@ from ..apps import local
 from . import names_com as com
 from .names_api import FILETIME, SHELLEXECUTEINFO, kernel32, shell32, shlwapi, user32
 from .names_com import INT, LOCAL, PTR, UINT, VARIANT, Bstr, ComError, IUnknown, bstr_variant, create, guid, method
-from .names_terminals import LOOKS, shells_of
+from .names_terminals import LOOKS, TERMINAL, shells_of, tabs_of
 from .names_windows import class_of, program_of
-from .programs_list import Program, about, id_of_process, id_of_window, in_apartment, name_of, owner, path_of, programs
+from .programs_list import Program, about, id_of_process, id_of_window, in_apartment, known, name_of, owner, path_of, programs
 
 if TYPE_CHECKING:
     from ..system import Window
@@ -50,13 +50,29 @@ RUNS = {".exe", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe", ".js", 
 
 def called(window: int) -> tuple[str, tuple[str, str]]:
     """What a window's program is called, in English on every computer ("File Explorer"), and what tells whose it is (its id for the taskbar and its
-    file): for Window.app and Window.names. An old console window is called after what runs in it, so it says besides that it is one."""
+    file): for Window.app and Window.names. An old console window is called after what runs in it, so it says besides that it is one. A window of
+    Windows Terminal is called after both, or nobody would stay out of the Command Prompt in there: "Terminal (Command Prompt)"."""
     pid = program_of(window)
     path, app_id = path_of(pid), id_of_window(window) or id_of_process(pid)
     app = name_of(path, app_id)
     if class_of(window) == "ConsoleWindowClass" and app not in ("Command Prompt", "Windows PowerShell", "PowerShell"):
         app += " (console)"
+    elif class_of(window) == TERMINAL and (shells := _shells(window)):
+        app += f" ({', '.join(shells)})"
     return app, (app_id, path)
+
+
+def _shells(window: int) -> list[str]:
+    """What has been started in the tabs of a window, by the names that people know: "Command Prompt"."""
+    found = []
+    for tab, pid in tabs_of(window):
+        path = path_of(pid)
+        if path.lower().endswith("\\openconsole.exe"):
+            if (tab, pid) not in _hosted and (shell := _ask_consoles(lambda c: c.shell(tab, pid))):
+                _hosted[tab, pid] = shell
+            path = _hosted.get((tab, pid), "")
+        found.append(known(path, "")[0])
+    return sorted(set(filter(None, found)))
 
 
 def owners(w: Window, all_: dict[str, Program]) -> set[str]:
@@ -218,8 +234,12 @@ class Consoles(a11y.A11y):
         found = self._call("runs", 250, window=window)
         return found if isinstance(found, str) else None
 
+    def shell(self, tab: int, pid: int) -> str:
+        return self._call("shell", 250, tab=tab, pid=pid) or ""
+
 
 _consoles: Consoles | None = None
+_hosted: dict[tuple[int, int], str] = {}                        # tabs whose window belongs to OpenConsole.exe -> the shell in it
 _starting = threading.Lock()
 
 
@@ -228,14 +248,19 @@ def is_terminal(w: Window) -> bool:
 
 
 def in_front_of_terminal(w: Window) -> str | None:
-    """See System.in_front_of_terminal. A process of its own looks into the console: whoever has joined one is ended together with it when the person closes
-    the window. It is started with the first terminal."""
+    """See System.in_front_of_terminal."""
+    return _ask_consoles(lambda c: c.runs(w.id))
+
+
+def _ask_consoles(what: Callable[[Consoles], str | None]) -> str | None:
+    """A process of its own looks into the console: whoever has joined one is ended together with it when the person closes the window. It is started with
+    the first terminal."""
     global _consoles
     with _starting:
         if _consoles is None:
             _consoles = Consoles([sys.executable, "-m", "khubin.driver.win.names_terminals"])
             _consoles.start()
-    return _consoles.runs(w.id)
+    return what(_consoles)
 
 
 def cpu_seconds(pid: int) -> float:

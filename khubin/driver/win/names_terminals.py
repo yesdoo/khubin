@@ -7,6 +7,7 @@ To ask a console who is attached to it, a process has to join it for a moment, a
 together with it. So this is a process of its own, which programs.py asks as the driver asks the reader of buttons (see a11y.py):
 
     {"id": 7, "m": "runs", "p": {"window": 41}, "until": ..}  ->  "python", "" or None
+    {"id": 8, "m": "shell", "p": {"tab": 43, "pid": 5}, "until": ..}  ->  "cmd", or "" when nobody can tell
 """
 from __future__ import annotations
 
@@ -129,6 +130,13 @@ def _look_into(tab: int, pid: int, all_: dict[int, Process]) -> Console | None:
     return next((c for p in sorted(all_, reverse=True) if all_[p].name in SHELLS and (c := join(p, tab))), None)
 
 
+def shell_in(tab: int, pid: int) -> str:
+    """The shell that was started in a tab whose window belongs to OpenConsole.exe, see tabs_of."""
+    all_ = processes()
+    console = _look_into(tab, pid, all_)
+    return next((all_[p].name for p in reversed(console.attached) if p in all_ and all_[p].name in SHELLS), "") if console else ""
+
+
 def judge(attached: list[int], all_: dict[int, Process], line: str) -> str | None:
     here = {p: all_[p] for p in attached if p in all_}
     if not here:
@@ -147,7 +155,7 @@ def main() -> int:
     for message, _ in conn.messages():
         value = None
         try:
-            value = in_front(message["p"]["window"])
+            value = shell_in(**message["p"]) if message["m"] == "shell" else in_front(message["p"]["window"])
         except OSError as e:
             print(f"terminals: {e}", file=sys.stderr, flush=True)
         conn.answer(message["id"], {"value": value, "bus": True})

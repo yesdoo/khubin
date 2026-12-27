@@ -115,6 +115,30 @@ def test_what_a_window_is_called(monkeypatch):
     assert names == ["Google Chrome", "YouTube", "Google Chrome", "Microsoft Edge", "Calculator", "File Explorer", "Python", "Odd", "unknown"]
 
 
+def test_who_stays_out_of_the_command_prompt_stays_out_of_it_in_windows_terminal_too(monkeypatch):
+    """There its window has the program file, and mostly the title, of something else."""
+    from khubin.core.hands import Hands
+    from khubin.core.settings import Settings
+    tabs, asked = [(1, SYSTEM + r"\cmd.exe")], []
+    monkeypatch.setattr(programs_list, "_programs", ALL)
+    monkeypatch.setattr(programs, "class_of", lambda h: "CASCADIA_HOSTING_WINDOW_CLASS")
+    monkeypatch.setattr(programs, "tabs_of", lambda h: tabs)
+    monkeypatch.setattr(programs, "program_of", lambda h: 5)
+    monkeypatch.setattr(programs, "path_of", lambda pid: FILES + r"\WindowsApps\y\WindowsTerminal.exe" if pid == 5 else pid)
+    monkeypatch.setattr(programs, "id_of_window", lambda h: "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App")
+    monkeypatch.setattr(programs, "_consoles", types.SimpleNamespace(shell=lambda tab, pid: asked.append(tab) or ("cmd" if len(asked) > 1 else "")))
+    monkeypatch.setattr(programs, "_hosted", {})
+    settings = Settings()
+    stays_out = lambda name: settings.set("blocked_apps", [name]) or Hands(types.SimpleNamespace(settings=settings)).blocked(programs.called(7)[0], "C:\\Users\\me")
+    assert programs.called(7)[0] == "Terminal (Command Prompt)"
+    assert stays_out("Command Prompt") and stays_out("Terminal") and not stays_out("Windows PowerShell")
+    tabs[:] = [(1, r"C:\x\nu.exe"), (2, SYSTEM + r"\WindowsPowerShell\v1.0\powershell.exe"), (3, FILES + r"\PowerShell\7\pwsh.exe")]
+    assert stays_out("Windows PowerShell") and stays_out("PowerShell") and not stays_out("Command Prompt")
+    tabs[:] = [(4, FILES + r"\WindowsApps\y\OpenConsole.exe")]             # every tenth: then somebody has to look into it, and the first time he is not awake yet
+    assert [stays_out("Command Prompt") for _ in range(3)] == [False, True, True] and asked == [4, 4]
+    programs_list.name_of.cache_clear()
+
+
 def test_a_program_that_was_chosen_from_the_list_is_kept_out_of(monkeypatch, home):
     """On a Thai Windows the list gave "เครื่องคิดเลข", and the driver calls its windows "Calculator": Khubin clicked in there as if nobody had forbidden it."""
     from khubin.core.hands import Hands
@@ -220,4 +244,4 @@ def test_a_tab_whose_window_belongs_to_the_terminal_itself(monkeypatch):
     monkeypatch.setattr(terminals, "tabs_of", lambda h: [(7, 50)])
     monkeypatch.setattr(terminals, "processes", lambda: {50: Process(1, "openconsole"), 60: Process(1, "cmd"), 61: Process(1, "cmd"), 62: Process(61, "python")})
     monkeypatch.setattr(terminals, "join", lambda pid, window=0: terminals.Console([61, 62], "x", ">>> ") if (pid, window) == (61, 7) else None)
-    assert terminals.in_front(9) == "python"
+    assert terminals.in_front(9) == "python" and terminals.shell_in(7, 50) == "cmd"

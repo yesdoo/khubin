@@ -40,6 +40,8 @@ from .strokes import MOD_BITS, mod_bits, sided, stroke
 AWAKE = 500                     # ms until the thread comes round again even though nothing has come
 SLEEPS = 2.0                    # seconds after which it hangs
 BUFFER = 8192                   # bytes: some 170 events in one go
+MANY = 32                       # so many are read one by one, before the rest is taken in one go
+TICK, LATEST = 0.016, 1.0       # seconds: so long the clock on a message of Windows stands still; and one that claims to be older has a wrong time on it
 FAILED = 0xFFFFFFFF
 PEN_OR_TOUCH = 0xFF515700       # what Windows writes on the mouse events it makes out of a pen or a finger; the last byte varies
 BUTTONS = {RI_LEFT_DOWN: 1, RI_MIDDLE_DOWN: 2, RI_RIGHT_DOWN: 3, RI_4_DOWN: 8, RI_5_DOWN: 9}        # the numbers that X11 has for them
@@ -48,6 +50,12 @@ HOLDS = {"Shift_L": MOD_SHIFT, "Shift_R": MOD_SHIFT, "Control_L": MOD_CONTROL, "
 SHORTCUT, NEW_ONE = 1, 2        # our numbers for it, and for one that is only tried
 # Here a click with the right button pastes. What the old console, Windows Terminal, PuTTY and Git Bash call their windows.
 TERMINALS = {"ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS", "PuTTY", "mintty"}
+
+
+def happened(stamp: int) -> float:
+    """The time on a message, as time.monotonic() counts, and rather too early than too late. On a computer that is busy we hear of a key late."""
+    late = (kernel32.GetTickCount() - stamp & 0xFFFFFFFF) / 1000            # it begins again at 0 after 49 days
+    return time.monotonic() - late - TICK if late < LATEST else math.inf
 
 
 class Watch(threading.Thread):
@@ -112,13 +120,16 @@ class Watch(threading.Thread):
                 self._work_off()
                 user32.MsgWaitForMultipleObjectsEx(0, None, AWAKE, QS_ALLINPUT, 0)
                 self._awake_at = time.monotonic()
-                # The two ways to read it belong together, and the queue must be found empty at the end. GetRawInputBuffer alone leaves Windows
-                # believing that there is more: then the wait above returns at once, for ever, and this thread takes a whole processor.
-                self._read()
+                # Only a message says when it happened; GetRawInputBuffer is for a mouse that is quicker than we are. The two belong together, and the
+                # queue must be found empty at the end. GetRawInputBuffer alone leaves Windows believing that there is more: then the wait above
+                # returns at once, for ever, and this thread takes a whole processor.
+                read = 0
                 while user32.PeekMessageW(C.byref(msg), None, 0, 0, PM_REMOVE):
                     if msg.message == WM_INPUT:
-                        self._one(msg.lParam)
-                        self._read()
+                        self._one(msg.lParam, msg.time)
+                        read += 1
+                        if read % MANY == 0:
+                            self._read()
                     user32.DispatchMessageW(C.byref(msg))
             except Exception:                           # without this thread nobody can take over or press Esc: it must go on
                 traceback.print_exc()
@@ -224,11 +235,15 @@ class Watch(threading.Thread):
                 self._take(raw)
                 at += raw.header.dwSize + 7 & ~7        # the next one begins at a multiple of 8
 
-    def _one(self, handle: int) -> None:
+    def _one(self, handle: int, stamp: int) -> None:
         """The event of a message that has been taken out of the queue: GetRawInputBuffer does not know it any more."""
         raw, size = RAWINPUT(), UINT(C.sizeof(RAWINPUT))
         if user32.GetRawInputData(handle, RID_INPUT, C.byref(raw), C.byref(size), C.sizeof(RAWINPUTHEADER)) not in (0, FAILED):
-            self._take(raw)
+            self._person.at = happened(stamp)
+            try:
+                self._take(raw)
+            finally:
+                self._person.at = math.inf
 
     def _take(self, raw: RAWINPUT) -> None:
         if raw.header.dwType == RIM_TYPEMOUSE:

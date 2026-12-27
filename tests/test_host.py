@@ -481,15 +481,21 @@ def test_what_was_changed_while_the_keyring_was_locked_counts_afterwards(keyring
 
 
 @on_linux
-def test_a_keyring_that_is_locked_is_none(keyring):
+def test_a_keyring_that_is_locked_is_none(keyring, caplog, monkeypatch):
     """Whoever logs in without a password would be asked for one that they do not know they have."""
     folder, start = keyring
+    caplog.set_level("INFO", "khubin")
+    monkeypatch.setattr(linux, "_said", set())
     start(b"login")
     linux.secret_put("anthropic", "sk-1")
     start(None)
     assert linux.secret_get("anthropic") is None
     linux.secret_put("anthropic", "sk-2")
     assert linux.secret_get("anthropic") == "sk-2" and json.loads((folder / "CONFIG_HOME/khubin/keys.json").read_text()) == {"anthropic": "sk-2"}
+    before = len(caplog.messages)
+    for _ in range(3):
+        linux.secret_get("other")                               # as in every request
+    assert before and len(caplog.messages) == before == len(set(caplog.messages)), "the log says why, once"
 
 
 # ---------------------------------------------------------------- macOS and Windows, as far as it can be tested here

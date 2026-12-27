@@ -218,14 +218,14 @@ function coloursOf(theme = {}) {
   }
   const light = luminance(rgb(c.background)) > 0.3;             // green, yellow and red have to be darker on a light bar
   const onAccent = contrast(OWN.background, c.accent) >= 4.5 ? OWN.background : clearer(c.accent, "#FFFFFF", "#000000");
-  return { solid: c.background, text: c.text, quiet, accent: c.accent, onAccent, changed,
+  return { solid: c.background, text: c.text, quiet, accent: c.accent, onAccent, changed, scheme: luminance(rgb(c.background)) > luminance(rgb(c.text)) ? "light" : "dark",
     good: light ? "#1B7F4B" : "#3CCB7F", warn: light ? "#8A5A00" : "#FFC247", bad: light ? "#B3261E" : "#FF7A7A" };
 }
 
 function setColours(theme) {
   const c = coloursOf(theme), style = document.documentElement.style;
   const all = { solid: c.solid, text: c.text, quiet: c.quiet, ink: rgb(c.text).join(" "), accent: c.accent,
-    "on-accent": c.onAccent, good: c.good, warn: c.warn, bad: c.bad };
+    "on-accent": c.onAccent, good: c.good, warn: c.warn, bad: c.bad, scheme: c.scheme };
   for (const [name, value] of Object.entries(all)) style.setProperty("--" + name, value);
 }
 

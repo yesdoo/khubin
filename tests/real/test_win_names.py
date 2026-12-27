@@ -431,7 +431,7 @@ def test_what_runs_in_a_terminal(here, reader, opens, which):
     w = desk.describe(h)
     assert here.is_terminal(w)
     here.in_front_of_terminal(w)                            # the first question starts the helper
-    got = until(lambda: here.in_front_of_terminal(desk.describe(h)) == expected and [expected], 8)
+    got = until(lambda: here.in_front_of_terminal(desk.describe(h)) == expected and [expected], 25)          # PowerShell needs so long the first time
     ms = []
     for _ in range(9):
         t = time.perf_counter()
@@ -439,6 +439,7 @@ def test_what_runs_in_a_terminal(here, reader, opens, which):
         ms.append(round((time.perf_counter() - t) * 1000))
     print(f"\n   {which}: {last!r} in {sorted(ms)[4]} ms, at most {max(ms)}; {w.app!r} {w.title!r} {here.owners(w, here.programs())}")
     assert got and last == expected
+    assert "Command Prompt" in w.app or "conhost.exe" in argv, "whoever stays out of it stays out of this window"
     assert until(lambda: (f := reader.focused(300)) and f["role"] == "terminal" and f["editable"], 5)
 
 
@@ -453,6 +454,7 @@ def test_ten_times_the_command_prompt(here):
         try:
             assert until(lambda: p.id in here.owners(desk.describe(h), here.programs()), 5)
             assert until(lambda: here.in_front_of_terminal(desk.describe(h)) == "", 5)
+            assert until(lambda: "Command Prompt" in desk.describe(h).app, 5), desk.describe(h)
             of_the_host += any(names_terminals.processes()[s].name == "openconsole" for s in names_terminals.shells_of(h))
         finally:
             desk.close(h)

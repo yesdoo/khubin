@@ -79,7 +79,8 @@ class AI:
             trouble = self._on_a_page(ways.ways()[said[0]], said[1])
         elif self.broken:
             trouble = self.broken
-        return {"ai": self.works(), "ai_name": who, "local": ai["way"] == "local", "connected": tuple(k for k, there in self._connected.items() if there),
+        return {"ai": self.works(), "ai_name": who, "local": ai["way"] == "local", "spoiled": ai["way"] if self.broken else "",
+                "other": {k: v for k, v in ai["of"].get("other", {}).items() if k in ("address", "model")}, "connected": tuple(k for k, there in self._connected.items() if there),
                 "consent": self._in_words(c.says) if c and c.id not in ai["agreed"] else "",
                 "fetching": None if not busy else -1 if busy[1].share is None else busy[1].share, "ai_says": self._in_words(busy[1].says) if busy else "",
                 "address": busy[1].address if busy else "", "trouble": self._in_words(trouble), "choices": tuple(said[1].choices) if said else (),
