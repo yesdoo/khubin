@@ -649,7 +649,7 @@ def fields():
     bar, glass = (int(n) for n in d.bar.ask("where").split()[1:])
     d.core.cast("own", windows=[bar, glass], bar=[bar], overlay=glass, scale=1)         # it lies over some of them
     chrome = ["--args", "--no-first-run", "--no-default-browser-check", "--user-data-dir=/tmp/chrome-fields", page]
-    for name, id_, command in (("Google Chrome", "com.google.Chrome", ["open", "-a", "Google Chrome", *chrome]), ("Safari", "com.apple.Safari", ["open", "-a", "Safari", page])):
+    for name, id_, command in (("Google Chrome", "com.google.Chrome", ["open", "-na", "Google Chrome", *chrome]), ("Safari", "com.apple.Safari", ["open", "-a", "Safari", page])):
         _open(command)
         at = None
         for _ in range(60):
