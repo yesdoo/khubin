@@ -342,7 +342,8 @@ of the windows where a file is chosen; there it asks about what looks like a com
 that pretend to be a captcha have people do just that. An old window of a Windows terminal runs every line at once when something is pasted, so there the
 pasting itself asks. The console of a web page runs what is written there as the page would. Whoever opens a file that is a program is asked, and the
 driver says what it is really called, because Windows shows `invoice.pdf` for `invoice.pdf.exe`. An address that has a sentence or a mail address in it is
-asked about too: a page only has to talk the AI into opening it, and the words are gone. Below "Save changes?" a plain "No", as many programs of Windows offer it, counts
+asked about too: a page only has to talk the AI into opening it, and the words are gone. Not when they are the person's own, a link that they have given or a
+search for what they said, nor at a search engine under its own name. Below "Save changes?" a plain "No", as many programs of Windows offer it, counts
 as throwing the work away.
 
 **Speech.** `pause` starts a turn early: only steps that can be undone may run before `final`. If the person keeps

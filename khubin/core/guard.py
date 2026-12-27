@@ -46,6 +46,7 @@ BUTTONS = {"button", "menu item", "link"}
 # On these a click only picks something or puts the cursor in it, and a name like "ส่งเมล.docx" or "ประกาศ.txt" is that of a file.
 PICKED = {"field", "document", "tab", "list item", "tree item", "row", "cell", "icon"}
 FILE_NAME = re.compile(r"[^\s/\\]+\.(?:txt|md|docx?|xlsx?|pptx?|od[tsp]|pdf|csv|png|jpe?g|gif|webp|svg|zip|rar|7z|html?|json|xml|mp[34]|mov|mkv|wav|py|js|sh|log|eml)", re.I)
+SITE = re.compile(r"(?:^|[\s@©])(?:[\w-]+\.)+(?:com|app)$", re.I)
 ENTER = {"Return", "KP_Enter"}
 CLOSES = {(frozenset(held.split()), key) for held, key in (("Alt", "F4"), ("Control", "F4"), ("Control", "w"), ("Control", "q"), ("Super", "w"), ("Super", "q"))}
 # "Don't Save" in the window that may come then: a letter with or without Alt, on a Mac Cmd+D or Cmd+Backspace.
@@ -239,6 +240,7 @@ class Guard:
 
     def new_request(self) -> None:
         self.allowed: set[str] = set()                  # kinds the person said yes to for everything that is to come
+        self.asked = ""                                 # their own words in this request
         self.last_label = ""                            # what was clicked last
         self.fields: list[Written] = []                 # what was written in this request and has not been sent
         self._field: Written | None = None              # where the next typed text is added
@@ -311,8 +313,10 @@ class Guard:
         called = _names(a, spot)
         names = [n for n in called if spot.role not in PICKED or not FILE_NAME.fullmatch(clean(n))]
         shown = next((n for n in called if sum(map(str.isalnum, n)) > 1), called[0] if called else "")      # one letter is what a reader sees in an icon
-        if (file := self._runs_if_opened(spot.role, spot.file, *called)) and (a.verb == "double" and not CODE_EDITORS.search(spot.app) or BROWSERS.search(spot.app) and spot.role != "link"):
-            return self._worst([("account", file, "")])
+        web = BROWSERS.search(spot.app)                         # there it may be a site or the title of a page: "Sign in to Booking.com", "vercel.app"
+        if (file := self._runs_if_opened(spot.role, spot.file, *(n for n in called if not web or not SITE.search(n)))) \
+                and (a.verb == "double" and not CODE_EDITORS.search(spot.app) or web and spot.role not in ("link", "tab")):
+            return self._worst([("account", file, ""), *((k, n, "") for n in called if (k := kind_of_label(n)))])       # "Delete setup.exe" opens nothing
         if spot.role in TOGGLES and (n := next((n for n in called if SAFETY_SWITCH.search(n)), "")):
             return self._worst([("account", n, "")], a.label, spot, a)
         if _accepts_terms(names, spot.role):
@@ -322,10 +326,10 @@ class Guard:
         # Only the name that a tick box gives itself is harmless. A page can lay such a box over its button "Pay".
         found = [(kind, n, "") for n in names if (kind := kind_of_label(n))
                  and (kind == "account" or spot.role not in TOGGLES or AT_ONCE.search(n) or spot.name and not same_words(n, spot.name))
-                 and (a.serious or spot.role not in ("menu", "tab") or not RUN_MENU.search(clean(n)))
+                 and (a.serious or spot.role not in ("menu", "tab") and not (spot.role == "menu item" and CODE_EDITORS.search(spot.app)) or not RUN_MENU.search(clean(n)))
                  and (self.fields or a.serious or not OPENS_A_BOX.search(clean(n)))
                  and not (kind == "delete" and DOCUMENTS.search(spot.app) and PART_OF_A_DOCUMENT.search(clean(n)))]       # Ctrl+Z brings it back
-        if self.opens_a_download(a, spot) and (file := next((w for w in spot.near.split() if is_program(self.keys.shell, w)), "")):
+        if self.opens_a_download(a, spot) and is_program(self.keys.shell, file := self._download_beside(spot.near)):
             found.append(("account", file, ""))
         if STORES.search(spot.app) and any(GETS.search(clean(n)) for n in names):
             found.append(("account", shown, ""))
@@ -346,6 +350,14 @@ class Guard:
     def opens_a_download(self, a: Action, spot: Spot) -> bool:
         """What "Open file" opens stands beside it: then the text around it matters."""
         return bool(a.verb == "click" and BROWSERS.search(spot.app) and any(OPENS_A_DOWNLOAD.search(clean(n)) for n in _names(a, spot)))
+
+    def _download_beside(self, near: str) -> str:
+        """The file on the line of the button, or the last one above it: a list of downloads has others too, and opening the letter is not opening the program."""
+        above, _, row = near.rpartition("\n")
+        for text in (row, above):
+            if files := [w for w in text.split() if FILE_NAME.fullmatch(w) or is_program(self.keys.shell, w) and not SITE.search(w)]:
+                return files[-1]
+        return ""
 
     def _worst(self, found: list[tuple[str, str, str]], label: str = "", spot: Spot | None = None, a: Action | None = None) -> Ask | None:
         found = [f for f in found if f[0] not in self.allowed]
@@ -425,7 +437,7 @@ class Guard:
             ask = self._enter(focus, text)
         elif re.match(r"\s*(?:javascript|vbscript)\s*:|\s*data:[\w+./-]*[;,]", text, re.I):
             return Refuse("address")
-        elif re.match(r"\s*https?://\S+\s*\Z", text, re.I) and (text.endswith("\n") or SEARCH_FIELD.search(f"{focus.name} {self.last_label}")) and tells_somebody(text):
+        elif re.match(r"\s*https?://\S+\s*\Z", text, re.I) and (text.endswith("\n") or SEARCH_FIELD.search(f"{focus.name} {self.last_label}")) and tells_somebody(text, self.asked):
             ask = self._worst([("step", text.strip(), "")])
         elif "\n" in text and self._may_run(focus, self._shell_text + text):
             ask = self._shell_runs(self._shell_text + text.split("\n")[0], focus)
@@ -486,7 +498,7 @@ class Guard:
         found = []
         tab, before = self._after_tab, self._before
         for i, (held, key) in enumerate(pressed):
-            if before in CLOSES and (held, key) in THROWS_AWAY and (i or held or not focus.editable):       # i: of the focus we only know what it was before
+            if before in CLOSES and (held, key) in THROWS_AWAY and not BROWSERS.search(focus.app) and (i or held or not focus.editable):       # i: of the focus we only know what it was before
                 found.append(("discard", a.label or a.text, ""))
             elif before == WINDOWS_X and key == "u" and self.keys.shell == "windows":
                 found.append(("power", a.text, ""))             # the menu of Start: shut down, sign out
@@ -507,7 +519,7 @@ class Guard:
             return [("delete", self.last_label or self.keys.deletes[combo], "")]
         if combo in self.keys.leaves or combo in self.keys.ends and (not focus.app or focus.title == ONLY_ICONS):
             return [("power", (self.keys.leaves | self.keys.ends)[combo], "")]
-        if combo in self.keys.opens and not focus.editable and TAKES_BACK.search(focus.app) and not DOCUMENTS.search(focus.app) \
+        if combo in self.keys.opens and not focus.editable and focus.role not in BUTTONS and TAKES_BACK.search(focus.app) and not DOCUMENTS.search(focus.app) \
                 and (file := self._runs_if_opened(focus.role, focus.file, focus.name, self.last_label)):
             return [("account", file, "")]
         if focus.role in BUTTONS and key == "y" and not held - {"Alt"} and not focus.editable and not BROWSERS.search(focus.app):
@@ -640,7 +652,7 @@ class Guard:
         host = re.match(r"(?:[\wั-๎-]+\.)+[^\W\d_]{2,}(?::\d+)?(?:[/?#]\S*)?\Z", s) or re.match(r"(?:localhost|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?:/\S*)?\Z", s, re.I)
         if not web and not host:
             return Refuse("address")
-        return self._worst([("step", s, "")]) if serious or tells_somebody(s) else None
+        return self._worst([("step", s, "")]) if serious or tells_somebody(s, self.asked) else None
 
     def before_other(self, a: Action) -> Ask | None:
         return self._worst([("step", a.label or a.text or a.raw, "")]) if a.serious else None

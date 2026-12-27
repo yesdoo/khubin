@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 from aiohttp import web
 
-KEY = "test-key-for-the-stand-in"
+KEY = "AQ.test-key-for-the-stand-in"         # begins like a real one: Khubin sends no key of another maker
 LEVELS = {"gemini-helium": "MINIMAL LOW MEDIUM HIGH XHIGH", "gemini-4-hydrogen": "LOW MEDIUM HIGH XHIGH", "gemini-4-neon": "LOW MEDIUM HIGH XHIGH",
           "gemini-3.8-flash": "LOW MEDIUM HIGH", "gemini-3.5-flash-lite": "MINIMAL LOW MEDIUM HIGH", "gemini-3.1-flash-lite": "MINIMAL LOW MEDIUM HIGH"}
 FIELDS = {"systemInstruction", "contents", "generationConfig", "store", "safetySettings", "tools", "toolConfig", "cacheControl", "serviceTier", "labels"}

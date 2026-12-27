@@ -71,7 +71,7 @@ UNQUOTED = r"^(?:[^'\"\\]|\\.|'[^']*'|\"(?:[^\"\\]|\\.)*\")*"         # before a
 # In $'\'' the first ' behind the $ does not end the quote. We took what follows for a word, and the shell ran it.
 TRICKS = r"[`>\n]|\$\(|<\(|\\$|\bsudo\b|!(?=[^\s=])|\bprintf\s+-v|" + UNQUOTED + r"\$'"
 # Reading these is no harm, but what is on the screen goes to the AI.
-PRIVATE = re.compile(r"\.ssh\b|\.gnupg|\.aws\b|\.netrc|(?:api|private|access)[_-]?key|\w_key\b|_history\b|\bkeys\.json|chatgpt\.json|logins\.json|\bcookies\b|\.pgpass|\.env\b|\bid_(?:rsa|ed25519|ecdsa)|credential|secret|passw|token|/shadow\b|\.(?:pem|key|kdbx|p12|pfx)\b", re.I)
+PRIVATE = re.compile(r"\.ssh\b|\.gnupg|\.aws\b|\.netrc|(?:api|private|access)[_-]?key|[$:%{]\w+_key\b|\benv(?: |:)\w*_key\b|\.\w+_history\b|consolehost_history|\bkeys\.json|chatgpt\.json|logins\.json|\bcookies\b|\.pgpass|\.env\b|\bid_(?:rsa|ed25519|ecdsa)|credential|secret|passw|token|/shadow\b|\.(?:pem|key|kdbx|p12|pfx)\b", re.I)
 
 
 @dataclass(frozen=True)
