@@ -147,7 +147,8 @@ class Welcome:
             told["mic"] = "unasked"                     # that the system allows it is no reason to switch it on
         old, self.facts = self.facts, dataclasses.replace(self.facts, **told, **self._do.app_facts())
         for what, good in (("screen", "yes"), ("control", "all")):
-            if getattr(old, what) != good and getattr(self.facts, what) == good:
+            # Not after macOS's second question: the driver that let it come sees the screen, and a new one could make macOS ask again.
+            if getattr(old, what) not in (good, "asking") and getattr(self.facts, what) == good:
                 self._do.granted(what)
 
     def news(self) -> None:
@@ -157,8 +158,10 @@ class Welcome:
             self._show()
 
     async def _keep_looking(self) -> None:
+        pause = 0 if self.only else LOOK                # a request has just found out something, and which page fits may depend on it
         while self.shown:
-            await asyncio.sleep(LOOK)
+            await asyncio.sleep(pause)
+            pause = LOOK
             await self.look()
             if self.shown:
                 self._show()

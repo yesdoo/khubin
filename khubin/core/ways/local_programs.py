@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import ipaddress
 import json
 import logging
@@ -39,8 +40,9 @@ from urllib.parse import quote, urlsplit
 
 import aiohttp
 
+from ... import host
 from ...host import tied
-from ..fetch import AGENT, MB, FetchError, File, OnProgress, Progress, Teller, download
+from ..fetch import AGENT, MB, FetchError, File, OnProgress, Progress, Teller, checksum, download
 
 log = logging.getLogger("khubin")
 
@@ -418,6 +420,19 @@ BUILDS = {
 }
 
 
+# All that lies in the unpacked one of this TAG, as `fingerprint` sees it (tests/real/ways.py compares them): for a system that has given us permissions which other programs do not have.
+WHOLE = {("mac", "arm64"): "33b54e82e9f3fa4861781879d1ab8193929063d3f52f4d3f539847e86c51bea3"}
+
+
+def fingerprint(folder: Path) -> str:
+    """Every name, every link and every letter: llama.cpp loads what it finds beside itself. 45 MB take 30 ms."""
+    found = []
+    for p in folder.rglob("*"):
+        if p.name != ".DS_Store" and (p.is_symlink() or not p.is_dir()):        # the Finder leaves that one wherever somebody looks
+            found.append(f"{p.relative_to(folder).as_posix()} {os.readlink(p) if p.is_symlink() else checksum(p)}")
+    return hashlib.sha256("\n".join(sorted(found)).encode()).hexdigest()
+
+
 def build_for(system: str, machine: str) -> Build:
     try:
         return BUILDS[system, machine]
@@ -547,6 +562,13 @@ class Own:
         return [Device(m[1], m[2], int(m[3]), int(m[4])) for m in
                 re.finditer(r"^\s*(\w+): (.+) \((\d+) MiB, (\d+) MiB free\)", out, re.M)]
 
+    def _nobody_has_changed_it(self) -> None:
+        """It gets pictures of the screen, and other programs of the person must not come by them through it."""
+        whole = WHOLE.get(tied.kind()) if host.guarded() and self.program else None
+        if whole and fingerprint(self.folder / TAG) != whole:
+            shutil.rmtree(self.folder / TAG, ignore_errors=True)                # it is fetched anew
+            raise LocalError("damaged", "the program is not the one that was fetched")
+
     def _exe(self) -> str:
         if not self.program:
             raise LocalError("crashed", "the program has not been fetched")
@@ -557,6 +579,7 @@ class Own:
         the processor alone. most: MiB of graphics memory that it may take; 0: what the model needs."""
         await self.stop()
         self._stopping = False
+        await asyncio.to_thread(self._nobody_has_changed_it)
         found = await self.devices()
         chosen = next((d for d in found if d.id == device), None) if device else max(found, key=_worth, default=None)
         if device == "none":

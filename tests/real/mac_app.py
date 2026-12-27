@@ -222,6 +222,9 @@ def attack() -> None:
     for name, value in (("PYTHONEXECUTABLE", evil / "bin/python"), ("__PYVENV_LAUNCHER__", evil / "bin/python"), ("PYTHONPATH", evil), ("PYTHONHOME", evil)):
         said = run(program, "--version", must=False, env={**os.environ, name: str(value)})
         holds(f"{name} leads nowhere", said.startswith("Khubin "), said)
+    asks = "import ctypes, os; print(os.getpid(), ctypes.CDLL(None).responsibility_get_pid_responsible_for_pid(os.getpid()))"
+    said = run(program, "-m", "khubin.host.mac_apart", sys.executable, "-c", asks, must=False).split()
+    holds("a program of others that it starts answers for itself, without our permissions", len(said) == 2 and said[0] == said[1], said)
 
 
 # ---------------------------------------------------------------- downloaded and not moved

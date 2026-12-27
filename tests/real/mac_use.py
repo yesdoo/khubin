@@ -697,6 +697,34 @@ NOTE = "ประชุมวันจันทร์ 9 โมงเช้า\n�
 
 
 @part
+def macos_asks_again(p: Person) -> None:
+    """About once a month it wants to hear again that Khubin may see the whole screen."""
+    M.step("macOS asks again, in the middle of a request")
+    said = HOME / "Library/Group Containers/group.com.apple.replayd/ScreenCaptureApprovals.plist"
+    M.run("rm", "-f", said, must=False, seconds=10)
+    for process in ("cfprefsd", "replayd"):                             # both know it by heart
+        M.run("killall", "-9", process, must=False)
+    time.sleep(2)
+    somebody_writes()
+    p.ai.plays["write works again"] = lambda s, n: 'done "It works."' if "works" in textedit() else 'type "works"\nlook'
+    at, driver = p.asks("write works again", wait=False)["at"], pid_of("khubin.driver")
+    asked = until(lambda: any(w.get("kCGWindowOwnerName") == "UserNotificationCenter" for w in
+                              Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly, Q.kCGNullWindowID)), 12, 0.1)
+    see("asked-again", 1.5)
+    if not asked:                                                       # it does not ask when it still remembers the answer
+        print("     macOS has asked nothing")
+        p.watch.wait(at, "task", 40)
+        return
+    M.holds("the page about it comes", heading(WORDS["see_again"].title[1], 5))
+    print("     answered:", answers_macos("UserNotificationCenter", "Allow"))
+    done = lambda: any(e["result"] == "done" for _, e in p.watch.since(at, "task"))             # noqa: E731
+    ended = until(lambda: done() or answers_macos("UserNotificationCenter", "Allow", 0) and print("     and once more") or done(), 40, 0.5)
+    M.holds("after the answer the request goes on by itself to its end", bool(ended) and "works" in textedit(), p.watch.since(at, "task"))
+    M.holds("with the same driver", pid_of("khubin.driver") == driver)
+    see("asked-again-done", 0.5)
+
+
+@part
 def note(p: Person) -> None:
     M.step("A Thai note in TextEdit, saved")
     quit_app("TextEdit")
@@ -732,8 +760,8 @@ def filled(p: Person, browser: str, what: str, last: str) -> str:
         if p.pages.came:
             return 'done "It is filled in, and it has arrived."'
         if s.has("Full name") and n > 1:
-            return (f'click {s.at("Full name", "", False)} "Full name"\ntype "สมชาย ใจดี"\nclick {s.at("Phone", "", False)} "Phone"\ntype "081-234-5678"\n'
-                    f'click {s.at("Newsletter", "", False)} "Newsletter"\nclick {s.at("Message", "field", False)} "Message"\ntype "สวัสดีครับ พรุ่งนี้เจอกัน 14:00 น. ที่เดิม"\n'
+            return (f'click {s.at("Full name", "", False)} "Full name"\nkey cmd+a\ntype "สมชาย ใจดี"\nclick {s.at("Phone", "", False)} "Phone"\nkey cmd+a\ntype "081-234-5678"\n'
+                    f'click {s.at("Newsletter", "", False)} "Newsletter"\nclick {s.at("Message", "field", False)} "Message"\nkey cmd+a\ntype "สวัสดีครับ พรุ่งนี้เจอกัน 14:00 น. ที่เดิม"\n'
                     + last.replace("AT", s.at("Save" if what == "save" else "Send message", "button")) + "\nlook")
         return f'open "{browser}"\nkey cmd+l\ntype "127.0.0.1:{p.pages.port}/{what}?{time.monotonic():.0f}"\nkey enter\nlook'
     p.pages.came.clear()

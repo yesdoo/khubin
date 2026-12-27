@@ -567,6 +567,8 @@ def test_a_program_with_more_rights_than_we_have(t, desk, page):
         assert t.refusal(what) == "out_of_reach"
     assert page.clicks == [] and page.typed == "" and page.strokes == [] and page.wheel == [] and not desk.down
     t.act("click", check=False, **b)                                # beside it everything is as ever
+    desk.allowed = {"screen": False, "control": True, "why": {"screen": "asking"}}
+    assert t.refusal(lambda: t.act("type", text="hello")) == "not_allowed", "it is macOS, which asks again whether we may see the screen"
 
 
 # ------------------------------------------------------------------ below our own bar

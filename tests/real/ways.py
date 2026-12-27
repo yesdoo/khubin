@@ -5,6 +5,7 @@ Only for throw-away machines: it fetches 80 MB (llama.cpp and a tiny model that 
 No key is used, and nobody is asked a question except the program that runs here.
 """
 import asyncio
+import ctypes
 import os
 import subprocess
 import sys
@@ -17,7 +18,7 @@ import aiohttp
 
 from khubin.core.ways import look_test, net
 from khubin.core.ways.local_brain import LocalBrain, Place
-from khubin.core.ways.local_programs import Choice, File, Own
+from khubin.core.ways.local_programs import TAG, WHOLE, Choice, File, Own, fingerprint
 from khubin.host import kept_file, tied
 from tests.ways.test_openai_protocol import certificate
 
@@ -71,7 +72,11 @@ async def program(folder: Path) -> str:
     await own.fetch(TINY)
     fetched = time.monotonic() - t0
     devices = [f"{d.name} ({d.total} MiB)" for d in await own.devices()]
+    assert WHOLE.get(tied.kind()) in (None, fingerprint(folder / TAG)), "with a new version of llama.cpp its fingerprint has to change too"
     here = await own.start(TINY, device="none")
+    if sys.platform == "darwin":
+        pid = own._p.process.pid
+        assert ctypes.CDLL(None).responsibility_get_pid_responsible_for_pid(pid) == pid, "it has the permissions that macOS gave to us"
     b = LocalBrain(Place("llamacpp", here.base, here.model, here.key), context=2048)
     await b.start()
     t0 = time.monotonic()

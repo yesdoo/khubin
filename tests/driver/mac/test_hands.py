@@ -42,6 +42,8 @@ class Rig:
 
     def hands(self): return self._hands
     def where(self): return self.monitor
+    def top_at(self, x, y): return 7
+    def active(self): return 7
     def describe(self, id): return SimpleNamespace(names=self.names, pid=10)
 
     def types(self, text, speed="fast", same_place=lambda: None):

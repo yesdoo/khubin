@@ -72,6 +72,7 @@ def until(what: Callable[[], bool], seconds: float = ARRIVES) -> bool:
 class Hands:
     def __init__(self) -> None:
         self.flags = 0                          # of the modifiers that we hold: they have to stand on every event, mouse included
+        self.clicked: tuple[Point, int] | None = None       # the place of the last click and the program there, until a key may have led elsewhere
         self._source = Q.CGEventSourceCreate(SESSION)
         if self._source is None:
             raise OSError("no window server")
@@ -109,6 +110,7 @@ class Hands:
     def key(self, code: int, pressed: bool, flags: int, own: int = 0, repeat: bool = False) -> None:
         """own: the flags that a real keyboard sends with this very key (arrows, F keys). Only with the press: after the release they would stay in
         force for the keys that follow, and Cmd+Space after an arrow key would be no Cmd+Space any more."""
+        self.clicked = None
         e = Q.CGEventCreateKeyboardEvent(self._source, code, pressed)
         if repeat:
             Q.CGEventSetIntegerValueField(e, Q.kCGKeyboardEventAutorepeat, 1)

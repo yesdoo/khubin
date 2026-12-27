@@ -157,7 +157,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "why_not_allowed": ("ระบบยังไม่ให้คู่บินทำ", "The system did not let Khubin do it yet"),
     "why_out_of_reach": ("หน้าต่างนั้นมีแต่คุณที่ใช้ได้", "Only you can use that window"),
     "why_blind": ("ตอนนั้นมองไม่เห็นว่าคุณจับเมาส์หรือคีย์บอร์ดเมื่อไร", "Your hand could not be noticed just then"),
-    "why_garbled": ("โปรแกรมเปลี่ยนข้อความที่พิมพ์", "The program changed what was typed"),
+    "why_garbled": ("ข้อความในช่องไม่ตรงกับที่พิมพ์", "What stands there is not what was typed"),
     **host.TEXTS,
 }
 
