@@ -766,8 +766,10 @@ def filled(p: Person, browser: str, what: str, last: str) -> str:
         if p.pages.came:
             return 'done "It is filled in, and it has arrived."'
         if n > 1 and s.has("Full name") and s.has(button, "button", exact=True):
+            ticked = any(name == "Newsletter" and state == "checked" for _, name, state, *_ in s.controls)        # when it fills it in once more
+            news = "" if ticked else f'click {s.at("Newsletter", "", False)} "Newsletter"\n'
             return (f'click {s.at("Full name", "", False)} "Full name"\nkey cmd+a\ntype "สมชาย ใจดี"\nclick {s.at("Phone", "", False)} "Phone"\nkey cmd+a\ntype "081-234-5678"\n'
-                    f'click {s.at("Newsletter", "", False)} "Newsletter"\nclick {s.at("Message", "field", False)} "Message"\nkey cmd+a\ntype "สวัสดีครับ พรุ่งนี้เจอกัน 14:00 น. ที่เดิม"\n'
+                    f'{news}click {s.at("Message", "field", False)} "Message"\nkey cmd+a\ntype "สวัสดีครับ พรุ่งนี้เจอกัน 14:00 น. ที่เดิม"\n'
                     + last.replace("AT", s.at(button, "button")) + "\nlook")
         first = "wait 500\n" * (n // 2)                 # another number of lines each time, or the result reads as before and AI.known answers it
         if n > 1:                                       # as a real AI does: one more look, then the address again. But nobody shall overlook it
