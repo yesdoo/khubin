@@ -228,7 +228,8 @@ class Service:
                 self._scaled(scale)
         elif name == "keyboard":                        # from our own ui: where that cannot be seen from outside
             window = self.own.bars[0] if p["on"] and self.own.bars else 0
-            self.here.ours_has_keyboard(window)
+            # The watch was told when the program behind came to the front, and that may have been before it had a window.
+            self.own.last_front = self.here.ours_has_keyboard(window) or self.own.last_front
             if self.lookout:
                 self.lookout.ours_has_keyboard(window)
         elif name == "aside_done":

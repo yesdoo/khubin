@@ -37,7 +37,8 @@ class Person:
         self.screen, self._stop, self._own, self.scale, self._tell = screen, stop, own, scale, tell
         self.driver = os.getpid()       # the process whose Hand and Keyboard are ours, see Watch in system.py
         self.gaps = 0                   # how often nobody has listened for a while, so that nobody knows what was typed then
-        self.armed = False
+        self.armed, self._armed_at = False, 0.0
+        self.at = math.inf              # when that happened which the system tells just now, if it is late to tell: see _did
         self.moved_at = 0.0             # when the person last moved the mouse
         self._moves = True              # whether moving the mouse counts, or only clicks and keys
         self.clicks = False
@@ -58,6 +59,8 @@ class Person:
         self._way.clear()
         if on:
             self._after = False
+            if not self.armed:
+                self._armed_at = time.monotonic()
         self.armed = on
 
     @property
@@ -155,7 +158,7 @@ class Person:
     def _did(self, kind: str) -> None:
         if not self.armed and not self._after or self.armed and kind == "move" and not self._moves:
             return
-        if self._in_our_bar(kind):
+        if self._in_our_bar(kind) or self.armed and self.at < self._armed_at:       # the Enter that has begun the request, heard only now
             return
         now = time.monotonic()
         if self.armed:

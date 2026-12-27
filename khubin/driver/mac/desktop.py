@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import os
 import sys
+from contextlib import suppress
 from functools import cached_property
 from types import ModuleType
 from typing import Any, Callable, Sequence
 
 from ..keys import Combo
-from ..system import NotHere, Program, Window
-from . import carbon, hotkey, mainloop, rights, session, whose
+from ..system import NotAllowed, NotHere, Program, Window
+from . import carbon, hotkey, mainloop, rights, session, whose, windows
 from .hand import Hand
 from .keyboard import Keyboard
 from .keymap import MEDIA, STATES, TYPING, Layout
@@ -49,14 +50,20 @@ class Desktop:
                     sys.modules["khubin.driver.mac.camera"].leave()
         mainloop.run(and_close)
 
-    def ours_has_keyboard(self, window: int) -> None:
+    def ours_has_keyboard(self, window: int) -> int:
         Ours.has_keyboard = window
+        return windows.active() if window else 0
 
     def about(self) -> dict[str, Any]:
         return {"wm": f"macOS {'.'.join(map(str, rights.version()))}", "layouts": _on_main(carbon.layouts, [])}
 
     def allowed(self) -> dict[str, bool]:
-        return rights.allowed()
+        return rights.second.told(rights.allowed(), self._first_look)
+
+    def _first_look(self) -> None:
+        from . import camera, monitors
+        with suppress(camera.NoPicture, NotAllowed):
+            camera.camera(False, monitors.monitors()[0]).picture()
 
     def allow(self, what: str) -> None:
         rights.allow(what)

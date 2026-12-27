@@ -38,6 +38,26 @@ def switch(what: str, on: bool, who: list[tuple[str, int]], tries: int = 4) -> N
     time.sleep(0.5)
 
 
+def second_question(hand: Lines) -> None:
+    """With the first picture macOS asks once more, and until the person has answered the screen does not count as allowed."""
+    import Quartz as Q
+
+    from khubin.driver.mac import a11y_api as ax
+    until = time.monotonic() + 8
+    while time.monotonic() < until:
+        time.sleep(0.5)
+        for w in Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly, Q.kCGNullWindowID):
+            waiting = [ax.app(w["kCGWindowOwnerPID"])] if w.get("kCGWindowOwnerName") == "UserNotificationCenter" else []
+            while waiting:
+                about = ax.several(waiting.pop(0), ("AXRole", "AXTitle", "AXPosition", "AXSize", "AXChildren"))
+                waiting += about.get("AXChildren") or []
+                if about.get("AXRole") == "AXButton" and about.get("AXTitle") == "Allow":
+                    (x, y), (wide, high) = about["AXPosition"], about["AXSize"]
+                    hand.ask(f"click {x + wide / 2} {y + high / 2}")
+                    print("the second question was there, and is answered")
+                    return
+
+
 def until_allowed(core: Core, what: str, wanted: bool) -> float | None:
     begun = time.monotonic()
     while time.monotonic() - begun < 15:
@@ -92,6 +112,8 @@ def main() -> None:
         noticed = core.until("takeover", begun, 0.5)
     say("and the person is noticed", noticed is not None, seconds=noticed and round(noticed[0] - begun, 2))
     switch("screen", True, who)
+    core.call("allowed")
+    second_question(hand)
     took = until_allowed(core, "screen", True)
     say("the screen is allowed while we run", took is not None, seconds=took)
     errors: list[Any] = []

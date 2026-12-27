@@ -138,6 +138,8 @@ sort out which of them the AI is told.
 - `not_allowed` with `{what: "screen" | "control"}`: macOS has not been told that we may see the screen or use the mouse.
   `allowed {}` -> `{screen, control, why}` asks without a prompt (the doctor does), `allow {what}` opens the system's own question or page.
   Before every picture and every step the driver looks at `System.allowed()` itself, so the answer has to be quick.
+  On a Mac `why: {screen: "asking"}` stands beside it: with the first picture macOS asks a second time, about its own window picker. The driver takes that picture as soon as the screen is
+  allowed, so that the question comes while the page about it is open and not in the first request (`rights.Second`).
 - `out_of_reach`: the window belongs to a program that runs with more rights than we have (Windows: "as administrator"). Only the
   person can use it. Asked for the window below a click, both ends of a drag, and the window that gets keys or the wheel.
 - `blind`: nobody would notice the hand of the person, or the system hides their keys while a password is asked for. Nothing was pressed.
@@ -483,6 +485,8 @@ windows are closed. The rest of the prompt is the same.
 - `tests/real/` drives the real desktop of a throw-away machine (GitHub's runners): never start it on a computer that somebody uses. It refuses to run
   unless `KHUBIN_REAL_DESKTOP=yes` is set. `python -m tests.real.mac.driver` takes the whole driver of a Mac through everything the core asks for, and
   `python -m tests.real.mac.rights` one that macOS has not allowed anything yet.
+  `python -m tests.real.mac_use Khubin-mac.dmg out` uses the finished download as a person does: the first start, real tasks in real programs with a stand-in for the AI, and what goes wrong;
+  `--rest 15` also looks at memory and processor time after a quarter of an hour.
   On a Mac, `python -m tests.real.mac_ui` uses the bar, the drawings and the settings with a real mouse and keyboard over another program, and `python -m tests.real.mac_core` opens
   the core as an app. GitHub's machines with macOS 27 show no web page in any picture, so there WebKit paints the pages into files (`mac_ui_face.py`).
 - GitHub runs them for every push and pull request (`.github/workflows/tests.yml`): all that needs no screen on Ubuntu, macOS and Windows (x64 and ARM64), and what needs one on Ubuntu. What is needed for

@@ -92,6 +92,8 @@ def _quartz() -> types.ModuleType:
     @f
     def CGEventSetLocation(e, at): e.at = tuple(at)
     @f
+    def CGEventGetTimestamp(e): return getattr(e, "stamp", 0)
+    @f
     def CGEventGetFlags(e): return e.flags
     @f
     def CGEventSetFlags(e, flags): e.flags = flags
@@ -254,6 +256,7 @@ def _capture(q) -> dict[str, types.ModuleType]:
 def macos():
     """The modules of khubin/driver/mac, read anew on top of the stand-ins."""
     objc = types.ModuleType("objc")
+    objc.createFrameworkDirAndGetattr = None
     objc.autorelease_pool, objc.NULL, objc.protocolNamed = contextlib.nullcontext, object(), lambda name: name
     appkit = types.ModuleType("AppKit")
     appkit.NSObject = object

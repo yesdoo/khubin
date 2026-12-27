@@ -235,6 +235,21 @@ def test_what_they_do_in_our_bar_is_theirs_and_no_takeover(desk, told, does):
     assert told == []
 
 
+def test_the_enter_that_has_sent_the_request_is_no_takeover_when_we_hear_of_it_late(told):
+    """The process of the watch is behind, and by then the bar has given the keyboard back."""
+    p, before = told.person, time.monotonic()
+    p.arm(True)
+    p.at = before
+    p.key(A, True)
+    assert told == [] and p.armed
+    p.arm(True)                                         # again and again within a request: what they do meanwhile counts
+    time.sleep(0.02)
+    p.at = time.monotonic()
+    p.arm(True)
+    p.key(A, True)
+    assert told == [TAKEN("key")]
+
+
 def test_the_program_that_had_the_keyboard_before_is_remembered(desk, told):
     page, bar = desk.open("Page"), desk.our_bar()
     told.own.set([bar.id], [bar.id], 0)

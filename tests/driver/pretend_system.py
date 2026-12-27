@@ -532,8 +532,9 @@ class System:
         other.start()
         other.join()
 
-    def ours_has_keyboard(self, window: int) -> None:
+    def ours_has_keyboard(self, window: int) -> int:
         self.ours = window
+        return self.desk.front_program() if window and self.desk.asks_ui else 0
 
     def about(self) -> dict[str, Any]:
         return {"wm": "pretend", "layouts": ["us"]}
