@@ -1,0 +1,33 @@
+<!doctype html><meta charset=utf-8><title>Coloured page</title>
+<style>body{margin:0;font:16px sans-serif;background:#fff;color:#111;height:4000px}
+.c{position:absolute;box-sizing:border-box;border:0;padding:0;margin:0;font:16px sans-serif;border-radius:0;outline:0;appearance:none}</style>
+<button class=c style="left:40px;top:30px;width:160px;height:40px;background:#ff0101">Send now</button>
+<button class=c disabled style="left:240px;top:30px;width:160px;height:40px;background:#02ff02">Disabled one</button>
+<a class=c href="https://example.com/" style="left:440px;top:30px;width:160px;height:40px;background:#0303ff;color:#fff">A link</a>
+<input class=c aria-label="Your name" value="สมชาย" style="left:40px;top:100px;width:200px;height:36px;background:#ffff04">
+<input class=c type=password aria-label="Password" value="hunter2" style="left:280px;top:100px;width:200px;height:36px;background:#ff05ff">
+<label class=c style="left:40px;top:160px"><input type=checkbox checked> Remember me</label>
+<label class=c style="left:240px;top:160px"><input type=radio name=r checked> Red</label>
+<label class=c style="left:340px;top:160px"><input type=radio name=r> Blue</label>
+<select class=c aria-label="Province" style="left:440px;top:155px;width:200px;height:36px;background:#06ffff"><option>Bangkok<option>Chiang Mai<option>Phuket</select>
+<div role=tablist><div class=c role=tab aria-selected=true tabindex=0 style="left:40px;top:210px;width:120px;height:40px;background:#880707;color:#fff">General</div>
+<div class=c role=tab aria-selected=false tabindex=-1 style="left:170px;top:210px;width:120px;height:40px;background:#088808;color:#fff">Advanced</div></div>
+<div class=c style="left:40px;top:270px;width:300px;height:100px;overflow:auto"><ul style="margin:0;padding:0;list-style:none">
+<li><a href="#1" style="display:block;height:40px;background:#113355;color:#fff">Item one</a><li><a href="#2" style="display:block;height:40px;background:#335511;color:#fff">Item two</a>
+<li><a href="#3" style="display:block;height:40px;background:#551133;color:#fff">Item cut in half</a><li><a href="#4" style="display:block;height:40px">Item hidden by scroll</a></ul></div>
+<textarea class=c aria-label="Message" style="left:380px;top:270px;width:260px;height:120px;background:#ffddaa">สวัสดีครับ this is a longer message that goes on and on for a while so that it is not a short field any more, really</textarea>
+<input class=c type=range aria-label="Volume" value=30 style="appearance:auto;left:40px;top:410px;width:300px;height:30px">
+<div class=c onclick="1" role=button tabindex=0 style="left:380px;top:410px;width:120px;height:36px;background:#aa09ff;color:#fff">ตกลง</div>
+<div class=c contenteditable=true role=textbox aria-label="Rich editor" style="left:520px;top:410px;width:120px;height:36px;background:#ccffcc">rich</div>
+<iframe class=c style="left:700px;top:30px;width:420px;height:220px" srcdoc="<body style='margin:0;background:#eee'><button style='position:absolute;left:20px;top:20px;width:150px;height:50px;background:#ff880a;border:0'>In frame</button><input type=password style='position:absolute;left:20px;top:100px;width:200px;height:40px;background:#88ff0b;border:0' aria-label='Frame secret' value=abc></body>"></iframe>
+<button class=c style="left:40px;top:3000px;width:160px;height:40px">Far below</button>
+<button class=c aria-label="Icon only" style="left:700px;top:360px;width:40px;height:40px;background:#0f3f77"></button>
+<table class=c style="left:40px;top:480px;border-collapse:collapse"><tr><th>Head<th>Amount<tr><td>Invoice 1<td>100.00<tr><td>Invoice 2<td>250.00</table>
+<details class=c style="left:380px;top:480px"><summary>More details</summary>hidden text</details>
+<input class=c type=search placeholder="Search here" style="left:600px;top:480px;width:200px;height:36px;background:#abcdef">
+<button class=c aria-pressed=true style="left:840px;top:480px;width:120px;height:36px;background:#fedcba">Bold</button>
+<button class=c aria-expanded=false aria-haspopup=menu style="left:980px;top:480px;width:120px;height:36px;background:#badcfe">Options</button>
+<input class=c type=text aria-label="One-time code" readonly value=123 style="left:40px;top:600px;width:200px;height:36px;background:#dcbafe">
+<button class=c style="left:280px;top:600px;width:200px;height:36px;background:#cafe0c" onclick="document.getElementById('d').showModal()">Open dialog</button>
+<dialog id=d style="border:0;padding:0;width:400px;height:200px;background:#fff"><button class=c style="left:20px;top:140px;width:150px;height:40px;background:#c0ffee">ยกเลิก</button>
+<button class=c style="left:200px;top:140px;width:150px;height:40px;background:#facade">ลบ</button><input class=c aria-label="Reason" style="left:20px;top:40px;width:330px;height:40px;background:#feed0d"></dialog>
