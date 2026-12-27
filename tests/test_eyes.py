@@ -117,8 +117,8 @@ async def test_when_the_time_is_over_the_reading_is_not_complete(eyes):
 
 
 async def test_several_at_once_each_have_their_own_time(eyes):
-    got = await asyncio.gather(*(eyes.read(w, (1, 1), 2, budget_ms=600) for w in (b"slow", b"one", b"slow", b"two")))
-    assert [r.at for r in got] == ["slow", "one", "slow", "two"] and all(r.complete for r in got)
+    got = await asyncio.gather(*(eyes.read(w, (1, 1), 2, budget_ms=1200) for w in (b"slow", b"one", b"slow", b"slow", b"two", b"slow")))
+    assert [r.at for r in got] == ["slow", "one", "slow", "slow", "two", "slow"] and all(r.complete for r in got)      # 0.4 s each, so 1.6 s for all of them
 
 
 async def test_a_step_that_was_given_up_does_not_disturb_the_next(eyes):
