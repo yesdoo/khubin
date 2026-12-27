@@ -735,6 +735,7 @@ class Service:
 
     def _within_reach(self, window: int) -> None:
         if window and not self.screen.reachable(window):
+            self._may("screen")                         # macOS may be asking about that again, and there is a page of ours for it
             raise Refused("out_of_reach", "that program runs with more rights than we have")
 
     def _scroll_front(self, a: dict, speed: str, gen: int) -> None:

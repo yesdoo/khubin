@@ -715,15 +715,11 @@ def macos_asks_again(p: Person) -> None:
         print("     macOS has asked nothing")
         p.watch.wait(at, "task", 40)
         return
-    pages = [t["name"] for t in things(pid_of("khubin.ui"))]
-    print("     our pages:", [n for n in pages if n][:12])
-    M.holds("no page about the switch in the settings", WORDS["see"].title[1] not in pages)
+    M.holds("the page about it comes", heading(WORDS["see_again"].title[1], 5))
     print("     answered:", answers_macos("UserNotificationCenter", "Allow"))
-    ended = until(lambda: any(e["result"] == "done" for _, e in p.watch.since(at, "task")) or find(MORE["retry"][1]), 30, 0.3)
-    print("     so far:", p.watch.since(at, "task"))
-    if ended is not True:
-        press(MORE["retry"][1], 3)
-    M.holds("after the answer the request goes on to its end", bool(p.watch.wait(at, "task", 40, result="done")) and "works" in textedit(), p.watch.since(at, "task"))
+    done = lambda: any(e["result"] == "done" for _, e in p.watch.since(at, "task"))             # noqa: E731
+    ended = until(lambda: done() or answers_macos("UserNotificationCenter", "Allow", 0) and print("     and once more") or done(), 40, 0.5)
+    M.holds("after the answer the request goes on by itself to its end", bool(ended) and "works" in textedit(), p.watch.since(at, "task"))
     M.holds("with the same driver", pid_of("khubin.driver") == driver)
     see("asked-again-done", 0.5)
 
