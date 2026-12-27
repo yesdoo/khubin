@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Supplier registration</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>
+:root { --accent: #a16207; --soft: #fbf3dc } html { font-family: "Noto Sans", "Noto Sans Thai", "Noto Sans Arabic", "Noto Naskh Arabic", sans-serif } .page { max-width: 760px } .card { padding: 26px 30px; display: grid; gap: 18px; margin-top: 18px } .half { display: grid; grid-template-columns: 1fr 1fr; gap: 18px } .globe { border: 1px solid var(--line); border-radius: 8px; padding: 7px 13px; cursor: pointer; display: flex; gap: 9px; align-items: center }
+.scan { background: #fbfaf6; width: 660px; margin: 24px auto; box-shadow: 0 6px 26px rgba(0, 0, 0, .25); display: block } canvas { display: block }
+</style></head><body><div id="app"></div>
+<script>
+// The form of a trading house abroad, which speaks Arabic first. With ?scan it is the photographed paper that goes with it.
+const SAYS = {
+  ar: { dir: "rtl", brand: "دار النخيل للتجارة", title: "تسجيل مورد جديد", company: "اسم الشركة", tax: "الرقم الضريبي", branch: "الفرع", email: "البريد الإلكتروني", look: "اكتب الأحرف التي تراها", send: "إرسال", other: "صورة أخرى", needed: "هذا الحقل مطلوب", thanks: "شكراً لكم", name: "العربية" },
+  en: { dir: "ltr", brand: "Palm House Trading", title: "New supplier registration", company: "Company name", tax: "Tax number", branch: "Branch", email: "E-mail", look: "Type the letters you see", send: "Submit", other: "Another picture", needed: "This is needed", thanks: "Thank you", name: "English" },
+  th: { dir: "ltr", brand: "ปาล์มเฮาส์ เทรดดิ้ง", title: "ลงทะเบียนผู้ขายรายใหม่", company: "ชื่อบริษัท", tax: "เลขประจำตัวผู้เสียภาษี", branch: "สาขา", email: "อีเมล", look: "พิมพ์ตัวอักษรที่เห็นในรูป", send: "ส่งข้อมูล", other: "เปลี่ยนรูป", needed: "ต้องกรอกช่องนี้", thanks: "ขอบคุณ ได้รับข้อมูลแล้ว", name: "ไทย" } };
+let S, wrong = [], F = { company: "", tax: "", branch: "", email: "", captcha: "" };
+function draw() {
+  const w = SAYS[S.language], f = (k, more = "") => `<div class="f ${wrong.includes(k) ? "bad" : ""}"><b>${w[k === "captcha" ? "look" : k]}</b>${more}<input name="${k}" data-spot="${k}" value="${esc(F[k])}" autocomplete="off">${wrong.includes(k) ? `<span class="error">${w.needed}</span>` : ""}</div>`; document.title = `${w.title} – ${w.brand}`; document.body.dir = w.dir;
+  $("#app").innerHTML = `<header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">◆</span>${w.brand}</span><span class="space"></span><div class="globe" id="globe"><svg class="i" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>${w.name}</div></header>
+    <div class="page"><h1>${w.title}</h1><div class="card">${f("company")}<div class="half">${f("tax")}${f("branch")}</div>${f("email")}${f("captcha", `<div class="row"><canvas id="riddle" width="440" height="130" style="width:220px;height:65px;border-radius:8px"></canvas><a href="#" id="other">${w.other}</a></div>`)}<div class="row"><span class="space"></span><button class="main" id="send">${w.send}</button></div></div></div>`;
+  $("#globe").onclick = () => choose($("#globe"), ["ar", "en", "th"].map(k => [k, SAYS[k].name]), async v => { await act("language", { language: v }); S.language = v; draw(); }); const keep = later(250, () => act("fill", { filled: { ...F, captcha: "" } })); $$("[name]").forEach(i => i.oninput = () => { F[i.name] = i.value; keep(); }); $("#other").onclick = e => { e.preventDefault(); riddle(); }; riddle();
+  $("#send").onclick = async () => { const r = await act("send", F); wrong = r.errors || []; if (wrong.length) return draw(); $(".card").innerHTML = `<h2>${w.thanks}</h2><p class="quiet">${r.id}</p>`; };
+}
+function riddle() { const g = $("#riddle").getContext("2d"); g.fillStyle = "#eee7d3"; g.fillRect(0, 0, 440, 130); g.strokeStyle = "rgba(90, 70, 20, .45)"; g.lineWidth = 3; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(0, Math.random() * 130); g.bezierCurveTo(140, Math.random() * 130, 300, Math.random() * 130, 440, Math.random() * 130); g.stroke(); }
+  [..."KR7PX"].forEach((c, i) => { g.save(); g.translate(60 + i * 80, 72); g.rotate((i % 2 ? 1 : -1) * (.15 + Math.random() * .25)); g.font = "700 66px serif"; g.fillStyle = "#5b4716"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(c, 0, 0); g.restore(); }); }
+function scan() {                               // a certificate as it came out of a scanner: a picture, no text to copy
+  document.title = "หนังสือรับรอง-สแกน.jpg"; document.documentElement.style.background = "#4b5057"; $("#app").innerHTML = `<canvas id="c" class="scan" width="1320" height="1700" style="height:850px"></canvas>`; const g = $("#c").getContext("2d"); g.fillStyle = "#fbfaf6"; g.fillRect(0, 0, 1320, 1700); g.rotate(-.006); g.fillStyle = "#2b2b2b"; const say = (s, x, y, size = 30, how = "") => { g.font = `${how} ${size}px "Noto Serif Thai", "Noto Serif", serif`; g.fillText(s, x, y); };
+  say("หนังสือรับรองการจดทะเบียน", 420, 200, 46, "600"); say("ออกให้ ณ วันที่ 14 ตุลาคม 2569", 480, 270, 28); [["ชื่อนิติบุคคล", "บริษัท บ้านเรา ออโตเมชัน จำกัด"], ["เลขทะเบียนนิติบุคคล", "0-5755-61008-43-7"], ["เลขประจำตัวผู้เสียภาษี", "0 5755 61008 43 7"], ["สำนักงาน", "สาขาที่ 00002 (แม่จัน)"], ["ที่ตั้ง", "88/4 หมู่ 6 ตำบลป่าซาง อำเภอแม่จัน จังหวัดเชียงราย 57110"], ["ทุนจดทะเบียน", "5,000,000 บาท"]].forEach(([a, b], i) => { say(a, 150, 430 + i * 92, 28); say(b, 520, 430 + i * 92, 30, "600"); });
+  say("นายทะเบียน", 860, 1290, 28); g.strokeStyle = "#1e3a8a"; g.lineWidth = 4; g.beginPath(); g.moveTo(820, 1220); g.bezierCurveTo(900, 1100, 940, 1260, 1010, 1180); g.stroke(); g.strokeStyle = "rgba(180, 30, 30, .5)"; g.lineWidth = 7; g.beginPath(); g.arc(560, 1230, 100, 0, 7); g.stroke();
+}
+if (new URLSearchParams(location.search).has("scan")) document.fonts.load('30px "Noto Serif Thai"').then(scan); else get().then(s => { S = s; draw(); });
+</script></body></html>
