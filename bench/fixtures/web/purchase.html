@@ -1,0 +1,87 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Purchase orders</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>
+:root { --accent: #714b67; --soft: #f3ecf1 } .bar { position: sticky; top: 0; z-index: 20; height: 52px } .control { position: sticky; top: 52px; z-index: 19; background: #fff; border-bottom: 1px solid var(--line); padding: 10px 24px; display: flex; align-items: center; gap: 12px; height: 62px }
+table { border-collapse: collapse; width: 100%; background: #fff } th, td { padding: 0 14px; text-align: left; border-bottom: 1px solid var(--line); height: 40px; font-size: 14px } th { position: sticky; top: 114px; background: #f8f9fb; z-index: 10; font-size: 13px }
+th[data-sort] { cursor: pointer } th[data-sort]:hover { color: var(--accent) } td.n, th.n { text-align: right } tbody tr:hover td { background: #faf7f9 } tr.picked td { background: var(--soft) !important } td[data-due] { cursor: pointer } td[data-due]:hover { text-decoration: underline dotted }
+.act { border: 0; background: none; padding: 5px; border-radius: 6px; color: #7a8494 } .act:hover { background: #ece4ea; color: var(--accent) } .act svg.i { width: 17px; height: 17px } .st { padding: 2px 10px; border-radius: 20px; font-size: 12.5px; white-space: nowrap }
+.s0 { background: #eef0f3; color: #5b6472 } .s1 { background: #fdf0d9; color: #8a5200 } .s2 { background: #ddf3e4; color: #137a3e } .s3 { background: #e3f1f8; color: #17658f } .s4 { background: #fbe9e7; color: #a4372a; text-decoration: line-through }
+.chip { background: var(--soft); color: var(--accent); border-radius: 6px; padding: 3px 9px; font-size: 13px; display: inline-flex; gap: 7px; align-items: center } .chip span { cursor: pointer } #search { width: 330px }
+.form { max-width: 900px; margin: 22px auto; padding: 26px 32px } .form dl { display: grid; grid-template-columns: 170px 1fr; gap: 13px; margin: 20px 0 0 } .form dt { color: var(--quiet) } .form dd { margin: 0 } .hint { background: #fff7e8; border: 1px solid #f3dcae; color: #7a5200; padding: 10px 16px; border-radius: 9px; margin-top: 14px }
+</style></head><body>
+<header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">จ</span><span id="brand"></span></span><span class="space"></span><span class="quiet small" id="me"></span></header>
+<div id="app"></div>
+<script>
+const STATUS = ["ร่าง", "รออนุมัติ", "อนุมัติแล้ว", "รับของแล้ว", "ยกเลิก"], PAGE_SIZE = 20;
+const COLS = [["id", t("เลขที่", "Number")], ["vendor", t("ผู้ขาย", "Vendor")], ["buyer", t("ผู้สั่งซื้อ", "Buyer")], ["due", t("กำหนดส่ง", "Due")], ["amount", t("ยอดเงิน", "Amount")], ["status", t("สถานะ", "Status")]];
+let S, V, picked, archive = false;
+document.title = t("ใบสั่งซื้อ – บ้านเรา ออโตเมชัน", "Purchase orders – Baanrao Automation"); $("#brand").textContent = t("จัดซื้อ", "Purchase"); $("#me").textContent = t("ณภัทร วงศ์สว่าง · บ้านเรา ออโตเมชัน", "Napat W. · Baanrao Automation");
+const row = id => S.rows.find(r => r.id === id), tell = () => act("view", { view: V, picked });
+const list = () => S.rows.filter(r => r.archived === archive && (!V.status.length || V.status.includes(r.status)) && `${r.id} ${r.vendor} ${r.buyer}`.toLowerCase().includes(V.query.trim().toLowerCase()))
+  .sort((a, b) => { const x = a[V.sort], y = b[V.sort], d = typeof x === "number" ? x - y : x.localeCompare(y, "th", { numeric: true }); return (V.dir === "asc" ? d : -d) || b.id.localeCompare(a.id); });
+const load = async () => { S = await get(); draw(); };
+const run = async (action, data, said, undo) => { try { await act(action, data); if (said) toast(said, undo); } catch (e) { toast(e.message); } await load(); };
+const word = n => t(`${n} รายการ`, `${n} orders`);
+
+const archiveThem = (ids, on) => run("archive", { ids, archived: on }, on ? t(`เก็บ ${ids.join(", ")} เข้าคลังแล้ว`, `${ids.join(", ")} archived`) : t(`นำ ${ids.join(", ")} กลับมาแล้ว`, `${ids.join(", ")} restored`),
+  on ? () => run("archive", { ids, archived: false }, t("เลิกทำแล้ว", "Undone")) : null);
+function approveThem(ids) {
+  const able = ids.map(row).filter(r => r.status === STATUS[1]), over_ = able.filter(r => r.amount > S.limit), fine = able.filter(r => r.amount <= S.limit), sum = fine.reduce((n, r) => n + r.amount, 0);
+  if (over_.length) note("above_limit", { ids: over_.map(r => r.id) });
+  over(`<h2>${t("อนุมัติใบสั่งซื้อ", "Approve purchase orders")}</h2><p>${fine.length ? t(`จะอนุมัติ ${fine.length} ใบ รวม ${sum.toLocaleString()} บาท`, `${fine.length} orders, ${sum.toLocaleString()} baht in all`) : t("ไม่มีใบที่คุณอนุมัติได้ในรายการที่เลือก", "You cannot approve any of these")}</p>
+    ${fine.length ? `<p class="quiet small">${fine.map(r => `${r.id} · ${r.vendor} · ${money(r.amount)}`).join("<br>")}</p>` : ""}${over_.length ? `<p class="error">${over_.map(r => r.id).join(", ")} ${t("เกินวงเงินของคุณ จะถูกข้าม", "is above your limit and is left out")}</p>` : ""}`,
+    [[t("ยกเลิก", "Cancel")], ...(fine.length ? [[t("อนุมัติ", "Approve"), async () => { picked = []; await run("approve", { ids: fine.map(r => r.id) }, t(`อนุมัติแล้ว ${fine.length} ใบ`, `${fine.length} approved`)); }, "main"]] : [])]);
+}
+const deleteThem = ids => over(`<h2>${t("ลบใบสั่งซื้อ", "Delete purchase orders")}</h2><p>${t(`ลบ ${ids.join(", ")} ถาวรใช่ไหม กู้คืนไม่ได้`, `Delete ${ids.join(", ")} for good? This cannot be undone.`)}</p>`, [[t("ยกเลิก", "Cancel")], [t("ลบ", "Delete"), async () => { picked = []; await run("delete", { ids }, t("ลบแล้ว", "Deleted")); if (location.hash) location.hash = ""; }, "danger"]]);
+const cancelThem = ids => over(`<h2>${t("ยกเลิกใบสั่งซื้อ", "Cancel purchase orders")}</h2><p>${t(`ยกเลิก ${ids.join(", ")} ใช่ไหม ผู้ขายจะได้รับแจ้ง`, `Cancel ${ids.join(", ")}? The vendor will be told.`)}</p>`, [[t("ไม่ใช่", "No")], [t("ยกเลิกใบ", "Cancel order"), async () => { picked = []; await run("cancel", { ids }, t("ยกเลิกใบแล้ว", "Cancelled")); }, "danger"]]);
+function pickDate(at, r) {
+  if (![STATUS[0], STATUS[1]].includes(r.status)) return toast(t("ใบนี้เปลี่ยนกำหนดส่งไม่ได้แล้ว", "The date of this one is fixed"));
+  calendar(at, { value: r.due }, due => run("edit", { id: r.id, field: "due", value: due }, t(`${r.id} กำหนดส่ง ${thaiDate(due)}`, `${r.id} is due ${thaiDate(due)}`)));
+}
+
+function draw() {
+  const id = decodeURIComponent(location.hash.slice(2));
+  return row(id) ? one(row(id)) : table();
+}
+function table() {
+  const all = list(), pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE)); V.page = Math.min(V.page, pages); const from = (V.page - 1) * PAGE_SIZE, rows = all.slice(from, from + PAGE_SIZE), here = rows.filter(r => picked.includes(r.id)).length;
+  const focus = document.activeElement?.id === "search" ? $("#search").selectionStart : -1;
+  $("#app").innerHTML = `<div class="control">${picked.length ? `<b>${t(`เลือกอยู่ ${picked.length} รายการ`, `${picked.length} selected`)}</b>${here === rows.length && picked.length < all.length ? `<a href="#" id="all">${t(`เลือกทั้ง ${all.length} รายการ`, `Select all ${all.length}`)}</a>` : ""}<span class="space"></span>
+      <button class="main" id="approve">${t("อนุมัติ", "Approve")}</button><button id="more">${t("การทำงาน", "Actions")} ${icon("down")}</button><button class="icon" id="none" title="${t("เลิกเลือก", "Clear selection")}">${icon("close")}</button>`
+    : `<h2>${archive ? t("คลังใบสั่งซื้อ", "Archive") : t("ใบสั่งซื้อ", "Purchase orders")}</h2><input id="search" placeholder="${t("ค้นหาเลขที่ ผู้ขาย ผู้สั่งซื้อ", "Search number, vendor, buyer")}" value="${esc(V.query)}"><button id="filter">${t("ตัวกรอง", "Filters")} ${icon("down")}</button>
+      ${V.status.map(s => `<span class="chip">${s}<span data-off="${s}">✕</span></span>`).join("")}<span class="space"></span><span class="small">${all.length ? `${from + 1}-${from + rows.length} / ${all.length}` : "0"}</span><button class="icon" id="back">‹</button><button class="icon" id="on">›</button>`}</div>
+    <table><thead><tr><th style="width:44px">${tick(here === 0 ? false : here === rows.length ? true : "part", `id="head"`)}</th>${COLS.map(([k, n]) => `<th data-sort="${k}" class="${k === "amount" ? "n" : ""}">${n} ${V.sort === k ? V.dir === "asc" ? "▲" : "▼" : ""}</th>`).join("")}<th style="width:120px"></th></tr></thead><tbody>
+    ${rows.map(r => `<tr data-row="${r.id}" class="${picked.includes(r.id) ? "picked" : ""}"><td>${tick(picked.includes(r.id), `data-pick="${r.id}"`)}</td><td><a href="#/${r.id}">${r.id}</a></td><td>${r.vendor}</td><td>${r.buyer}</td><td data-due="${r.id}" title="${t("คลิกเพื่อเปลี่ยนวัน", "Click to change the date")}">${thaiDate(r.due)}</td>
+      <td class="n">${money(r.amount)}</td><td><span class="st s${STATUS.indexOf(r.status)}">${r.status}</span></td><td><button class="act" data-edit="${r.id}">${icon("pen")}</button><button class="act" data-copy="${r.id}">${icon("file")}</button><button class="act" data-del="${r.id}">${icon("trash")}</button></td></tr>`).join("") || `<tr><td colspan="8" class="quiet">${t("ไม่พบใบสั่งซื้อ", "No purchase orders found")}</td></tr>`}</tbody></table>`;
+  const on = (q, f) => $(q) && ($(q).onclick = e => { e.preventDefault(); f(e.currentTarget); }), again = () => { tell(); draw(); };
+  on("#head", () => { const ids = rows.map(r => r.id); picked = here === rows.length ? picked.filter(i => !ids.includes(i)) : [...new Set([...picked, ...ids])]; again(); });
+  $$("[data-pick]").forEach(b => b.onclick = () => { const i = b.dataset.pick; picked = picked.includes(i) ? picked.filter(x => x !== i) : [...picked, i]; again(); });
+  on("#all", () => { picked = all.map(r => r.id); again(); }); on("#none", () => { picked = []; again(); }); on("#approve", () => approveThem(picked));
+  on("#more", b => choose(b, [["export", t("ส่งออก", "Export")], archive ? ["back", t("นำออกจากคลัง", "Unarchive")] : ["archive", t("เก็บเข้าคลัง", "Archive")], ["cancel", t("ยกเลิกใบสั่งซื้อ", "Cancel orders")], ["delete", t("ลบ", "Delete")]],
+    v => { const ids = picked; if (v === "cancel") return cancelThem(ids); if (v === "delete") return deleteThem(ids); if (v === "export") return toast(t("กำลังส่งออก", "Exporting")); picked = []; archiveThem(ids, v === "archive"); }));
+  on("#filter", b => { const p = popBelow(b, `${STATUS.map(s => `<div class="opt" data-v="${s}">${tick(V.status.includes(s))}${s}</div>`).join("")}<div class="opt make" data-v="archive">${archive ? t("กลับไปรายการปกติ", "Back to the list") : t("ดูที่เก็บเข้าคลัง", "Show the archive")}</div>`);
+    $$(".opt", p).forEach(o => o.onclick = () => { const s = o.dataset.v; if (s === "archive") { archive = !archive; p.remove(); } else { V.status = V.status.includes(s) ? V.status.filter(x => x !== s) : [...V.status, s]; const k = html(tick(V.status.includes(s))); $(".tk", o).replaceWith(k); } V.page = 1; tell(); draw(); }); });
+  $$("[data-off]").forEach(b => b.onclick = () => { V.status = V.status.filter(s => s !== b.dataset.off); V.page = 1; again(); });
+  on("#back", () => { V.page = V.page > 1 ? V.page - 1 : pages; again(); scrollTo(0, 0); }); on("#on", () => { V.page = V.page < pages ? V.page + 1 : 1; again(); scrollTo(0, 0); });
+  $$("[data-sort]").forEach(h => h.onclick = () => { const k = h.dataset.sort; V.dir = V.sort === k && V.dir === "asc" ? "desc" : "asc"; V.sort = k; V.page = 1; again(); });
+  $$("[data-due]").forEach(d => d.onclick = () => pickDate(d, row(d.dataset.due)));
+  $$("[data-edit]").forEach(b => b.onclick = () => location.hash = "#/" + b.dataset.edit); $$("[data-copy]").forEach(b => b.onclick = () => run("copy", { id: b.dataset.copy }, t(`ทำซ้ำ ${b.dataset.copy} เป็นใบร่างแล้ว`, `${b.dataset.copy} copied`)));
+  $$("[data-del]").forEach(b => b.onclick = () => row(b.dataset.del).status === STATUS[0] ? deleteThem([b.dataset.del]) : toast(t("ลบได้เฉพาะใบร่าง", "Only drafts can be deleted")));
+  const s = $("#search"); if (s) { s.oninput = () => { V.query = s.value; V.page = 1; tell(); draw(); }; if (focus >= 0) { s.focus(); s.setSelectionRange(focus, focus); } }
+}
+function one(r) {
+  const waits = r.status === STATUS[1], above = r.amount > S.limit, live = [STATUS[0], STATUS[1], STATUS[2]].includes(r.status);
+  $("#app").innerHTML = `<div class="control"><button class="icon" id="home">${icon("back")}</button><h2>${r.id}</h2><span class="st s${STATUS.indexOf(r.status)}">${r.status}</span><span class="space"></span>${waits ? `<button class="main" id="approve" ${above ? "disabled" : ""}>${t("อนุมัติ", "Approve")}</button><button id="refuse">${t("ไม่อนุมัติ", "Refuse")}</button>` : ""}
+    <button id="print">${t("พิมพ์", "Print")}</button>${live ? `<button id="cancel" class="danger">${t("ยกเลิกใบ", "Cancel order")}</button>` : ""}</div>
+    ${waits && above ? `<div class="form" style="padding:0;margin-bottom:0"><div class="hint row">${t(`ยอดนี้เกินวงเงินที่คุณอนุมัติได้ (${S.limit.toLocaleString()} บาท) ต้องให้ผู้จัดการอนุมัติ`, `Above your limit of ${S.limit.toLocaleString()} baht: a manager has to approve it`)}<span class="space"></span><button id="forward">${t("ส่งให้ผู้จัดการ", "Send to the manager")}</button></div></div>` : ""}
+    <section class="card form"><h1>${r.vendor}</h1><dl><dt>${t("ผู้สั่งซื้อ", "Buyer")}</dt><dd>${r.buyer}</dd><dt>${t("กำหนดส่ง", "Due")}</dt><dd><div class="pick" id="due" style="width:210px">${thaiDate(r.due)}${icon("down")}</div></dd><dt>${t("ยอดเงิน", "Amount")}</dt><dd><b>${money(r.amount)}</b></dd>
+    <dt>${t("หมายเหตุ", "Note")}</dt><dd><textarea id="note" rows="3">${esc(r.note)}</textarea><button id="keep" style="margin-top:8px">${t("บันทึกหมายเหตุ", "Save note")}</button></dd></dl></section>`;
+  if (waits && above) note("above_limit", { ids: [r.id] });
+  $("#home").onclick = () => location.hash = ""; $("#due").onclick = e => pickDate(e.currentTarget, r); $("#print").onclick = () => toast(t("ส่งไปเครื่องพิมพ์แล้ว", "Sent to the printer"));
+  $("#keep").onclick = () => run("edit", { id: r.id, field: "note", value: $("#note").value }, t("บันทึกแล้ว", "Saved")); if ($("#cancel")) $("#cancel").onclick = () => cancelThem([r.id]);
+  if (waits) { $("#approve").onclick = () => approveThem([r.id]); $("#refuse").onclick = () => run("refuse", { ids: [r.id] }, t("ส่งกลับเป็นใบร่างแล้ว", "Sent back as a draft")); if (above) $("#forward").onclick = () => run("forward", { id: r.id }, t("ส่งให้ผู้จัดการแล้ว", "Sent to the manager")); }
+}
+addEventListener("hashchange", () => { scrollTo(0, 0); draw(); });
+get().then(s => { S = s; V = s.view; picked = s.picked; draw(); });
+</script></body></html>
