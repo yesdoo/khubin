@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Plant</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>
+:root { --accent: #0e7490; --soft: #e0f3f8 } body { height: 100vh; display: grid; grid-template-rows: auto 1fr; overflow: hidden } .work { display: grid; grid-template-columns: 1fr 330px; min-height: 0 } #map { background: #eef2f5; cursor: grab; display: block; touch-action: none } aside { background: #fff; border-left: 1px solid var(--line); padding: 26px; display: grid; gap: 18px; align-content: start }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ผ</span><span id="brand"></span></span></header><div class="work"><div id="hold"><canvas id="map"></canvas></div><aside id="side"></aside></div>
+<script>
+// The whole plan is one picture: it has no elements, only what is painted. The wheel makes it larger, a drag moves it.
+const STATES = { run: [t("ทำงานปกติ", "Running"), "#16a34a"], wait: [t("รอวัสดุ", "Waiting"), "#d99a00"], repair: [t("หยุดซ่อม", "Under repair"), "#dc2626"], off: [t("ปิดเครื่อง", "Switched off"), "#7a8494"] };
+const PLACES = { cnc1: [90, 90], cnc2: [250, 90], cnc3: [410, 90], cnc8: [570, 90], lathe1: [90, 250], lathe2: [250, 250], weld: [410, 250], press: [570, 250], "robot-a": [810, 90], "robot-b": [970, 90], pack: [810, 250], air: [970, 400] }, W = 120, H = 92; let S, at = null, view = { x: 0, y: 0, k: 1 };
+document.title = t("ผังโรงงาน – บ้านเรา ออโตเมชัน", "Plant – Baanrao Automation"); $("#brand").textContent = t("ผังโรงงาน", "Plant map"); const map = $("#map"), g = map.getContext("2d");
+function paint() {
+  const box = $("#hold").getBoundingClientRect(), d = devicePixelRatio; map.width = box.width * d; map.height = box.height * d; map.style.width = box.width + "px"; map.style.height = box.height + "px"; g.setTransform(d * view.k, 0, 0, d * view.k, d * view.x, d * view.y);
+  g.strokeStyle = "#cfd6de"; g.lineWidth = 2; g.strokeRect(50, 50, 680, 330); g.strokeRect(770, 50, 370, 500); g.fillStyle = "#8a94a3"; g.font = "14px 'Noto Sans Thai', 'Noto Sans', sans-serif"; g.fillText(t("ห้องเครื่อง", "Machine shop"), 60, 40); g.fillText(t("ห้องประกอบ", "Assembly"), 780, 40);
+  for (const [id, [x, y]] of Object.entries(PLACES)) { const m = S.machines[id]; g.fillStyle = id === at ? "#dff3f9" : "#fff"; g.strokeStyle = id === at ? "#0e7490" : "#b9c2cd"; g.lineWidth = id === at ? 3 : 1.5; g.beginPath(); g.roundRect(x, y, W, H, 10); g.fill(); g.stroke(); g.fillStyle = STATES[m.state][1]; g.beginPath(); g.arc(x + 18, y + 20, 7, 0, 7); g.fill();
+    g.fillStyle = "#1c2330"; g.font = "600 15px 'Noto Sans Thai', 'Noto Sans', sans-serif"; g.fillText(m.name, x + 14, y + 54); g.fillStyle = "#667085"; g.font = "12px 'Noto Sans Thai', 'Noto Sans', sans-serif"; g.fillText(STATES[m.state][0], x + 14, y + 74); }
+}
+function side() {
+  const m = S.machines[at]; if (!m) return $("#side").innerHTML = `<p class="quiet">${t("คลิกเครื่องในผังเพื่อดูและเปลี่ยนสถานะ", "Click a machine on the map to see and change its state")}</p>`; let next = m.state;
+  const show = () => { $("#side").innerHTML = `<h2>${m.name}</h2><div class="f"><b>${t("สถานะ", "State")}</b><div class="pick" id="state"><span class="row"><i style="width:11px;height:11px;border-radius:50%;background:${STATES[next][1]}"></i>${STATES[next][0]}</span>${icon("down")}</div></div><button class="main" id="keep">${t("บันทึก", "Save")}</button>`;
+    $("#state").onclick = () => choose($("#state"), Object.entries(STATES).map(([k, [n, c]]) => [k, `<i style="width:11px;height:11px;border-radius:50%;background:${c}"></i>${n}`]), v => { next = v; show(); }); $("#keep").onclick = async () => { await act("state", { id: at, state: next }); m.state = next; paint(); toast(t(`บันทึก ${m.name} แล้ว`, `${m.name} saved`)); }; }; show();
+}
+map.onpointerdown = e => { const from = { ...view }; let moved = false; map.setPointerCapture(e.pointerId); map.onpointermove = m => { const dx = m.clientX - e.clientX, dy = m.clientY - e.clientY; moved ||= Math.hypot(dx, dy) > 5; if (moved) { view.x = from.x + dx; view.y = from.y + dy; paint(); } };
+  map.onpointerup = u => { map.onpointermove = map.onpointerup = null; if (moved) return; const r = map.getBoundingClientRect(), x = (u.clientX - r.left - view.x) / view.k, y = (u.clientY - r.top - view.y) / view.k; at = Object.keys(PLACES).find(i => x >= PLACES[i][0] && x <= PLACES[i][0] + W && y >= PLACES[i][1] && y <= PLACES[i][1] + H) || null; paint(); side(); }; };
+map.addEventListener("wheel", e => { e.preventDefault(); const r = map.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, k = Math.min(2.5, Math.max(.6, view.k * (e.deltaY < 0 ? 1.12 : .89))); view = { k, x: x - (x - view.x) * k / view.k, y: y - (y - view.y) * k / view.k }; paint(); }, { passive: false });
+get().then(s => { S = s; document.fonts.ready.then(paint); paint(); side(); addEventListener("resize", paint); });
+</script></body></html>

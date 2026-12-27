@@ -1,0 +1,83 @@
+# A release: push the tag v1.2.3, and a draft of it appears on the page with the releases. A person reads it and presses "Publish"; from then on every
+# Khubin finds it (khubin/update.py). docs/RELEASE.md says what to do before and after.
+#
+#   ready    the tag is the version, and the pages for people are finished
+#   tests    everything in tests.yml
+#   ubuntu, mac, windows     build the downloads and try them, see there. Code of others runs in them, so none of them sees the key for updates
+#   update   does an installed Khubin bring the next one?
+#   draft    checksums and our signature, in an environment that asks the owner first
+#
+# Started by hand it does all of it but the draft.
+name: Release
+
+on:
+  push:
+    branches: [try-gates-release]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run: {shell: bash}
+
+jobs:
+  ready:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: The tag is the version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' khubin/__init__.py)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::the tag is $GITHUB_REF_NAME, but khubin/__init__.py says $version"; exit 1; }
+      - run: python3 tools/check_release.py
+
+  tests:
+    needs: ready
+    uses: ./.github/workflows/tests.yml
+
+  ubuntu:
+    needs: ready
+    uses: ./.github/workflows/linux.yml
+
+  mac:
+    needs: ready
+    uses: ./.github/workflows/mac.yml
+    with:
+      sign: ${{ github.ref_type == 'tag' }}                 # its certificate lies in an environment of its own, but has to be passed on by name
+      walk: true
+    secrets:
+      MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+      MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+      MAC_NOTARY_KEY: ${{ secrets.MAC_NOTARY_KEY }}
+      MAC_NOTARY_KEY_ID: ${{ secrets.MAC_NOTARY_KEY_ID }}
+      MAC_NOTARY_ISSUER: ${{ secrets.MAC_NOTARY_ISSUER }}
+
+  windows:
+    needs: ready
+    uses: ./.github/workflows/windows.yml
+    with:
+      sign: ${{ github.ref_type == 'tag' }}
+      walk: true
+    secrets:
+      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+      CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+      CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+
+  update:
+    needs: ready
+    uses: ./.github/workflows/update.yml
+
+  draft:
+    needs: [tests, ubuntu, mac, windows, update]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - run: echo the draft would be made now
