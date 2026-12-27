@@ -12,13 +12,12 @@ FINDER = "/System/Library/CoreServices/Finder.app"                  # it lies am
 
 
 def programs(shown: Iterable[str], places: Iterable[str] = PLACES) -> list[dict[str, str]]:
-    """[{name, id}]: the name a person knows, and the bundle identifier, which the driver gets with every window.
+    """[{name, id}]: the name a person knows, and that of its folder, which is what the driver calls its windows (whose.py).
     shown: the languages in which the person reads, the first one first."""
     found: dict[str, str] = {}
     for app in [Path(FINDER), *(app for place in places for pattern in ("*.app", "*/*.app") for app in sorted(Path(place).glob(pattern)))]:
-        info = _table(app / "Contents/Info.plist")
-        id_ = info.get("CFBundleIdentifier")
-        if isinstance(id_, str) and 0 < len(id_) <= 100:
+        id_ = app.name.removesuffix(".app")
+        if _table(app / "Contents/Info.plist").get("CFBundleIdentifier") and len(id_) <= 100:
             found.setdefault(id_, _name(app, shown))
     return sorted(({"name": name, "id": id_} for id_, name in found.items()), key=lambda p: p["name"].lower())
 

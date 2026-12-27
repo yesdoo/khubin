@@ -72,6 +72,8 @@ def inside() -> int:
             return by_login
         host.check_in = timed
         app = Trial()
+        app.settings.set("first", {"agreed": 1, "past": [], "done": True})              # or its window would come instead of the bar
+        app.settings.set("fetch_speech", False)
         app.mind = app.session.mind = Mind(lambda: ScriptedBrain(['done "ok"\n'] * 20))
         code = await app.run(show=True)
         say(ended=code, after_s=round(time.perf_counter() - begun, 1))

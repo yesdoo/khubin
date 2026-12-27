@@ -181,7 +181,7 @@ function names(most, longest, known, change, explain) {
     if (!now.length) list.append(el("span.hint", { text: t("blocked_none") }));
   };
   const take = (text) => {
-    const name = text.trim();
+    const typed = text.trim().toLowerCase(), name = known().find((p) => p.name.toLowerCase() === typed)?.id ?? text.trim();     // the driver knows only the id
     if (!name) return field.focus();
     const wrong = name.length > longest ? t("blocked_long", longest) : now.length >= most ? t("blocked_full", most)
       : now.some((n) => same(n) === same(name)) ? t("blocked_have") : "";

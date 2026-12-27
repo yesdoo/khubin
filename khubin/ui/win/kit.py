@@ -197,12 +197,12 @@ class Kit(Window):
         log("the clipboard did not take the text")
 
     def programs(self, tell: Callable[[list[dict[str, str]]], None]) -> None:
-        """What the driver knows. It calls a window by the name of its program, so that is the id too. Reading them takes up to a second."""
+        """What the driver knows. It calls a window by the English name of its program, so that is the id. Reading them takes up to a second."""
         def read() -> None:
             found: dict[str, dict[str, str]] = {}
             try:
                 from ...driver.system import here
-                found = {p.name.lower(): {"name": p.name, "id": p.name} for p in here.programs().values() if not p.hidden and len(p.name) <= 100}
+                found = {p.name.lower(): {"name": p.name, "id": p.english} for p in here.programs().values() if not p.hidden and len(p.english) <= 100}
             except Exception:
                 log(f"no list of programs: {traceback.format_exc()}")
             self.soon(lambda: tell([found[name] for name in sorted(found)]))

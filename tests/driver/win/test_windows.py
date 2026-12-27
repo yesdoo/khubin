@@ -3,7 +3,7 @@ import types
 
 import pytest
 
-from khubin.driver.win import names_terminals as terminals, names_windows as w
+from khubin.driver.win import names_terminals as terminals, names_windows as w, windows
 
 CAPTION, TOOL, NO_ACTIVATE = w.CAPTION, w.TOOL, w.NO_ACTIVATE
 EXPLORER, NOTEPAD, CALCULATOR, CONSOLE, OURS = 0x73, 0x20, 0x30, 0x60, 0x90
@@ -42,12 +42,16 @@ class Desktop:
     def of(self, h, key, default=0):
         return self.all.get(h, {}).get(key, default)
 
+    def write(self, buffer, text):
+        buffer.value = text
+        return len(text)
+
     def EnumWindows(self, proc, _): return any(not proc(h, 0) for h in list(self.all)) or 1
     def EnumChildWindows(self, h, proc, _): return proc(0x3F, 0)
     def IsWindowVisible(self, h): return self.of(h, "visible", h in self.all)
     def IsIconic(self, h): return self.of(h, "iconic", False)
-    def GetClassNameW(self, h, buffer, n): buffer.value = "Windows.UI.Core.CoreWindow" if h == 0x3F else self.of(h, "cls", "")
-    def GetWindowTextW(self, h, buffer, n): buffer.value = self.of(h, "title", "")
+    def GetClassNameW(self, h, buffer, n): return self.write(buffer, "Windows.UI.Core.CoreWindow" if h == 0x3F else self.of(h, "cls", ""))
+    def GetWindowTextW(self, h, buffer, n): return self.write(buffer, self.of(h, "title", ""))
     def GetWindow(self, h, what): return self.of(h, "owner") or None
     def GetWindowLongPtrW(self, h, which): return self.of(h, "ex" if which == w.EX_STYLE else "style")
     def GetWindowThreadProcessId(self, h, pid): pid._obj.value = 77 if h == 0x3F else self.of(h, "pid", 1)
@@ -112,3 +116,14 @@ def test_who_does_not_answer_hangs(desktop):
 
 def test_each_tab_of_a_terminal(desktop):
     assert terminals.shells_of(0x50) == [51, 52] and terminals.shells_of(CONSOLE) == [6]
+
+
+def test_the_driver_and_the_reader_of_buttons_mean_the_same_windows(desktop, monkeypatch):
+    """Both ask Windows themselves. The driver did not know the window without a title in which Edge shows its welcome: it waited for one that was there."""
+    for name in ("user32", "dwmapi"):
+        monkeypatch.setattr(windows, name, getattr(w, name))
+    assert windows.clients() == w.clients() and 0x70 in windows.clients()
+    assert windows.DESKTOP == w.DESKTOP and windows.OPENED == w.OPENED
+    for front in desktop.all:
+        desktop.front = front
+        assert windows.active() == w.active(), hex(front)

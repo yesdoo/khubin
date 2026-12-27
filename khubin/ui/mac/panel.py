@@ -1,4 +1,4 @@
-"""The settings window on a Mac: an ordinary window of a program that is hardly ever in front."""
+"""The settings window on a Mac, and that of the start: ordinary windows of a program that is hardly ever in front."""
 from __future__ import annotations
 
 import os
@@ -15,6 +15,7 @@ from . import places
 from .kit import Kit
 from .loop import after, guarded
 from .view import View
+from .window import KhubinPanel
 
 # ms after which the window comes to the front once more, if it is not there. macOS may take 0.4 s to go to another Space, and then
 # bring the program forward that was last used there.
@@ -64,7 +65,7 @@ class PanelHost:
         w.setDelegate_(self._usher)
         NSWorkspace.sharedWorkspace().notificationCenter().addObserver_selector_name_object_(
             self._usher, "programLeft:", NSWorkspaceDidDeactivateApplicationNotification, None)
-        kit.keyboard.settings, kit.keyboard.step_back = w, self._step_back
+        kit.keyboard.panels.append(self)
         self.id = w.windowNumber()
 
     def fill(self, view: View | None) -> None:
@@ -111,8 +112,10 @@ class PanelHost:
             self._come_to_front()
 
     def hide(self) -> None:
+        there = self.visible() or self._window.isMiniaturized()
         self._window.orderOut_(None)
-        self._step_back()
+        if there and not isinstance(NSApp.keyWindow(), KhubinPanel):        # else they are writing in the bar, and go on doing so
+            self._kit.keyboard.to_the_next()
 
     def visible(self) -> bool:
         return bool(self._window.isVisible())
@@ -120,13 +123,26 @@ class PanelHost:
     def active(self) -> bool:
         return bool(self._window.isKeyWindow())
 
+    # ---- for keyboard.py, which knows all of them
+
+    def keep_out(self, on: bool) -> None:
+        self._window.steps_back = on
+
+    def depth(self) -> int:
+        """0: the topmost of ours."""
+        return self._window.orderedIndex()
+
+    def come_back(self) -> None:
+        if NSRunningApplication.currentApplication().isActive():
+            self._window.makeKeyAndOrderFront_(None)
+
     # ---- who was there before
 
     def _remember(self, program: Any) -> None:
         if program is not None and program.processIdentifier() not in OURS:
             self._before = program
 
-    def _step_back(self) -> None:
+    def step_back(self) -> None:
         """We have no window any more in which somebody could work. macOS leaves a program in front all the same, and the person's next
         keys would go nowhere. So whoever was in front before us gets the place back."""
         me, before = NSRunningApplication.currentApplication(), self._before

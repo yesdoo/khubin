@@ -47,6 +47,35 @@ def test_what_can_be_registered(mac):
     assert numbers("super+insert", keys) is None, "a Mac has no such key"
 
 
+def test_the_shortcut_goes_with_its_letter_to_another_layout(mac, monkeypatch):
+    """Somebody changes to a French keyboard: the A is another key there. The bar went on opening with the old one, which is a Q now."""
+    ours, layout = {}, [{}]
+
+    def register(code, mods, id_, *_):
+        if (code, mods) in ours.values():
+            return mac.shortcut.EXISTS
+        ours[id_.id] = code, mods
+        _[-1]._obj.value = id_.id
+        return 0
+    box = types.SimpleNamespace(RegisterEventHotKey=register, UnregisterEventHotKey=lambda ref: ours.pop(ref.value) and 0, GetEventDispatcherTarget=lambda: 1,
+                                InstallEventHandler=lambda *_: 0)
+    monkeypatch.setattr(mac.shortcut, "_toolbox", lambda: box)
+    monkeypatch.setattr(mac.shortcut, "_symbolic", lambda: {(0x0D, 0x1100)})
+    monkeypatch.setattr(mac.shortcut, "keys", lambda: mac.shortcut.names(layout[0]))
+    h = mac.shortcut.HotKey()
+    assert h.set("ctrl+super+a", lambda: None) == "" and list(ours.values()) == [(0x00, 0x1100)]
+    layout[0] = {**mac.shortcut.PLACES, **FRENCH}
+    h.other_layout()
+    assert list(ours.values()) == [(0x0C, 0x1100)]
+    h.rest(True)
+    layout[0] = {}
+    h.other_layout()                            # while a new one is chosen
+    assert not ours
+    h.rest(False)
+    assert list(ours.values()) == [(0x00, 0x1100)]
+    assert h.set("ctrl+super+w", lambda: None) == "taken" and list(ours.values()) == [(0x00, 0x1100)], "that of the system; the one before stays"
+
+
 def test_the_shortcuts_of_the_system_are_written_as_in_the_settings(mac):
     keys = mac.shortcut.names({})
     assert mac.shortcut.spelled({(0x31, 0x0100), (0x31, 0x0900), (0x7E, 0x1000), (0x65, 0)}, keys) == {"super+space", "super+alt+space"}
@@ -70,6 +99,18 @@ def test_programs_have_the_names_that_the_finder_shows(mac, tmp_path):
     app(tmp_path / "Broken.app", "")
     app(tmp_path / "1Password.app", "com.1password.1password")
     found = {p["id"]: p["name"] for p in mac.programs.programs(["th-TH", "en-TH"], [str(tmp_path)])}
-    assert {k: v for k, v in found.items() if k != "com.apple.finder"} == {
-        "com.apple.calculator": "เครื่องคิดเลข", "com.apple.Terminal": "เทอร์มินัล", "com.1password.1password": "1Password"}
+    assert {k: v for k, v in found.items() if k != "Finder"} == {"Calculator": "เครื่องคิดเลข", "Terminal": "เทอร์มินัล", "1Password": "1Password"}
     assert {p["name"] for p in mac.programs.programs(["en-US", "th-TH"], [str(tmp_path)])} >= {"Calculator", "Terminal"}, "the first language counts"
+
+
+def test_a_program_that_was_chosen_from_the_list_is_kept_out_of(mac, tmp_path, home):
+    """The list gave "com.agilebits.onepassword7", and the driver calls its windows "1Password 7": Khubin clicked in there as if nobody had forbidden it."""
+    from khubin.core.hands import Hands
+    from khubin.core.settings import Settings
+    from khubin.driver.mac.apps_files import read
+    app(tmp_path / "Tresor.app", "com.example.vault", {"th": {"CFBundleName": "ตู้เซฟ"}})
+    chosen = next(p for p in mac.programs.programs(["th"], [str(tmp_path)]) if p["name"] == "ตู้เซฟ")
+    settings = Settings()
+    settings.set("blocked_apps", [chosen["id"]])
+    calls_it = read(str(tmp_path / "Tresor.app")).name          # the same as whose.program, which needs a Mac
+    assert Hands(types.SimpleNamespace(settings=settings)).blocked(calls_it)

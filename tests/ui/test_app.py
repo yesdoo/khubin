@@ -372,5 +372,8 @@ def test_a_shortcut_that_belongs_to_the_ui(app, core, bar, kit, tell):
     assert kit.shortcut == "ctrl+super+j" and bar.got("say") == [{"text": words("en")["hotkey_taken"]}] and app.panel.page.view.got("refused") == [{"key": "hotkey"}]
     tell("settings", values={"language": "en", "hotkey": "super+space"}, options={}, open=False)
     assert len(bar.got("say")) == 1
+    kit.foreign = set()                                 # they have closed that program, and choose the same one again
+    app.panel.page.view.says("set", key="hotkey", value="super+space")
+    assert kit.shortcut == "super+space"
     app.panel.page.view.says("set", key="hotkey", value="super+alt+k")
     assert kit.shortcut == "super+alt+k" and len(bar.got("say")) == 1

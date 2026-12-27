@@ -1,6 +1,7 @@
 """What is installed on a Thai Windows 11, as real machines tell it: which program is meant, how it is started, whose a window is, what runs in a terminal.
 It runs everywhere; tests/real/test_win_names.py does the same with real programs."""
 import ntpath
+import threading
 import types
 
 import pytest
@@ -112,6 +113,28 @@ def test_what_a_window_is_called(monkeypatch):
                                                  ("", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"), (r"C:\Windows\explorer.exe", ""), (r"C:\x\python.exe", ""), (r"C:\x\Odd.exe", ""), ("", ""))]
     programs_list.name_of.cache_clear()
     assert names == ["Google Chrome", "YouTube", "Google Chrome", "Microsoft Edge", "Calculator", "File Explorer", "Python", "Odd", "unknown"]
+
+
+def test_a_program_that_was_chosen_from_the_list_is_kept_out_of(monkeypatch, home):
+    """On a Thai Windows the list gave "เครื่องคิดเลข", and the driver calls its windows "Calculator": Khubin clicked in there as if nobody had forbidden it."""
+    from khubin.core.hands import Hands
+    from khubin.core.settings import Settings
+    from khubin.driver import system
+    from khubin.ui.win.kit import Kit
+    monkeypatch.setitem(vars(system), "here", types.SimpleNamespace(programs=lambda: ALL))
+    monkeypatch.setattr(programs_list, "_programs", ALL)
+    monkeypatch.setattr(programs_list, "described", lambda path: "")
+    programs_list.name_of.cache_clear()
+    told, there = [], threading.Event()
+    Kit.programs(types.SimpleNamespace(soon=lambda f: f()), lambda items: (told.extend(items), there.set()))
+    assert there.wait(5)
+    ids, settings = {p["name"]: p["id"] for p in told}, Settings()
+    assert {"เครื่องคิดเลข", "Excel"} <= set(ids) and not {"Uninstall LINE"} & set(ids)
+    for p in ALL.values():
+        if not p.hidden and "mmc" not in p.target:                  # a window of the administration has only its title
+            settings.set("blocked_apps", [ids[p.name]])
+            assert Hands(types.SimpleNamespace(settings=settings)).blocked(programs_list.name_of(p.target, p.id)), p.name
+    programs_list.name_of.cache_clear()
 
 
 # ------------------------------------------------------------------ whose window

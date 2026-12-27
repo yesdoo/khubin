@@ -19,6 +19,7 @@ from .first_run import Facts, First
 log = logging.getLogger("khubin")
 LOOK = 2.0                              # seconds between two looks at what the person has allowed meanwhile
 TO_LOOK_AT = {"show": 6.0, "do": 2.0}   # seconds that the result of a practice request can be seen before our window covers it again
+NOT_TWICE = 60                          # seconds in which the same page does not come again for a request that has gone on after it
 STILL_WANTED = 600                      # seconds: a request that waited for longer does not go on by itself
 
 
@@ -82,6 +83,7 @@ class Welcome:
         self._told: dict | None = None
         self._looking: asyncio.Task | None = None
         self._coming_back: asyncio.TimerHandle | None = None
+        self._gone_on = ("", 0.0)                       # the page that has just let a request go on, and when
         self._wants_mic = False                         # they have pressed our button for it
 
     # ---------------------------------------------------------------- opening and closing
@@ -119,7 +121,10 @@ class Welcome:
             self._looking.cancel()
 
     def lacks(self, step: str) -> bool:
-        """A request has come to nothing because only the person can give what is missing: "ai", "see" or "control". Then its page opens."""
+        """A request has come to nothing because only the person can give what is missing: "ai", "see" or "control". Then its page opens. False when
+        it has just been there and found nothing missing: macOS may allow something and refuse it all the same, while it asks its second question."""
+        if step != "ai" and self._gone_on[0] == step and time.monotonic() - self._gone_on[1] < NOT_TWICE and not self.first.missing(step, self.facts):
+            return False
         if self.shown and not self.only:
             self.first.back_to(step)                    # they are on the way through the start: there it comes next
             self.open()
@@ -157,6 +162,7 @@ class Welcome:
 
     def _show(self) -> None:
         if self.only in ("ai", "see", "control") and not self.first.missing(self.only, self.facts):
+            self._gone_on = self.only, time.monotonic()
             self.close()                                # what was missing is there
             if time.monotonic() - self._since < STILL_WANTED:
                 self._do.goes_on()
@@ -234,11 +240,16 @@ class Welcome:
 
     # ---------------------------------------------------------------- what happens elsewhere
 
+    @property
+    def listens(self) -> bool:
+        """The page is open on which they try whether we hear them, and whatever they say is for it."""
+        return self.shown and not self.only and self.first.now(self.facts) == "voice"
+
     def heard(self, text: str) -> bool:
         """A finished sentence from the microphone. True: it was meant for the window, and nobody else has to act on it."""
         if not self.shown or self.only or not text.strip():
             return False
-        if self.first.now(self.facts) == "voice":
+        if self.listens:
             self.first.heard()
             self._do.save(self.first.kept())
             self._tell()

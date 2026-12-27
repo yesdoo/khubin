@@ -10,15 +10,18 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 if sys.platform != "win32" or os.environ.get("KHUBIN_REAL_DESKTOP") != "yes":
     pytest.skip("it takes over the desktop of a real Windows: only with KHUBIN_REAL_DESKTOP=yes", allow_module_level=True)
 
+from khubin.core.hands import Hands
 from khubin.driver.a11y import A11y
 from khubin.driver.apps import Apps
-from khubin.driver.win import names_terminals, names_windows as windows
+from khubin.driver.win import names_terminals, names_windows as windows, windows as of_the_driver
+from khubin.ui.win.kit import Kit
 
 from . import names_desk as desk
 from .names_pages import PAGES
@@ -335,6 +338,12 @@ def test_a_program_is_started_by_its_name(here, asked, app):
         assert w, "it has the keyboard"
         print(f"\n   {asked}: {got['name']} after {came:.1f} s; {w.app!r}, {w.title!r}, {here.owners(w, here.programs())}")
         assert got["id"] in here.owners(w, here.programs()) and (app is None or app in here.programs()[got["id"]].names)
+        if app:                                             # what somebody chooses from our list of programs to stay out of
+            told = []
+            Kit.programs(SimpleNamespace(soon=lambda f: f()), told.extend)
+            assert until(lambda: told, 10)
+            chosen = next(p["id"] for p in told if p["name"] == got["name"])
+            assert Hands(SimpleNamespace(settings={"blocked_apps": [chosen]})).blocked(w.app, w.title), (chosen, w.app, w.title)
         assert apps.launch(asked)["already_running"], "asked for again it comes to the front"
         if asked in ("notepad", "โครม", "file explorer"):
             known = set(windows.clients())
@@ -498,3 +507,4 @@ def test_a_browser_that_greets_a_new_person(here):
     its = [d for h in windows.clients() if (d := desk.describe(h)) and got["id"] in here.owners(d, here.programs())]
     print(f"\n   {got['name']} after {time.monotonic() - t:.1f} s: {[(d.app, d.title) for d in its]}")
     assert its and apps.launch("เบราว์เซอร์")["already_running"]
+    assert {d.id for d in its} <= set(of_the_driver.clients()) and of_the_driver.clients() == windows.clients(), "the driver and the reader mean the same windows"

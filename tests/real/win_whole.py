@@ -322,7 +322,7 @@ def main() -> int:
     os.environ |= {"KHUBIN_HOME": str(HOME), "PYTHONUTF8": "1"}
     (HOME / "config").mkdir(parents=True)
     (HOME / "config/brain.py").write_text(BRAIN, "utf-8")
-    (HOME / "config/settings.json").write_text('{"language": "en"}', "utf-8")
+    (HOME / "config/settings.json").write_text('{"language": "en", "fetch_speech": false, "first": {"agreed": 1, "past": [], "done": true}}', "utf-8")        # not the first start
     d.make_ready()
     program = d.Program()
     check("this is a desktop on which one can work", program.come())

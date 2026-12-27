@@ -97,6 +97,13 @@ def keys() -> dict[int, str]:
         lib.CFRelease(source)
 
 
+def news() -> list[Any]:
+    """What macOS tells everybody when the person changes the keyboard layout."""
+    import objc
+    return [objc.objc_object(c_void_p=C.c_void_p.in_dll(_toolbox(), name).value)
+            for name in ("kTISNotifySelectedKeyboardInputSourceChanged", "kTISNotifyEnabledKeyboardInputSourcesChanged")]
+
+
 def numbers(text: str, keys_: dict[int, str]) -> tuple[int, int] | None:
     """"ctrl+super+j" as (key, modifiers) of Carbon. None for what cannot be registered: Option alone writes characters."""
     *held, key = text.split("+")
@@ -141,6 +148,7 @@ def taken() -> set[str]:
 
 class HotKey:
     def __init__(self) -> None:
+        self._text = ""                     # what stands in the settings for the one that is ours
         self._pressed: Callable[[], None] = lambda: None
         self._ref: C.c_void_p | None = None
         self._id = 0
@@ -166,25 +174,32 @@ class HotKey:
         wish = numbers(text, keys())
         if wish is None:
             return "bad"
-        if wish == self._now:                   # a second registration would be refused as "taken", by ourselves
+        if wish == self._now and self._ref:     # a second registration would be refused as "taken", by ourselves
             return ""
         if wish in _symbolic():
             return "taken"
         before = self._ref
         if wrong := self._register(wish):
             return "taken" if wrong == EXISTS else "bad"
-        self._now = wish
+        self._now, self._text = wish, text
         if before:
             _toolbox().UnregisterEventHotKey(before)
         return ""
+
+    def other_layout(self) -> None:
+        """Its letter may be on another key now. While it rests this comes too early: see `rest`."""
+        if self._ref and (why := self.set(self._text, self._pressed)):
+            log(f"shortcut {self._text} stays on the key of the layout before: {why}")
 
     def rest(self, on: bool) -> None:
         """While a new shortcut is chosen, the old one is a combination of keys like any other."""
         if on and self._ref:
             _toolbox().UnregisterEventHotKey(self._ref)
             self._ref = None
-        elif not on and not self._ref and self._now and (wrong := self._register(self._now)):
-            log(f"the shortcut did not come back: {wrong}")
+        elif not on and not self._ref and self._now:
+            if wrong := self._register(self._now):
+                log(f"the shortcut did not come back: {wrong}")
+            self.other_layout()
 
     def _register(self, wish: tuple[int, int]) -> int:
         """Exclusive: if some program has this combination already, macOS says so instead of telling us both."""
