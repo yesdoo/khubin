@@ -123,6 +123,7 @@ class Welcome:
     def lacks(self, step: str) -> bool:
         """A request has come to nothing because only the person can give what is missing: "ai", "see" or "control". Then its page opens. False when
         it has just been there and found nothing missing: macOS may allow something and refuse it all the same, while it asks its second question."""
+        self.facts = dataclasses.replace(self.facts, **self._do.app_facts())        # the page has to say why it opens: this request has only just found out
         if step != "ai" and self._gone_on[0] == step and time.monotonic() - self._gone_on[1] < NOT_TWICE and not self.first.missing(step, self.facts):
             return False
         if self.shown and not self.only:

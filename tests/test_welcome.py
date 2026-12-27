@@ -185,6 +185,16 @@ async def test_a_request_that_needs_a_permission_opens_its_page_and_goes_on_when
     assert not w.shown and not p.did("goes_on"), "after an hour nobody expects it to begin by itself"
 
 
+async def test_the_page_says_at_once_why_it_opens(made):
+    """A key was refused. For two seconds they saw "Choose the AI that helps you" and no reason."""
+    p, w = made(First("en", AGREED, done=True, ways=WAYS), WINDOWS)
+    p.apps |= {"ai": True}
+    await w.look()
+    p.apps |= {"ai": False, "trouble": "This key is not accepted"}
+    w.lacks("ai")
+    assert p.page()["trouble"] == "This key is not accepted"
+
+
 async def test_a_request_in_the_middle_of_the_start_leads_back_to_what_was_put_off(made):
     p, w = made(First("en", AGREED, ["try", "ai"], ways=WAYS), LINUX)
     await w.start()

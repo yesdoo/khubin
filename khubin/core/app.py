@@ -41,7 +41,7 @@ AT_ONCE = 0.3                   # seconds that the bar waits to hear on which mo
 def start_log() -> None:
     """States and timings. What was asked and done is only in it while the person wants that, see App.emit."""
     folder = host.state_dir()
-    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    folder.mkdir(parents=True, exist_ok=True, mode=host.PRIVATE)
     os.chmod(folder, 0o700)                             # the update may have made it, and the log begins a new file now and then
     h = logging.handlers.RotatingFileHandler(folder / "khubin.log", maxBytes=1_000_000, backupCount=2, encoding="utf-8")
     h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))

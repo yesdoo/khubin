@@ -131,7 +131,7 @@ def fetch(r: Release, progress: Callable[[float], None] = lambda share: None) ->
     path = folder() / r.name
     part, have, seen = path.with_name(path.name + ".part"), 0, hashlib.sha256()
     try:
-        folder().mkdir(parents=True, mode=0o700, exist_ok=True)
+        folder().mkdir(parents=True, mode=host.PRIVATE, exist_ok=True)
         if shutil.disk_usage(folder()).free < 4 * r.size:                       # it is packed
             raise CannotUpdate("room", str(folder()))
         with part.open("wb") as out:

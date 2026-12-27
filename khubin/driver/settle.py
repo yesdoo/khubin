@@ -161,6 +161,7 @@ class Settler:
         self.due = ""                                   # "window": the step has started a program; "perhaps": it may have
         self.acted = time.monotonic()
         self._came_at = 0.0                             # when a window that is due was first seen
+        self._first: np.ndarray | None = None           # the screen right before the step
         self._title = ""                                # of the window in front before the step: Files shows the folder there
         self._leaving: dict[int, float] = {}            # windows whose close button was clicked, and until when they may take
         self._new: dict[int, float] = {}                # windows that have come since the step, and when; 0 once they can be seen
@@ -187,6 +188,10 @@ class Settler:
         self._title = self._screen.title_of(self.windows[0])
         self.go, self.due, self._came_at, self._new, self._starting = "", "", 0.0, {}, None
         picture = self._screen.grab()
+        if self._first is None or self._first.shape != picture.shape:
+            self._first = picture.copy()
+        else:
+            np.copyto(self._first, picture)
         if self._before is None or self._before.shape != picture.shape:
             self._before = picture.copy()
         else:
@@ -352,10 +357,24 @@ class Settler:
         came = self._new.setdefault(w, now)
         if not came or now - came >= UNSEEN:
             return False
-        if self._screen.shows(w, picture, self.scale):
+        if self._something_new(w, picture) and self._screen.shows(w, picture, self.scale):
             self._new[w] = 0.0
             return False
         return True
+
+    def _something_new(self, window: int, picture: np.ndarray) -> bool:
+        """Not when its place still looks as it did before the step: then one sees what lies behind it (the Explorer of Windows 11, for half a second)."""
+        w = self._screen.describe(window)
+        if w is None or self._first is None or self._first.shape != picture.shape:
+            return True
+        (x, y, wide, high), (h, all_) = w.rect, picture.shape
+        x0, y0, x1, y1 = max(0, x), max(0, y), min(all_, x + wide), min(h, y + high)
+        if x0 >= x1 or y0 >= y1:
+            return True
+        new = self._first[y0:y1, x0:x1] != picture[y0:y1, x0:x1]
+        for bx, by, bw, bh in self._not_ours_to_judge(all_, h):         # our bar changes all the time
+            new[max(0, by - y0):max(0, by + bh - y0), max(0, bx - x0):max(0, bx + bw - x0)] = False
+        return bool(new.any())
 
     def _still_there(self, now: float) -> bool:
         open_ones = self._screen.clients()
@@ -367,7 +386,7 @@ class Settler:
         the others. Then it is brought forward: the person asked for this program, and the next words are meant for it."""
         front, known = self.windows
         at = self._screen.active()
-        if at and at != front and at not in self._own.windows:
+        if at and at != front and at not in self._own.windows and self._screen.is_shown(at):         # shown: the Explorer has the keyboard up to 2 s before its window comes to the screen
             shown = self._screen.clients()
             if at not in known and any(w in known and w not in self._own.windows for w in shown[:shown.index(at) if at in shown else 0]):
                 self._screen.activate(at)               # Chrome takes the keyboard by itself, but GNOME has put it below the window that had it

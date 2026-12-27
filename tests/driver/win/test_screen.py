@@ -319,3 +319,18 @@ def test_the_log_of_changes():
     assert m.since(2) == [] and m.since(1) == [(4, 4, 6, 6)] and m.since(0) == [(0, 0, 2, 2), (4, 4, 6, 6)]
     m.changed(None, 0)
     assert m.since(1) is None
+
+
+def test_a_store_program_is_not_there_while_its_frame_shows_an_icon(monkeypatch):
+    """The program moves into the frame at the moment at which its picture goes (Calculator and Settings, seen on all three Windows)."""
+    whose = {1: 50}
+    for name, does in dict(is_shown=lambda h: True, visible_rect=lambda h: (0, 0, W, H), class_of=lambda h: "ApplicationFrameWindow", process_of=lambda h: 50,
+                           program_of=whose.get).items():
+        monkeypatch.setattr(windows, name, does)
+    s = screen.Screen.__new__(screen.Screen)
+    monkeypatch.setattr(s, "_here", lambda r: r)
+    icon = np.full((H, W), PAPER, np.uint32)
+    icon[40:60, 80:100] = INK
+    assert not s.shows(1, icon, 1.0)
+    whose[1] = 77
+    assert s.shows(1, icon, 1.0)

@@ -154,6 +154,24 @@ def test_the_last_small_x_brings_the_bar_back_too(app, tell, kit):
     assert app.bar.host.at[0] == 668 and not app.glass.host.visible()
 
 
+def test_the_card_does_not_run_away_from_the_hand_that_wants_to_press_it(app, tell, kit):
+    """The arrowhead goes when the question comes. The page says "nothing is drawn" just before it hears of the ring: 3 s later the bar went home over the ring."""
+    tell("show", focus=False)
+    page = app.glass.page.view
+    page.says("empty", on=False, marks=0)
+    tell("state", state="confirm")
+    tell("mark", ops=[RING])
+    page.says("empty", on=True, marks=0)
+    page.says("empty", on=False, marks=1)
+    kit.turn(1000)
+    there = app.bar.host.at
+    kit.turn(9000)
+    assert app.bar.host.at == there != (668, there[1]) and app.glass.host.visible()
+    page.says("empty", on=True, marks=1)
+    kit.turn(5000)
+    assert app.bar.host.at[0] == 668 and not app.glass.host.visible()
+
+
 @pytest.mark.parametrize("state,moving,removable", [
     ("idle", False, True), ("thinking", True, False), ("acting", True, False), ("confirm", False, False), ("paused", False, True)])
 def test_the_ai_never_finds_a_small_x(app, tell, state, moving, removable):

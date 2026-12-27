@@ -139,7 +139,7 @@ class Settings:
             log.error("settings could not be saved: %s", e)
 
     def _save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=host.PRIVATE)
         if self.problem:                # what the person has written may still be in there, for instance their instructions
             os.replace(self.path, self.path.with_suffix(".damaged"))
             self.problem = ""

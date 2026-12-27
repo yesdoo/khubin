@@ -95,10 +95,13 @@ def runtime() -> str:
 def pictures() -> str:
     import PIL
     from PIL import Image, ImageDraw
+
+    from khubin.core.ways import look_test
     im, out = Image.new("RGB", (640, 360), "white"), io.BytesIO()
     ImageDraw.Draw(im).ellipse((10, 10, 90, 90), fill="red")
     im.resize((320, 180), Image.Resampling.BILINEAR).save(out, "JPEG", quality=80)
     assert Image.open(io.BytesIO(out.getvalue())).convert("RGB").getpixel((25, 25))[0] > 200
+    look_test.draw()                                # has words on it, and without it no other service and no model of one's own can be connected
     return PIL.__version__
 
 
