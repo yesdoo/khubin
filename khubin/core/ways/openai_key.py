@@ -12,7 +12,7 @@ from .grid import Grid, in_pixels
 from .keys import on_a_desk  # noqa: F401  (the bench asks the file of a brain for it)
 from .net import tidy
 from .openai_protocol import OPENAI, PROFILES, OpenAIBrain, Profile, Service, ServiceError, check
-from .way import ASKING, GONE, GOOD, NOT_SAVED, Step, Taken, Tell, Way, refused
+from .way import ASKING, GONE, GOOD, NOT_SAVED, Step, Taken, Tell, Way, of_another, refused
 
 GIVE_UP = 45.0                                  # as in mind.py
 TRY = Profile("gpt-6.1-terra", "none")          # who answers the question that tries a key: it costs a thousandth of a cent
@@ -129,6 +129,8 @@ class OpenAI(Way):
         key, service = tidy(given.get("key", "")), OpenAIKey.service_used
         if not key:
             return refused(ServiceError("no_key", "", "no_key").worded(service))
+        if wrong := of_another(key, service.name):
+            return wrong
         tell(Step(ASKING))
         trouble = None
         try:

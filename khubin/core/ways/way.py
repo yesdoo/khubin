@@ -101,3 +101,13 @@ def refused(e: BrainError, kept: bool = False, **about: Any) -> Taken:
 GOOD: Both = ("ใช้ได้แล้ว", "It works")
 NOT_SAVED: Both = ("ใช้ได้แล้ว แต่บันทึกไม่ได้ ดูว่าดิสก์เต็มหรือไม่", "It works, but could not be saved. Is the disk full?")
 GONE: Both = ("เลิกเชื่อมต่อแล้ว", "Disconnected")
+
+# How keys begin. Only what cannot be anything else: "sk-" alone is used by many.
+WHOSE = (("sk-ant-", "Claude"), ("sk-or-", "OpenRouter"), ("sk-proj-", "OpenAI"), ("sk-svcacct-", "OpenAI"), ("gsk_", "Groq"), ("xai-", "xAI"), ("AIza", "Google Gemini"),
+         ("AQ.", "Google Gemini"))
+
+
+def of_another(key: str, name: str) -> Taken | None:
+    """A key that belongs to somebody else than `name` is not even sent there."""
+    whose = next((w for begins, w in WHOSE if key.startswith(begins)), name)
+    return None if whose == name else Taken(False, (f"นี่คือคีย์ของ {whose} ไม่ใช่ของ {name}", f"This is a key for {whose}, not for {name}"), code="bad_key")

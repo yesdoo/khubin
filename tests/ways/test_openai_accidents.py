@@ -511,6 +511,22 @@ async def test_what_the_spare_session_costs_is_counted_too(monkeypatch):
         await m.close()
 
 
+async def test_a_budget_that_three_conversations_use_up_at_once():
+    """None of them knows what the others are about to cost, so it can be exceeded by what is on its way; but nothing is lost, and then it is over."""
+    purse = Purse(budget=0.03)
+    async with StandIn(lambda _: Answer("look\n", first=0.05, cost=0.02)) as s:
+        three = [brain(s, "chat", purse=purse) for _ in range(3)]
+        for b in three:
+            await b.start()
+        assert await asyncio.gather(*map(collect, three)) == ["look\n"] * 3 and purse.month == pytest.approx(0.06)
+        for b in three:
+            with pytest.raises(ServiceError) as e:
+                await collect(b)
+            assert e.value.about == "own_budget" and e.value.final
+            await b.close()
+        assert len(s.asked) == 3
+
+
 async def test_a_model_that_thinks_has_room_to_think():
     """OpenAI advises to leave at least 25,000 tokens for thinking and answer together. Too little: paid, and nothing to show for it."""
     async with StandIn() as s:

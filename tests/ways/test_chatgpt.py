@@ -1056,6 +1056,22 @@ async def test_a_young_token_is_turned_down_after_a_change_of_the_plan(world):
     assert await heard(b, "go") == "done\n"
 
 
+async def test_a_401_without_a_word_signs_nobody_out_by_accident(world, monkeypatch):
+    monkeypatch.setattr(chatgpt, "DOUBT", 0.01)
+    a = await world.signed_in()
+    b = await brain_of(world, a)
+    world.openai.sockets = [401]
+    assert await heard(b, "go") == "done\n" and len(world.openai.granted) == 1 and world.openai.lines == 1
+    b._hang_up()
+    world.openai.sockets = [401]                                # another day
+    assert await heard(b, "go") == "done\n" and len(world.openai.granted) == 1
+    b._hang_up()
+    world.openai.sockets = 401
+    with pytest.raises(BrainError) as e:                        # but whom they have thrown out in ChatGPT hears of it
+        await heard(b, "go")
+    assert e.value.code == "signed_out" and a.signed_in and len(world.openai.granted) == 1
+
+
 @pytest.mark.parametrize("kept", [{"access": "x"}, {"access": "x", "refresh": "y", "client": 7, "ends": "soon", "renew": None}, {"access": 5}])
 async def test_half_a_sign_in_in_the_file_is_none(world, kept):
     world.file = kept

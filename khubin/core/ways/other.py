@@ -13,8 +13,8 @@ from . import keys, look_test
 from .keys import on_a_desk  # noqa: F401  (the bench asks the file of a brain for it)
 from .net import tidy
 from .openai_key import KEEPS_THE_KEY, KeyBrain, for_service
-from .openai_protocol import Profile, ServiceError, check, service_for
-from .way import GONE, GOOD, NOT_SAVED, Step, Taken, Tell, Way, refused
+from .openai_protocol import KNOWN, Profile, ServiceError, check, service_for
+from .way import GONE, GOOD, NOT_SAVED, Step, Taken, Tell, Way, of_another, refused
 
 # These have learned to point from 0 to 1000 across and down. Qwen2.5 counts in pixels.
 COUNTS_TO_1000 = re.compile(r"qwen-?3|qwen-?4|internvl|ui-?venus|gui-?owl|holo-?\d|gemini|gemma-?[34]|deepseek", re.I)
@@ -61,6 +61,8 @@ class Other(Way):
         key = key or await asyncio.to_thread(keys.read, secret)
         if s.needs_key and not key:
             return refused(ServiceError("no_key", "", "no_key").worded(s))
+        if s in KNOWN.values() and (wrong := of_another(key, s.name)):
+            return wrong
         about = {"address": s.base, "model": model, "grid": bool(COUNTS_TO_1000.search(model))}
         tell(Step(("กำลังต่อกับ " + s.name, "Connecting to " + s.name)))
         try:

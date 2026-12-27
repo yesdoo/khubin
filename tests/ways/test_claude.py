@@ -18,7 +18,7 @@ from khubin.core.ways.claude import PRICES, Account, ApiBrain, ApiError, ApiProf
 from khubin.core.ways.purse import Purse
 from tests.pace import SLOW
 from tests.ways.fake_claude import GOOD_KEY, PICTURE, Answer, FakeClaude, bad, model
-from khubin.core.brain import Brain, BrainError, load
+from khubin.core.brain import Brain, BrainError, Usage, load
 from khubin.core.mind import Mind
 
 SYSTEM = "You are Khubin. " + "Write action lines and nothing else. " * 200        # as long as the real one: some 3,000 tokens
@@ -550,6 +550,16 @@ def test_the_purse(tmp_path, monkeypatch):
     assert (p.today, p.month, p.empty) == (0, 0, False)
     (tmp_path / "spent.json").write_text("{broken")
     assert Purse(tmp_path / "spent.json").month == 0
+
+
+def test_a_budget_that_is_taken_back_warns_no_more():
+    p, u = Purse(budget=1.0), Usage()
+    p.add(0.9)
+    p.show(u)
+    assert u.warning and u.limit == "budget"
+    p.budget = 0
+    p.show(u)
+    assert not u.warning and not u.limit and u.used is None
 
 
 async def test_a_budget_that_is_used_up_stops_before_the_question(claude, line):

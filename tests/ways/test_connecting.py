@@ -40,6 +40,16 @@ async def test_a_real_question_tells_whether_there_is_money(openai, trouble, kep
     assert openai.asked[-1].body["model"] == "gpt-6.1-terra" and openai.asked[-1].body["store"] is False
 
 
+async def test_a_key_for_somebody_else_is_not_sent_to_them(openai, google):
+    for w, given, whose in ((openai_key.WAY, {"key": "sk-ant-api03-x"}, "Claude"), (openai_key.WAY, {"key": "AIzaSyx"}, "Google Gemini"), (gemini.WAY, {"key": "sk-proj-x"}, "OpenAI"),
+                            (other.WAY, {"key": "gsk_x", "address": "api.x.ai", "model": "grok-4.7"}, "Groq"), (other.WAY, {"key": "sk-or-v1-x", "address": "https://api.openai.com"}, "OpenRouter")):
+        t = await w.connect(given, nothing)
+        assert not t.kept and t.code == "bad_key" and f"a key for {whose}, not for" in t.says[1]
+    assert not openai.asked and not google.asked and not google.looked and host.secret_get("openai") is None
+    from khubin.core.ways.way import of_another
+    assert not any(of_another(k, name) for k, name in (("sk-abc", "OpenAI"), ("sk-abc", "Mistral"), ("sk-or-v1-x", "OpenRouter"), ("xai-x", "xAI"), ("AQ.x", "Google Gemini")))
+
+
 async def test_no_key_and_a_wrong_one(openai):
     assert (await openai_key.WAY.connect({}, nothing)).code == "no_key"
     t = await openai_key.WAY.connect({"key": "sk-wrong"}, nothing)

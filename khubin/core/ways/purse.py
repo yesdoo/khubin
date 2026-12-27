@@ -66,6 +66,8 @@ class Purse:
         if self.budget:
             u.limit, u.used, u.resets_at = "budget", self.month / self.budget, round(_first_of_next_month().timestamp())
             u.warning = u.used >= 0.8
+        elif u.limit == "budget":                       # they have taken it back
+            u.limit, u.used, u.resets_at, u.warning = "", None, None, False
 
 
 def _first_of_next_month() -> datetime:

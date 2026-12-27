@@ -21,6 +21,7 @@ from tests.ways.fake_openai import Answer, StandIn, Trouble
 from khubin.core.actions import LineReader, parse_line
 from khubin.core.brain import BrainError
 from khubin.core.mind import Mind
+from khubin.core.ways.purse import Purse
 
 pytestmark = pytest.mark.asyncio
 PIC = b"\xff\xd8\xffpicture"
@@ -319,6 +320,17 @@ OTHERS_SAY = {
     "vLLM: blind": (400, {"error": {"message": "Qwen3-8B is not a multimodal model", "type": "BadRequestError", "param": None, "code": 400}}, "unknown", "pictures"),
     "vLLM: too long": (400, {"object": "error", "message": "This model's maximum context length is 8192 tokens. However, you requested 9000 tokens.", "type": "BadRequestError", "code": 400}, "too_long", "size"),
     "LM Studio: nothing loaded": (400, {"error": "No models loaded. Please load a model in the developer page."}, "unknown", "model"),
+    "OpenAI: too fast on a small account": (429, {"error": {"message": "Rate limit reached for gpt-6.1-terra in organization org-x on tokens per min (TPM): Limit 30000, Used 29000, Requested 5000. Please try again in 8s. "
+                                            "You can increase your rate limit by adding a payment method to your account at https://platform.openai.com/account/billing.", "type": "tokens", "code": "rate_limit_exceeded"}}, "overloaded", "rate"),
+    "OpenRouter: limit of the key": (403, {"error": {"code": 403, "message": "Key limit exceeded (total limit). Manage it using https://openrouter.ai/settings/keys"}}, "limit", "budget"),
+    "Groq: too fast": (429, {"error": {"message": "Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_x` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 7500, Requested 4000. "
+                             "Please try again in 26s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing", "type": "tokens", "code": "rate_limit_exceeded"}}, "overloaded", "rate"),
+    "Groq: retired": (400, {"error": {"message": "The model `x` has been decommissioned and is no longer supported.", "type": "invalid_request_error", "code": "model_decommissioned"}}, "unknown", "model"),
+    "Mistral: nothing paid yet": (402, {"object": "error", "message": "You need a subscription to access this API.", "type": "billing_no_api_budget_configured", "param": None, "code": "2314"}, "limit", "credit"),
+    "Mistral: what is included is used up": (402, {"object": "error", "message": "API budget exhausted.", "type": "billing_api_budget_exhausted", "param": None, "code": "2303"}, "limit", "credit"),
+    "Mistral: own limit": (402, {"object": "error", "message": "API key spending limit of 5 EUR reached.", "type": "billing_spend_limit_api_key", "param": None, "code": "2313"}, "limit", "budget"),
+    "Mistral: full": (429, {"object": "error", "message": "Not enough capacity available for this request, please retry later.", "type": "backend_out_of_capacity", "param": None, "code": "3505"}, "overloaded", "rate"),
+    "xAI: a new team": (403, {"code": "permission-denied", "error": "Your newly created team doesn't have any credits or licenses yet. You can purchase those on https://console.x.ai"}, "limit", "credit"),
     "a page of a firewall": (403, "<html><body><h1>Blocked by your organisation</h1></body></html>", "network", "line"),
     "a page of Cloudflare": (522, "<!DOCTYPE html><title>522: Connection timed out</title>", "overloaded", "server"),
     "a wrong address": (404, "<html>404 page not found</html>", "unknown", "address"),
@@ -330,6 +342,13 @@ async def test_complaints_of_other_services(name):
     status, body, code, about = OTHERS_SAY[name]
     e = explain(status, body if isinstance(body, str) else json.dumps(body))
     assert (e.code, e.about) == (code, about), str(e)
+
+
+async def test_what_only_the_headers_say():
+    busy, slow = '{"error": {"code": "server_is_overloaded", "message": "x"}}', '{"message": "Rate limit exceeded", "type": "rate_limited", "code": "1300"}'
+    assert explain(503, busy).wait and explain(503, busy, {"x-should-retry": "false"}).wait is None
+    assert explain(429, slow, {"x-ratelimit-limit-req-minute": "60"}).about == "rate"
+    assert explain(429, slow, {"x-ratelimit-limit-req-minute": "0"}).about == "credit", "Mistral, before anybody has paid: that does not pass by itself"
 
 
 async def test_a_short_wait_is_waited_for_and_a_long_one_is_not():
@@ -667,6 +686,33 @@ async def test_the_price():
         await collect(b)
         assert told == [pytest.approx(.0021), pytest.approx(.0042)] and b.usage.last == pytest.approx(.0021)
         await b.close()
+
+
+async def test_the_price_that_a_service_names():
+    named = O.named_price
+    assert named({"cost_in_usd_ticks": 37756000}) == pytest.approx(.0037756), "xAI"
+    assert named({"cost": .95, "is_byok": False, "cost_details": {"upstream_inference_cost": 19}}) == .95 and named({"cost": 0}) == 0
+    assert named({"cost": .01, "is_byok": True, "cost_details": {"upstream_inference_cost": .2}}) == pytest.approx(.21)
+    assert named({"cost": {"input_tokens_cost": .1, "total_cost": .3}}) == .3 and named({"prompt_tokens": 5}) is None, "Perplexity"
+
+
+@pytest.mark.parametrize("address,model,dollars", [
+    ("eu.api.openai.com", "gpt-6.1-terra", 1.1 * 6), ("api.groq.com", "qwen/qwen3.8-27b", 4.8), ("api.mistral.ai", "mistral-large-latest", 2.8), ("api.example.com", "m", 12)])
+async def test_a_budget_is_kept_when_the_service_names_no_price(address, model, dollars):
+    b = OpenAIBrain("s", model, "k", service=service_for(address), purse=(purse := Purse(budget=1)), warm_up=False)
+    b._count({"prompt_tokens": 10**6, "completion_tokens": 10**6}, "")
+    assert purse.month == pytest.approx(dollars) and purse.empty and purse.guessed is (model == "m")
+    b = OpenAIBrain("s", "m", "k", service=service_for("api.example.com"), purse=(purse := Purse()), warm_up=False)
+    b._count({"prompt_tokens": 10**6, "completion_tokens": 10**6}, "")
+    assert not purse.month and purse.guessed, "without a budget nothing is made up"
+
+
+async def test_what_is_broken_off_costs_what_the_others_have_cost():
+    """OpenRouter and xAI name the price at the end of an answer, and one that is broken off has no end."""
+    b = OpenAIBrain("s" * 3000, "m", "k", service=service_for("openrouter.ai"), purse=(purse := Purse(budget=1)), warm_up=False)
+    b._count({"prompt_tokens": 1000, "completion_tokens": 0, "cost": .0001}, "")         # a twentieth of what an unknown one counts as
+    b._guess(O._Turn(O._Message("user", "x", ["p"])))
+    assert .0001 < purse.month - .0001 < .0004 and purse.guessed
 
 
 async def test_a_number_of_tokens_with_every_piece_is_counted_once():

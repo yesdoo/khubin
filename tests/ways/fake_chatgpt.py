@@ -78,7 +78,7 @@ class StandIn:
     answers: list = field(default_factory=list)         # one per request: text, or a dict of events/errors, see _answer
     first: float = 0.0                                  # seconds before the first word
     pace: float = 0.0                                   # seconds between two pieces
-    sockets: object = True                              # True, or the status with which a WebSocket is refused
+    sockets: object = True                              # True, or the status with which a WebSocket is refused, or a list of them for the next ones
     efforts: set = field(default_factory=lambda: {"none", "low", "medium", "high"})
     tiers: set = field(default_factory=lambda: {"priority", "default"})
     forge: dict = field(default_factory=dict)           # claims of the next ID token that are wrong, or {"key": another Key}
@@ -301,8 +301,9 @@ class StandIn:
         return s
 
     async def socket(self, r: web.Request) -> web.StreamResponse:
-        if self.sockets is not True:
-            return web.Response(status=self.sockets)
+        no = self.sockets.pop(0) if isinstance(self.sockets, list) and self.sockets else self.sockets
+        if isinstance(no, int) and no is not True:
+            return web.Response(status=no)
         if self._bad_token(r):
             return web.Response(status=401)
         ws = web.WebSocketResponse(max_msg_size=0)
