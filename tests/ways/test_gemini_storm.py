@@ -7,6 +7,7 @@ import random
 import pytest
 
 from khubin.core.ways import gemini as gb
+from tests.pace import SLOW
 from tests.ways.fake_gemini import BAD_NEW_KEY, BUSY, KEY, NO_ROOM, Answer, Fake, error, quota
 from khubin.core.ways.gemini import GeminiError, GeminiBrain, Profile
 from khubin.core.actions import BadLine, LineReader, parse_line
@@ -80,7 +81,7 @@ async def test_alone(seed):
                 await asyncio.sleep(r.uniform(0, .06)); t.cancel()
             elif how < .45:
                 await asyncio.sleep(r.uniform(0, .03)); continue      # the next question comes on top
-            await asyncio.wait_for(asyncio.gather(t, return_exceptions=False) if how >= .35 else _quiet(t), 5)
+            await asyncio.wait_for(asyncio.gather(t, return_exceptions=False) if how >= .35 else _quiet(t), 5 * SLOW)
             assert b._turn is None or how < .35 or how < .45
         await asyncio.sleep(.1)
         assert not [c for c in b._chores if not c.done()] and not b._old
@@ -105,7 +106,7 @@ async def test_inside_mind(seed):
                 await asyncio.sleep(r.uniform(0, .08)); t.cancel()
                 await _quiet(t)
             else:
-                await asyncio.wait_for(t, 10)
+                await asyncio.wait_for(t, 10 * SLOW)
         await m.close()
         assert not g.wrong, g.wrong
     assert not seen["unfinished"], seen

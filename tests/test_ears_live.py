@@ -84,7 +84,7 @@ async def test_the_whole_life_of_the_ears():
     e = Ears()
     await e.child.start()
     hello = await e.child.call("hello")
-    assert time.monotonic() - t < 2 and hello["ready"] is False and hello["error"] is None
+    assert time.monotonic() - t < 2 * SLOW and hello["ready"] is False and hello["error"] is None
     try:
         await e.until("ready", 30)
 

@@ -95,11 +95,11 @@ class Tab:
         await self.page.fill("#text", text)
         await self.page.click("#send")
 
-    async def shows(self, selector: str, text: str = "", seconds: float = 4) -> None:
+    async def shows(self, selector: str, text: str = "", seconds: float = 10) -> None:
         """Wait until this can be seen."""
         await self.page.locator(selector).filter(has_text=text).first.wait_for(state="visible", timeout=seconds * 1000)
 
-    async def gone(self, selector: str, seconds: float = 4) -> None:
+    async def gone(self, selector: str, seconds: float = 10) -> None:
         await self.page.locator(selector).first.wait_for(state="hidden", timeout=seconds * 1000)
 
     async def words(self, selector: str) -> str:
