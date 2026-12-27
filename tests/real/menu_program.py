@@ -8,6 +8,7 @@ import time
 LOG = open(sys.argv[1], "a", buffering=1)
 X, Y, WIDE, ROW, LEFT = 90, 330, 560, 34, 30
 rows = [f"Invoice {n}  {who}" for n, who in ((1041, "Suan Mali"), (1042, "Baan Rim Nam"), (1043, "Khao Hom"), (1044, "Doi Chang"), (1045, "Talay Sai"))]
+ALL = 6                                         # in this line stands a button with a menu for all of them
 ENTRIES = ["Open", "Rename", "Delete for good"]
 state = {"at": None, "wishes": 0, "entries": ENTRIES, "also": [], "on_close": ""}
 
@@ -22,6 +23,11 @@ def chosen(entry, row):
         rows.remove(row)
         state["at"] = None
         draw()
+
+
+def asked_for(button, i):
+    """For which row the menu is to open."""
+    return "all" if button == 1 and i == ALL else rows[i] if button == 3 and i is not None and i < len(rows) else None
 
 
 def closed():
@@ -47,7 +53,7 @@ def wishes():
 
 def row_at(y):
     i = int(y // ROW)
-    return i if 0 <= i < len(rows) else None
+    return i if 0 <= i < len(rows) or i == ALL else None
 
 
 if sys.platform.startswith("linux"):
@@ -72,20 +78,22 @@ if sys.platform.startswith("linux"):
 
     def draw():
         for i, (line, label) in enumerate(shown):
-            text, on = GLib.markup_escape_text(rows[i]) if i < len(rows) else "", i == state["at"] or i in state["also"]
+            text, on = GLib.markup_escape_text(rows[i]) if i < len(rows) else "Actions" if i == ALL else "", i == state["at"] or i in state["also"]
             label.set_markup(f"<span foreground='{'white' if on else '#1a1a1a'}'>{text}</span>")
             line.override_background_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(0.2, 0.45, 0.85, 1) if on else Gdk.RGBA(1, 1, 1, 1))
 
     def on_press(_a, e):
-        state["at"] = i = row_at(e.y_root - area.get_window().get_origin()[2])
+        i = row_at(e.y_root - area.get_window().get_origin()[2])
+        state["at"] = state["at"] if i == ALL else i
         draw()
-        say(pressed=e.button, row=None if i is None else rows[i])
-        if e.button != 3 or i is None:
+        row = asked_for(e.button, i)
+        say(pressed=e.button, row=row)
+        if not row:
             return
         menu = state["menu"] = Gtk.Menu()
         for entry in state["entries"]:
             item = Gtk.MenuItem(label=entry)
-            item.connect("activate", lambda _i, entry=entry, row=rows[i]: chosen(entry, row))
+            item.connect("activate", lambda _i, entry=entry, row=row: chosen(entry, row))
             menu.append(item)
         menu.connect("deactivate", lambda _m: closed())
         menu.connect("map-event", lambda *_: GLib.timeout_add(100, opened, menu) and False)
@@ -127,6 +135,7 @@ else:
 
     def draw():
         canvas.delete("all")
+        canvas.create_text(LEFT, ALL * ROW + ROW // 2, text="Actions", anchor="w", fill="#1a1a1a", font=("Helvetica", 12 if os.name == "nt" else 15))
         for i, r in enumerate(rows):
             on = i == state["at"] or i in state["also"]
             if on:
@@ -134,16 +143,18 @@ else:
             canvas.create_text(LEFT, i * ROW + ROW // 2, text=r, anchor="w", fill="white" if on else "#1a1a1a", font=("Helvetica", 12 if os.name == "nt" else 15))
 
     def on_press(e):
-        state["at"] = i = row_at(e.y)
+        i = row_at(e.y)
+        state["at"] = state["at"] if i == ALL else i
         draw()
         root.update_idletasks()
         number = 3 if e.num != 1 else 1
-        say(pressed=number, row=None if i is None else rows[i])
-        if number != 3 or i is None:
+        row = asked_for(number, i)
+        say(pressed=number, row=row)
+        if not row:
             return
         menu = state["menu"] = tk.Menu(root, tearoff=0)
         for entry in state["entries"]:
-            menu.add_command(label=entry, command=lambda entry=entry, row=rows[i]: chosen(entry, row))
+            menu.add_command(label=entry, command=lambda entry=entry, row=row: chosen(entry, row))
         say(menu="opens", at=[e.x_root, e.y_root])
         try:
             menu.tk_popup(e.x_root, e.y_root)           # on Windows and on a Mac it returns when the menu has closed

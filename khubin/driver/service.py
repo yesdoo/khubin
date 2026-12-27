@@ -50,6 +50,7 @@ ONE_THING = 120                 # css px from a box to the middle of its words
 OPENS_ITS_EYES = 1.0            # seconds that the watch over the person may take for that after a rest
 IN_USE = 120.0                  # seconds without us after which it rests, on a system where that makes a difference
 FADES_OUT = 0.6                 # seconds after a yes in which a menu that looks open may be on its way out. A Mac's took 0.4: a click went through it, to the row below
+SHOWS_IT = 0.3                  # and that a program gets after it, to draw what has changed meanwhile: while a menu is open it may not (Tk on a Mac)
 OPENS_A_MENU = 1.5              # seconds that a program may take to open the menu again that has closed under a question, and to draw it
 CLOSES_A_MENU = 0.6             # and to look again as it did before that menu
 WAY = 5                         # steps from a window into its menus that are remembered: a menu, and those that open beside it
@@ -67,7 +68,7 @@ class OnTheWay(NamedTuple):
     x: int
     y: int
     top: int                        # what it went to: a window, a menu
-    before: list[same.Row]          # how that window looked before a click with the left button: such a one may do more than open a menu
+    before: same.Row | None         # how that window looked before a click with the left button: such a one may do more than open a menu
 
 
 class Menu(NamedTuple):
@@ -599,8 +600,7 @@ class Service:
             self._open_again(looked, speed, gen)        # their click on our card has closed it, on every system
         if verb in CLICKS or verb == "move":
             top = self.screen.top_at(x, y, self.own.windows)
-            before = same.windows_now(self.screen, self.own, [top]) if verb in CLICKS and verb != "right" and not self._is_menu(top) else []
-            self._way = [*self._way, OnTheWay(verb, a.get("mods") or [], x, y, top, before)][-WAY:]
+            self._way = [*self._way, OnTheWay(verb, a.get("mods") or [], x, y, top, None if verb in ("right", "move") or self._is_menu(top) else self._window_in(self.settler.first(), top))][-WAY:]
         # A button lights up below the mouse. One we have just aimed at was compared before that.
         before, self._aimed = self._aimed, None
         fresh = aimed and before and before[0] == (shot.n, x, y) and time.monotonic() < before[1]
@@ -633,6 +633,11 @@ class Service:
         """Is this neither the desktop nor a window of a program?"""
         return bool(top) and not self.screen.is_desktop(top) and all(top not in (w, self.screen.frame(w)) for w in self.screen.clients())
 
+    def _window_in(self, picture: np.ndarray, top: int) -> same.Row:
+        """This window in a picture of the screen, but for what is ours. Asked before every click, so it has to be quick."""
+        w, (high, wide) = self.screen.describe(top) if top else None, picture.shape
+        return same.window_then(picture, w.rect if w else (0, 0, wide, high), self.settler.not_ours_to_judge(wide, high))
+
     def _menu_at(self, x: int, y: int) -> int:
         top = self.screen.top_at(x, y, self.own.windows)
         return top if self._is_menu(top) else 0
@@ -650,11 +655,13 @@ class Service:
         of it nothing is pressed."""
         self._looked = None
         self._quiet(looked, gen)
+        self.stop.wait(SHOWS_IT, gen)
         way, scene = looked.menu
         # What a menu lay on is there again; a step within a menu went to something that has gone.
         first = next((i for i in reversed(range(len(way))) if way[i].verb != "move" and self.screen.top_at(way[i].x, way[i].y, self.own.windows) == way[i].top), len(way))
         places = [*((s.x, s.y) for s in way[first + 1:]), looked.place[1:]]
-        if first < len(way) and all(self._go_on(step, *place, speed, gen) for step, place in zip(way[first:], places)):
+        blind = any(b.pixels.std() < 1 for b in scene)          # a window that hides from pictures: nobody could tell another row
+        if first < len(way) and not blind and all(self._go_on(step, *place, speed, gen) for step, place in zip(way[first:], places)):
             def lies_there() -> bool:                   # the entry below the mouse is lit, so the menu knows of the mouse
                 self.mouse.go(*looked.place[1:], speed, gen)
                 return self._is_as(scene, way)
@@ -672,11 +679,15 @@ class Service:
         if self.own.is_at(self.screen, step.x, step.y):
             return False
         self.mouse.go(step.x, step.y, speed, gen)
-        if step.before and not self._until(CLOSES_A_MENU, gen, lambda: self._is_as(step.before, [step])):
+        if step.before and not self._until(CLOSES_A_MENU, gen, lambda: self._looks_as_before(step)):
             return False                                # it did not only open a menu, and must not be done twice
         if step.verb != "move":
             self.mouse.click(step.x, step.y, *CLICKS[step.verb], [_modifier(m) for m in step.mods], speed, gen)
         return self._until(OPENS_A_MENU, gen, lambda: self._menu_at(x, y))
+
+    def _looks_as_before(self, step: OnTheWay) -> bool:
+        now = self._window_in(self.screen.grab(), step.top)
+        return now.rect == step.before.rect and same.unchanged(step.before, now, self.scale, [(step.x, step.y)], self.settler.moving, CELL)
 
     def _is_as(self, before: list[same.Row], way: Sequence[OnTheWay]) -> bool:
         pressed = [(step.x, step.y) for step in way]

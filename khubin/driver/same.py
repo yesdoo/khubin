@@ -119,6 +119,15 @@ def row_now(screen: Screen, own: Own, x: int, y: int, scale: float) -> Row:
     return place_now(screen, own, rect)
 
 
+def window_then(picture: np.ndarray, rect: Rect, ours: Iterable[Rect]) -> Row:
+    """A window in a picture of the whole screen. ours: what lies in it that is not the program's."""
+    x0, y0, x1, y1 = max(0, rect[0] + 1) & ~1, max(0, rect[1] + 1) & ~1, min(picture.shape[1], rect[0] + rect[2]) & ~1, min(picture.shape[0], rect[1] + rect[3]) & ~1
+    hidden = np.zeros((max(0, y1 - y0) // 2, max(0, x1 - x0) // 2), bool)
+    for x, y, w, h in ours:
+        hidden[max(0, y - y0) // 2:max(0, y + h - y0 + 1) // 2, max(0, x - x0) // 2:max(0, x + w - x0 + 1) // 2] = True
+    return Row((x0, y0, x1 - x0, y1 - y0), _half(np.ascontiguousarray(picture[y0:y1, x0:x1])) if hidden.size else np.zeros((0, 0, 3), np.uint8), hidden)
+
+
 def place_now(screen: Screen, own: Own, rect: Rect) -> Row:
     """rect: its corners have even numbers."""
     if (drawn := screen.programs(own, rect)) is None:

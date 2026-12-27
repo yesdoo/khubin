@@ -176,6 +176,18 @@ def test_what_is_marked_behind_the_menu_counts_too(t, files, lit):
     assert t.refusal(lambda: t.act("click", **here)) == "menu_gone" and files.did == []
 
 
+def test_what_cannot_be_seen_in_our_pictures_is_not_taken_for_the_same(t, files):
+    """On a Mac every window of a Python is missing in them, on Windows those of some programs are black."""
+    step(t, "right", files.window, "1042 Baan Rim Nam")
+    files.menus[-1].change(drawn=False)
+    t.look()
+    here = t.at(files.menus[-1].middle("Delete"))
+    t.act("aim", **here)
+    t.call("remember", frame=t.frame["frame"], **here)
+    files.close()
+    assert t.refusal(lambda: t.act("click", **here)) == "menu_gone" and files.did == []
+
+
 def test_the_last_of_two_menus_is_the_one(t, files):
     step(t, "right", files.window, "1041 Suan Mali")
     files.close()

@@ -112,9 +112,11 @@ class Program:
         self.log, self.wishes = home / "program.log", home / "wishes"
         self.log.write_text("")
         self.wishes.write_text("")
-        python = "/usr/bin/python3" if sys.platform.startswith("linux") else sys.executable
-        flags = {"creationflags": 0x8000000} if sys.platform == "win32" else {}
-        self.process = subprocess.Popen([python, str(ROOT / "tests/real/menu_program.py"), str(self.log), str(self.wishes)], stdin=subprocess.DEVNULL, **flags)
+        command, flags = ["/usr/bin/python3" if sys.platform.startswith("linux") else sys.executable], {"creationflags": 0x8000000} if sys.platform == "win32" else {}
+        if sys.platform == "darwin":                    # our own program is a Python too, and macOS leaves all of its windows out of our pictures
+            from .mac.core import test_program
+            command, flags = [test_program()], {"env": {**os.environ, "PYTHONHOME": sys.base_prefix}}
+        self.process = subprocess.Popen([*command, str(ROOT / "tests/real/menu_program.py"), str(self.log), str(self.wishes)], stdin=subprocess.DEVNULL, **flags)
         there = until(20, lambda: next((m for m in self.said() if "place" in m), None))
         self.place, self.high = there["place"], there["row"]
         self.since = 0.0
@@ -157,6 +159,13 @@ class Folder:
         subprocess.Popen(["nautilus", "--new-window", str(self.path)] if sys.platform.startswith("linux") else ["open", str(self.path)] if sys.platform == "darwin" else
                          ["explorer", str(self.path)])
         time.sleep(8)
+        if sys.platform == "win32":                     # started from here it stays behind what was in front
+            import ctypes as C
+            from ctypes import wintypes as W
+            C.windll.user32.FindWindowW.restype, r = C.c_void_p, W.RECT()
+            C.windll.user32.GetWindowRect(C.c_void_p(C.windll.user32.FindWindowW("CabinetWClass", None)), C.byref(r))
+            click(r.left + (r.right - r.left) * 0.55, r.bottom - 60)
+            time.sleep(1)
 
     def last(self, _key: str, _value: Any = None) -> None:
         return None
@@ -242,7 +251,7 @@ class Khubin:
         return f"{round(at[0] * w)} {round(at[1] * w)}"
 
 
-def play(k: Khubin, p: Any, name: str, row: int, on_card: Callable[[int], None] = lambda n: None, after_yes: Callable[[int], None] = lambda n: None, most: int = 3) -> dict:
+def play(k: Khubin, p: Any, name: str, row: int, on_card: Callable[[int], None] = lambda n: None, after_yes: Callable[[int], None] = lambda n: None, most: int = 3, verb: str = "right") -> dict:
     """A request from its first word to its end. on_card: what happens while the person reads the nth card; after_yes: right after their click."""
     p.since = since = time.time()
     k.line.ask("submit", text=f"delete invoice {name}")
@@ -255,14 +264,15 @@ def play(k: Khubin, p: Any, name: str, row: int, on_card: Callable[[int], None] 
                 if p.chosen() or len(cards) >= most:
                     answer = 'done "finished"\n'
                 elif state == "open":
-                    answer, state = f'right {p.row_in(k, text, row)} "{name}"\nlook\n', "choose"
+                    answer, state = f'{verb} {p.row_in(k, text, row)} "{name}"\nwait 1200\nlook\n', "choose"
                 else:
                     answer, state = f'!click {p.entry_in(k, text)} "Delete for good" "Deletes {name}"\nlook\n', "open"
-            except LookupError:                         # a list or a menu that is still coming
+            except LookupError as e:                    # a list or a menu that is still coming
                 blind += 1
+                print("  ", blind, repr(str(e)), flush=True)
                 if blind > 8:
                     raise
-                answer = "wait 600\nlook\n"
+                answer = "wait 600\nlook\n" if state == "choose" else "key escape\nwait 600\nlook\n"
             (k.home / "part").write_text(answer, "utf-8")
             (k.home / "part").replace(k.home / "answer")
         shown = k.of("confirm", since)
@@ -295,6 +305,11 @@ def play(k: Khubin, p: Any, name: str, row: int, on_card: Callable[[int], None] 
 def yes_once(k: Khubin, p: Program) -> None:
     got = play(k, p, "1042", 1)
     check("one yes, one click, and it is done", got["chosen"] == [("Delete for good", "Invoice 1042  Baan Rim Nam")] and len(got["cards"]) == 1 and got["clicks"] == [1], got["clicks"])
+
+
+def a_button_with_a_menu(k: Khubin, p: Program) -> None:
+    got = play(k, p, "all", 6, verb="click")
+    check("the same for a menu below a button", got["chosen"] == [("Delete for good", "all")] and len(got["cards"]) == 1 and got["clicks"] == [1], got["steps"])
 
 
 def refused(k: Khubin, p: Program, what: str, on_card: str = "", on_close: str = "") -> None:
@@ -356,7 +371,7 @@ def the_file_manager(k: Khubin, p: Program) -> None:
     check("in the file manager too, and only this file", got["chosen"] == [f.names[1]] and len(got["cards"]) == 1 and got["clicks"] == [1], got["steps"])
 
 
-PARTS = (yes_once, another_row_has_come, two_rows_have_changed_places, a_menu_that_looks_almost_the_same, more_is_marked, an_amount_has_changed, what_lies_over_the_card, the_file_manager)
+PARTS = (yes_once, a_button_with_a_menu, another_row_has_come, two_rows_have_changed_places, a_menu_that_looks_almost_the_same, more_is_marked, an_amount_has_changed, what_lies_over_the_card, the_file_manager)
 
 
 def main() -> int:
