@@ -90,6 +90,8 @@ def screen() -> tuple[int, int]:
 
 def entry(program: "Program", name: str) -> tuple[int, int]:
     """Where this entry of the open menu is."""
+    if (program.last("menu") or {}).get("menu") == "closed":
+        raise LookupError("the menu has closed by itself: another window has come")
     if sys.platform == "win32":
         import ctypes as C
         from ctypes import wintypes as W
@@ -272,6 +274,7 @@ def play(k: Khubin, p: Any, name: str, row: int, on_card: Callable[[int], None] 
                 print("  ", blind, repr(str(e)), flush=True)
                 if blind > 8:
                     raise
+                state = "open" if "by itself" in str(e) else state
                 answer = "wait 600\nlook\n" if state == "choose" else "key escape\nwait 600\nlook\n"
             (k.home / "part").write_text(answer, "utf-8")
             (k.home / "part").replace(k.home / "answer")
