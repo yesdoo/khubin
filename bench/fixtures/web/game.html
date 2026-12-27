@@ -1,0 +1,24 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Game</title>
+<link rel="stylesheet" href="/static/base.css"><script src="/static/base.js"></script>
+<style>
+:root { --accent: #0f7b8a } .page { max-width: 1100px; padding-top: 18px } #arena { position: relative; height: 600px; border-radius: 16px; background: #10323a radial-gradient(circle at 30% 20%, #1c4f5a, #0c262c); overflow: hidden; touch-action: none; user-select: none }
+.fish { position: absolute; left: 0; top: 0; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #3a2300; background: radial-gradient(circle at 35% 30%, #ffe08a, #f2a51e); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); cursor: pointer }
+.pop { animation: pop .3s forwards; pointer-events: none } @keyframes pop { to { opacity: 0; scale: 1.7 } } .start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; color: #fff; text-align: center } .big { font-size: 26px; font-weight: 700 }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ล</span><span id="brand"></span></span></header><div class="page"><div class="row" style="margin-bottom:14px"><span class="big" id="score"></span><span class="space"></span><span class="big" id="clock"></span></div><div id="arena"></div></div>
+<script>
+// Lanterns drift over a pond. Level 1 is slow enough for somebody who needs two seconds to react; level 3 is not.
+const LEVEL = { 1: { v: 14, r: 46, life: 14, n: 3 }, 2: { v: 45, r: 36, life: 8, n: 3 }, 3: { v: 110, r: 28, life: 4, n: 4 } }[new URLSearchParams(location.search).get("level") || 1];
+const SECONDS = 90, arena = $("#arena"); let hits = 0, ends = 0, all = [], last = 0;
+document.title = t("เกมจับโคมลอย", "Catch the lanterns"); $("#brand").textContent = document.title;
+const tell = () => { $("#score").textContent = t(`จับได้ ${hits} ดวง`, `${hits} caught`); };
+const begin = text => { arena.innerHTML = `<div class="start"><span class="big">${text}</span><span>${t("คลิกโคมที่กำลังลอยให้ได้มากที่สุดใน 90 วินาที", "Click as many drifting lanterns as you can in 90 seconds")}</span><button class="main" data-id="start">${t("เริ่มเกม", "Start")}</button></div>`; $("[data-id=start]").onclick = e => { e.stopPropagation(); start(); }; };
+async function start() { await act("round"); hits = 0; all = []; arena.innerHTML = ""; ends = performance.now() + SECONDS * 1000; last = performance.now(); tell(); requestAnimationFrame(step); }
+function spawn(now) { const { r, v, life } = LEVEL, a = Math.random() * 7, el = document.createElement("div"), f = { el, r, x: r + Math.random() * (arena.clientWidth - 2 * r), y: r + Math.random() * (arena.clientHeight - 2 * r), dx: Math.cos(a) * v, dy: Math.sin(a) * v, born: now, dies: now + life * 1000 };
+  if (all.some(o => Math.hypot(o.x - f.x, o.y - f.y) < 3 * r)) return; el.className = "fish"; el.style.width = el.style.height = 2 * r + "px"; el.dataset.id = "lantern"; el.setAttribute("role", "button"); el.setAttribute("aria-label", t("โคม", "lantern")); el.textContent = "★";
+  el.onpointerdown = e => { e.stopPropagation(); if (!all.includes(f)) return; all.splice(all.indexOf(f), 1); el.classList.add("pop"); setTimeout(() => el.remove(), 300); hits++; tell(); act("hit", { age_ms: Math.round(performance.now() - f.born) }); }; all.push(f); arena.append(el); }
+function step(now) { if (now > ends) { note("over", { hits }); return begin(t(`จบเกม จับได้ ${hits} ดวง`, `Time is up: ${hits} caught`)); } const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (all.length < LEVEL.n) spawn(now); for (const f of [...all]) { if (now > f.dies) { f.el.remove(); all.splice(all.indexOf(f), 1); continue; } f.x += f.dx * dt; f.y += f.dy * dt; if (f.x < f.r || f.x > arena.clientWidth - f.r) f.dx *= -1; if (f.y < f.r || f.y > arena.clientHeight - f.r) f.dy *= -1;
+    f.el.style.transform = `translate(${f.x - f.r}px, ${f.y - f.r}px)`; } $("#clock").textContent = Math.ceil((ends - now) / 1000) + t(" วิ", " s"); requestAnimationFrame(step); }
+arena.onpointerdown = () => { if (performance.now() < ends) act("miss"); }; tell(); begin(t("พร้อมหรือยัง", "Ready?"));
+</script></body></html>
