@@ -1,8 +1,9 @@
 """Has what we have typed arrived in the field that was clicked? Its program is asked by accessibility: that takes 1 to 5 ms before the text, and afterwards
 as long as the program needs to show it, mostly less than 30 ms (Safari, Chrome, TextEdit and System Settings on macOS 15.8).
 
-It is only asked about a field in which the mouse is. Editors that draw their text themselves, such as Ace, have the keyboard in a
-hidden one somewhere else, and that never says what was written. A field that has once shown nothing is not believed the next time, until it does show something.
+It is only asked about a field that we have just clicked and where the mouse still is: a browser that is starting must get its address at once. Editors that
+draw their text themselves, such as Ace, have the keyboard in a hidden one somewhere else, and that need not say what was written. A field that has once shown
+nothing is not believed the next time, until it does show something.
 
 A page that is still busy hands on a click late, and the keys would go to whatever had the keyboard before. So the first letter waits for the field.
 """
@@ -77,9 +78,9 @@ def _clicked(program: Any, has_keys: Any) -> bool:
     return bool(a and b) and not (a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3])
 
 
-def ready(pid: int, clicked: bool, stop: Stop, generation: int) -> Before | None:
-    """Waits until the field that was clicked has the keyboard, and refuses when it does not get it: the text would go into another one. None: nobody can
-    tell whether it arrives. clicked: we did, here, and have pressed no key since, such as tab: then something else may well have the keyboard."""
+def ready(pid: int, stop: Stop, generation: int) -> Before | None:
+    """Only right after a click of ours. Waits until the field that was clicked has the keyboard, and refuses when it does not get it: the text would go into
+    another one. None: nobody can tell whether it arrives."""
     until = time.monotonic() + WAKES
     while True:
         elsewhere = False
@@ -88,14 +89,13 @@ def ready(pid: int, clicked: bool, stop: Stop, generation: int) -> Before | None
                 program = ax.app(pid)
                 el = ax.get(program, "AXFocusedUIElement")
                 field = _read(el) if el is not None else None
-                if field or not clicked or not _clicked(program, el):
+                if field or not _clicked(program, el):
                     return field and Before(program, field)
                 elsewhere = el is not None              # some programs do not say what has the keyboard
             except ax.NotAllowed:
                 return None
-            except ax.NoAnswer:                         # it is busy, with its start perhaps, and works off a click before the keys
-                if not clicked:
-                    return None
+            except ax.NoAnswer:                         # it is busy, and works off the click before the keys
+                pass
         if time.monotonic() > until:
             break
         stop.wait(LOOK, generation)

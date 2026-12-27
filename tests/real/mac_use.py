@@ -760,8 +760,8 @@ def filled(p: Person, browser: str, what: str, last: str) -> str:
         if p.pages.came:
             return 'done "It is filled in, and it has arrived."'
         if s.has("Full name") and n > 1:
-            return (f'click {s.at("Full name", "", False)} "Full name"\ntype "สมชาย ใจดี"\nclick {s.at("Phone", "", False)} "Phone"\ntype "081-234-5678"\n'
-                    f'click {s.at("Newsletter", "", False)} "Newsletter"\nclick {s.at("Message", "field", False)} "Message"\ntype "สวัสดีครับ พรุ่งนี้เจอกัน 14:00 น. ที่เดิม"\n'
+            return (f'click {s.at("Full name", "", False)} "Full name"\nkey cmd+a\ntype "สมชาย ใจดี"\nclick {s.at("Phone", "", False)} "Phone"\nkey cmd+a\ntype "081-234-5678"\n'
+                    f'click {s.at("Newsletter", "", False)} "Newsletter"\nclick {s.at("Message", "field", False)} "Message"\nkey cmd+a\ntype "สวัสดีครับ พรุ่งนี้เจอกัน 14:00 น. ที่เดิม"\n'
                     + last.replace("AT", s.at("Save" if what == "save" else "Send message", "button")) + "\nlook")
         return f'open "{browser}"\nkey cmd+l\ntype "127.0.0.1:{p.pages.port}/{what}?{time.monotonic():.0f}"\nkey enter\nlook'
     p.pages.came.clear()

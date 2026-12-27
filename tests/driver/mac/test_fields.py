@@ -176,6 +176,10 @@ def test_what_changes_a_field_waits_for_it_too(rig, page):
     rig.hand.button("left", False, (1000, 640))
     rig.presses("cmd+a")
     assert page.has_keys is page.below
+    page.below.shows = lambda t: ""
+    page.s.posted.clear()
+    with pytest.raises(Refused):
+        rig.types("lost", click=False)
     page.has_keys = page.body
     rig.hand.button("left", True, (1000, 640))
     rig.hand.button("left", False, (1000, 640))

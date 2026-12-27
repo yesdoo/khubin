@@ -103,7 +103,7 @@ class Keyboard:
         pace, text = PACES[speed], typeable(text)
         self.free(generation)
         w = self._screen.describe(window)
-        tells = fields.ready(w.pid, self._clicked(w.pid), self._stop, generation) if w and not (KEYS_ONLY | TERMINALS) & set(w.names) else None
+        tells = fields.ready(w.pid, self._stop, generation) if w and self._clicked(w.pid) and not (KEYS_ONLY | TERMINALS) & set(w.names) else None
         due = time.monotonic()
         asked = seen = 0                                # so many characters ago
         most = pace.batch if w and IN_PIECES & set(w.names) else 1
@@ -147,10 +147,13 @@ class Keyboard:
         return self._hands.clicked is not None and self._hands.clicked[1] == pid and quartz.near(self._hands.clicked[0], quartz.pointer())
 
     def press(self, combo: Combo, generation: int, check: Callable[[], None] | None = None) -> None:
+        clicked = None
         if self._hands.clicked and combo in IN_A_FIELD and (w := self._screen.describe(self._screen.active())) and self._clicked(w.pid):
-            fields.ready(w.pid, True, self._stop, generation)
+            clicked = self._hands.clicked
+            fields.ready(w.pid, self._stop, generation)
         with self._pressed(combo, generation, check):
             quartz.nap(GAP)                     # not to be interrupted: a press must become a whole stroke
+        self._hands.clicked = clicked           # with these the keyboard stays in the field
 
     @contextmanager
     def hold(self, combo: Combo, generation: int, check: Callable[[], None] | None = None) -> Iterator[None]:
