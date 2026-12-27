@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Case</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>
+:root { --accent: #4338ca; --soft: #ebe9fc } .page { max-width: 1180px; display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: start } .talk { display: grid; gap: 18px; padding: 24px 28px } .line { display: flex; gap: 14px } .line p { margin-top: 3px } .at { background: var(--soft); color: var(--accent); border-radius: 5px; padding: 0 5px; font-weight: 600 }
+.write { border: 1px solid #cdd3dd; border-radius: 10px; overflow: hidden } #box { min-height: 84px; padding: 12px 15px; outline: 0; line-height: 1.6 } #box:empty::before { content: attr(data-hint); color: #98a2b3 } .write .row { padding: 8px 10px; background: #f8f9fb; border-top: 1px solid var(--line) } aside { padding: 22px 24px; display: grid; gap: 18px }
+.trouble { position: fixed; right: 26px; top: 74px; background: #fff; border-left: 4px solid var(--bad); box-shadow: 0 10px 30px rgba(15, 23, 42, .22); border-radius: 8px; padding: 13px 20px; z-index: 40; font-size: 14px }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ค</span><span id="brand"></span></span></header>
+<div class="page"><div><h1 id="h"></h1><p class="quiet" id="sub" style="margin:4px 0 18px"></p><div class="card talk"><div id="talk" style="display:grid;gap:18px"></div><div class="write"><div id="box" contenteditable="true"></div><div class="row"><span class="quiet small" id="tip"></span><span class="space"></span><button class="main" id="say"></button></div></div></div></div><aside class="card" id="side"></aside></div>
+<script>
+const LEVELS = { low: t("ต่ำ", "Low"), normal: t("ปกติ", "Normal"), high: t("สูง", "High"), urgent: t("เร่งด่วน", "Urgent") }; let S, level, who;
+document.title = t("เคส C-1187 – บ้านเรา ออโตเมชัน", "Case C-1187 – Baanrao Automation"); $("#brand").textContent = t("เคสลูกค้า", "Customer cases"); $("#h").textContent = t("C-1187 สายพานโรงน้ำแข็งสุขใจหยุดเอง", "C-1187 The belt of the ice factory stops by itself"); $("#sub").textContent = t("เปิดเมื่อ 3 วันก่อน", "Opened 3 days ago");
+$("#tip").textContent = t("พิมพ์ @ เพื่อแท็กเพื่อนร่วมงาน", "Type @ to mention a colleague"); $("#say").textContent = t("ส่งความคิดเห็น", "Comment"); const box = $("#box"); box.dataset.hint = t("เขียนความคิดเห็น…", "Write a comment…");
+const talk = () => { $("#talk").innerHTML = S.comments.map(c => `<div class="line">${face(c.who)}<div><b>${c.who}</b><p>${c.text.split(/(@\[[^\]]+\])/).map(x => x.startsWith("@[") ? `<span class="at">@${x.slice(2, -1)}</span>` : esc(x)).join("")}</p></div></div>`).join(""); };
+// "@" and a few letters open a list of people. What is not picked from it stays plain text and reaches nobody.
+const word = () => { const s = getSelection(); if (!s.rangeCount || s.anchorNode?.nodeType !== 3 || !box.contains(s.anchorNode)) return null; const m = /@([^@\s]*)$/.exec(s.anchorNode.data.slice(0, s.anchorOffset)); return m && { node: s.anchorNode, from: s.anchorOffset - m[0].length, to: s.anchorOffset, q: m[1] }; };
+function offer() {
+  $(".pop")?.remove(); const w = word(); if (!w) return; const some = S.people.filter(p => p.replace(/\s/g, "").includes(w.q)); if (!some.length) return;
+  const put = name => { const r = document.createRange(); r.setStart(w.node, w.from); r.setEnd(w.node, w.to); r.deleteContents(); const chip = html(`<span class="at" contenteditable="false" data-who="${name}">@${name}</span>`), after = document.createTextNode(" "); r.insertNode(after); r.insertNode(chip); const s = getSelection(); s.collapse(after, 1); $(".pop")?.remove(); box.focus(); s.collapse(after, 1); };
+  const p = choose($("#tip"), some.map(n => [n, `${face(n, 26)}${n}`]), put); p.onpointerdown = p.onmousedown = e => e.preventDefault(); p.first = () => put(some[0]); }
+box.oninput = later(180, offer); box.onkeydown = e => { const p = $(".pop"); if (e.key === "Enter" && p?.first) { e.preventDefault(); p.first(); } };
+const said = () => { const read = n => n.nodeType === 3 ? n.data : n.dataset?.who ? `@[${n.dataset.who}]` : n.tagName === "BR" ? "\n" : (n.tagName === "DIV" ? "\n" : "") + [...n.childNodes].map(read).join(""); return [...box.childNodes].map(read).join("").replace(/ /g, " ").trim(); };
+$("#say").onclick = async () => { const text = said(); if (!text) return; await act("comment", { text }); S = await get(); box.innerHTML = ""; talk(); };
+function side() {
+  $("#side").innerHTML = `<div class="f"><b>${t("ความสำคัญ", "Priority")}</b><div class="pick" id="level"><span>${LEVELS[level]}</span>${icon("down")}</div></div><div class="f"><b>${t("ผู้รับผิดชอบ", "Owner")}</b><div class="pick" id="who"><span class="row">${face(who, 24)}${who}</span>${icon("down")}</div></div><button class="main" id="keep">${t("บันทึกเคส", "Save case")}</button>`;
+  $("#level").onclick = () => choose($("#level"), Object.entries(LEVELS), v => { level = v; side(); }); $("#who").onclick = () => choose($("#who"), S.people.map(p => [p, `${face(p, 24)}${p}`]), v => { who = v; side(); });
+  $("#keep").onclick = async () => { try { await act("save", { level, who }); toast(t("บันทึกเคสแล้ว", "Case saved")); } catch (e) { level = S.level; who = S.who; side(); const n = html(`<div class="trouble"><b>${t("บันทึกไม่สำเร็จ", "Not saved")}</b><br>${e.message}</div>`); document.body.append(n); setTimeout(() => n.remove(), 6000); } };
+}
+get().then(s => { S = s; level = s.level; who = s.who; talk(); side(); });
+</script></body></html>

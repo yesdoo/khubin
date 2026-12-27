@@ -1,0 +1,38 @@
+# The download for Ubuntu, and whether it lives: installed with one line, started, updated by itself, removed. mac.yml and windows.yml do the same
+# for their systems. release.yml takes the files from here.
+name: Ubuntu
+
+on:
+  push:
+    branches: [try-merge4]
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run: {shell: bash}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: python3 packaging/linux/build.py --out dist
+      - name: What Ubuntu has on a desktop and this machine does not
+        # And without python3-venv, which a new Ubuntu does not have either.
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -q -y --no-install-recommends python3-gi python3-dbus python3-pil python3-cryptography gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-atspi-2.0 \
+            at-spi2-core dbus-x11 xvfb openbox x11-xserver-utils pulseaudio-utils
+          sudo apt-get remove -q -y python3-venv python3.12-venv python3-pip || true
+          ! /usr/bin/python3 -c "import ensurepip"
+      - name: Install, start, update, refuse, remove
+        timeout-minutes: 12
+        run: |
+          export KHUBIN_REAL_DESKTOP=yes
+          xvfb-run -s "-screen 0 1920x1080x24" dbus-run-session -- bash -c "openbox & sleep 1; /usr/bin/python3 tests/real/linux_install.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: Khubin-linux, path: dist/*, if-no-files-found: error, compression-level: 0}
