@@ -30,6 +30,7 @@ from aiohttp import web
 from PIL import ImageGrab
 
 from khubin import host
+from khubin.core.texts import TEXTS
 from khubin.driver.win import reach
 from khubin.driver.win.names_com import begin
 from khubin.driver.win.names_uia import DESCENDANTS, Client
@@ -40,7 +41,7 @@ from khubin.ui.win import win32 as w
 from . import win_desk as d
 from . import win_setup as setup
 from .win import desk
-from .win_desk import INK, check, colour, note, orange_in, screen, shape_of, shown, until
+from .win_desk import INK, check, colour, note, orange_in, screen, shape_of, shown, under, until
 from .win_reader import Answer, Play, Reader, Seen, Trouble, quoted, steps, until_there
 
 APP = setup.APP
@@ -320,6 +321,18 @@ class Khubin:
                 return r
         return None
 
+    def at_rest(self) -> Rect:
+        """The bar when it has the same shape and place for a while. After a request it narrows, and what was the capsule a moment ago is the program below."""
+        last, since = self.bar(), time.monotonic()
+        end = since + 5
+        while time.monotonic() - since < 0.4 and time.monotonic() < end:
+            time.sleep(0.02)
+            if (now := self.bar()) != last:
+                last, since = now, time.monotonic()
+        if not last:
+            raise AssertionError(f"the bar has gone: {self.windows()}")
+        return last
+
     def forget_windows(self) -> None:
         self._bar = 0
 
@@ -327,8 +340,11 @@ class Khubin:
 
     def opens(self) -> float:
         """With the shortcut. Seconds until it can be seen, 0 when it was there already."""
-        if r := until(0.4, self.bar):                   # it may be changing its shape. The capsule, or it with a card below it
-            click(r.x + r.w * 0.35, r.y + 22 * d.scale())
+        if until(0.4, self.bar):
+            r = self.at_rest()                          # the capsule, perhaps with something below it that is wider. Only the row of the capsule counts
+            y = r.y + 22 * d.scale()
+            places = [x for x in range(r.x, r.x + r.w, 2) if under(x, y) == self._bar]
+            click(places[len(places) * 35 // 100], y)
             return 0.0
         start = time.perf_counter()
         d.press("win+shift+j")
@@ -785,9 +801,9 @@ class Walk:
                 k.presses("ลองใหม่", "Try again", "ทำต่อ", "Continue")
                 end = k.ends(time.monotonic(), 30)
                 check(f"{name}: with one click it goes on", end["result"] == "done", end)
-            self.in_front()
-            end = k.asks("tick")                        # nothing to tick in this window: but the request runs
-            check(f"{name}: the next request runs", end["result"] in ("done", "fail"), end)
+            self.with_form()                            # it needs all of them: names of buttons, a picture, the hand, and the bar
+            end = k.asks("tick the newsletter")
+            check(f"{name}: the next request runs", end["result"] == "done" and self.form.got("down") == ["news"], {**end, "pressed": self.form.got("down")})
 
     def ai_accidents(self) -> None:
         k = self.k
@@ -802,12 +818,14 @@ class Walk:
         check("and Stop stops at once", (end := k.ends(sent, 3))["result"] == "stopped", {**end, "after": f"{(k.when('task', sent) or 0) - at:.2f} s"})
         self.ai.mood = None
         self.ai.go()
-        sent = k.asks("tick the newsletter", wait=False)["sent"]
-        until(60, lambda: k.state == "error")
-        check("an AI that is gone ends in words", k.state == "error", {"after": f"{time.monotonic() - sent:.1f} s", **(k.last("state") or {})})
-        time.sleep(0.6)
-        shot("i3-gone")
-        self.ai.come()
+        try:
+            sent = k.asks("tick the newsletter", wait=False)["sent"]
+            until(60, lambda: k.state == "error")
+            check("an AI that is gone ends in words", k.state == "error", {"after": f"{time.monotonic() - sent:.1f} s", **(k.last("state") or {})})
+            time.sleep(0.6)
+            shot("i3-gone")
+        finally:
+            self.ai.come()                              # whatever goes wrong here, the parts after this one need it
         k.presses("ลองใหม่", "Try again")
         check("and one click goes on when it is back", (end := k.ends(time.monotonic(), 30))["result"] == "done", end)
         self.ai.mood = lambda s: Trouble(401, {"error": {"message": "Incorrect API key provided", "type": "invalid_request_error", "code": "invalid_api_key"}})
@@ -928,7 +946,7 @@ class Walk:
         time.sleep(0.7)
         shot("k1-administrator")
         note("in front of an administrator's window", k.last("state"))
-        check("it says that only they can use it, and types nothing", k.state == "error" and not p.text, {"state": k.last("state"), "typed": len(p.text), "end": k.last("task", sent)})
+        check("it says that only they can use it, and types nothing", k.state == "error" and k.last("state")["text"] in TEXTS["out_of_reach"] and not p.text, {"state": k.last("state"), "typed": len(p.text), "end": k.last("task", sent)})
         k.presses("ปิด", "Close")
         for h, cls, _ in setup.windows():               # all that is there runs as administrator, also the browsers. The person puts it away, as the card says
             if is_a_program(h) or h == p.id:
@@ -1047,6 +1065,7 @@ def main() -> int:
         except Exception:
             shot(f"FAILED-{name}")
             check(f"{name} goes through to its end", False, traceback.format_exc())
+        walk.ai.mood = None
         print(f"        {time.monotonic() - start:.0f} s", flush=True)
         if name in ("install", "first_start") and d.failed:
             break
