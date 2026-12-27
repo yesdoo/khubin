@@ -10,7 +10,7 @@ from typing import Any, Callable, Sequence
 
 from ..keys import Combo
 from ..system import NotAllowed, NotHere, Program, Window
-from . import carbon, hotkey, mainloop, rights, session, whose
+from . import carbon, hotkey, mainloop, rights, session, whose, windows
 from .hand import Hand
 from .keyboard import Keyboard
 from .keymap import MEDIA, STATES, TYPING, Layout
@@ -50,8 +50,9 @@ class Desktop:
                     sys.modules["khubin.driver.mac.camera"].leave()
         mainloop.run(and_close)
 
-    def ours_has_keyboard(self, window: int) -> None:
+    def ours_has_keyboard(self, window: int) -> int:
         Ours.has_keyboard = window
+        return windows.active() if window else 0
 
     def about(self) -> dict[str, Any]:
         return {"wm": f"macOS {'.'.join(map(str, rights.version()))}", "layouts": _on_main(carbon.layouts, [])}

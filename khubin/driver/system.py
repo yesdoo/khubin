@@ -238,9 +238,9 @@ class System(Protocol):
         """The main thread, for as long as the driver lives. `work` does everything else, on whatever thread, and this returns when it
         does. A system with an event loop that has to turn in the main thread gives `work` to another one."""
 
-    def ours_has_keyboard(self, window: int) -> None:
+    def ours_has_keyboard(self, window: int) -> int | None:
         """Our own ui says that this window of ours has the keyboard, or with 0 that none has any more. For a system where that cannot be
-        seen from outside: there `active` and `gets_keys` go by it."""
+        seen from outside: there `active` and `gets_keys` go by it, and it answers which window of a program is in front behind ours, 0 for none."""
 
     def about(self) -> dict[str, Any]: ...  # for hello: wm, layouts, and what else the log should know
     # {"screen", "control"}, without asking the person. Asked before every step, and every 2 s while the pages of the first start are open.
