@@ -15,12 +15,20 @@ PARTS = ("a11y_api", "a11y_windows", "a11y_tree", "a11y_names", "a11y_one", "rea
 def modules():
     """khubin.driver.mac with stand-ins for the frameworks. Nobody else gets to see it so."""
     ours = lambda: [m for m in sys.modules if m.startswith("khubin.driver.mac.") or m in world.stand_ins]
-    kept = {m: sys.modules.pop(m) for m in ours()}
+    package = importlib.import_module("khubin.driver.mac")
+
+    def out() -> dict:
+        """Also from the package: "from . import terminals" takes what it finds there, and on a Mac that would be the real one, which another test has loaded."""
+        gone = {m: sys.modules.pop(m) for m in ours()}
+        for m in gone:
+            vars(package).pop(m.removeprefix("khubin.driver.mac."), None)
+        return gone
+    kept = out()
     sys.modules.update(world.stand_ins)
     yield SimpleNamespace(**{p: importlib.import_module(f"khubin.driver.mac.{p}") for p in PARTS})
-    for m in ours():
-        del sys.modules[m]
+    out()
     sys.modules.update(kept)
+    vars(package).update({m.removeprefix("khubin.driver.mac."): module for m, module in kept.items() if m.startswith("khubin.driver.mac.")})
 
 
 @pytest.fixture
