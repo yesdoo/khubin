@@ -1,4 +1,5 @@
 """How mouse, keys and the watch over the person work on a Mac, on the stand-in of standin.py."""
+import threading
 import time
 import unicodedata
 from types import SimpleNamespace
@@ -479,3 +480,46 @@ def test_what_macos_asks_is_for_the_person(s, screen):
     assert not screen.reachable(9) and screen.reachable(3)
     s.keys = 12                                         # it takes the keys, and the program behind it stays the one in front
     assert screen.active() == 9
+
+
+# ------------------------------------------------------------------ Safari's address bar
+
+
+@pytest.fixture
+def waited(m, rig, monkeypatch):
+    """How long an Enter waits for the letters before it."""
+    has_keys = {"AXFocusedUIElement": "WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD"}
+    monkeypatch.setattr(m.fields.ax, "get", lambda el, name: has_keys.get(name) if name == "AXFocusedUIElement" else el)
+    monkeypatch.setattr(m.keyboard, "PROPOSED", 0.3)
+
+    def takes(*steps, name="com.apple.Safari", field="WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD"):
+        rig.names, has_keys["AXFocusedUIElement"] = (name,), field
+        rig.types("example.com/", "fast")
+        begun = time.monotonic()
+        for step in steps:
+            step()
+        return time.monotonic() - begun
+    return takes
+
+
+def test_enter_waits_until_safari_has_done_with_the_letters(rig, waited):
+    """Safari opened 127.0.0.1/save although 127.0.0.1/send stood in the field: it still had the proposal for 127.0.0.1/s."""
+    assert waited(lambda: rig.presses("enter")) > 0.28
+    assert waited(lambda: rig.types("a\nb")) > 0.28
+    assert waited(lambda: time.sleep(0.31), lambda: rig.presses("enter")) < 0.45, "what has passed already counts"
+
+
+def test_enter_waits_nowhere_else(rig, waited):
+    enter = lambda: rig.presses("enter")
+    assert waited(enter, name="com.google.Chrome") < 0.15
+    assert waited(enter, field="name") < 0.15
+    assert waited(enter, field=None) < 0.15
+    assert waited(lambda: rig.presses("Down"), enter) < 0.15, "they have chosen a proposal"
+    assert waited(lambda: rig.presses("tab")) < 0.15
+
+
+def test_a_stop_ends_the_wait_for_safari(rig, waited, monkeypatch, m):
+    monkeypatch.setattr(m.keyboard, "PROPOSED", 5)
+    threading.Timer(0.1, lambda: rig.stop.newer(2)).start()
+    with pytest.raises(Refused):
+        waited(lambda: rig.presses("enter"))
