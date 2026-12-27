@@ -934,12 +934,18 @@ async def test_stopped_while_it_still_waits_for_the_line(world):
     assert await job == "" and world.openai.lines == 1 and b.usage.pictures == 0
     world.openai.first, world.openai.pace, world.openai.answers = 0, 0.02, ["x " * 500, "done"]
     n = len(world.openai.requests)
-    old = asyncio.create_task(heard(b, "long"))
-    await until(lambda: len(world.openai.requests) == n + 1)
+    got = []
+
+    async def long():
+        async for p in b.ask("long"):
+            got.append(p)
+    old = asyncio.create_task(long())
+    await until(lambda: got)
     waiting = asyncio.create_task(heard(b, "never sent either"))
     await asyncio.sleep(0.1)
     await b.interrupt()
-    assert await waiting == "" and (await old).startswith("x") and len(world.openai.requests) == n + 1
+    await old
+    assert await waiting == "" and got[0].startswith("x") and len(world.openai.requests) == n + 1
     assert await heard(b, "and now") == "done"
     assert not any("never" in str(q["input"]) for _, q, _, _ in world.openai.requests)
 

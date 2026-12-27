@@ -10,6 +10,7 @@ import pytest
 
 from khubin.core.texts import tr
 from khubin.remote import address, server
+from tests.pace import SLOW
 from tests.remote_pages.browser import MAC, PHONE, PHONE_FLAT, SMALL_PHONE, browser, tab
 from tests.remote_pages.kit import FakeHub, free_port, page_server, picture, until
 from tests.test_app import running      # noqa: F401  the running core, a fixture
@@ -273,7 +274,7 @@ async def test_whoever_presses_stop_hears_that_it_has_not_arrived():
     async with on_the_way(hub) as (line, r, t):
         line.goes_quiet()
         await t.page.click("#stop")
-        await t.shows("#note", "It stops as soon as the connection is back", 1.5)
+        await t.shows("#note", "It stops as soon as the connection is back", 1.5 * SLOW)
         await until(lambda: hub.all("stop"), 4)
         await t.gone("#note", 1)
 

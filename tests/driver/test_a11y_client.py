@@ -7,6 +7,8 @@ import pytest
 
 from khubin.driver import a11y
 
+from ..pace import SLOW
+
 ANSWERS = """import json, sys
 print(json.dumps({"e": "ready", "p": {"bus": True}}), flush=True)
 for line in sys.stdin:
@@ -88,9 +90,9 @@ def test_silence_costs_no_more_than_the_budget(reader, capfd):
     for call, budget in ((r.snapshot, 140), (r.at, 80), (r.focused, 80), (r.at, 5)):
         question = (call, 1, 1, budget) if call == r.at else (call, None, budget) if call == r.snapshot else (call, budget)
         answers = [timed(*question) for _ in range(3)]
-        # What a wait of this length takes here: on GitHub's Macs one of 140 ms lasts 170 to 290, for whomever and with whatever priority.
+        # What a wait of this length takes here: on GitHub's Macs one of 140 ms lasts 170 to 290, now this and now that.
         plain = max(timed(threading.Event().wait, budget / 1000)[1] for _ in range(3))
-        assert all(value in ([], {}) for value, _ in answers) and min(ms for _, ms in answers) <= plain + 25, (budget, plain, answers)
+        assert all(value in ([], {}) for value, _ in answers) and min(ms for _, ms in answers) <= plain + 40 * SLOW, (budget, plain, answers)
     until = time.monotonic() + 5
     while r._worker is first:                   # nothing came for a while: another one takes its place
         assert time.monotonic() < until

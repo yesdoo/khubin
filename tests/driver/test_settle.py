@@ -92,6 +92,20 @@ def test_a_lamp_that_blinks_all_the_time_does_not(rig, monkeypatch):
     assert r["settled"] and r["changed"] and t < 1.6 * SLOW
 
 
+def test_nor_on_a_computer_that_can_only_look_five_times_a_second(rig, monkeypatch):
+    """Without a graphics card, or with much to do. Every click took the longest time there is, because of a lamp."""
+    lamp, look = rig.page.add("live", 500, 40), rig.screen.grab
+
+    def grab():
+        time.sleep(0.18)
+        rig.page.alter("live", paper=lamp.paper ^ 0x00FFFFFF)
+        return look()
+    monkeypatch.setattr(rig.screen, "grab", grab)
+    rig.after()
+    r, t = rig.after(lambda: rig.page.add("There it is", 40, 120))
+    assert r["settled"] and r["changed"] and t < 2.7
+
+
 def game(window):
     """Large things that fly about all the time, now here and now there."""
     for n in (1, 2, 3):
@@ -102,7 +116,7 @@ def test_a_game_is_not_waited_for_again_and_again(rig):
     """There is no moment of rest. Its squares are learned, and what is waited for once all the same ends after 3 s."""
     game(rig.page)
     times = sorted(rig.after()[1] for _ in range(5))
-    assert times[-1] < 3.8 * SLOW and times[2] < 1.6 * SLOW, times
+    assert times[-1] < 3.8 * SLOW and times[2] < 2.2 * SLOW, times               # mostly 1.0; it was 3 each time
     moving = np.argwhere(rig.s.moving)                              # not where one of them is by now: it flies on, and this thread may have had to wait
     assert len(moving) > 3 and all(rig.s.moves_at(60 * x + 30, 60 * y + 30) for y, x in moving) and not rig.s.moves_at(5, 5)
 

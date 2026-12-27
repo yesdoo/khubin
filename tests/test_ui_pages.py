@@ -14,6 +14,7 @@ import pytest
 from khubin.core.settings import DEFAULTS
 from khubin.ui.words import words
 
+from .pace import SLOW
 from .ui.pages import CALM, AsInWebView2, InChrome, InWebKit, chrome
 
 
@@ -344,9 +345,14 @@ async def test_without_a_microphone_the_button_says_so(bar):
 async def test_only_what_can_be_seen_takes_the_mouse(bar):
     bar.send("say", text="สวัสดี")
     await bar.until("$('#bubble').classList.contains('on')")
-    await asyncio.sleep(0.5)
-    rects = bar.got("shape")[-1]["rects"]
-    seen = await bar.js("[capsule, bubble].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); })")
+    await asyncio.sleep(0.4)
+    until = time.monotonic() + 0.5 * SLOW
+    while True:                                     # it glides, and is told anew when it has arrived
+        await asyncio.sleep(0.1)
+        rects = bar.got("shape")[-1]["rects"]
+        seen = await bar.js("[capsule, bubble].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); })")
+        if [[round(r[n]) for n in "xywh"] for r in rects] == seen or time.monotonic() > until:
+            break
     assert [[round(r[n]) for n in "xywh"] for r in rects] == seen
 
 
