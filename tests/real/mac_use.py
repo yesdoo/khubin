@@ -338,6 +338,8 @@ def see(name: str, wait: float = 0.8) -> None:
 
 def press(name: str, seconds: float = 10, whole: bool = True, roles: tuple[str, ...] = BUTTONS) -> dict | None:
     """Find a button of ours by its name and click it with the mouse, once it stands still."""
+    if answers_macos("UserNotificationCenter", "Allow", 0):              # macOS may ask that at any time, and the question lies above ours
+        print("     macOS has asked once more whether we may go around its window picker")
     before, end = None, time.monotonic() + seconds
     while time.monotonic() < end:
         now = find(name, roles, whole)
@@ -473,12 +475,12 @@ def quit_app(name: str) -> None:
     until(lambda: not M.run("pgrep", "-x", name, must=False), 5)
 
 
-def answers_macos(process: str, button: str) -> bool:
+def answers_macos(process: str, button: str, seconds: float = 8) -> bool:
     """macOS itself asks the person something: click a button there."""
     def there() -> dict | None:
         pids = {w["kCGWindowOwnerPID"] for w in Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly, Q.kCGNullWindowID) if w.get("kCGWindowOwnerName") == process}
         return next((t for pid in pids for t in things(pid) if t["role"] == "AXButton" and t["name"] == button), None)
-    b = until(there, 8, 0.3)
+    b = until(there, seconds, 0.3)
     if b:
         click(b["x"] + b["w"] / 2, b["y"] + b["h"] / 2)
     return bool(b)
@@ -610,7 +612,7 @@ def permissions(p: Person) -> None:
         see(f"start-5-{practice}-done", 0.5)
         if practice == "show":
             M.holds("page: control", heading(WORDS["control_switch"].title[1], 30))
-    M.holds("the calculator says 193.5", until(lambda: "193.5" in calculator_says(), 5), calculator_says()[:80])
+    M.holds("the calculator says 193.5", bool(until(lambda: re.search(r"193\.5|ninety three point five", calculator_says()), 5)), calculator_says()[:80])
     quit_app("Calculator")
     more = until(lambda: next((n for n in ("voice_mac", "voice_fetch", "ready") if any(t["name"] == WORDS[n].title[1] for t in things(pid_of("khubin.ui")))), None), 20, 0.3)
     see("start-6-voice")
@@ -638,7 +640,7 @@ def calculator(s: Seen, n: int) -> str:
 
 def calculator_says() -> str:
     pid = M.run("pgrep", "-x", "Calculator", must=False).split()
-    return " ".join(re.sub(r"[\u200e\u200f,]", "", str(t["value"])) for t in things(int(pid[0])) if t["role"] == "AXStaticText") if pid and pid[0].isdigit() else ""
+    return " ".join(re.sub(r"[\u200e\u200f,]", "", f'{t["value"]} {t["name"]}') for t in things(int(pid[0])) if t["role"] == "AXStaticText") if pid and pid[0].isdigit() else ""
 
 
 # ---------------------------------------------------------------- the bar
