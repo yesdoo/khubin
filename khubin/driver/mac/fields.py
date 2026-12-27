@@ -39,7 +39,7 @@ class Before:
     def __init__(self, pid: int):
         self.pid, self.program = pid, ax.app(pid)
         self.field: Field | None = None
-        self.nobody = False     # the page as a whole has the keyboard, although the mouse is in a field
+        self.instead: Any = None        # what has the keyboard, the page as a whole for instance, although a field was clicked
 
 
 _silent: set[Any] = set()       # fields that have shown nothing of what was written
@@ -81,7 +81,7 @@ def ready(pid: int, clicked: bool, stop: Stop, generation: int) -> Before | None
                 if role in KINDS or not clicked or not _mouse_in_field(before.program):
                     before.field = _read(el) if role in KINDS else None
                     return before
-                before.nobody = role in (None, "AXWebArea")
+                before.instead = el
             except ax.NotAllowed:
                 return None
             except ax.NoAnswer:                         # it is busy, and works off the click before the keys
@@ -93,7 +93,7 @@ def ready(pid: int, clicked: bool, stop: Stop, generation: int) -> Before | None
 
 def look(text: str, before: Before, stop: Stop, generation: int) -> None:
     """Raises "garbled" when the text does not stand there. What it says goes to the AI."""
-    if "\n" in text or not text.strip() or not (before.field or before.nobody):
+    if "\n" in text or not text.strip() or before.field is None and before.instead is None:
         return                                          # after a new line it may have been sent, and the field is empty again
     field = before.field.el if before.field else None
     until, there, most = time.monotonic() + (0 if field in _silent else ARRIVES), None, 0
@@ -134,7 +134,7 @@ def _written(text: str, before: Before) -> str | None:
     now = _read(el) if el is not None else None
     if now:                                             # it has come late
         return ax.letters(el, 0, now.count)
-    return "" if el is None or ax.get(el, "AXRole") == "AXWebArea" else None
+    return "" if el is not None and el == before.instead else None
 
 
 def stands(text: str, there: str) -> bool:

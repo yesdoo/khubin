@@ -122,7 +122,8 @@ thread, while an event loop turns there; it gives `work` to another one.
 **Keys.** `Keyboard.type` writes any text whatever layout is active, no faster than the program can follow, asks before every piece
 whether the same window still has the keyboard, and stops between two characters when it is told to. The pace is the same on every system
 (`keys.PACES`), because the core has to know how long a text may take. A Ctrl that the person holds is waited for with
-`person.wait_for_modifiers` before anything goes out.
+`person.wait_for_modifiers` before anything goes out. On a Mac `fields.py` asks afterwards whether the text stands in the field that was clicked, and says `garbled` when it does
+not; before the first letter it waits until that field has the keyboard, which takes a while on a page that is still loading.
 
 **Programs.** A system lists what is installed (`programs`), knows which of them a window can belong to (`owners`) and what the person
 has chosen for an address or a file (`default_for`), and starts one. Which one is meant, whether it is on its way already, and whether its
@@ -139,7 +140,8 @@ sort out which of them the AI is told.
   `allowed {}` -> `{screen, control, why}` asks without a prompt (the doctor does), `allow {what}` opens the system's own question or page.
   Before every picture and every step the driver looks at `System.allowed()` itself, so the answer has to be quick.
   On a Mac `why: {screen: "asking"}` stands beside it: with the first picture macOS asks a second time, about its own window picker. The driver takes that picture as soon as the screen is
-  allowed, so that the question comes while the page about it is open and not in the first request (`rights.Second`).
+  allowed, so that the question comes while the page about it is open and not in the first request (`rights.Second`). After about a month it comes in the middle of a request: the same
+  page opens, and the request goes on after the answer. The driver is not started anew for it, or macOS might ask again.
 - `out_of_reach`: the window belongs to a program that runs with more rights than we have (Windows: "as administrator"). Only the
   person can use it. Asked for the window below a click, both ends of a drag, and the window that gets keys or the wheel.
 - `blind`: nobody would notice the hand of the person, or the system hides their keys while a password is asked for. Nothing was pressed.

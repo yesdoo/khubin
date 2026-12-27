@@ -139,9 +139,10 @@ def test_a_field_that_is_clicked_late_gets_all_of_it(rig, page):
     assert time.monotonic() - begun >= 0.09 and page.now(f) == "hello"
 
 
-def test_a_click_that_never_counts_is_said(rig, page):
+@pytest.mark.parametrize("instead", ["AXWebArea", "AXButton"])
+def test_a_click_that_never_counts_is_said(rig, page, instead):
     page.field()
-    page.has_keys = page.body
+    page.has_keys = Element(page, instead)
     assert "not stand in the field" in refused(rig, "hello")
     page.s.posted.clear()
     rig.presses("Escape")
@@ -169,6 +170,9 @@ def test_what_accessibility_cannot_tell_is_no_mistake(rig, page):
     page.s.pointer = 500.0, 321.0
     page.then = Element(page, "AXTextField", (440, 300, 30, 40))
     rig.types("123456")
+    page.then = page.has_keys = None                    # a program that does not say what has the keyboard
+    page.s.posted.clear()
+    rig.types("hello")
 
 
 def test_a_field_that_never_says_anything_is_not_believed_twice(rig, page):
