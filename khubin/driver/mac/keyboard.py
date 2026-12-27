@@ -93,7 +93,6 @@ class Keyboard:
         self._screen, self._hands, self._stop, self._modifier_at = screen, screen.hands(), stop, modifier_at
         self._layout = Layout(lambda: on_main(lambda: carbon.translate_layout(STATES, TYPING)))
         self._down: list[tuple[int, int]] = []          # (key code, flags once it is up again), in the order in which they went down
-        self._keys_at: quartz.Point | None = None       # where the mouse was when we last pressed a key that may have led elsewhere
         self._hanging = 0                               # modifiers that somebody left, such as a remote desktop: they have no effect on what we send
 
     # ---- text
@@ -103,8 +102,9 @@ class Keyboard:
         pace, text = PACES[speed], typeable(text)
         self.free(generation)
         w = self._screen.describe(window)
-        tells = fields.ready(w.pid, quartz.pointer() != self._keys_at, self._stop, generation) if w and not (KEYS_ONLY | TERMINALS) & set(w.names) else None
-        self._keys_at = quartz.pointer() if {*"\n\t"} & {*text} else self._keys_at
+        place, there = self._hands.clicked or ((-1, -1), 0)
+        clicked = there == window and quartz.near(place, quartz.pointer())
+        tells = fields.ready(w.pid, clicked, self._stop, generation) if w and not (KEYS_ONLY | TERMINALS) & set(w.names) else None
         due = time.monotonic()
         asked = seen = 0                                # so many characters ago
         most = pace.batch if w and IN_PIECES & set(w.names) else 1
@@ -176,7 +176,6 @@ class Keyboard:
     def _pressed(self, combo: Combo, generation: int, check: Callable[[], None] | None) -> Iterator[int | None]:
         """Gives the code of the key that is down, None when that is no key that repeats."""
         self._visible()
-        self._keys_at = quartz.pointer()
         mods, stroke = self._resolve(combo)
         if check:
             check()

@@ -29,7 +29,7 @@ class Page:
     has the keyboard as soon as something was typed."""
 
     def __init__(self, m, s, monkeypatch):
-        self.s, self.body, self.has_keys, self.below, self.late, self.then, self.asked, self.busy = s, Element(self, "AXWebArea"), None, None, 0.0, None, 0, 0
+        self.s, self.body, self.has_keys, self.below, self.late, self.then, self.asked, self.busy, self.forgets = s, Element(self, "AXWebArea"), None, None, 0.0, None, 0, 0, False
         api = m.fields.ax
         for name in ("get", "several", "letters", "at", "settable"):
             monkeypatch.setattr(api, name, getattr(self, name), raising=False)
@@ -59,6 +59,8 @@ class Page:
             self.busy -= 1
             raise self.NoAnswer
         n = len(self.now(el).encode("utf-16-le")) // 2
+        if "AXSelectedTextRange" not in names:
+            return {"AXPosition": el.box[:2], "AXSize": el.box[2:]}
         return {k: v for k, v in {ROLE: el.role, "AXSubrole": None, "AXSelectedTextRange": (n - el.marked if not self.s.posted else n, el.marked if not self.s.posted else 0),
                                   "AXNumberOfCharacters": n, "AXPosition": el.box[:2], "AXSize": el.box[2:]}.items() if v is not None}
 
@@ -66,7 +68,7 @@ class Page:
         if el is not self.has_keys and el is not self.below:
             return el.text
         new = self.reads(el)
-        return (el.text[:len(el.text) - el.marked] if new else el.text) + new
+        return "" + new if new and self.forgets else (el.text[:len(el.text) - el.marked] if new else el.text) + new
 
     def get(self, el, name):
         return {WHO: self.s.posted and self.then or self.has_keys}.get(name) if not isinstance(el, Element) else {ROLE: el.role, "AXParent": el.up}.get(name)
@@ -84,9 +86,22 @@ def page(m, monkeypatch):
     return Page(m, standin.S, monkeypatch)
 
 
+class Clicks(Rig):
+    """The text goes into the field that was clicked just before."""
+    def types(self, text, click=True, window=7):
+        if click:
+            x, y = standin.S.pointer
+            at = round(x * 2), round(y * 2)
+            for pressed in (True, False):
+                self.hand.button("left", pressed, at)
+            standin.S.posted.clear()
+            self._hands.clicked = self._hands.clicked[0], window
+        super().types(text)
+
+
 @pytest.fixture
 def rig(m, page):
-    return Rig(m)
+    return Clicks(m)
 
 
 def refused(rig, text):
@@ -139,16 +154,35 @@ def test_a_field_that_is_clicked_late_gets_all_of_it(rig, page):
     assert time.monotonic() - begun >= 0.09 and page.now(f) == "hello"
 
 
-@pytest.mark.parametrize("instead", ["AXWebArea", "AXButton"])
-def test_a_click_that_never_counts_is_said(rig, page, instead):
+@pytest.mark.parametrize("instead, box", [("AXWebArea", (0, 0, 1000, 800)), ("AXButton", (400, 100, 300, 40)), ("AXTextField", (400, 250, 300, 40))])
+def test_a_click_that_never_counts_types_nothing(rig, page, instead, box):
+    """A list of suggestions lay over the field in Chrome, and the phone number went into the field for the name."""
     page.field()
-    page.has_keys = Element(page, instead)
-    assert "not stand in the field" in refused(rig, "hello")
-    page.s.posted.clear()
-    rig.presses("Escape")
+    page.has_keys = Element(page, instead, box)
+    assert "nothing was typed" in refused(rig, "0812345678") and not page.s.posted
+    for how in ("tab", "another program"):
+        if how == "tab":
+            rig.presses("Tab")
+        page.s.posted.clear()
+        begun = time.monotonic()
+        rig.types("hello", click=how != "tab", window=8)
+        assert time.monotonic() - begun < 0.2 and page.s.text() == "hello", f"after {how} the keyboard may be elsewhere on purpose"
+
+
+def test_a_field_within_the_clicked_one_is_the_right_one(rig, page):
+    page.field(role="AXComboBox")
+    page.has_keys = Element(page, "AXTextField", (400, 305, 60, 30))
     begun = time.monotonic()
-    rig.types("gg")
-    assert time.monotonic() - begun < 0.2, "after a key the keyboard may be elsewhere on purpose"
+    rig.types("hello")
+    assert time.monotonic() - begun < 0.2 and page.s.text() == "hello"
+
+
+def test_what_is_written_over_need_not_be_marked_yet_for_accessibility(rig, page):
+    """Chrome told of the cmd+a only after the next text had come."""
+    f = page.field()
+    f.text = "0812345678"
+    page.forgets = True
+    rig.types("0812345679")
 
 
 def test_a_busy_program_is_waited_for(rig, page):
@@ -156,6 +190,12 @@ def test_a_busy_program_is_waited_for(rig, page):
     page.busy = 3
     rig.types("hello")
     assert page.s.text() == "hello"
+
+
+def test_with_a_tab_the_field_that_was_left_is_looked_at(rig, page):
+    page.field(shows=lambda t: t[:2])
+    page.then = Element(page, "AXTextField", (400, 400, 300, 40))
+    assert "'on' stands there instead of 'one'" in refused(rig, "one\ttwo\t")
 
 
 def test_what_accessibility_cannot_tell_is_no_mistake(rig, page):

@@ -37,6 +37,7 @@ class Hand:
         self._held, self._at = (button, number, count) if pressed else None, place
         self.hands.mouse((DOWN if pressed else UP)[button], place, button, number, count)
         quartz.until(lambda: Q.CGEventSourceButtonState(quartz.SESSION, button) == pressed)
+        self.hands.clicked = (place, self._screen.top_at(*at)) if at and button == LEFT and not pressed else None
 
     def wheel(self, direction: str, notches: int) -> None:
         down, right = WHEEL[direction]

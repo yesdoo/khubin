@@ -20,6 +20,8 @@ from typing import Any, Callable
 import HIServices as HI
 import Quartz as Q
 
+from khubin.wire import WireError
+
 from .core import Core, Lines, Window
 
 OUT = Path(os.environ.get("KHUBIN_REAL_OUT", "out"))
@@ -657,20 +659,27 @@ def fields():
                                                              ("area", "Größe “2” 👍🏽", "Größe “2” 👍🏽", ""), ("rich", "rich text", "rich text", ""), ("drawn", "let x", "drawn:let x", ""),
                                                              ("deaf", "nobody hears", None, "garbled" if round_ == 1 else ""), ("late", "after a while", "after a while", ""))):
                 _Fields.there.pop(field, None)
-                d.core.new_gen()
-                d.core.look()
-                d.core.act("click", **d.core.at(at[0] + 150, at[1] + 25 + 40 * i))
-                d.core.call("settle", gen=d.core.gen, after="click")
-                if round_ == 2 and field != "drawn":
-                    d.core.act("key", text="cmd+a")
-                begun = time.monotonic()
-                said = d.core.refusal(lambda: d.core.act("type", text=text))
-                took = time.monotonic() - begun
+                for again in range(3):
+                    d.core.new_gen()
+                    d.core.look()
+                    d.core.act("click", **d.core.at(at[0] + 150, at[1] + 25 + 40 * i))
+                    d.core.call("settle", gen=d.core.gen, after="click")
+                    if round_ == 2 and field != "drawn":
+                        d.core.act("key", text="cmd+a")
+                    begun, words = time.monotonic(), ""
+                    try:
+                        d.core.act("type", text=text)
+                    except WireError as e:
+                        words = str(e)
+                    took = time.monotonic() - begun
+                    if "nothing was typed" not in words:
+                        break
+                    d.core.look(save=str(OUT / f"in-the-way-{name.split()[-1].lower()}-{field}-{round_}-{again}.jpg"))
                 time.sleep(0.6)
                 there = _Fields.there.get(field)
                 if round_ == 2 and field == "drawn":
                     wanted = "drawn:let xlet x"
-                say(f"{name}, field {field}, {round_}", said == says and there == wanted, says=said, there=there, ms=round(1000 * took))
+                say(f"{name}, field {field}, {round_}", bool(words) == bool(says) and there == wanted, says=words, there=there, ms=round(1000 * took), clicked=again + 1)
         d.core.look(save=str(OUT / f"fields-{name.split()[-1].lower()}.jpg"))
         d.core.refusal(lambda: d.core.act("key", text="cmd+q"))
         time.sleep(1.5)
