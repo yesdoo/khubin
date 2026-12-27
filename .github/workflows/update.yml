@@ -1,11 +1,12 @@
 # Does the finished Khubin for Mac and Windows bring a new version of itself? Builds two versions that take this computer for GitHub, installs the first
-# one and presses "Update". For Ubuntu linux.yml does that. It takes a while, so it runs when something about it changes, and by hand before a release.
+# one and presses "Update". For Ubuntu linux.yml does that. It takes a while, so it runs when something about it changes, and before a release.
 name: Update
 
 on:
   pull_request:
     paths: ["khubin/update.py", "khubin/core/updates.py", "khubin/host/installer_*.py", "packaging/mac/launcher.c", "packaging/win/khubin.iss", "tests/real/app_update.py", ".github/workflows/update.yml"]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

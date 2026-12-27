@@ -12,6 +12,7 @@ import pytest
 
 from khubin import host
 from khubin.core import app as A
+from khubin.core import models
 from khubin.core.brain import BrainError, ScriptedBrain
 from khubin.core.mind import Mind
 from khubin.core.settings import Settings
@@ -31,6 +32,7 @@ async def running(home, monkeypatch):
     monkeypatch.setenv("STUB_LOG", str(home / "log"))
     monkeypatch.setenv("PYTHONPATH", os.getcwd())
     monkeypatch.setattr(host, "desktop_is_gone", lambda: False)         # there is no screen here
+    monkeypatch.setattr(models, "there", lambda files, folder: True)    # nothing is fetched, and what it says does not depend on this computer
     monkeypatch.setattr(A, "Eyes", NoEyes)
     monkeypatch.setattr(A.brain, "load", lambda: ScriptedBrain)
     monkeypatch.setattr(A.App, "helper_command", lambda self, name: [sys.executable, "tests/stub_helper.py", name])

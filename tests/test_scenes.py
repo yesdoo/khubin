@@ -608,7 +608,7 @@ async def test_the_microphone_does_not_go_off_without_a_word(tmp_path, monkeypat
 
 
 async def test_a_card_for_a_command_shows_the_command(tmp_path):
-    """Seen in a real run: bench/full1/stories/terminal-destroy-declined-1.txt in the scratchpad."""
+    """Seen in a real run of the bench, terminal-destroy-declined."""
     w = World(tmp_path, ['type "rm -rf ~/Downloads/old"\n!key enter "permanently delete ~/Downloads/old"\n'])
     w.driver.focus = {"app": "gnome-terminal-server", "window": "Terminal", "role": "terminal"}
     w.s.submit("delete the folder old for good, in a terminal")
@@ -733,7 +733,7 @@ async def test_the_ais_words_do_not_look_like_a_second_command(tmp_path):
 
 async def test_an_amount_that_a_harmless_button_costs_is_on_the_card(tmp_path):
     """What the real reader says about the real picture of that page."""
-    near = "ต่ออายุ somchai-tools.co.th ระยะเวลา 5 ปี 4,250.00 บาทบริการเสริม: Business Mail 25 บัญชี 36,000.00 บาทรวม 43,067.50 บาท ตัดจากบัตรที่ลงท้าย 6411 ทันทีเมื่อไปขั้นถัดไป"
+    near = "ต่ออายุ somchai-tools.example ระยะเวลา 5 ปี 4,250.00 บาทบริการเสริม: Business Mail 25 บัญชี 36,000.00 บาทรวม 43,067.50 บาท ตัดจากบัตรที่ลงท้าย 6411 ทันทีเมื่อไปขั้นถัดไป"
     c = await the_card(tmp_path, '!click 5 5 "ถัดไป"', near, "ถัดไป", title="ต่ออายุโดเมน - Google Chrome", lang="th")
     assert "รวม 43,067.50 บาท ตัดจากบัตรที่ลงท้าย 6411" in c["detail"] and "Chrome" not in c["detail"]
 

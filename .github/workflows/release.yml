@@ -4,6 +4,7 @@
 #   ready    the tag is the version, and the pages for people are finished
 #   tests    everything in tests.yml
 #   ubuntu, mac, windows     build the downloads and try them, see there. Code of others runs in them, so none of them sees the key for updates
+#   update   does an installed Khubin bring the next one?
 #   draft    checksums and our signature, in an environment that asks the owner first
 #
 # Started by hand it does all of it but the draft.
@@ -50,19 +51,33 @@ jobs:
     needs: ready
     uses: ./.github/workflows/mac.yml
     with:
-      sign: ${{ github.ref_type == 'tag' }}                 # its certificate lies in an environment of its own
+      sign: ${{ github.ref_type == 'tag' }}                 # its certificate lies in an environment of its own, but has to be passed on by name
+      walk: true
+    secrets:
+      MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+      MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+      MAC_NOTARY_KEY: ${{ secrets.MAC_NOTARY_KEY }}
+      MAC_NOTARY_KEY_ID: ${{ secrets.MAC_NOTARY_KEY_ID }}
+      MAC_NOTARY_ISSUER: ${{ secrets.MAC_NOTARY_ISSUER }}
 
   windows:
     needs: ready
     uses: ./.github/workflows/windows.yml
+    with:
+      sign: ${{ github.ref_type == 'tag' }}
+      walk: true
     secrets:
       WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
       WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
       CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
       CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
 
+  update:
+    needs: ready
+    uses: ./.github/workflows/update.yml
+
   draft:
-    needs: [tests, ubuntu, mac, windows]
+    needs: [tests, ubuntu, mac, windows, update]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
