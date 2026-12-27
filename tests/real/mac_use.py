@@ -491,8 +491,10 @@ def somebody_writes(text: str = "") -> None:
     quit_app("TextEdit")
     file = Path(M.run("mktemp", "-d", "/tmp/note-XXXX")) / "letter.rtf"
     file.write_text(r"{\rtf1\ansi\f0\fs28 " + text + "}")
-    M.run("open", "-a", "TextEdit", file, must=False)
-    until(lambda: front() == "com.apple.TextEdit" and find_text() is not None, 20)
+    for _ in range(3):                                                  # a slow Mac sometimes leaves a program behind the others when it starts
+        M.run("open", "-a", "TextEdit", file, must=False)
+        if until(lambda: front() == "com.apple.TextEdit" and find_text() is not None, 10):
+            break
     time.sleep(1)
 
 
