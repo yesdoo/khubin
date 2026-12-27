@@ -924,6 +924,7 @@ def enter_is_no_hand(p: Person) -> None:
     somebody_writes()
     p.ai.plays["wait a moment"] = lambda s, n: Answer('done "Yes."', late=0.4)
     stopped = 0
+    busy = [subprocess.Popen(["/usr/bin/yes"], stdout=subprocess.DEVNULL) for _ in range(os.cpu_count() or 3)]      # then the watch over the person is late
     p.opens_bar()
     for _ in range(40):
         write("wait a moment")
@@ -936,6 +937,8 @@ def enter_is_no_hand(p: Person) -> None:
         p.closes_bar()
         p.opens_bar()
         time.sleep(0.3)
+    for b in busy:
+        b.kill()
     p.closes_bar()
     measured["stopped_by_enter"] = stopped
     M.holds("forty requests, one after the other", not stopped, f"{stopped} waited for the person")
