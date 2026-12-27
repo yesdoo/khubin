@@ -1,0 +1,26 @@
+name: The driver on Windows
+on: {push: {branches: [try-steady-win]}}
+permissions: {contents: read}
+jobs:
+  driver:
+    strategy: {fail-fast: false, matrix: {copy: [1, 2, 3, 4]}}
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    defaults: {run: {shell: pwsh}}
+    env: {KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with: {python-version: "3.14"}
+      - name: The first start page of Windows goes
+        run: |
+          New-Item -Force -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' | Out-Null
+          Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Name DisablePrivacyExperience -Value 1 -Type DWord
+          Get-Process WWAHost, OOBEFodSetup, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+          exit 0
+      - run: python -m pip install -q --disable-pip-version-check -r requirements.txt pillow==13.0.0 -r packaging/win/requirements.in
+      - timeout-minutes: 20
+        run: python -u -m tests.real.win.driver out notepad after_pasting; exit $LASTEXITCODE
