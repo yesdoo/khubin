@@ -133,11 +133,12 @@ class Second:
     still open, and until they have answered the screen is not quite allowed yet: `why` says "asking". It comes back about once a month."""
 
     LOOKS_FOR = 5.0             # seconds after a stream was opened in which the question may come
+    LOOKS_LONG = 25.0           # after the first look: seen on a slow macOS 26 when we were already on the next page, and then the page about it comes back
     PICTURE = 2.0               # seconds until it is there for certain, after the person has allowed the screen
 
     def __init__(self) -> None:
         self._was_no: bool | None = None                                # None: nobody has asked in this process
-        self._opened = self._held = -1e9
+        self._opened = self._held = self._first = -1e9
         self._before: frozenset[int] = frozenset()                      # other questions, which were there already
         self._window = 0
 
@@ -155,12 +156,13 @@ class Second:
             self._was_no = True
             return now
         if self._was_no or self._was_no is None and not now["control"]:         # the second: macOS has started us anew for this permission
-            self._held = time.monotonic() if self._was_no else -1e9
+            self._first, self._before = time.monotonic(), frozenset(self._questions())
+            self._held = self._first if self._was_no else -1e9
             threading.Thread(target=look, name="first look", daemon=True).start()
         self._was_no = False
         if self._window and self._window not in self._questions():
-            self._window, self._opened = 0, -1e9                        # answered. Whatever macOS asks now is another question
-        elif not self._window and time.monotonic() - self._opened < self.LOOKS_FOR:
+            self._window, self._opened, self._first = 0, -1e9, -1e9     # answered. Whatever macOS asks now is another question
+        elif not self._window and (time.monotonic() - self._opened < self.LOOKS_FOR or time.monotonic() - self._first < self.LOOKS_LONG):
             self._window = next((n for n in self._questions() if n not in self._before), 0)
         if self._window or time.monotonic() - self._held < self.PICTURE:
             return {**now, "screen": False, "why": {**now.get("why", {}), "screen": "asking"}}

@@ -51,3 +51,21 @@ def test_started_anew_by_macos_in_the_middle_of_the_first_start_it_asks_too_but_
         assert second.told({"screen": True, "control": control}, lambda: looks.append(1))["screen"] is True
         second.told({"screen": True, "control": control}, lambda: looks.append(1))
         assert looks == expected
+
+
+def test_a_question_that_takes_its_time_after_the_first_look_brings_its_page_back(m, monkeypatch):
+    """Real, on a slow macOS 26 that had started us anew: it came later than 5 s after the stream, over the page for the first request."""
+    clock = [1000.0]
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    second = m.camera.rights.Second()
+
+    def told():
+        return second.told({"screen": True, "control": False}, second.stream_opens)
+    standin.S.windows = [window(5, 77, "", layer=8)]                    # was there before
+    assert told()["screen"] is True
+    clock[0] += 12
+    assert told()["screen"] is True
+    standin.S.windows.append(window(6, 77, "", layer=8))
+    assert told()["why"] == {"screen": "asking"}
+    standin.S.windows = [window(7, 77, "", layer=8)]                    # answered; this one is about the microphone
+    assert told()["screen"] is True and told()["screen"] is True
