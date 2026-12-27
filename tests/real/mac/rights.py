@@ -49,7 +49,8 @@ def second_question(core: Core, hand: Lines) -> None:
     until = time.monotonic() + 15
     while time.monotonic() < until:
         time.sleep(0.5)
-        core.call("allowed")                    # as the page about it does: that finds out about the switch, and takes the first picture
+        if core.call("allowed")["screen"]:      # as the page about it does: that finds out about the switch, and takes the first picture
+            return
         for w in on_top():
             waiting = [ax.app(w["kCGWindowOwnerPID"])] if w.get("kCGWindowOwnerName") == "UserNotificationCenter" else []
             while waiting:
@@ -58,8 +59,7 @@ def second_question(core: Core, hand: Lines) -> None:
                 if about.get("AXRole") == "AXButton" and about.get("AXTitle") == "Allow":
                     (x, y), (wide, high) = about["AXPosition"], about["AXSize"]
                     hand.ask(f"click {x + wide / 2} {y + high / 2}")
-                    print("the second question was there, and is answered")
-                    return
+                    print("the second question was there, and is answered")      # another may come: this test takes pictures of its own
 
 
 def until_allowed(core: Core, what: str, wanted: bool) -> float | None:
