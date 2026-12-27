@@ -3,6 +3,7 @@ ears. Needs the speech model like test_ears_live.py; without it these tests are 
 import asyncio
 import contextlib
 import os
+import re
 import sys
 import time
 import wave
@@ -77,8 +78,9 @@ async def speaking(tmp_path, sentence):
 
 
 def is_right(text):
-    """"ล้าง cache ใน Chrome". How the foreign words are written depends on where in the sound the recogniser begins."""
-    return text.startswith("ล้าง") and any(w in text for w in ("cache", "แคช"))
+    """"ล้าง cache ใน Chrome", from the first word to the last. How the foreign words are written depends on where in the sound the recogniser begins ("แคช", "โครง"),
+    and on what a busy Chrome leaves out of a prepared sound (once "Ash" on a Mac); see test_remote_voice.py. What the ears make of good sound is in test_ears_live.py."""
+    return re.fullmatch(r"ล้าง\s*\S+\s*ใน\s*(Chrome|โคร\S*)\W*", text) is not None
 
 
 async def test_a_sentence_becomes_words_while_it_is_spoken(tmp_path):
