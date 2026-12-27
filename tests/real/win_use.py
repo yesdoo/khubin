@@ -319,8 +319,7 @@ class Khubin:
 
     def opens(self) -> float:
         """With the shortcut. Seconds until it can be seen, 0 when it was there already."""
-        if until(0.4, self.bar):                        # it may be changing its shape
-            r = self.bar()                              # the capsule, or it with a card below it
+        if r := until(0.4, self.bar):                   # it may be changing its shape. The capsule, or it with a card below it
             click(r.x + r.w * 0.35, r.y + 22 * d.scale())
             return 0.0
         start = time.perf_counter()
@@ -343,8 +342,9 @@ class Khubin:
             return {"sent": sent}
         return self.ends(sent, seconds)
 
-    def ends(self, since: float, seconds: float = 60) -> dict:
-        until(seconds, lambda: self.last("task", since))
+    def ends(self, since: float, seconds: float = 60, agree: bool = False) -> dict:
+        """agree: the person says yes to whatever it asks."""
+        until(seconds, lambda: self.last("task", since) or agree and self.state == "confirm" and self.presses("ทำเลย", "Go ahead") and time.sleep(0.5))
         end = self.last("task", since) or {"result": "never", "text": str(self.last("state"))}
         return {**end, "sent": since, "steps": [(p["verb"], p["ok"], p["err"]) for at, e, p in self.events if e == "action" and at >= since]}
 
@@ -379,6 +379,10 @@ def class_of(h: int) -> str:
     name = w.C.create_unicode_buffer(256)
     w.GetClassNameW(h, name, 256)
     return name.value
+
+
+def is_a_program(h: int) -> bool:
+    return bool(w.GetWindowLongPtrW(h, -16) & 0x20000) and not class_of(h).startswith("Khubin")         # WS_MINIMIZEBOX
 
 
 def is_panel(h: int) -> bool:
@@ -513,8 +517,8 @@ class Walk:
         check("the shortcut closes it", until(3, lambda: not k.bar()))
         for _ in range(12):
             time.sleep(0.8)
-            start = time.perf_counter()
             times.append(k.opens())
+            start = time.perf_counter() - times[-1]
             until(2, lambda: front.in_front() == k._bar)
             ready.append(time.perf_counter() - start)
             d.press("win+shift+j")
@@ -581,7 +585,7 @@ class Walk:
 
     def _browser(self, words: str, agent: str) -> None:
         self.form.came.clear()
-        end = self.k.asks(f"fill in the order {words}")
+        end = self.k.ends(self.k.asks(f"fill in the order {words}", wait=False)["sent"], agree=True)      # a new browser asks some things first
         shot(f"d2-{words.split()[-1]}")
         check(f"the form is filled in {words}, and the draft saved", end["result"] == "done" and self.form.got("save") == [{"name": "สมชาย ใจดี", "phone": "081 234 5678", "news": "on"}],
               {**end, "saved": self.form.got("save"), "pressed": self.form.got("down")})
@@ -688,7 +692,7 @@ class Walk:
         """In the middle of a long text."""
         k, p = self.k, self.program()
         for how in ("nudge", "click", "esc"):
-            p.come()
+            self.in_front()
             p.text = ""
             sent = k.asks("write a lot", wait=False)["sent"]
             check("it types", until(20, lambda: len(p.text) > 60), len(p.text))
@@ -735,10 +739,19 @@ class Walk:
             self._program = Program()
         return self._program
 
+    def in_front(self) -> d.Program:
+        """Our program, above whatever is there."""
+        p = self.program()
+        for where in (-1, -2):                          # HWND_TOPMOST and back: above all others
+            w.SetWindowPos(p.id, where, 0, 0, 0, 0, w.SWP_NOMOVE | w.SWP_NOSIZE | w.SWP_NOACTIVATE)
+        if not p.come():
+            shot("not-in-front")
+        return p
+
     def helpers_die(self) -> None:
         k, p = self.k, self.program()
         for name in ("driver", "driver.win.reader", "driver.win.lookout", "ui", "ears", "core.eyes_worker"):
-            p.come()
+            self.in_front()
             pid = k.helper(name)
             if not pid:
                 note(f"{name}: there is none", sorted(k.family().values()))
@@ -762,7 +775,7 @@ class Walk:
                 k.presses("ลองใหม่", "Try again", "ทำต่อ", "Continue")
                 end = k.ends(time.monotonic(), 30)
                 check(f"{name}: with one click it goes on", end["result"] == "done", end)
-            p.come()
+            self.in_front()
             end = k.asks("tick")                        # nothing to tick in this window: but the request runs
             check(f"{name}: the next request runs", end["result"] in ("done", "fail"), end)
 
@@ -863,22 +876,13 @@ class Walk:
         k.command("quit")
         until(10, lambda: not setup.alive())
         time.sleep(1)
-        said = Path(os.environ["PUBLIC"], "khubin-said.txt")
-        script = said.with_suffix(".cmd")
-        script.write_text(f'@chcp 65001 >nul\r\nwhoami /groups > "{said}"\r\n"{APP}\\bin\\khubin.exe" doctor >> "{said}" 2>&1\r\n"{APP}\\bin\\khubin.exe" >> "{said}" 2>&1\r\n', "utf-8")
-        desk.start_as_people_do(["cmd.exe", "/c", str(script)])
-        time.sleep(20)
-        print(said.read_text("utf-8", "replace") if said.exists() else "nothing", flush=True)
-        print("".join(subprocess.run(["icacls", x], capture_output=True, text=True, errors="replace").stdout for x in (os.environ["APPDATA"] + "\\Khubin", os.environ["LOCALAPPDATA"] + "\\Khubin", os.environ["LOCALAPPDATA"] + "\\Khubin\\Logs\\khubin.log")), flush=True)
         self.starts(lambda: desk.start_as_people_do([str(APP / "khubinw.exe")]))
-        p = self.program()                              # we ourselves run as administrator, and so does this
-        if not p.come():
-            shot("k0-not-in-front")
+        p = self.in_front()                             # we ourselves run as administrator, and so does this
         d.press("win+shift+j")
         until(3, lambda: not k.bar())
         k.opens()
         check("the shortcut is heard over an administrator's window", k.bar())
-        p.come()
+        self.in_front()
         p.text = ""
         sent = k.asks("write a lot", wait=False)["sent"]
         until(20, lambda: k.state in ("error", "done", "paused"))
@@ -887,10 +891,13 @@ class Walk:
         note("in front of an administrator's window", k.last("state"))
         check("it says that only they can use it, and types nothing", k.state == "error" and not p.text, {"state": k.last("state"), "typed": len(p.text), "end": k.last("task", sent)})
         k.presses("ปิด", "Close")
-        w.C.windll.user32.ShowWindowAsync(w.C.c_void_p(p.id), 6)
-        time.sleep(1)
+        for h, cls, _ in setup.windows():               # all that is there runs as administrator, also the browsers. The person puts it away, as the card says
+            if is_a_program(h):
+                w.C.windll.user32.ShowWindowAsync(w.C.c_void_p(h), 6)
+        time.sleep(1.5)
         end = k.asks("write a note about the meeting and save it")
-        check("with ordinary rights it works in an ordinary program", end["result"] == "done", end)
+        shot("k2-ordinary")
+        check("with ordinary rights it works in an ordinary program", end["result"] == "done", {**end, "in front": class_of(front.in_front())})
         ended("notepad.exe")
         w.C.windll.user32.ShowWindowAsync(w.C.c_void_p(p.id), 4)
         k.command("quit")
