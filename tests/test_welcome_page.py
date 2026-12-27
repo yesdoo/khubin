@@ -203,7 +203,8 @@ async def test_a_key_is_hidden_and_the_button_changes_with_it(play):
     assert played.orders == [("agree", "gemini"), ("connect", '{"way": "gemini", "key": "AQ.x"}')]
     played.tell(trouble="Google does not know this key")
     await page.wait_for_selector(".trouble")
-    assert await page.input_value(".wish input") == "AQ.x" and await page.inner_text("#foot .accent") == "Agree and connect", "one letter was missing, perhaps"
+    await played.until("document.querySelector('#foot .accent').textContent === 'Agree and connect'")          # a moment after the card, when the field has the keyboard
+    assert await page.input_value(".wish input") == "AQ.x", "one letter was missing, perhaps"
     await page.click("#foot .quiet")
     await page.wait_for_selector(".ways")
     assert played.orders[-1] == ("cancel", "")

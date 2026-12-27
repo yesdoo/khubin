@@ -3,6 +3,7 @@ import math
 import threading
 import time
 
+import numpy as np
 import pytest
 
 from khubin.driver.own import Own
@@ -93,7 +94,8 @@ def test_a_game_is_not_waited_for_again_and_again(rig):
     game(rig.page)
     times = sorted(rig.after()[1] for _ in range(5))
     assert times[-1] < 3.8 * SLOW and times[2] < 1.6 * SLOW, times
-    assert rig.s.moves_at(*rig.page.middle("****")) and rig.s.moving.any() and not rig.s.moves_at(5, 5)
+    moving = np.argwhere(rig.s.moving)                              # not where one of them is by now: it flies on, and this thread may have had to wait
+    assert len(moving) > 3 and all(rig.s.moves_at(60 * x + 30, 60 * y + 30) for y, x in moving) and not rig.s.moves_at(5, 5)
 
 
 def test_a_caret_in_the_field_we_type_into_is_nothing(rig):
