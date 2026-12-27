@@ -72,6 +72,7 @@ def menu(tmp_path, monkeypatch):
             (folder / f"{id_}.desktop").write_text(f"[Desktop Entry]\nType=Application\n{text}\n", "utf-8")
 
     class NoScreen:
+        def active(self): return 0
         close = staticmethod(lambda: None)
         windows = staticmethod(lambda: list(m.shown))
         activate = staticmethod(lambda id: m.ran.append(f"front {id}"))
