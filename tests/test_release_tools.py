@@ -106,6 +106,8 @@ def test_the_project_itself():
     from tools.release_key import public_keys
     assert public_keys((PROJECT / "install.sh").read_text("utf-8")) == list(update.KEYS) == public_keys((PROJECT / "khubin/update.py").read_text("utf-8"))
     assert json.loads((PROJECT / "packaging/news.json").read_text("utf-8"))["version"] == version(), "say what is new"
+    from tools.check_release import unfinished
+    assert not [x for x in unfinished(PROJECT) if x.startswith("docs")], "RELEASE.md itself would stop the release"
 
 
 def test_what_a_file_needs_is_what_its_installer_asks_for():
@@ -138,6 +140,25 @@ def test_the_workflows_give_strangers_nothing():
                 assert not re.search(r"\$\{\{[^}]*(?:github\.(?:event|head_ref|ref_name|actor)|inputs\.)", s.get("run", "")), f"{file.name}, {name}: somebody's words as a part of a script"
             if job.get("permissions"):
                 assert job["environment"] == "release", f"{file.name}, {name}"
-            if "UPDATE_KEY" in str(job) or "MAC_CERT" in str(job):
+            if steps and re.search(r"secrets\.", str(job)):
                 assert job.get("environment"), f"{file.name}, {name}: the owner has to agree first"
         assert "UPDATE_KEY" not in text or file.name == "release.yml"
+
+
+def test_no_draft_without_every_gate_and_no_certificate_that_gets_lost_on_the_way():
+    """GitHub does not say when a secret of an environment was not passed on: it is empty then, and the download goes out unsigned."""
+    import yaml
+    release = PROJECT / ".github/workflows/release.yml"
+    if not release.exists():
+        pytest.skip("a copy for trying, from which nothing is released")
+    jobs = yaml.safe_load(release.read_text("utf-8"))["jobs"]
+    assert set(jobs["draft"]["needs"]) == set(jobs) - {"ready", "draft"}
+    signs = "${{ github.ref_type == 'tag' }}"
+    for name, job in jobs.items():
+        if uses := job.get("uses"):
+            text = (PROJECT / uses).read_text("utf-8")
+            called = yaml.safe_load(text)
+            takes = (called.get("on") or called[True])["workflow_call"] or {}
+            wanted = set(re.findall(r"secrets\.(\w+)", text))
+            assert job.get("secrets", {}) == {s: f"${{{{ secrets.{s} }}}}" for s in wanted} and set(takes.get("secrets", {})) == wanted, name
+            assert job.get("with", {}) == {i: signs if i == "sign" else True for i in takes.get("inputs", {})}, f"{name}: a gate is left out"

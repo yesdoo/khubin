@@ -21,7 +21,7 @@ def mac():
         package.__path__ = [str(Path(khubin.ui.__file__).parent / "mac")]
         sys.modules[name] = package
     yield types.SimpleNamespace(shortcut=importlib.import_module(name + ".shortcut"), programs=importlib.import_module(name + ".programs"))
-    for key in set(sys.modules) - set(before):
+    for key in set(sys.modules) - set(before) if sys.platform != "darwin" else ():         # there they are the real ones, and macOS knows their classes for ever
         if key.startswith(name):
             del sys.modules[key]
 

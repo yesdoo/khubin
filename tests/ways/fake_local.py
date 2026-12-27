@@ -82,7 +82,7 @@ def ollama(models=OLLAMA_MODELS, *, old=False, pulls=None, chat=None):
                 {"status": "pulling aaa", "digest": "sha256:aaa", "total": 1000, "completed": 400},
                 {"status": "pulling bbb", "digest": "sha256:bbb", "total": 500, "completed": 500},
                 {"status": "pulling aaa", "digest": "sha256:aaa", "total": 1000, "completed": 1000},
-                {"status": "verifying sha256 digest"}, {"status": "writing manifest"}, {"status": "success"}], gap=0.21)
+                {"status": "verifying sha256 digest"}, {"status": "writing manifest"}, {"status": "success"}], gap=0.4)
 
         return [("GET", "/api/version", js({"version": "0.40.26"})), ("GET", "/api/tags", js({"models": listed})), ("POST", "/api/show", show),
                 ("GET", "/api/ps", js({"models": [{"name": "qwen3.5:4b", "size_vram": 1}]})), ("POST", "/api/pull", pull),
@@ -158,7 +158,7 @@ def llamacpp_router(events=None):
                                {"model": name, "event": "download_progress", "data": {"progress": {"https://x/a.gguf": {"done": 1000, "total": 1000}, "https://x/b.gguf": {"done": 200, "total": 200}}}},
                                {"model": name, "event": "download_finished", "data": {}}]:
                 await r.write(f"data: {json.dumps(d)}\n\n".encode())
-                await asyncio.sleep(0.21)
+                await asyncio.sleep(0.4)                # more than the fifth of a second in which only one is passed on, also on a computer that is late
             await asyncio.sleep(5)
             return r
 

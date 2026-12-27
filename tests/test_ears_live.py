@@ -90,13 +90,16 @@ async def test_the_whole_life_of_the_ears():
 
         # a mixed sentence
         e.listen()
-        begin = await e.play(room(0.5), CLEAR_THE_CACHE, room(1.2))
-        at, p = await e.until("final")
-        assert p["text"] in CACHE
-        said = e.said()
-        assert said[0][0] == "speech_start" and said[-1][0] == "final" and [x[0] for x in said].count("final") == 1
+        for _ in range(SLOW):                               # the words so far are left out as long as the computer is behind, but not each time
+            begin = await e.play(room(0.5), CLEAR_THE_CACHE, room(1.2))
+            at, p = await e.until("final", after=begin)
+            assert p["text"] in CACHE
+            said = e.said(after=begin)
+            assert said[0][0] == "speech_start" and said[-1][0] == "final" and [x[0] for x in said].count("final") == 1
+            assert at - begin < 0.5 + len(CLEAR_THE_CACHE) / 16000 + 1.5 * SLOW, "the words are there when the silence is long enough"
+            if any(x[0] == "partial" for x in said):
+                break
         assert any(x[0] == "partial" for x in said)
-        assert at - begin < 0.5 + len(CLEAR_THE_CACHE) / 16000 + 1.5 * SLOW, "the words are there when the silence is long enough"
 
         # "stop first": known before the silence is long enough for a final
         early = []

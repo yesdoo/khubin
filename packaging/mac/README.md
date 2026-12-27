@@ -3,6 +3,7 @@
 `Khubin-mac.dmg` is made by `.github/workflows/mac.yml`, in four jobs: `build.py` puts the app together, `sign_release.sh` signs it,
 `make_dmg.py` makes the disk image, and `tests/real/mac_app.py` meets it as a person's Mac does, on macOS 15, 26 and 27. A pull request that
 changes any of this runs all of it, without the certificate. The job with the certificate runs no code of others.
+Before a release `tests/real/mac_use.py` also works with it as a person does, on macOS 15 and 26.
 
     python3 packaging/mac/build.py && packaging/mac/sign.sh dist/Khubin.app -       # on a Mac with Xcode 26 and uv
 
@@ -30,8 +31,12 @@ System Settings still stand on.
 **One of our own** costs nothing. People have to click "Open Anyway" in System Settings once.
 
 1. On the owner's computer: `packaging/mac/make_certificate.sh ~/khubin-certificate`. Keep that folder in two places that are not on the internet.
-2. GitHub, Settings > Environments > `mac-signing`: the owner as reviewer, only tags `v*`, and the secrets `MAC_CERT_P12` (the text of
-   `khubin.p12.base64`) and `MAC_CERT_PASSWORD` (`password.txt`).
+2. GitHub, Settings > Environments > New environment `mac-signing`: the owner as reviewer, only tags `v*`. The secrets go into this environment, never into those
+   of the repository, which every workflow on every branch can read:
+
+       gh secret set MAC_CERT_P12 --env mac-signing -R yesdoo/khubin < ~/khubin-certificate/khubin.p12.base64
+       gh secret set MAC_CERT_PASSWORD --env mac-signing -R yesdoo/khubin < ~/khubin-certificate/password.txt
+
 3. Copy `certificate.sha256` into this folder. From then on nothing can be released with another certificate, or without one.
 
 **One from Apple** (Developer Program, 99 USD a year; the legal name of its owner becomes public) takes that click away. Changing over later costs
