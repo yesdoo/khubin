@@ -5,7 +5,7 @@ import pytest
 
 from khubin.driver import keys
 from khubin.driver.stop import Refused
-from khubin.driver.win import api, windows
+from khubin.driver.win import api, watch, windows
 from khubin.driver.win import ledger as ledger_
 
 from . import fake
@@ -161,6 +161,7 @@ def test_the_thread_sleeps_when_nothing_happens(d):
 
 def test_nothing_is_lost_between_the_two_ways_of_reading(d, monkeypatch):
     """An event that comes when the buffer has just been found empty is fetched as a message."""
+    monkeypatch.setattr(watch, "MANY", 1)
     original, n = fake.Windows.GetRawInputBuffer, []
 
     def late(self, p, size, header):
@@ -174,6 +175,32 @@ def test_nothing_is_lost_between_the_two_ways_of_reading(d, monkeypatch):
     d.w.person_key(0x50)
     d.after(0.1)
     assert d.person.typed == {d.w.front: 4} and not d.w.queue and not d.w.taken_out
+
+
+@pytest.mark.parametrize("clock", [1_000_000, 0xFFFFFFFF - 50])          # it begins again at 0 after 49 days
+def test_the_enter_that_has_sent_the_request_is_no_takeover_when_we_are_late(d, clock):
+    """What counts is when it was pressed, not when this thread gets to it."""
+    d.person.arm(False)
+    d.w.tick = clock
+    d.watch._inside(lambda: time.sleep(0.05))                   # the computer is busy
+    d.w.person_key(0x0D)
+    d.person.arm(True)
+    d.w.tick += 100
+    assert d.after(0.1) == [] and d.person.armed
+    d.w.person_key(0x0D, False)
+    time.sleep(0.02)
+    d.watch._inside(lambda: time.sleep(0.05))
+    d.w.person_key(0x41)
+    d.w.tick += 20                                              # late again, but it was pressed after the beginning
+    assert d.after(0.1) == [("takeover", "key")]
+
+
+@pytest.mark.parametrize("wrong", [5000, -5000])
+def test_a_message_with_a_wrong_time_counts_as_one_of_now(d, wrong):
+    d.watch._inside(lambda: time.sleep(0.05))
+    d.w.person_key(0x41)
+    d.w.tick += wrong
+    assert d.after(0.1) == [("takeover", "key")]
 
 
 def test_a_thread_that_hangs_sees_nothing(d, monkeypatch):

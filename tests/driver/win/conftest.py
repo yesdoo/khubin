@@ -35,6 +35,7 @@ class Desk:
         self.g += 1
         self.stop.newer(self.g)
         self.person.arm(True, moves)
+        self.person._armed_at -= 1              # what comes next comes well after it
         return self.g
 
     def after(self, seconds: float = 0.06) -> list[tuple]:
