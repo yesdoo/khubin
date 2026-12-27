@@ -148,8 +148,10 @@ def test_the_workflows_give_strangers_nothing():
 def test_no_draft_without_every_gate_and_no_certificate_that_gets_lost_on_the_way():
     """GitHub does not say when a secret of an environment was not passed on: it is empty then, and the download goes out unsigned."""
     import yaml
-    folder = PROJECT / ".github/workflows"
-    jobs = yaml.safe_load((folder / "release.yml").read_text("utf-8"))["jobs"]
+    release = PROJECT / ".github/workflows/release.yml"
+    if not release.exists():
+        pytest.skip("a copy for trying, from which nothing is released")
+    jobs = yaml.safe_load(release.read_text("utf-8"))["jobs"]
     assert set(jobs["draft"]["needs"]) == set(jobs) - {"ready", "draft"}
     signs = "${{ github.ref_type == 'tag' }}"
     for name, job in jobs.items():
