@@ -946,7 +946,9 @@ class Walk:
         time.sleep(0.7)
         shot("k1-administrator")
         note("in front of an administrator's window", k.last("state"))
-        check("it says that only they can use it, and types nothing", k.state == "error" and k.last("state")["text"] in TEXTS["out_of_reach"] and not p.text, {"state": k.last("state"), "typed": len(p.text), "end": k.last("task", sent)})
+        says = k.last("state") or {}
+        check("it says that only they can use it, and types nothing", k.state == "error" and says["text"] in TEXTS["out_of_reach"] and not p.text,
+              {"state": says, "typed": len(p.text), "end": k.last("task", sent)})
         k.presses("ปิด", "Close")
         for h, cls, _ in setup.windows():               # all that is there runs as administrator, also the browsers. The person puts it away, as the card says
             if is_a_program(h) or h == p.id:

@@ -165,6 +165,8 @@ class Bar:
             steps = iter([self.GLIDE])
 
         def step() -> bool:
+            if self._kit.pointer().pressed:     # never away from under a hand: the page would take that for dragging, and not for a click
+                return True
             p = next(steps, self.GLIDE) / self.GLIDE
             self.at = to if p == 1 else start + (to - start) * p * p * (3 - 2 * p)
             self.place()

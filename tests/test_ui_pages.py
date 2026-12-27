@@ -347,12 +347,13 @@ async def test_a_window_that_glides_under_the_hand_is_not_dragged(bar):
     """The window moves and the mouse does not: for the page it is somewhere else, on the screen it is not. The click is a click."""
     hand = "capsule.dispatchEvent(new PointerEvent('pointer{}', {{ bubbles: true, button: 0, pointerId: 1, clientX: {}, screenX: {} }}))"
     await bar.js("void (capsule.setPointerCapture = () => {})")                   # it knows of no pointer 1
-    for x, there in (("down", (200, 700)), ("move", (120, 700)), ("up", (60, 700))):
-        await bar.js(hand.format(x, *there))
-    await bar.heard("want_focus")
-    assert not bar.got("drag")
-    await bar.js("leave()")
-    for x, there in (("down", (200, 700)), ("move", (200, 712)), ("up", (200, 712))):              # and here the hand has gone on with it
+    for n, moved in enumerate(((120, 700), (200, 780)), 1):                       # some systems notice too late where the window is now: then it is the other way round
+        for x, there in (("down", (200, 700)), ("move", moved), ("up", moved)):
+            await bar.js(hand.format(x, *there))
+        await bar.heard("want_focus", count=n)
+        assert not bar.got("drag")
+        await bar.js("leave()")
+    for x, there in (("down", (200, 700)), ("move", (212, 712)), ("up", (212, 712))):              # and here the hand moves
         await bar.js(hand.format(x, *there))
     assert (await bar.heard("drag"))["width"] > 0
 

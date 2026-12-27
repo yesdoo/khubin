@@ -237,6 +237,9 @@ class Look:
 
     def a_click_while_it_glides(self) -> None:
         """It has made room for a drawing and comes back, just when they press. The hand keeps still: that drags nothing."""
+        self.ui.tell("show", focus=False)
+        until(5, lambda: self.capsule().w > px(50))
+        time.sleep(0.4)
         for n in range(3):
             home = self.capsule().x
             self.ui.tell("mark", ops=[{"op": "circle", "x": screen().w / d.scale() / 2, "y": 60, "r": 40, "label": ""}])
@@ -251,7 +254,8 @@ class Look:
             time.sleep(0.07)
             d.mouse(*at, d.LEFT_UP)
             got = until(2, lambda: front.in_front() == self.ids["bar"])
-            check(f"a click on the bar while it glides brings the keyboard, {n + 1}", moves and got and not self.ui.wait("set", 0.3), f"{class_of(front.in_front())}, {self.capsule()}")
+            check(f"a click on the bar while it glides brings the keyboard, {n + 1}", moves and got and not self.ui.wait("set", 0.3),
+                  f"{class_of(front.in_front())}, {self.capsule()}")
             d.press("escape")
             until(2, self.program.in_front)
             time.sleep(0.5)
@@ -560,7 +564,8 @@ def main() -> int:
     parts = (look.the_bar_is_there_and_only_where_it_shows_something, look.its_buttons_take_no_keyboard, look.the_text_field_takes_it_and_gives_it_back,
              look.the_shortcut_opens_it_ready_to_type, look.nothing_of_a_web_browser, look.a_question, look.dragging,
              look.a_click_while_it_glides, look.aside, look.drawings, look.above_a_menu, look.the_pointer_of_the_ai, look.the_settings, look.a_new_shortcut,
-             look.the_icon, look.on_every_desktop, look.another_resolution, look.it_costs_nothing, look.a_page_that_dies_comes_back, look.without_the_browser_it_leaves, leaving)
+             look.the_icon, look.on_every_desktop, look.another_resolution, look.it_costs_nothing,
+             look.a_page_that_dies_comes_back, look.without_the_browser_it_leaves, leaving)
     for part in [p for p in parts if p.__name__ in sys.argv[1:]] or parts:
         print(f"---   {part.__name__.replace('_', ' ')}", flush=True)
         try:

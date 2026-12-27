@@ -188,6 +188,20 @@ def test_a_little_beside_its_place_it_stays_there(bar, kit):
     assert bar.host.at[0] == x
 
 
+def test_it_does_not_glide_away_under_a_finger_on_the_button(bar, kit):
+    """The page would see a mouse that moves, and take the click for dragging."""
+    home = bar.host.at
+    bar.make_room([Rect(940, 110, 40, 40)])
+    kit.turn(FRAME * 3)
+    kit.mouse = Pointer(960, 54, True)
+    there = bar.host.at
+    kit.turn(1000)
+    assert bar.host.at == there != home
+    kit.mouse = Pointer(960, 54, False)
+    kit.turn(1000)
+    assert bar.host.at[0] in (66, 1336) and kit.waiting() == 0
+
+
 def test_the_person_moves_it_while_it_makes_room(bar, kit):
     bar.make_room([Rect(940, 110, 40, 40)])
     kit.turn(FRAME * 3)
