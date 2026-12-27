@@ -697,6 +697,38 @@ NOTE = "ประชุมวันจันทร์ 9 โมงเช้า\n�
 
 
 @part
+def macos_asks_again(p: Person) -> None:
+    """About once a month it wants to hear again that Khubin may see the whole screen."""
+    M.step("macOS asks again, in the middle of a request")
+    said = HOME / "Library/Group Containers/group.com.apple.replayd/ScreenCaptureApprovals.plist"
+    M.run("rm", "-f", said, must=False, seconds=10)
+    for process in ("cfprefsd", "replayd"):                             # both know it by heart
+        M.run("killall", "-9", process, must=False)
+    time.sleep(2)
+    somebody_writes()
+    p.ai.plays["write works again"] = lambda s, n: 'type "works"\nlook' if n == 1 else 'done "It works."'
+    at, driver = p.asks("write works again", wait=False)["at"], pid_of("khubin.driver")
+    asked = until(lambda: any(w.get("kCGWindowOwnerName") == "UserNotificationCenter" for w in
+                              Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly, Q.kCGNullWindowID)), 12, 0.1)
+    see("asked-again", 1.5)
+    if not asked:                                                       # it does not ask when it still remembers the answer
+        print("     macOS has asked nothing")
+        p.watch.wait(at, "task", 40)
+        return
+    pages = [t["name"] for t in things(pid_of("khubin.ui"))]
+    print("     our pages:", [n for n in pages if n][:12])
+    M.holds("no page about the switch in the settings", WORDS["see"].title[1] not in pages)
+    print("     answered:", answers_macos("UserNotificationCenter", "Allow"))
+    ended = until(lambda: any(e["result"] == "done" for _, e in p.watch.since(at, "task")) or find(MORE["retry"][1]), 30, 0.3)
+    print("     so far:", p.watch.since(at, "task"))
+    if ended is not True:
+        press(MORE["retry"][1], 3)
+    M.holds("after the answer the request goes on to its end", bool(p.watch.wait(at, "task", 40, result="done")) and "works" in textedit(), p.watch.since(at, "task"))
+    M.holds("with the same driver", pid_of("khubin.driver") == driver)
+    see("asked-again-done", 0.5)
+
+
+@part
 def note(p: Person) -> None:
     M.step("A Thai note in TextEdit, saved")
     quit_app("TextEdit")

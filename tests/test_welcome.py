@@ -93,7 +93,7 @@ async def test_a_mac_from_the_first_page_to_the_last(quick, made):
     assert "once more" in p.page()["title"]
     p.allowed["screen"] = True                          # in the settings of macOS; nobody presses anything here
     await asyncio.sleep(0.05)
-    assert p.page()["step"] == "show" and p.did("granted") == [("granted", "screen")]
+    assert p.page()["step"] == "show" and not p.did("granted"), "whoever has made macOS ask sees the screen already"
     w.on_page({"do": "ask"})
     assert p.did("submit", "tell", "bar")[:3] == [("tell", "welcome_window", {"open": True, "aside": True}), ("bar", False), ("submit", "Where do I change the volume?")]
     w.ended("done")
@@ -183,6 +183,22 @@ async def test_a_request_that_needs_a_permission_opens_its_page_and_goes_on_when
     p.apps["ai"] = True
     w.news()
     assert not w.shown and not p.did("goes_on"), "after an hour nobody expects it to begin by itself"
+
+
+async def test_macos_asks_again_after_a_month_in_the_middle_of_a_request(made):
+    """The page about its question comes at once, not the one that explains the switch in the settings, and a yes is enough: a driver that is started anew
+    would make some versions of macOS ask once more."""
+    p, w = made(First("en", AGREED, done=True), screen=True, control=True)
+    p.apps["ai"] = True
+    await w.start()
+    p.allowed |= {"screen": False, "why": {"screen": "asking"}}
+    assert w.lacks("see")
+    await asyncio.sleep(0.05)
+    assert "once more" in p.page()["title"]
+    p.allowed = {"screen": True, "control": True}
+    await w.look()
+    w._show()
+    assert not w.shown and p.did("granted", "goes_on") == [("goes_on",)]
 
 
 async def test_the_page_says_at_once_why_it_opens(made):
