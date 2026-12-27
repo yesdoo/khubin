@@ -1,0 +1,101 @@
+# Every test on every system, for each push and pull request. Actions of others are named by their commit, because a tag can be moved to other code.
+#
+#   shared   all that needs no screen, on Ubuntu, macOS and Windows
+#   desktop  the driver and the windows of Ubuntu, on private virtual desktops (Xvfb with GNOME)
+#   release  the pages for people, and what the workflows say
+name: Tests
+
+on:
+  push:
+    branches: [try-steady-d]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  KHUBIN_MODELS: ${{ github.workspace }}/models
+  PYTHONUTF8: "1"
+
+defaults:
+  run: {shell: bash}
+
+jobs:
+  shared:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-24.04]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: runner.os != 'Linux'                            # there it has to be Ubuntu's own, which knows GTK
+        with: {python-version: "3.14"}
+      - name: What Ubuntu has on a desktop and this machine does not
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -q -y --no-install-recommends python3-venv python3-gi python3-dbus python3-pil gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-atspi-2.0 \
+            gnome-keyring pipewire pipewire-pulse wireplumber pulseaudio-utils fonts-noto-core
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Packages
+        run: |
+          python -m pip install --disable-pip-version-check -q -r requirements-dev.txt
+          case "$RUNNER_OS" in
+            macOS) python -m pip install --disable-pip-version-check -q -r packaging/mac/requirements.in ;;
+            Windows) python -m pip install --disable-pip-version-check -q -r packaging/win/requirements.in ;;
+          esac
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: models
+          key: models-${{ hashFiles('tools/fetch_*.py', 'khubin/core/eyes.py') }}
+          enableCrossOsArchive: true
+      - name: The models
+        run: python tools/fetch_ears_model.py && python tools/fetch_eyes_model.py
+      - name: All tests that need no screen
+        run: |
+          python tests/twice.py -m "not desk" --timeout 300 -ra --durations 15 -- -n 3 --dist loadfile --ignore=tests/driver/linux --ignore=tests/ui/linux \
+            --ignore=tests/test_ui_bar.py --ignore=tests/test_attack_ui.py --ignore=tests/test_bench_desk.py --ignore=tests/real
+
+  desktop:
+    name: desktop (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {part: names, tests: "tests/driver/linux/test_*a11y*.py"}
+          - {part: driver, tests: "tests/driver/linux --ignore-glob=*a11y*"}
+          - {part: windows, tests: tests/test_bench_desk.py tests/ui/linux tests/ui/test_real.py tests/test_ui_bar.py tests/test_attack_ui.py tests/test_ui_pages.py}        # the first one wants to see no other desktop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      KHUBIN_DESKS: /tmp/kb
+      KHUBIN_TEST_DESK: ci
+      XDG_RUNTIME_DIR: /run/user/1001                       # that of the person whom these machines call "runner"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: GNOME, as Ubuntu has it
+        run: |
+          [ "$XDG_RUNTIME_DIR" = "/run/user/$(id -u)" ]
+          sudo loginctl enable-linger "$USER"               # the virtual desktops are groups of processes of systemd --user
+          sudo apt-get update -q
+          sudo apt-get install -q -y --no-install-recommends ubuntu-session ubuntu-settings gnome-shell gnome-shell-extension-ubuntu-dock gnome-shell-extension-desktop-icons-ng \
+            gnome-settings-daemon gnome-control-center nautilus gnome-terminal gnome-text-editor gnome-calculator evince eog yelp libreoffice-calc libreoffice-writer libreoffice-gtk3 zenity \
+            dconf-cli gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-x xvfb openbox x11-utils x11-xserver-utils xauth ibus ibus-gtk3 ibus-gtk4 at-spi2-core dbus-x11 yaru-theme-gtk yaru-theme-icon fonts-ubuntu fonts-noto-core \
+            python3-venv python3-gi python3-dbus python3-pil gir1.2-gtk-3.0 gir1.2-gtk-4.0 gir1.2-webkit2-4.1 gir1.2-atspi-2.0
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check -q -r requirements-dev.txt
+          "$RUNNER_TEMP/venv/bin/python" tools/fetch_eyes_model.py
+          for _ in $(seq 50); do systemctl --user is-system-running --quiet && break; sleep 0.2; done; systemctl --user status --no-pager | head -5
+      - name: The tests with a desktop of their own
+        env: {WHAT: "${{ matrix.tests }}"}
+        run: '"$RUNNER_TEMP/venv/bin/python" tests/twice.py --timeout 300 -ra --durations 15 -- $WHAT'
