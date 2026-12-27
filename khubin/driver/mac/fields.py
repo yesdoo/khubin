@@ -1,7 +1,7 @@
 """Has what we have typed arrived in the field that was clicked? Its program is asked by accessibility: that takes 1 to 5 ms before the text, and afterwards
 as long as the program needs to show it, mostly less than 30 ms (Safari, Chrome, TextEdit and System Settings on macOS 15.8).
 
-It is only asked about a field in which the mouse is. Editors that draw their text themselves, as in Visual Studio Code or Google Docs, have the keyboard in a
+It is only asked about a field in which the mouse is. Editors that draw their text themselves, such as Ace, have the keyboard in a
 hidden one somewhere else, and that never says what was written. A field that has once shown nothing is not believed the next time, until it does show something.
 
 A page that is still busy hands on a click late, and the keys would go to whatever had the keyboard before. So the first letter waits for the field.
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import time
 import unicodedata
-from typing import Any, Callable, NamedTuple
+from typing import Any, NamedTuple
 
 import objc
 
@@ -100,8 +100,8 @@ def ready(pid: int, clicked: bool, stop: Stop, generation: int) -> Before | None
             break
         stop.wait(LOOK, generation)
     if elsewhere:
-        raise Refused("garbled", "nothing was typed or pressed, because the field that was clicked has not got the keyboard: look what is in the way, then click it again or go "
-                                 "there with tab")
+        raise Refused("garbled", "nothing was typed or pressed, because the field that was clicked has not got the keyboard: "
+                                 "look what is in the way, then click it again or go there with tab")
     return None
 
 
