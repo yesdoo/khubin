@@ -29,6 +29,7 @@ import psutil
 from aiohttp import web
 from PIL import ImageGrab
 
+from khubin.driver.win import reach
 from khubin.driver.win.names_com import begin
 from khubin.driver.win.names_uia import DESCENDANTS, Client
 from khubin.ui.system import Rect
@@ -896,10 +897,21 @@ class Walk:
             if is_a_program(h) or h == p.id:
                 w.C.windll.user32.ShowWindowAsync(w.C.c_void_p(h), 6)
         time.sleep(1.5)
+        desk.start_as_people_do(["notepad.exe"])        # not by Khubin: the desktop itself runs as administrator here, and passes that on to what it starts
+        pad = until(10, lambda: next((h for h, _c, t in setup.windows() if "Notepad" in t), 0))
+        if reach.level_of(desk.lone_pid(pad)) != 0x2000:
+            note("an ordinary program is not tried", "the Notepad of Windows 11 cannot be started with ordinary rights from here")
+            self.after_the_administrator(p)
+            return
+        time.sleep(1)
         end = k.asks("write a note about the meeting and save it")
         shot("k2-ordinary")
         check("with ordinary rights it works in an ordinary program", end["result"] == "done", {**end, "in front": class_of(front.in_front())})
         ended("notepad.exe")
+        self.after_the_administrator(p)
+
+    def after_the_administrator(self, p: d.Program) -> None:
+        k = self.k
         w.C.windll.user32.ShowWindowAsync(w.C.c_void_p(p.id), 4)
         k.command("quit")
         until(10, lambda: not setup.alive())
