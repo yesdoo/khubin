@@ -1,0 +1,29 @@
+name: whole mac
+on: { push: { branches: ["try-whole-mac"] } }
+permissions: { contents: read, actions: read }
+jobs:
+  use:
+    strategy: { fail-fast: false, matrix: { os: [macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12\n3.14" }
+      - run: pip install -q pyobjc-core==13.1 pyobjc-framework-ApplicationServices==13.1 pyobjc-framework-Quartz==13.1 pyobjc-framework-Cocoa==13.1 numpy pillow aiohttp truststore cryptography
+      - run: gh run download "52046347097" -R "$GITHUB_REPOSITORY" -n Khubin-mac -D dmg
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Our newest code into that image
+        run: |
+          mkdir m && hdiutil attach -nobrowse -readonly -mountpoint "$PWD/m" dmg/Khubin-mac.dmg >/dev/null
+          mkdir new && ditto m/Khubin.app new/Khubin.app && hdiutil detach -force "$PWD/m"
+          A=new/Khubin.app/Contents/Resources/app/khubin; find $A -name __pycache__ -prune -exec rm -r {} +
+          python3.12 -m compileall -q -f --invalidation-mode unchecked-hash -s new/Khubin.app/Contents/Resources -p Khubin $A
+          packaging/mac/sign.sh new/Khubin.app - | tail -2
+          for i in 1 2 3 4 5; do hdiutil create -volname Khubin -srcfolder new -ov Khubin-mac.dmg && break; sleep 5; done
+      - run: python -u -m tests.real.mac_use Khubin-mac.dmg out 
+        env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONFAULTHANDLER: "1" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "seen-${{ matrix.os }}", path: out, if-no-files-found: ignore }
