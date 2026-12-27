@@ -71,9 +71,9 @@ def _clicked(program: Any, has_keys: Any) -> bool:
         return False
     if not ax.settable(el, "AXValue"):
         return False
-    if has_keys is None or ax.get(has_keys, "AXRole") not in KINDS:
+    if has_keys is None or ax.get(has_keys, "AXRole") == "AXWebArea":
         return True
-    a, b = _box(el), _box(has_keys)                     # one may be a part of the other
+    a, b = _box(el), _box(has_keys)                     # one may be a part of the other: Chrome calls the inside of some editors a group
     return bool(a and b) and not (a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3])
 
 
@@ -99,7 +99,8 @@ def ready(pid: int, clicked: bool, stop: Stop, generation: int) -> Before | None
             break
         stop.wait(LOOK, generation)
     if elsewhere:
-        raise Refused("garbled", "nothing was typed, because the field that was clicked has not got the keyboard: look what is in the way, then click it again or go there with tab")
+        raise Refused("garbled", "nothing was typed or pressed, because the field that was clicked has not got the keyboard: look what is in the way, then click it again or go "
+                                 "there with tab")
     return None
 
 

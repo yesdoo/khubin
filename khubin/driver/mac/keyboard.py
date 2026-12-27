@@ -37,6 +37,7 @@ AHEAD = 48                      # characters that a program may be behind: what 
 GAP = 0.008                     # between the strokes of a shortcut; closer together some programs miss that a key went up
 REPEAT_AFTER, REPEAT = 0.4, 0.033       # a key that is held: only real keyboards repeat by themselves
 IN_PIECES = frozenset({"com.google.Chrome", "com.apple.Terminal", "com.apple.TextEdit"})
+IN_A_FIELD = frozenset({Combo(("Super_L",), "a"), Combo(("Super_L",), "v"), Combo((), "BackSpace"), Combo((), "Delete")})      # else they would act on something else
 KEYS_ONLY = frozenset({"com.apple.ScreenSharing", "com.apple.ScreenContinuity", "com.apple.iphonesimulator", "com.microsoft.rdc.macos",
                        "com.parallels.desktop.console",
                        "com.vmware.fusion", "com.utmapp.UTM", "org.virtualbox.app.VirtualBoxVM", "com.philandro.anydesk", "com.teamviewer.TeamViewer",
@@ -102,9 +103,7 @@ class Keyboard:
         pace, text = PACES[speed], typeable(text)
         self.free(generation)
         w = self._screen.describe(window)
-        place, there = self._hands.clicked or ((-1, -1), 0)
-        clicked = there == window and quartz.near(place, quartz.pointer())
-        tells = fields.ready(w.pid, clicked, self._stop, generation) if w and not (KEYS_ONLY | TERMINALS) & set(w.names) else None
+        tells = fields.ready(w.pid, self._clicked(w.pid), self._stop, generation) if w and not (KEYS_ONLY | TERMINALS) & set(w.names) else None
         due = time.monotonic()
         asked = seen = 0                                # so many characters ago
         most = pace.batch if w and IN_PIECES & set(w.names) else 1
@@ -143,7 +142,13 @@ class Keyboard:
 
     # ---- combinations
 
+    def _clicked(self, pid: int) -> bool:
+        """Was the last thing that we did a click on the place where the mouse is, in this program?"""
+        return self._hands.clicked is not None and self._hands.clicked[1] == pid and quartz.near(self._hands.clicked[0], quartz.pointer())
+
     def press(self, combo: Combo, generation: int, check: Callable[[], None] | None = None) -> None:
+        if self._hands.clicked and combo in IN_A_FIELD and (w := self._screen.describe(self._screen.active())) and self._clicked(w.pid):
+            fields.ready(w.pid, True, self._stop, generation)
         with self._pressed(combo, generation, check):
             quartz.nap(GAP)                     # not to be interrupted: a press must become a whole stroke
 

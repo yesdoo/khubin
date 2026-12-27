@@ -600,7 +600,8 @@ FIELDS = """<!doctype html><meta charset=utf-8><title>Fields</title>
 <input id=plain><input id=phone><input id=five maxlength=5><textarea id=area></textarea><div id=rich contenteditable></div>
 <div id=drawn>drawn:<textarea id=hidden style="left:2px;top:4px;width:1px;height:16px;border:0;opacity:0"></textarea></div><input id=deaf><input id=late>
 <script>
-const say = (id, text) => fetch("/" + id, {method: "POST", body: text});
+let n = 0;
+const say = (id, text) => fetch("/" + ++n + "/" + id, {method: "POST", body: text});
 document.querySelectorAll("body > *:not(script)").forEach((e, i) => { e.style.top = 10 + 40 * i + "px"; e.addEventListener("input", () => setTimeout(() => say(e.id, e.value ?? e.innerText))); });
 phone.addEventListener("input", () => { const n = phone.value.replace(/\\D/g, ""); phone.value = [n.slice(0, 3), n.slice(3, 6), n.slice(6)].filter(x => x).join("-"); });
 drawn.onmousedown = e => { e.preventDefault(); hidden.focus(); };
@@ -612,14 +613,19 @@ document.addEventListener("mousedown", e => { if (e.target === late) { const t =
 
 class _Fields(_Page):
     there: dict[str, str] = {}
+    last: dict[str, int] = {}
 
     def do_GET(self) -> None:
         self.send_response(200)
         self.end_headers()
         self.wfile.write(FIELDS)
+        _Fields.last.clear()
 
     def do_POST(self) -> None:
-        _Fields.there[self.path[1:]] = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        n, field = self.path[1:].split("/")
+        said = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        if int(n) > _Fields.last.get(field, 0):         # one may overtake the other
+            _Fields.last[field], _Fields.there[field] = int(n), said
         self.send_response(200)
         self.end_headers()
 
@@ -661,13 +667,13 @@ def fields():
                 _Fields.there.pop(field, None)
                 for again in range(3):
                     d.core.new_gen()
-                    d.core.look()
+                    d.core.look(save=str(OUT / f"before-{name.split()[-1].lower()}-{field}-{round_}-{again}.jpg"))
                     d.core.act("click", **d.core.at(at[0] + 150, at[1] + 25 + 40 * i))
                     d.core.call("settle", gen=d.core.gen, after="click")
-                    if round_ == 2 and field != "drawn":
-                        d.core.act("key", text="cmd+a")
                     begun, words = time.monotonic(), ""
                     try:
+                        if round_ == 2 and field != "drawn":
+                            d.core.act("key", text="cmd+a")
                         d.core.act("type", text=text)
                     except WireError as e:
                         words = str(e)

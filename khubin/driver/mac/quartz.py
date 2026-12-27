@@ -72,7 +72,7 @@ def until(what: Callable[[], bool], seconds: float = ARRIVES) -> bool:
 class Hands:
     def __init__(self) -> None:
         self.flags = 0                          # of the modifiers that we hold: they have to stand on every event, mouse included
-        self.clicked: tuple[Point, int] | None = None       # the place of the last click and its window, until a key may have led elsewhere
+        self.clicked: tuple[Point, int] | None = None       # the place of the last click and the program there, until a key may have led elsewhere
         self._source = Q.CGEventSourceCreate(SESSION)
         if self._source is None:
             raise OSError("no window server")

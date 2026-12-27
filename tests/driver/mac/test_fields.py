@@ -88,14 +88,14 @@ def page(m, monkeypatch):
 
 class Clicks(Rig):
     """The text goes into the field that was clicked just before."""
-    def types(self, text, click=True, window=7):
+    def types(self, text, click=True, pid=10):
         if click:
             x, y = standin.S.pointer
             at = round(x * 2), round(y * 2)
             for pressed in (True, False):
                 self.hand.button("left", pressed, at)
             standin.S.posted.clear()
-            self._hands.clicked = self._hands.clicked[0], window
+            self._hands.clicked = self._hands.clicked[0], pid
         super().types(text)
 
 
@@ -165,8 +165,26 @@ def test_a_click_that_never_counts_types_nothing(rig, page, instead, box):
             rig.presses("Tab")
         page.s.posted.clear()
         begun = time.monotonic()
-        rig.types("hello", click=how != "tab", window=8)
+        rig.types("hello", click=how != "tab", pid=11)
         assert time.monotonic() - begun < 0.2 and page.s.text() == "hello", f"after {how} the keyboard may be elsewhere on purpose"
+
+
+def test_what_changes_a_field_waits_for_it_too(rig, page):
+    page.late = 0.1
+    page.field()
+    rig.hand.button("left", True, (1000, 640))
+    rig.hand.button("left", False, (1000, 640))
+    rig.presses("cmd+a")
+    assert page.has_keys is page.below
+    page.has_keys = page.body
+    rig.hand.button("left", True, (1000, 640))
+    rig.hand.button("left", False, (1000, 640))
+    page.s.posted.clear()
+    with pytest.raises(Refused):
+        rig.presses("BackSpace")
+    assert not page.s.posted
+    rig.presses("Escape")
+    assert page.s.posted, "that may be for what is in the way"
 
 
 def test_a_field_within_the_clicked_one_is_the_right_one(rig, page):
