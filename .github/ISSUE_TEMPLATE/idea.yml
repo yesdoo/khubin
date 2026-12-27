@@ -1,0 +1,15 @@
+name: อยากให้มี / An idea
+description: บอกงานที่อยากทำให้ง่ายขึ้น / Tell us which task should become easier
+labels: ["idea"]
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: ตอนนี้งานไหนยุ่งยาก / Which task is hard today?
+      description: เล่าเป็นตัวอย่างจริงหนึ่งเรื่อง โดยใช้ชื่อสมมติ และไม่ต้องใส่ภาพหน้าจอ / One real example, with made-up names and without a screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: say
+    attributes:
+      label: อยากพูดว่าอะไร แล้วให้เกิดอะไรขึ้น / What would you like to say, and what should happen then?

@@ -1,0 +1,38 @@
+name: mac checks
+on: { push: { branches: ["try-mac5-checks"] } }
+permissions: { contents: read }
+jobs:
+  use:
+    strategy: { fail-fast: false, matrix: { os: [macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", PYTHONFAULTHANDLER: "1" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements-dev.txt -r packaging/mac/requirements.in
+      - run: python -u -m tests.real.mac.driver
+        if: always()
+        timeout-minutes: 16
+        env: { KHUBIN_REAL_OUT: seen/driver }
+      - run: python -u -m tests.real.mac_ui seen/ui
+        if: always()
+        timeout-minutes: 10
+      - run: python -u -m tests.real.mac_core seen/core
+        if: always()
+        timeout-minutes: 6
+      - run: python -u -m pytest -q --timeout 120 tests/test_mac_apart.py tests/test_mac_lazy.py tests/driver/mac tests/driver/test_service.py tests/driver/test_contract.py tests/ui/mac tests/test_welcome.py tests/ways/test_local_programs.py
+        if: always()
+        timeout-minutes: 8
+      - run: python -u -m tests.real.ways
+        if: always()
+        timeout-minutes: 5
+      - run: python -u -m tests.real.mac.rights
+        if: always()
+        timeout-minutes: 5
+        env: { KHUBIN_REAL_OUT: seen/rights }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "seen-${{ matrix.os }}", path: seen, if-no-files-found: ignore }
