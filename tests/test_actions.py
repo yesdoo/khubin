@@ -1,0 +1,135 @@
+import pytest
+from khubin.core.actions import BadLine, LineReader, parse_line
+
+
+def one(line):
+    a = parse_line(line)
+    assert a is not None, line
+    return a
+
+
+@pytest.mark.parametrize("line,verb,xy,label", [
+    ('click 512 304 "Search box"', "click", (512, 304), "Search box"),
+    ("click 512, 304", "click", (512, 304), ""),
+    ("click (512, 304)", "click", (512, 304), ""),
+    ('- click 10 20 "ส่ง"', "click", (10, 20), "ส่ง"),
+    ('1. click 10 20 "OK"', "click", (10, 20), "OK"),
+    ("`click 10 20`", "click", (10, 20), ""),
+    ('double_click 1 2 "file"', "double", (1, 2), "file"),
+    ('right 5 6 "row 3"', "right", (5, 6), "row 3"),
+    ('click 10.6 20.4 "x"', "click", (11, 20), "x"), ("click 10 20 Delete everything", "click", (10, 20), "Delete everything"),
+])
+def test_pointing(line, verb, xy, label):
+    a = one(line)
+    assert (a.verb, (a.x, a.y), a.label) == (verb, xy, label)
+
+
+def test_a_line_can_be_marked_as_serious():
+    a = one('!click 5 6 "Approve"')
+    assert a.serious and (a.x, a.y, a.label) == (5, 6, "Approve")
+    assert one('! key enter "send"').serious and not one("key enter").serious
+
+
+def test_click_with_modifier():
+    assert one('click 5 6 ctrl "second file"').mods == ["ctrl"]
+    assert one('click 5 6 ctrl+shift').mods == ["ctrl", "shift"] and one('click 5 6 ctrl+shift').label == ""
+
+
+@pytest.mark.parametrize("line,text", [
+    (r'type "hello"', "hello"),
+    (r'type "a \"quoted\" word"', 'a "quoted" word'),
+    (r'type "line 1\nline 2"', "line 1\nline 2"),
+    (r'type "C:\\temp"', "C:\\temp"),
+    ('type "สวัสดีครับ 123"', "สวัสดีครับ 123"),
+    ('type "click 5 5"', "click 5 5"),
+    ('type ""', ""),
+    ('type "never closed', "never closed"),
+    ('type "=SUM(B2:B9)"', "=SUM(B2:B9)"),
+])
+def test_type(line, text):
+    assert one(line).text == text
+
+
+@pytest.mark.parametrize("line,text,n", [
+    ("key enter", "enter", 1), ("key ctrl+l", "ctrl+l", 1), ("key Ctrl+Shift+T", "ctrl+shift+t", 1),
+    ('key "ctrl+a"', "ctrl+a", 1), ("key down 3", "down", 3), ("key tab x2", "tab", 2), ("key 5", "5", 1),
+    ("press escape", "escape", 1), ("key alt+f4", "alt+f4", 1), ("key ctrl + c", "ctrl+c", 1), ("key +", "+", 1),
+    ("key ctrl++", "ctrl++", 1), ('key enter "send the message"', "enter", 1), ("key ctrl shift t", "ctrl+shift+t", 1),
+    ("key F5", "f5", 1), ("key backspace 99", "backspace", 50), ('key "down" 3', "down", 3), ('key "ctrl+a" x2', "ctrl+a", 2), ('key "alt 4"', "alt 4", 1), ('key "+"', "+", 1),
+])
+def test_key(line, text, n):
+    a = one(line)
+    assert (a.verb, a.text, a.n) == ("key", text, n)
+
+
+def test_key_may_carry_a_name():
+    assert one('key enter "ส่งข้อความ"').label == "ส่งข้อความ"
+    assert one('hold space 700 "jump"').n == 700
+    a = one('!key "enter" "Confirm" "ยืนยัน QT-031"')           # the guard judges the name: without it nobody was asked before a message went out
+    assert (a.text, a.label, a.note) == ("enter", "Confirm", "ยืนยัน QT-031")
+    assert one('hold "space" 700').n == 700
+
+
+def test_scroll_and_drag():
+    a = one("scroll 960 540 down 8")
+    assert (a.x, a.y, a.direction, a.n) == (960, 540, "down", 8)
+    assert one("scroll 1 1 up").n == 5
+    a = one('drag 1 2 300 400 "slider"')
+    assert (a.x, a.y, a.x2, a.y2) == (1, 2, 300, 400)
+
+
+def test_wait():
+    assert (one("wait 500").n, one("wait 2").n, one("wait").text, one("wait settle").text) == (500, 2000, "settle", "settle")
+
+
+def test_talking_and_drawing():
+    assert one('say "เสร็จแล้ว"').text == "เสร็จแล้ว"
+    assert one("done เปิดให้แล้ว").text == "เปิดให้แล้ว"
+    assert one("done").text == ""
+    assert one('circle 50 60 20 "กดตรงนี้"').n == 20
+    assert one('draw "M10 10 L200 200"').text == "M10 10 L200 200"
+    assert one('style background #101820 text "#ffffff"').text == "background=#101820 text=#ffffff"
+    assert one('guide 40 50 25 "กดปุ่มนี้"').ends_reply
+    oval = one('guide 40 50 70 16 "กดปุ่มนี้"')
+    assert (oval.n, oval.y2, one("circle 5 5 30").y2) == (70, 16, 30)
+
+
+@pytest.mark.parametrize("line", ["", "   ", "# note", "I will click the button now.", "Click the button", "clicked it",
+                                  "The box is open", "```", "wait_for_it", "Done!"])
+def test_remarks_are_not_actions(line):
+    assert parse_line(line) is None
+
+
+@pytest.mark.parametrize("line", ["click", "click 5", "click the button", "type hello", "scroll 5 5", "drag 1 2 3",
+                                  "key", 'draw "javascript:alert(1)"', "style purple-ish", "open", 'ask ""'])
+def test_broken_actions_raise(line):
+    with pytest.raises(BadLine):
+        parse_line(line)
+
+
+def feed(*pieces, end=True):
+    r = LineReader()
+    out = [x for p in pieces for x in r.feed(p)]
+    return out + (list(r.finish()) if end else [])
+
+
+def test_reader_yields_a_line_only_when_complete():
+    assert feed("click 1", "0 20\nkey en", end=False) == ["click 10 20"]
+    assert feed("click 1", "0 20\nkey en", "ter") == ["click 10 20", "key enter"]
+
+
+def test_reader_joins_real_newlines_inside_type():
+    got = feed('type "first line\nsecond line"\nkey enter\n')
+    assert got == ['type "first line\nsecond line"', "key enter"]
+    assert parse_line(got[0]).text == "first line\nsecond line"
+
+
+def test_forgotten_quote_does_not_swallow_the_next_action():
+    assert feed('type "hello\nkey enter\nclick 5 6\n') == ['type "hello', "key enter", "click 5 6"]
+
+
+def test_reader_handles_every_split_point():
+    text = 'click 10 20 "ส่ง"\ntype "a \\"b\\" ค"\nkey enter\n'
+    want = text.strip().split("\n")
+    for i in range(len(text)):
+        assert feed(text[:i], text[i:]) == want
