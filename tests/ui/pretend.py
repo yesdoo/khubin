@@ -232,6 +232,7 @@ class BarHost(_Window):
         self.wishes: list[float] = []       # how old each of them was
         self._wanted = False
         self.moves: list[tuple[int, int]] = []
+        self.asking = False
 
     def show(self) -> None:
         super().show()
@@ -244,6 +245,9 @@ class BarHost(_Window):
 
     def let_through(self, on: bool) -> None:
         self.through = on
+
+    def asks(self, on: bool) -> None:
+        self.asking = on
 
     def take_focus(self, age: float) -> None:
         self.wishes.append(age)

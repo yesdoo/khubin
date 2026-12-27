@@ -78,6 +78,9 @@ class BarHost:
     def take_input(self, rects: list[dict]) -> None:
         self._touch.set(rects)
 
+    def asks(self, on: bool) -> None:
+        """A click on us closes a menu of another program and counts here too."""
+
     def let_through(self, on: bool) -> None:
         self._touch.let_through(on)
 

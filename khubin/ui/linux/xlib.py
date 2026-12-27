@@ -21,6 +21,8 @@ BUTTON_1 = 1 << 8
 FROM_A_PAGER = 2                            # the window manager always follows these requests
 NO_WINDOW, REVERT_TO_NONE = 0, 0
 VIEWABLE = 2
+GENERIC, RAW_PRESS, RAW_RELEASE = 35, 15, 16        # of XInput2
+ALL_MICE = 1
 
 
 class XWindowAttributes(C.Structure):
@@ -39,14 +41,28 @@ class ClientMessage(C.Structure):
                 ("message_type", ULONG), ("format", INT), ("data", LONG * 5)]
 
 
+class Cookie(C.Structure):
+    _fields_ = [("type", INT), ("serial", ULONG), ("send_event", INT), ("display", VOID), ("extension", INT), ("evtype", INT), ("cookie", UINT), ("data", VOID)]
+
+
 class XEvent(C.Union):
-    _fields_ = [("client", ClientMessage), ("pad", LONG * 24)]
+    _fields_ = [("client", ClientMessage), ("cookie", Cookie), ("pad", LONG * 24)]
+
+
+class RawEvent(C.Structure):
+    """The beginning of an XIRawEvent."""
+    _fields_ = [*Cookie._fields_[:6], ("time", ULONG), ("deviceid", INT), ("sourceid", INT), ("detail", INT)]
+
+
+class XIEventMask(C.Structure):
+    _fields_ = [("deviceid", INT), ("mask_len", INT), ("mask", P(C.c_ubyte))]
 
 
 class Pointer(NamedTuple):
     x: int
     y: int
     pressed: bool                           # the first button is down
+    top: int = 0                            # the window directly below the root that takes the mouse there
 
 
 def _load() -> tuple[C.CDLL, C.CDLL]:
@@ -71,6 +87,44 @@ def _load() -> tuple[C.CDLL, C.CDLL]:
         f = getattr(lib, name)
         f.restype, f.argtypes = result, args
     return x, ext
+
+
+class Clicks:
+    """Hears every press of the left button, whatever program has the mouse for itself at that moment, and takes it from nobody. For as long as it is
+    kept: `end` it."""
+
+    def __init__(self) -> None:
+        x, xi = self._x, self._xi = C.CDLL("libX11.so.6"), C.CDLL("libXi.so.6")
+        for f, result, args in ((x.XOpenDisplay, VOID, [C.c_char_p]), (x.XCloseDisplay, INT, [VOID]), (x.XDefaultRootWindow, ULONG, [VOID]), (x.XConnectionNumber, INT, [VOID]),
+                                (x.XPending, INT, [VOID]), (x.XNextEvent, INT, [VOID, P(XEvent)]), (x.XGetEventData, INT, [VOID, P(Cookie)]), (x.XFreeEventData, None, [VOID, P(Cookie)]),
+                                (x.XQueryExtension, INT, [VOID, C.c_char_p, P(INT), P(INT), P(INT)]), (x.XFlush, INT, [VOID]),
+                                (xi.XIQueryVersion, INT, [VOID, P(INT), P(INT)]), (xi.XISelectEvents, INT, [VOID, ULONG, P(XIEventMask), INT])):
+            f.restype, f.argtypes = result, args
+        self._d, code, a, b = x.XOpenDisplay(None), INT(), INT(), INT()
+        if not self._d or not x.XQueryExtension(self._d, b"XInputExtension", C.byref(code), C.byref(a), C.byref(b)):
+            raise RuntimeError("the X server has no XInput")
+        xi.XIQueryVersion(self._d, C.byref(INT(2)), C.byref(INT(2)))
+        kinds = (C.c_ubyte * 4)(0, 0, 0, 0)
+        for kind in (RAW_PRESS, RAW_RELEASE):
+            kinds[kind >> 3] |= 1 << (kind & 7)
+        xi.XISelectEvents(self._d, x.XDefaultRootWindow(self._d), C.byref(XIEventMask(ALL_MICE, 4, kinds)), 1)
+        x.XFlush(self._d)
+        self._code = code.value
+        self.fd: int = x.XConnectionNumber(self._d)
+
+    def new(self) -> list[bool]:
+        """What has come since: True for down, False for up."""
+        out, e = [], XEvent()
+        while self._x.XPending(self._d):
+            self._x.XNextEvent(self._d, C.byref(e))
+            if e.cookie.type == GENERIC and e.cookie.extension == self._code and self._x.XGetEventData(self._d, C.byref(e.cookie)):
+                if C.cast(e.cookie.data, P(RawEvent)).contents.detail == 1:
+                    out.append(e.cookie.evtype == RAW_PRESS)
+                self._x.XFreeEventData(self._d, C.byref(e.cookie))
+        return out
+
+    def end(self) -> None:
+        self._x.XCloseDisplay(self._d)
 
 
 class Desktop:
@@ -99,7 +153,7 @@ class Desktop:
         root, child, mask = ULONG(), ULONG(), UINT()
         x, y, wx, wy = INT(), INT(), INT(), INT()
         self._x.XQueryPointer(self._d, self._root, *map(C.byref, (root, child, x, y, wx, wy, mask)))
-        return Pointer(x.value, y.value, bool(mask.value & BUTTON_1))
+        return Pointer(x.value, y.value, bool(mask.value & BUTTON_1), child.value)
 
     # ---- other windows
 

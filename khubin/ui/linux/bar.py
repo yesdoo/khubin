@@ -1,17 +1,20 @@
 """The window of the bar on GNOME: what makes it float, which parts of it take the mouse, and when it has the keyboard."""
 from __future__ import annotations
 
+from time import monotonic
 from typing import Callable
 
 from gi.repository import Gdk, GdkX11, GLib, Gtk
 
 from ..bar import SETTLED, rounded
-from ..system import Rect
+from ..system import Rect, log
 from .kit import Kit
 from .view import View
 from .window import realized, really_leave, see_through
+from .xlib import Clicks, Pointer
 
 LOOK_AGAIN = 100                            # ms between two looks whether GNOME has given the keyboard back
+SWALLOWED = 60                              # ms after the button was let go in which a click that is ours has come to us
 REFUSED = 1000                              # ms after which GNOME does not mean to give it any more. It takes some 10, more on a busy machine
 
 
@@ -26,6 +29,12 @@ class BarHost:
         self._before = 0                    # the window that had the keyboard before us
         self._parts: list[Rect] = []        # what takes the mouse, in real pixels
         self._through = False               # nothing does: a click of the AI goes to what lies below
+        self._clicks: Clicks | None = None  # while a question is open
+        self._listening = 0
+        self._down: Pointer | None = None   # where the button went down, if that was on us
+        self._heard = 0.0                   # when a press has come to us in the usual way
+        self._view = view.widget
+        view.widget.connect("button-press-event", self._on_press)
         w = self.window = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
         w.set_title("Khubin")
         w.set_role("bar")
@@ -86,6 +95,54 @@ class BarHost:
         self._desktop.take_input(self.id, [] if self._through else self._parts)
         if self.window.get_visible():
             self._kit.speck.wake()
+
+    # ---- clicks that a menu swallows
+
+    def asks(self, on: bool) -> None:
+        """A menu of a program has the mouse for itself as long as it is open: the X server gives it every click, also one on our button, and
+        it only closes. The person would have to answer twice. So we listen to the mouse ourselves while a question is open."""
+        if on and not self._clicks:
+            try:
+                self._clicks, self._down = Clicks(), None
+            except (RuntimeError, OSError) as e:
+                log(f"a click that a menu swallows will not count: {e}")
+                return
+            self._listening = GLib.io_add_watch(self._clicks.fd, GLib.PRIORITY_DEFAULT, GLib.IOCondition.IN, self._hear)
+        elif not on and self._clicks:
+            GLib.source_remove(self._listening)
+            self._clicks.end()
+            self._clicks = None
+
+    def _on_press(self, *_: object) -> bool:
+        self._heard = monotonic()
+        return False
+
+    def _hear(self, *_: object) -> bool:
+        for pressed in self._clicks.new():
+            p = self._desktop.pointer()
+            if pressed:
+                # Without a program in front it is GNOME that has the mouse: its calendar lies over us and is no window.
+                self._down = p if p.top == self.id and self._desktop.active() else None
+                self._since = monotonic()
+            elif self._down and p.top == self.id:
+                GLib.timeout_add(SWALLOWED, self._click, self._clicks, self._down, p, self._since)
+        return True
+
+    def _click(self, question: Clicks, down: Pointer, up: Pointer, since: float) -> bool:
+        """Hand the page what it would have got without the menu. It decides as always whether that counts."""
+        if self._heard > since - SWALLOWED / 1000 or self._clicks is not question:
+            return False
+        window, k = self._view.get_window(), self.window.get_scale_factor()
+        _, left, top = window.get_origin()
+        for kind, p, state in ((Gdk.EventType.BUTTON_PRESS, down, 0), (Gdk.EventType.BUTTON_RELEASE, up, Gdk.ModifierType.BUTTON1_MASK)):
+            e = Gdk.Event.new(kind)
+            b = e.button
+            b.window, b.time, b.button, b.state = window, self._time(), 1, state
+            b.x_root, b.y_root = p.x / k, p.y / k
+            b.x, b.y = b.x_root - left, b.y_root - top
+            e.set_device(window.get_display().get_default_seat().get_pointer())
+            Gtk.main_do_event(e)
+        return False
 
     # ---- the keyboard
 

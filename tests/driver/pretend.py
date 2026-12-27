@@ -94,6 +94,7 @@ class Win:
         self.takes: list[tuple[float, float, float, float]] | None = None       # where it takes the mouse, from its corner; None: everywhere
         self.passes = False             # our own ui lets the mouse through for a moment
         self.framed = self.elevated = False
+        self.asked_for_menu: Callable[[Part | None], None] = lambda part: None          # a click with the right button
         self.closes: float | None = 0.0                     # seconds until it goes after its close button; None: it never does
 
     # ---- what a test does with it
@@ -389,6 +390,8 @@ class Desk:
                     self.later(w.closes, w.close)
                 elif part and part.does and name == "left":
                     part.does()
+                elif name == "right":
+                    w.asked_for_menu(part)
 
     def turn(self, direction: str, notches: int) -> None:
         with self.changing():

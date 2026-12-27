@@ -9,7 +9,7 @@ and edges is different.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Iterable
 
 import numpy as np
 from PIL import Image
@@ -38,6 +38,8 @@ ROW = 12                        # css px above and below a button that a person 
 ANOTHER, CLOCK = 4, 48          # css px of its width that look new: more than a caret is another row; a running clock is no more than 48
 FLIGHT = 240                    # css px around its place in the picture in which a thing that moves is looked for
 FOUND = 0.84                    # of 1, see _likeness. Measured: a thing has at least 0.867 with itself, a cross 0.811 with a star of the same size
+SHADE = 20                      # of 255 in one colour; the same thing drawn once more differs by less
+LIT, EVEN, BESIDE = 60, 8, 10   # of 255: what a thing below the mouse may be lighter or darker, everywhere by as much; css px around the place where it was pressed
 LEVELS = np.array([0.114, 0.587, 0.299], np.float32)
 
 
@@ -114,10 +116,74 @@ def row_now(screen: Screen, own: Own, x: int, y: int, scale: float) -> Row:
     left, up, w, h = window.rect if window else (0, 0, sw, sh)
     x0, x1, y0, y1 = max(0, left + 1) & ~1, min(sw, left + w) & ~1, max(0, up + 1, y - dy) & ~1, min(sh, up + h, y + dy) & ~1
     rect = (x0, y0, max(2, x1 - x0), max(2, y1 - y0))
+    return place_now(screen, own, rect)
+
+
+def place_now(screen: Screen, own: Own, rect: Rect) -> Row:
+    """rect: its corners have even numbers."""
     if (drawn := screen.programs(own, rect)) is None:
         return Row(rect, _half(screen.part(rect)), screen.hidden(own, rect))
     half = _half(drawn)
     return Row(rect, half, np.zeros(half.shape[:2], bool))
+
+
+def windows_now(screen: Screen, own: Own, ids: Iterable[int]) -> list[Row]:
+    """These windows from edge to edge, as far as they are on the screen. 0, the desktop, is all of it."""
+    (sw, sh), out = screen.size(), []
+    for id in dict.fromkeys(ids):
+        w = screen.describe(id) if id else None
+        if id and not w:
+            continue
+        x, y, wide, high = w.rect if w else (0, 0, sw, sh)
+        x0, y0, x1, y1 = max(0, x) & ~1, max(0, y) & ~1, min(sw, x + wide) & ~1, min(sh, y + high) & ~1
+        if x1 > x0 and y1 > y0:
+            out.append(place_now(screen, own, (x0, y0, x1 - x0, y1 - y0)))
+    return out
+
+
+def unchanged(before: Row, now: Row, scale: float, pressed: Iterable[tuple[int, int]], moving: np.ndarray, cell: int) -> bool:
+    """Is all of this place as it was? Much stricter than a look before a click: one digit less in "12 files selected" is another thing.
+    pressed: places on the screen. The thing right there may be a little lighter or darker, because it knows of the mouse (Files does that), as long as
+    it says the same. Another row that is marked now, or no longer, does not hang together with it.
+    What moves all the time (see leave_out) says nothing. Whoever asks again and again meets a caret that blinks in the state in which it was."""
+    by = now.pixels.astype(np.int16) - before.pixels
+    different = (np.abs(by).max(axis=2) > SHADE) & ~before.hidden & ~now.hidden
+    x, y = now.rect[:2]
+    if moving.any():
+        rows, cols = (np.minimum(np.arange(n) * 2 + at, 10 ** 6) // cell for n, at in zip(different.shape, (y, x)))
+        different &= ~moving[np.ix_(np.minimum(rows, moving.shape[0] - 1), np.minimum(cols, moving.shape[1] - 1))]
+    for px, py in pressed:
+        if not different.any():
+            break
+        thing = _hangs_together(different, (px - x) // 2, (py - y) // 2, round(BESIDE * scale / 2))
+        if thing.any():
+            light, (rows, cols) = np.median(by[thing], axis=0), np.nonzero(thing)
+            if np.abs(light).max() <= LIT:
+                part = np.s_[rows.min():rows.max() + 1, cols.min():cols.max() + 1]          # also what its letters cut off
+                different[part] &= ~((by[part] >= np.minimum(light, 0) - EVEN) & (by[part] <= np.maximum(light, 0) + EVEN)).all(axis=2)
+    return not different.any()
+
+
+def _hangs_together(spots: np.ndarray, x: int, y: int, reach: int) -> np.ndarray:
+    """Those of the spots that one can reach from this point without leaving them."""
+    out = np.zeros_like(spots)
+    near = np.s_[max(0, y - reach):max(0, y + reach), max(0, x - reach):max(0, x + reach)]
+    out[near] = spots[near]
+    rows, cols = np.nonzero(spots)
+    if not out.any():
+        return out
+    part = np.s_[rows.min():rows.max() + 1, cols.min():cols.max() + 1]
+    all_, some = spots[part], out[part]                                         # what is written in here is written in `out`
+    while True:
+        wider = some.copy()
+        wider[1:] |= some[:-1]
+        wider[:-1] |= some[1:]
+        wider[:, 1:] |= some[:, :-1]
+        wider[:, :-1] |= some[:, 1:]
+        wider &= all_
+        if (wider == some).all():
+            return out
+        some[:] = wider
 
 
 def row_then(shot: Shot, rect: Rect) -> Row:

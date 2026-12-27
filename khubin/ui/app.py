@@ -93,6 +93,7 @@ class App:
 
     def on_confirm(self, p: dict) -> None:
         self._keep("confirm", p)
+        self.bar.host.asks(True)
 
     def on_ask(self, p: dict) -> None:
         self._keep("ask", p)
@@ -101,6 +102,7 @@ class App:
         for kind in ("confirm", "ask"):
             if self.last.get(kind, {}).get("id") == p.get("id"):
                 del self.last[kind]
+        self.bar.host.asks("confirm" in self.last)
         self.bar.page.send("close_card", **p)
 
     def on_show(self, p: dict) -> None:
