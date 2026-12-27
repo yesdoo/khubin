@@ -144,8 +144,11 @@ def by_address(address: str) -> Callable[[Seen], Play]:
 
 def a_folder(s: Seen) -> Play:
     s = yield 'open "File Explorer"\nlook\n'
-    if not s.controls:
-        note("the Explorer is still empty in the picture after it was opened", s.front)
+    for n in range(6):                                  # right after the login its first window stands there half empty for seconds, and hears no key
+        if s.find("Back"):
+            break
+        note("the Explorer is only half there in the picture after it was opened", s.front)
+        s = yield f"wait {600 + n}\nlook\n"
     s = yield from steps(s, lambda s: f'key ctrl+l\ntype {quoted(str(DOCUMENTS))}\nkey enter\n')
     s = yield from steps(s, lambda s: 'key ctrl+shift+n\ntype "งานใหม่"\nkey enter\n')
     s = yield from steps(s, lambda s: 'key f2\ntype "งานเสร็จแล้ว"\nkey enter "Rename the folder"\n')
