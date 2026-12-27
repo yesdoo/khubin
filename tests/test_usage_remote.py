@@ -10,7 +10,6 @@ import pytest
 
 from khubin.core.texts import tr
 from khubin.remote import address, server
-from tests.pace import SLOW
 from tests.remote_pages.browser import MAC, PHONE, PHONE_FLAT, SMALL_PHONE, browser, tab
 from tests.remote_pages.kit import FakeHub, free_port, page_server, picture, until
 from tests.test_app import running      # noqa: F401  the running core, a fixture
@@ -272,11 +271,14 @@ async def test_a_line_that_keeps_breaking_is_back_just_as_quickly():
 async def test_whoever_presses_stop_hears_that_it_has_not_arrived():
     hub = FakeHub()
     async with on_the_way(hub) as (line, r, t):
+        # Written down by the page itself: when the way back is found quickly, it stands there for less time than Playwright takes between two looks.
+        await t.page.evaluate("""() => { const box = document.getElementById("note"); window.said = [];
+          new MutationObserver(() => box.hidden || window.said.push(box.textContent)).observe(box, { attributes: true, childList: true }) }""")
         line.goes_quiet()
         await t.page.click("#stop")
-        await t.shows("#note", "It stops as soon as the connection is back", 1.5 * SLOW)
-        await until(lambda: hub.all("stop"), 4)
-        await t.gone("#note", 1)
+        await until(lambda: hub.all("stop"), 8)
+        assert "It stops as soon as the connection is back" in await t.page.evaluate("window.said")
+        await t.gone("#note", 2)
 
 
 async def test_an_answer_that_got_lost_is_asked_for_again():

@@ -9,7 +9,7 @@ from khubin.driver.mouse import BETWEEN, HOLD, Mouse
 from khubin.driver.own import Own
 from khubin.driver.stop import Refused, Stop
 
-from .pretend import BESIDE, RETINA, SLOW, Desk
+from .pretend import BESIDE, RETINA, SLOW, Desk, until
 
 
 class Rig:
@@ -135,9 +135,10 @@ def test_a_stop_takes_hold_at_once_and_leaves_nothing_pressed(rig, what):
     ended = []
 
     def later():
+        until(lambda: len(rig.desk.hand_did) >= 4)              # in the middle of it. After 0.2 s a slow computer had finished before it noticed
         ended.append(time.monotonic())
         rig.stop.newer(1)
-    threading.Timer(0.2, later).start()
+    threading.Thread(target=later, daemon=True).start()
     with pytest.raises(Refused) as e:
         do()
     assert e.value.code == "cancelled" and time.monotonic() - ended[0] < 0.15 * SLOW and not rig.desk.down
