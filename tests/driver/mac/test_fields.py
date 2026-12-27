@@ -208,6 +208,11 @@ def test_a_busy_program_is_waited_for(rig, page):
     page.busy = 3
     rig.types("hello")
     assert page.s.text() == "hello"
+    page.busy = 10**6
+    page.s.posted.clear()
+    begun = time.monotonic()
+    rig.types("hello", pid=11)
+    assert time.monotonic() - begun < 0.1, "nothing was clicked there: a browser that is starting gets its address at once"
 
 
 def test_with_a_tab_the_field_that_was_left_is_looked_at(rig, page):

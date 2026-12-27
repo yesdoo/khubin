@@ -93,8 +93,9 @@ def ready(pid: int, clicked: bool, stop: Stop, generation: int) -> Before | None
                 elsewhere = el is not None              # some programs do not say what has the keyboard
             except ax.NotAllowed:
                 return None
-            except ax.NoAnswer:                         # it is busy, and works off the click before the keys
-                pass
+            except ax.NoAnswer:                         # it is busy, with its start perhaps, and works off a click before the keys
+                if not clicked:
+                    return None
         if time.monotonic() > until:
             break
         stop.wait(LOOK, generation)

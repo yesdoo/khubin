@@ -706,7 +706,7 @@ def macos_asks_again(p: Person) -> None:
         M.run("killall", "-9", process, must=False)
     time.sleep(2)
     somebody_writes()
-    p.ai.plays["write works again"] = lambda s, n: 'type "works"\nlook' if n == 1 else 'done "It works."'
+    p.ai.plays["write works again"] = lambda s, n: 'done "It works."' if "works" in textedit() else 'type "works"\nlook'
     at, driver = p.asks("write works again", wait=False)["at"], pid_of("khubin.driver")
     asked = until(lambda: any(w.get("kCGWindowOwnerName") == "UserNotificationCenter" for w in
                               Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly, Q.kCGNullWindowID)), 12, 0.1)
