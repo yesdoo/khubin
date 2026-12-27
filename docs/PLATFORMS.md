@@ -293,6 +293,8 @@ New messages, in the way of DESIGN.md:
   contract, one line for each thing that holds or does not. `tests/ui/test_real.py` does it on Linux on a virtual desktop, elsewhere with
   `KHUBIN_REAL_DESKTOP=yes`. It has no hands: whether clicks go through the bar belongs into the tests of each system. For Windows those are
   `python -m tests.real.win_ui` (the ui alone) and `python -m tests.real.win_whole` (all of Khubin, the `khubin` command, and what stays behind).
+  `python -m tests.real.win_use Khubin-Setup.exe --out out` uses the finished installer like a person: first start, an AI that is a stand-in on the same
+  computer, real programs, everything that goes wrong, and with `--rest 15` a quarter of an hour of peace.
 
 ## The ears
 
