@@ -1,0 +1,19 @@
+/* The first five minutes: one thing at a time, in the middle of a window. Its parts are those of card.css, its buttons those of settings.css. */
+body { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+
+#top { height: 64px; padding: 0 20px 0 24px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+#top .dots { display: flex; gap: 8px; }
+#top .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--ink) / .2); transition: background-color .2s linear; }
+#top .dots .past { background: rgb(var(--ink) / .5); }
+#top .dots .here { background: var(--accent); }
+#top .choice.bar { justify-self: end; }
+
+#page { overflow-y: auto; display: grid; }
+#card { width: min(560px, 100% - 48px); margin: auto; padding: 8px 0 24px; }
+#card > * { animation: settle .18s var(--ease); }
+#card h1 { margin: 0 0 14px; font-size: 28px; line-height: 42px; }
+
+#foot { min-height: 76px; padding: 14px 24px 18px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgb(var(--ink) / .07); }
+#foot .quiet { height: 40px; padding: 0 12px; margin-left: -12px; border-radius: 20px; color: var(--quiet); }
+#foot .quiet:hover { color: var(--text); background: rgb(var(--ink) / .05); }
+#foot .word.accent { min-width: 132px; }
