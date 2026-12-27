@@ -530,6 +530,31 @@ def test_what_it_inherits(own, monkeypatch):
     run(go())
 
 
+def test_a_program_that_somebody_has_exchanged_gets_no_pictures(own, monkeypatch):
+    """Only where the system has given us permissions that this somebody does not have."""
+    async def go():
+        monkeypatch.setitem(local.WHOLE, local.tied.kind(), local.fingerprint(own.folder / local.TAG))
+        (own.program / "libggml-evil.so").write_text("it would be loaded too")
+        await own.start(CHOICE)
+        await own.stop()
+        monkeypatch.setattr(local.host, "guarded", lambda: True)
+        with pytest.raises(LocalError) as e:
+            await own.start(CHOICE)
+        assert e.value.code == "damaged" and not own.program and not own.is_here(CHOICE), "and the next time it is fetched anew"
+    run(go())
+
+
+def test_the_program_as_it_was_fetched_starts(own, monkeypatch):
+    async def go():
+        monkeypatch.setitem(local.WHOLE, local.tied.kind(), local.fingerprint(own.folder / local.TAG))
+        monkeypatch.setattr(local.host, "guarded", lambda: True)
+        (own.folder / local.TAG / ".DS_Store").write_text("the Finder was here")
+        await own.start(CHOICE)
+        assert own.running
+        await own.stop()
+    run(go())
+
+
 def test_devices(own):
     async def go():
         d = await own.devices()

@@ -357,6 +357,7 @@ contract: every name with its meaning. `NAMES` in it is the `__all__` of each mo
     keyfile.py  keys in a file that nobody else may read: where there is no keyring, and below KHUBIN_HOME on every system
     kept_file.py  the sign-in of ChatGPT: a file, on Windows locked with their account, and the turn to renew it, one process at a time
     tied.py     programs of others that we start (llama.cpp), so that they end with us
+    mac_apart.py  starts such a program on a Mac without lending it the permissions of Khubin
 
 Each of these can be imported on every computer; what only its own system has, it imports inside the function that needs it. So what they
 say and decide is tested everywhere (`tests/test_host.py`, `test_prompt.py`, `test_other_systems.py`).

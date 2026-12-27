@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from . import spawn
+from . import python, spawn
 
 log = logging.getLogger("khubin")
 
@@ -28,9 +28,17 @@ def program(name: str) -> str:
     return name + ".exe" if sys.platform == "win32" else name
 
 
+def _apart(command: Sequence[str], env: Mapping[str, str]) -> tuple[Sequence[str], dict[str, str]]:
+    """A Mac would lend them the permissions that the person has given to us: see mac_apart.py."""
+    if sys.platform != "darwin":
+        return command, dict(env)
+    return [python(), "-m", "khubin.host.mac_apart", *command], {**env, "PYTHONPATH": str(Path(__file__).parents[2])}      # it does not start in our folder
+
+
 async def once(command: Sequence[str], folder: Path, env: Mapping[str, str], seconds: float) -> str:
     """What it prints. Raises OSError when it cannot be started or does not end."""
-    p = await asyncio.create_subprocess_exec(*command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=folder, env=dict(env), **spawn())
+    words, env = _apart(command, env)
+    p = await asyncio.create_subprocess_exec(*words, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=folder, env=env, **spawn())
     try:
         return (await asyncio.wait_for(p.communicate(), seconds))[0].decode("utf-8", "replace")
     except asyncio.TimeoutError:
@@ -49,7 +57,8 @@ class Tied:
     @classmethod
     async def start(cls, command: Sequence[str], folder: Path, env: Mapping[str, str]) -> Tied:
         """Raises OSError when the system does not let it start."""
-        how: dict[str, Any] = {"stdout": subprocess.DEVNULL, "stderr": subprocess.PIPE, "cwd": folder, "env": dict(env), "limit": 1 << 20, **spawn()}
+        command, env = _apart(command, env)
+        how: dict[str, Any] = {"stdout": subprocess.DEVNULL, "stderr": subprocess.PIPE, "cwd": folder, "env": env, "limit": 1 << 20, **spawn()}
         if sys.platform == "win32":
             p = await asyncio.create_subprocess_exec(*command, stdin=subprocess.DEVNULL, **how)
             return cls(p, _tie(p.pid))
