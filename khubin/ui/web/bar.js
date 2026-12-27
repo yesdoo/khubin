@@ -184,11 +184,11 @@ capsule.addEventListener("pointerdown", (e) => {
   if (e.button !== 0 || e.target.closest("button")) return;
   if (S.typing && e.target === field.box) return;               // place the caret, select text
   e.preventDefault();
-  press = { x: e.clientX, grip: e.clientX - capsule.getBoundingClientRect().left, id: e.pointerId };
+  press = { x: e.screenX, grip: e.clientX - capsule.getBoundingClientRect().left, id: e.pointerId };
   capsule.setPointerCapture(e.pointerId);
 });
 capsule.addEventListener("pointermove", (e) => {
-  if (!press || Math.abs(e.clientX - press.x) < 6) return;
+  if (!press || Math.abs(e.screenX - press.x) < 6) return;       // on the screen: the window may glide under a hand that keeps still
   T.send("drag", { grip: press.grip, width: capsule.offsetWidth });         // Python follows the mouse from here
   press = null;
 });
