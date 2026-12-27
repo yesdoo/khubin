@@ -94,7 +94,7 @@ You can go on talking while it works: "no, the other one".
 
 ## If something does not work
 
-In the menu **⋮** of the bar: **Report a problem**. You see everything that would be sent, and it never holds pictures or your words. Sending it needs a GitHub account, and everybody can read it. Or [ask](https://github.com/yesdoo/khubin/discussions), in any language.
+In the menu **⋮** of the bar: **Report a problem**. You see everything that would be sent, and it never holds pictures or your words. Sending it needs a GitHub account, and everybody can read it. Without one, write to dancingcatttt@gmail.com. Or [ask](https://github.com/yesdoo/khubin/discussions), in any language.
 
 ## Changing it
 
