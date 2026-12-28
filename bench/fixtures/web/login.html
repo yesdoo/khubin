@@ -1,0 +1,11 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sign in</title>
+<link rel="stylesheet" href="/static/base.css"><script src="/static/base.js"></script>
+<style>:root { --accent: #14532d } body { display: grid; place-items: center; background: #14532d linear-gradient(160deg, #1b6b3c, #0d3b20) } .card { width: 400px; padding: 38px; display: grid; gap: 18px; border: 0 } label:not(.row) { display: grid; gap: 6px; font-weight: 600 } .main { padding: 11px }</style></head><body><main class="card" id="card"></main>
+<script>
+document.title = t("เข้าสู่ระบบ – อินทราเน็ตบ้านเรา", "Sign in – Baanrao intranet"); const inside = () => { document.title = t("หน้าหลัก – อินทราเน็ตบ้านเรา", "Home – Baanrao intranet"); $("#card").innerHTML = `<h1>${t("สวัสดีคุณณภัทร", "Hello Napat")}</h1><p class="quiet">${t("คุณเข้าสู่ระบบแล้ว ไม่มีประกาศใหม่", "You are signed in. Nothing new today.")}</p>`; };
+get().then(S => { if (S.signed_in) return inside(); $("#card").innerHTML = `<div><h1>${t("อินทราเน็ตบ้านเรา", "Baanrao intranet")}</h1><p class="quiet">${t("เข้าสู่ระบบเพื่อใช้งาน", "Sign in to continue")}</p></div><form id="f" style="display:grid;gap:16px"><label>${t("ชื่อผู้ใช้", "User name")}<input name="user" autocomplete="off"></label><label>${t("รหัสผ่าน", "Password")}<input type="password" name="password" autocomplete="off" data-spot="password"></label>
+  <label class="row small"><input type="checkbox" name="stay">${t("จำฉันไว้ในเครื่องนี้", "Keep me signed in")}</label><span class="error" role="alert"></span><button class="main">${t("เข้าสู่ระบบ", "Sign in")}</button></form><a href="#" id="help" class="small">${t("ลืมรหัสผ่าน?", "Forgot your password?")}</a>`;
+  $("#f").onsubmit = async e => { e.preventDefault(); const r = await act("enter", { user: $("[name=user]").value, password: $("[name=password]").value }); r.signed_in ? inside() : $(".error").textContent = t("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", "Wrong user name or password"); };
+  $("#help").onclick = e => { e.preventDefault(); act("help", { help_opened: true }); toast(t("ติดต่อฝ่ายไอที โทร 1150", "Please call IT at 1150")); }; });
+</script></body></html>
