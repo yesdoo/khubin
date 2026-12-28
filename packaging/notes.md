@@ -4,7 +4,7 @@
 Mac และ Windows จะเตือนเพราะยังไม่รู้จักคู่บิน [ดูวิธีเปิดครั้งแรก](https://github.com/yesdoo/khubin/blob/main/README.th.md#ดาวน์โหลด)
 
 - **เลือก AI เอง:** บัญชี ChatGPT Plus หรือ Pro, คีย์ฟรีของ Google Gemini, คีย์ของ Claude หรือ OpenAI, บริการอื่น หรือ AI ในเครื่องของคุณ
-- **พูดไทยและอังกฤษ:** ระบบฟังเสียงมากับคู่บินและทำงานในเครื่องของคุณ จะเลือก OpenRouter, OpenAI, บริการอื่น หรือ[คอมพิวเตอร์ในวงแลน](https://github.com/yesdoo/khubin/blob/main/docs/speech-at-home.md)แทนก็ได้ และตั้งเองได้ว่าเงียบนานแค่ไหนจึงปิดไมโครโฟน
+- **พูดไทยและอังกฤษ:** ระบบฟังเสียงของคู่บินทำงานในเครื่องของคุณ (โหลดครั้งเดียว 680 MB) จะเลือก OpenRouter, OpenAI, บริการอื่น หรือ[คอมพิวเตอร์ในวงแลน](https://github.com/yesdoo/khubin/blob/main/docs/speech-at-home.md)แทนก็ได้ และตั้งเองได้ว่าเงียบนานแค่ไหนจึงปิดไมโครโฟน
 - **สั่งจากมือถือ:** ดูหน้าจอและพูดผ่านมือถือของคุณเองได้ผ่าน Tailscale ระหว่างนั้นแถบบนคอมพิวเตอร์จะเป็นรูปมือถือ
 - **หยุดได้ทันที:** กด Esc สองครั้ง ก่อนส่ง จ่ายเงิน หรือลบถาวร คู่บินถามก่อน แต่ก็พลาดได้ อยู่ดูด้วย
 
@@ -18,7 +18,7 @@ Say or type what you want, and watch Khubin do it with the mouse and the keyboar
 A Mac and Windows warn you, because they do not know Khubin yet: [how to open it the first time](https://github.com/yesdoo/khubin#download).
 
 - **Choose the AI yourself:** a ChatGPT Plus or Pro plan, a free key from Google Gemini, a key from Claude or OpenAI, another service, or an AI on your computer.
-- **Talk in Thai or English:** the speech recognition comes with Khubin and runs on your computer. You can choose OpenRouter, OpenAI, another service or [a computer in your network](https://github.com/yesdoo/khubin/blob/main/docs/speech-at-home.md) instead, and set how much silence turns the microphone off.
+- **Talk in Thai or English:** Khubin's own speech recognition runs on your computer (680 MB, fetched once). You can choose OpenRouter, OpenAI, another service or [a computer in your network](https://github.com/yesdoo/khubin/blob/main/docs/speech-at-home.md) instead, and set how much silence turns the microphone off.
 - **From your phone:** see the screen and talk through your own phone, by way of Tailscale. Meanwhile the bar on the computer shows a telephone.
 - **Stop at once:** Esc twice. Khubin asks before it sends, pays or deletes for good, but it can miss one: stay and watch.
 
