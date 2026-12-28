@@ -70,6 +70,28 @@ async def test_what_the_service_has_heard_is_what_the_ai_is_told(running, monkey
         assert bar[-1] == {"text": THEIRS, "final": True} and THEIRS not in [p["text"] for p in bar[:-1] if not p["final"] and p.get("wait")]
 
 
+async def test_what_leaves_is_what_they_have_said_and_nothing_else(running, monkeypatch):  # noqa: F811
+    async with StandIn("speaches", says=THEIRS) as service:
+        me = Speaker(running, service)
+        await me.begins(monkeypatch, late=0)
+        running.answers[:] = ['done "ok"\n'] * 9
+        noise = np.random.default_rng(1).normal(0, 900, 32000).astype("<i2")
+        said = np.concatenate([noise, room(0.6), CLEAR_THE_CACHE, room(1.5)])
+        await me.says(said)
+        await until(lambda: running.session.log, 5 * SLOW)
+        begin, words = said.astype("<i2").tobytes().find(service.asked[0].sound) / 32000, 2.6
+        assert len(service.asked) == 1 and 2.0 < begin < words, "bit by bit a piece of it, from a moment before the first word, and nothing of the noise"
+        assert begin + len(service.asked[0].sound) / 32000 < words + len(CLEAR_THE_CACHE) / 16000 + 0.4, "and to a moment behind the last one"
+        me.phone.listen(False)
+        await me.says(CLEAR_THE_CACHE, room(1.0))
+        me.phone.listen(True)
+        running._on_ui("hearing", {"do": "disconnect", "way": "other"}, None)
+        await until(lambda: running.settings["hearing"]["way"] == "own")
+        await me.says(room(0.3), CLEAR_THE_CACHE, room(1.2))
+        await until(lambda: len(running.session.log) > 1, 5 * SLOW)
+        assert len(service.asked) == 1, "nothing when the microphone is off, and nothing after they have left"
+
+
 async def test_stop_does_not_wait_for_the_service(running, monkeypatch):  # noqa: F811
     async with StandIn("speaches", says=THEIRS) as service:
         me = Speaker(running, service)

@@ -402,8 +402,8 @@ asks, whoever has put something in. Windows runs commands in more places: the se
 of the windows where a file is chosen; there it asks about what looks like a command line and about whatever was pasted, because pages
 that pretend to be a captcha have people do just that. An old window of a Windows terminal runs every line at once when something is pasted, so there the
 pasting itself asks. The console of a web page runs what is written there as the page would. Whoever opens a file that is a program is asked, and the
-driver says what it is really called, because Windows shows `invoice.pdf` for `invoice.pdf.exe`. An address that has a sentence or a mail address in it is
-asked about too: a page only has to talk the AI into opening it, and the words are gone. Not when they are the person's own, a link that they have given or a
+driver says what it is really called, because Windows shows `invoice.pdf` for `invoice.pdf.exe`. An address that has a sentence, in one piece or in several,
+or a mail address in it is asked about too: a page only has to talk the AI into opening it, and the words are gone. Not when they are the person's own, a link that they have given or a
 search for what they said, nor at a search engine under its own name. Below "Save changes?" a plain "No", as many programs of Windows offer it, counts
 as throwing the work away.
 
@@ -444,7 +444,10 @@ afterwards, on purpose). With a service:
   keyboard or a click, whatever waits goes on first, with our words. A button on a card counts at once, but the hands wait: if the words turn
   out to be something new, nothing is done.
 - A yes to a card has to be heard by ours. When only the service has heard one, the bar asks for the clear word or the button. A "no" or a
-  "stop" counts from either. And what only the service takes for a plain command presses no key: it goes to the AI, whose steps the guard sees.
+  "stop" counts from either. The same goes for "without saving", which otherwise lets the "Don't Save" of a program pass without a question. And what
+  only the service takes for a plain command presses no key: it goes to the AI, whose steps the guard sees.
+- Of a long sentence the bar shows the end. When its words are those of a service, the beginning stands below while the AI thinks, or nobody would
+  notice that something was put in front of what they have said.
 - When the ears are started again, the microphone is lost or another service is chosen, whatever waits goes on with our words.
 - `Hearing.wake()` is called when a microphone opens, and when a voice begins: one that never closes by itself may have been open for hours.
 
@@ -475,14 +478,18 @@ server at home when the microphone opens or a voice begins after four minutes wi
 model away, one that was off may be back, and in another network a stranger may have that address. A computer at home is asked
 one thing at a time.
 
-Nobody can be chosen before the test sentence has come back from them ("ล้าง cache ใน Chrome", spoken by a computer). It shows
-whether they know Thai, which they need not when the person speaks English to us, and whether they answer within 5 s; not
-whether they are good. For that there were 40 sentences in Thai with English names in them, spoken by a computer: of 100
-letters ours, which knows these names, got 8 wrong, Qwen3-ASR 1.7B 9, Whisper large-v3 10, its turbo 16, medium 29, small 32.
+Nobody can be chosen before the test sentence has come back from them ("ล้าง cache ใน Chrome", spoken by a computer). An
+address, a key or a model that only lacks credit, or is out of order just now, is remembered all the same, but it takes the
+place of nobody who is in use or has worked before. The sentence shows whether they know Thai, which they need not when the
+person speaks English to us, and whether they answer within 5 s; not whether they are good. For that there were 40 sentences
+in Thai with English names in them, spoken by a computer: of 100 letters ours, which knows these names, got 8 wrong,
+Qwen3-ASR 1.7B 9, Whisper large-v3 10, its turbo 16, medium 29, small 32.
 Eight programs were tried; `tests/ways/fake_hearing.py` says back what they have answered.
 
 The key lies in the store of the system as `speech <base>`. When there is none, the key counts with which the AI is asked at
-the same service, and then the budget of that AI counts for both.
+the same service, and then the budget of that AI counts for both; when nobody names a price, 0.6 US cents a minute are
+counted, rather too much than too little. Somebody who is connected but not in use hears nothing of us, and whoever leaves a
+service sends it nothing more from that moment on, however long the store of keys takes to forget the key.
 
 **Memory.** One long-lived session with the AI per open bar. When the conversation passes 45 pictures or 140k tokens, or nobody has
 asked anything for 45 minutes, a fresh warm session takes over with a short text summary written by us.

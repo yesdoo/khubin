@@ -31,8 +31,8 @@ from .ways.hearers import LEAST, WHO, Who, key_for, patience
 from .ways.net import at_home
 from .ways.openai_protocol import LIST, ServiceError
 from .ways.purse import Purse
-from .ways.transcribe import THAI, WORDS, Line, believed, length, service_at
-from .ways.way import GONE, Step, Taken
+from .ways.transcribe import THAI, UNKNOWN, WORDS, Line, believed, length, service_at
+from .ways.way import GONE, NOT_GONE, Step, Taken
 
 log = logging.getLogger("khubin")
 # Seconds in which nobody asks a service that has failed: from the second time on, longer each time; or at once the long one, when only the person can help.
@@ -108,6 +108,7 @@ class Hearing:
         finally:
             for purse in purses if cost else ():
                 purse.add(cost)
+                purse.guessed = purse.guessed or use.line.price == UNKNOWN
         return words
 
     def wake(self) -> None:
@@ -202,6 +203,8 @@ class Hearing:
             if 0 < of.get("budget", 0) <= purse.month:
                 raise ServiceError("limit", "", "own_budget")
             purses.append(purse)
+            if of.get("budget", 0) and use.line.service.needs_key:
+                use.line.price = use.line.price or UNKNOWN
         return key, purses
 
     def _purse(self, way: str) -> Purse:
@@ -268,8 +271,10 @@ class Hearing:
         """They are in the settings: whoever had been given up gets another chance. And what may have changed: keys, and what runs on this computer."""
         self._told_at.clear()
         if use := self._in_use():
-            use.failed, use.doubted = 0, False
+            use.failed, use.doubted = 0, use.doubted and use.line.at_home
             self._rested(use)
+            if use.doubted:                             # somebody else may have that address by now: two words first, as in wake()
+                self._rouse(use)
         await self._look_for_keys()
         self.tell()
         self._offers, self._models = await asyncio.gather(hearers.nearby(), self._models_of_other())
@@ -284,7 +289,7 @@ class Hearing:
                 self._keys[way] = False
 
     async def _models_of_other(self) -> list[str]:
-        if not self._keys.get("other"):
+        if self.settings["hearing"]["way"] != "other" or not self._keys.get("other"):         # only shown for the one in use, and nobody else is to hear of us
             return []
         line = Line(service_at(self.settings["hearing"]["of"]["other"]["address"]), hurry=LEAST)
         try:
@@ -342,8 +347,14 @@ class Hearing:
         if taken.kept:
             self._change_over()                         # also when nothing but the key is new
             self._told_at.clear()
-        if taken.about:                                 # also when it only lacks credit: then nobody has to type it again
-            self._set(way if taken.kept else h["way"], {**h["of"], way: {**h["of"].get(way, {}), **taken.about}})
+        before = h["of"].get(way, {})
+        # Also when it only lacks credit: then nobody has to type it again. But it does not take the place of one that is in use, or has worked before.
+        if taken.kept or taken.about and way != h["way"] and "seconds" not in before:
+            self._set(way if taken.kept else h["way"], {**h["of"], way: {**before, **taken.about}})
+        # An address that stands nowhere any more takes its key along: nobody could ask us to forget it. OpenRouter and OpenAI have an entry of their own.
+        stays = {self.settings["hearing"]["of"].get(way, {}).get("address"), *(w.service.base for w in WHO.values() if w.service), None}
+        for left in {before.get("address"), taken.about.get("address")} - stays:
+            await asyncio.to_thread(keys.forget, hearers.key_name(left))
         await self._look_for_keys()
         self.tell()
         if way == "other" and taken.kept:
@@ -351,12 +362,13 @@ class Hearing:
             self.tell()
 
     async def _disconnect(self, way: str) -> None:
-        """Forgets the key for speech, but never the one with which an AI is asked at the same service."""
-        s = WHO[way].service
-        if base := s.base if s else self.settings["hearing"]["of"].get(way, {}).get("address"):
-            await asyncio.to_thread(keys.forget, hearers.key_name(base))
-        h, self._said = self.settings["hearing"], (way, Taken(False, GONE))
+        """Forgets the key for speech, but never the one with which an AI is asked at the same service. First nobody is sent there any more: the store of keys
+        may take its time, or refuse."""
+        s, h, self._said = WHO[way].service, self.settings["hearing"], (way, Taken(False, GONE))
         self._set("own" if h["way"] == way else h["way"], {k: v for k, v in h["of"].items() if k != way})
+        base = s.base if s else h["of"].get(way, {}).get("address")
+        if base and not await asyncio.to_thread(keys.forget, hearers.key_name(base)):
+            self._said = way, Taken(False, NOT_GONE, code="unknown")
         await self._look_for_keys()
         self.tell()
 

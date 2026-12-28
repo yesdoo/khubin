@@ -108,13 +108,14 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
     typed = tidy(given.get("key", ""))
     if typed and (who.service or s in KNOWN.values()) and (wrong := of_another(typed, s.name)):
         return wrong
+    if not (typed and model):                           # before the store of keys is asked: that may take its time
+        tell(Step(("กำลังต่อกับ " + s.name, "Connecting to " + s.name)))
     key = typed or (await asyncio.to_thread(key_for, s.base))[0]
     if s.needs_key and not key:
         return refused(ServiceError("no_key", "", "no_key").worded(s, "", WORDS))
     line = Line(s, model)
     try:
         if not model:
-            tell(Step(("กำลังต่อกับ " + s.name, "Connecting to " + s.name)))
             there = await once_allowed(lambda: _ready(line, lambda: line.models(key), LIST_AT_HOME if line.at_home else LIST), tell)
             if len(there) > 1:
                 return Taken(False, CHOOSE, code="model", choices=there)
@@ -136,9 +137,11 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
     finally:
         await line.close()
     if taken.about:
+        name = key_name(line.service.base)
         taken.about |= {} if who.service else {"address": line.service.base}
-        if typed and not await asyncio.to_thread(keys.keep, key_name(line.service.base), typed) and taken.kept:
-            taken.says, taken.fix = NOT_SAVED, ""
+        if typed and (taken.kept or not await asyncio.to_thread(keys.read, name)):          # one that has not worked yet takes the place of no other
+            if not await asyncio.to_thread(keys.keep, name, typed) and taken.kept:
+                taken.says, taken.fix = NOT_SAVED, ""
     return taken
 
 

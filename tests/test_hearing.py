@@ -6,6 +6,7 @@ import gc
 import json
 import logging
 import random
+import threading
 import time
 from dataclasses import replace
 from urllib.parse import urlsplit
@@ -29,6 +30,7 @@ SOUND = bytes(range(256)) * 375                          # 3 s
 OWN, WORDS = "เปิดเมลของอะนัน", "เปิดเมลของ Anan"
 FOR_NOW = "Khubin listens by itself for now"
 NO_CREDIT = Trouble(402, {"error": {"code": 402, "message": "Insufficient credits"}})
+TOO_MANY = Trouble(429, {"error": {"code": 429, "message": "Rate limit reached"}})
 A_SENTENCE = 3 / 36000                                   # dollars, at the stand-in for OpenRouter
 
 
@@ -231,6 +233,68 @@ async def test_leaving_never_takes_the_key_of_the_ai_away(window, far):
         assert host.secret_get(f"speech {base}") is None and host.secret_get("openai") == "sk-1" and window.way("openai")["connected"]
 
 
+@pytest.mark.parametrize("full", [False, True], ids=["a store that takes its time", "a store that refuses"])
+async def test_who_has_left_is_told_nothing_more_whatever_the_store_of_keys_does(window, used, monkeypatch, full):
+    delete, waits = host.secret_delete, threading.Event()
+
+    def slowly(name):
+        waits.wait(5)
+        if full:
+            raise OSError(28, "No space left on device")
+        delete(name)
+    monkeypatch.setattr(host, "secret_delete", slowly)
+    window.hearing.do({"do": "disconnect", "way": "openrouter"})
+    await asyncio.sleep(0.05)
+    assert await window.ask() is None and not window.hearing.elsewhere and window.settings["hearing"] == {"way": "own", "of": {}}
+    waits.set()
+    await window.done()
+    assert await window.ask() is None and not used.asked and window.way("openrouter")["connected"] is full
+    assert window.now["said"]["says"] == "Disconnected" + ", but the key could not be deleted from this computer" * full
+
+
+@pytest.mark.parametrize("trouble", [Trouble(500, "Internal Server Error"), NO_CREDIT, TOO_MANY], ids=["broken", "no credit", "too many"])
+async def test_what_they_say_goes_to_nobody_who_has_failed(window, trouble):
+    """They try another address, it does not work, and the page says so. The next sentence went there all the same, and the one that worked was gone."""
+    async with StandIn("speaches", key="key-a", says=WORDS) as a, StandIn("speaches", trouble=[trouble] * 9) as b:
+        await take(window, a, model="Systran/faster-whisper-small")
+        was = window.settings["hearing"]
+        await window.do(do="connect", way="other", address=b.address, key="key-b", model="Systran/faster-whisper-small")
+        assert not window.now["said"]["ok"] and window.settings["hearing"] == was
+        assert host.secret_get(f"speech {a.address}") == "key-a"
+        assert host.secret_get(f"speech {b.address}") is None, "no key stays for an address that stands nowhere"
+        b.asked.clear()
+        assert await window.ask() == WORDS and not b.asked
+        await window.do(do="choose", way="own")
+        await window.do(do="connect", way="other", address=b.address, key="key-b", model="Systran/faster-whisper-small")
+        assert window.settings["hearing"] == {**was, "way": "own"}, "nor is one forgotten that has worked, while ours is in use"
+
+
+async def test_a_new_key_or_model_that_does_not_work_takes_the_place_of_none(window, used):
+    was, base = window.settings["hearing"], WHO["openrouter"].service.base
+    used.trouble = [NO_CREDIT]
+    await window.do(do="connect", way="openrouter", key="sk-or-v1-another-one")
+    assert window.now["said"]["code"] and window.settings["hearing"] == was and host.secret_get(f"speech {base}") == KEY
+    used.trouble = [NO_CREDIT]
+    await window.do(do="model", way="openrouter", model="elevenlabs/scribe-v3")
+    assert window.now["said"]["code"] and window.settings["hearing"] == was
+    used.asked.clear()
+    assert await window.ask() == WORDS and used.asked[0].fields["model"] == ["microsoft/mai-transcribe-2.5"]
+
+
+async def test_the_key_of_an_address_goes_with_it(window):
+    async with StandIn("speaches", key="key-a") as a, StandIn("speaches", key="key-b") as b:
+        await take(window, a, model="Systran/faster-whisper-small")
+        await window.do(do="connect", way="other", address="127.0.0.1:1", key="", model="m")
+        assert host.secret_get(f"speech {a.address}") == "key-a", "not for one that does not answer"
+        host.secret_put(f"speech {WHO['openrouter'].service.base}", KEY)
+        window.settings.set("hearing", {"way": "own", "of": {"other": {"address": WHO["openrouter"].service.base, "model": "m", "seconds": 1}}})
+        await take(window, b, model="Systran/faster-whisper-small")
+        assert host.secret_get(f"speech {b.address}") == "key-b"
+        assert host.secret_get(f"speech {WHO['openrouter'].service.base}") == KEY, "that one also stands under its own name"
+        await take(window, a, model="Systran/faster-whisper-small")
+        assert host.secret_get(f"speech {b.address}") is None
+
+
 async def test_a_key_that_they_have_taken_away_from_the_ai_is_gone_here_too(window, far):
     async with StandIn("openai", key="sk-1", says=WORDS) as s:
         far("openai", s)
@@ -289,6 +353,19 @@ async def test_the_budget_of_a_key_counts_for_both(window, far):
         host.secret_put(f"speech {base}", "sk-1")
         await window.do(do="look")
         assert await window.ask() == WORDS, "with a key of its own that budget is none of our business"
+
+
+async def test_a_budget_is_kept_when_nobody_names_a_price(window, far, monkeypatch):
+    """Groq says nothing of money, and nor did we: a television could spend all that is on the key."""
+    monkeypatch.setattr(transcribe, "DOLLARS_A_MINUTE", {})
+    async with StandIn("openai", key="sk-1", says=WORDS) as s:
+        far("openai", s)
+        host.secret_put("openai", "sk-1")
+        await window.do(do="choose", way="openai")
+        purse = ways.ways()["openai"].purse
+        assert await window.ask() == WORDS and purse.month == 0 and not purse.guessed, "without a budget nothing is made up"
+        window.settings.set("ai", {"way": "openai", "of": {"openai": {"budget": 0.01}}, "agreed": []})
+        assert [bool(await window.ask()) for _ in range(40)] == [True] * 34 + [False] * 6 and purse.month >= 0.01 and purse.guessed
 
 
 # ---------------------------------------------------------------- when it does not answer
@@ -445,6 +522,18 @@ async def test_a_model_that_does_not_wake_up_holds_nobody_up(window, at_home, mo
     assert window.said == [f"127.0.0.1:{at_home.port} takes too long to answer. {FOR_NOW}"] and window.hearing.elsewhere and await window.quickly()
 
 
+async def test_who_was_given_up_hears_two_words_first_when_they_open_the_settings(window, at_home):
+    """Somebody else may have that address by now. One look at why it does not work, and the next sentence went there."""
+    at_home.trouble = [Trouble(404, "<h1>Not Found</h1>")] * 9
+    assert await window.ask() is None and not window.hearing.elsewhere
+    at_home.asked.clear()
+    await window.do(do="look")
+    assert await window.ask() is None and at_home.asked and all(x.sound == transcribe.begun() for x in at_home.asked) and window.now["trouble"]
+    at_home.trouble = []
+    await window.do(do="look")
+    assert window.now["trouble"] == "" and window.hearing.elsewhere and await window.ask() == WORDS, "it has another chance, and they see at once how it goes"
+
+
 async def test_a_service_on_the_internet_needs_no_waking(window, used):
     window.hearing.wake()
     assert not window.jobs and not used.asked
@@ -466,6 +555,18 @@ async def test_a_store_of_keys_that_asks_the_person_first_holds_nobody_up(window
     monkeypatch.setattr(H, "key_for", lambda _base: time.sleep(1) or ("", ""))
     t = time.monotonic()
     assert await window.ask() is None and time.monotonic() - t < 0.9 and not used.asked
+
+
+async def test_a_store_of_keys_that_takes_its_time_leaves_nobody_wondering(window, used, monkeypatch):
+    await window.do(do="choose", way="own")
+    read, waits = host.secret_get, threading.Event()
+    monkeypatch.setattr(host, "secret_get", lambda name: waits.wait(5) and read(name))
+    window.hearing.do({"do": "choose", "way": "openrouter"})
+    await asyncio.sleep(0.05)
+    assert window.hearing.facts()["fetching"] == -1 and window.hearing.facts()["ai_says"] == "Connecting to OpenRouter", "they have pressed it, and see that"
+    waits.set()
+    await window.done()
+    assert window.now["chosen"] == "openrouter"
 
 
 async def test_an_answer_that_nobody_should_believe(window, used):
@@ -589,6 +690,18 @@ async def test_a_look_costs_nothing_and_tells_nobody_anything(window, far, monke
         assert not a.asked and not b.asked + b.looked
 
 
+async def test_who_is_not_in_use_hears_nothing_of_us(window, at_home):
+    """Not even that somebody has opened the settings. Its models are only shown while it is in use."""
+    await window.do(do="choose", way="own")
+    at_home.asked.clear()
+    at_home.looked.clear()
+    await window.do(do="look")
+    window.hearing.wake()
+    assert await window.ask() is None and not at_home.asked + at_home.looked and window.way("other")["connected"]
+    await window.do(do="choose", way="other")
+    assert window.now["chosen"] == "other" and at_home.looked and "gemma4:e2b" in window.way("other")["models"]
+
+
 async def test_leaving_hangs_up(window, used, recwarn):
     await window.ask()
     window.hearing.do({"do": "connect", "way": "openrouter", "key": KEY})
@@ -609,3 +722,51 @@ def test_settings_that_make_no_sense(home, value):
     """Above all: a key has no place in there."""
     with pytest.raises(ValueError):
         Settings().set("hearing", value)
+
+
+# ---------------------------------------------------------------- everything at random
+
+
+@pytest.mark.parametrize("seed", range(40))
+async def test_to_whom_a_sentence_goes_whatever_they_press(window, far, monkeypatch, seed):
+    """Somebody talks and meanwhile presses everything in the settings, in any order. A sentence goes only to whom the test sentence has come back from, with
+    that key and that model; a key only to whom it was typed for; and none into the settings."""
+    r = random.Random(seed)
+    monkeypatch.setattr(H, "REST", 0.02)
+    monkeypatch.setattr(H, "LONG_REST", 0.05)
+    troubles = [NO_CREDIT, TOO_MANY, Trouble(404, "<h1>Not Found</h1>"), Trouble(200, {"text": ""})]
+    models = {"speaches": ["Systran/faster-whisper-small", "nope", ""], "localai": ["small-q5", "nope", ""],
+              "openrouter": list(WHO["openrouter"].models), "openai": ["gpt-transcribe"]}
+    keys = {"speaches": "key-a", "localai": "key-b", "openrouter": KEY, "openai": "sk-proj-1"}
+    there = {name: StandIn(name, key=key, says=WORDS) for name, key in keys.items()}
+    good, typed, connect = set(), {name: {""} for name in there}, hearers.connect
+
+    async def noted(who, *a):
+        if (taken := await connect(who, *a)).kept:
+            base = taken.about.get("address") or who.service.base
+            good.add((base.replace("localhost", "127.0.0.1"), hearers.key_for(base)[0], taken.about["model"]))
+        return taken
+    monkeypatch.setattr(hearers, "connect", noted)
+    async with there["speaches"], there["localai"], there["openrouter"], there["openai"]:
+        far("openrouter", there["openrouter"]), far("openai", there["openai"])
+        for _ in range(60):
+            name, s = r.choice(list(there.items()))
+            s.trouble = [r.choice(troubles)] * r.randint(1, 3) if r.random() < .45 else []
+            what = r.choice(["connect"] * 3 + ["ask"] * 3 + ["choose", "model", "disconnect", "cancel", "look", "own"])
+            way, key, model = name if name in WHO else "other", r.choice([s.key, s.key, "", "wrong"]), r.choice(models[name])
+            if what == "ask":
+                assert await window.ask() in (None, WORDS)
+            elif what == "own":
+                window.hearing.do({"do": "choose", "way": "own"})
+            else:
+                typed[name].add(key if what == "connect" else "")
+                more = {"connect": {"key": key, "model": model, "address": s.address}, "model": {"model": model}}
+                window.hearing.do({"do": what, "way": way} | more.get(what, {}))
+            await (window.done() if r.random() < .7 else asyncio.sleep(r.choice([0, .001, .01])))
+            for name, s in there.items():
+                for x in s.asked:
+                    key, model = x.headers.get("Authorization", "").removeprefix("Bearer "), x.fields.get("model", [""])[0]
+                    assert key in typed[name] and (x.sound != SOUND or (s.address, key, model) in good), (name, key, model)
+                s.asked.clear()
+            assert not any(k in (host.config_dir() / "settings.json").read_text("utf-8") for k in keys.values())
+        await window.done()

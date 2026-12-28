@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import socket
 import ssl
+from contextlib import suppress
 from functools import cache
 from urllib.parse import urlsplit
 from urllib.request import getproxies, proxy_bypass
@@ -25,11 +27,15 @@ def trusted() -> ssl.SSLContext:
 
 def at_home(host: str) -> bool:
     """On this computer or in the person's own network."""
+    with suppress(OSError, ValueError):                 # as the system reads it: 134744072 is 8.8.8.8, and no name of a computer
+        host = socket.inet_ntoa(socket.inet_aton(host))
     try:
         ip = ipaddress.ip_address(host)
-        return ip.is_private or ip.is_loopback or ip.is_link_local or ip in TAILNET
-    except ValueError:
-        return "." not in host or host.endswith((".localhost", ".local", ".lan", ".internal", ".home.arpa", ".ts.net"))
+    except ValueError:                                  # other letters may hide a dot: "evil。example" is evil.example for whoever looks it up
+        return host.isascii() and ("." not in host or host.endswith((".localhost", ".local", ".lan", ".internal", ".home.arpa", ".ts.net")))
+    if ip.version == 6 and (ip.sixtofour or ip.teredo):         # these lead to somebody on the internet
+        return False
+    return ip.is_private or ip.is_loopback or ip.is_link_local or ip in TAILNET
 
 
 def way_out(address: str) -> str | None:

@@ -38,7 +38,7 @@
 ## ถ้าคุณเลือกบริการฟังเสียงอื่น
 
 คู่บินฟังเสียงเองในเครื่องของคุณเสมอ ในการตั้งค่า > เสียง คุณเลือกให้บริการอื่นฟังซ้ำด้วยได้ จากนั้นเสียงของทุกประโยคที่คู่บินได้ยินตอนไมโครโฟนเปิดอยู่จะส่งตรงจากเครื่องของคุณไปที่นั่น รวมถึงที่คุณคุยกับคนข้าง ๆ
-ความเงียบและคำสั่งสั้น ๆ ที่คู่บินเข้าใจเอง เช่น “หยุด” ไม่ถูกส่งไป เราอ่านจากหน้าของบริษัทเมื่อ 28 ธันวาคม 2026
+ความเงียบและคำสั่งสั้น ๆ ที่คู่บินเข้าใจเอง เช่น “หยุด” หรือ “เลื่อนลง” ไม่ถูกส่งไป ยกเว้น “เปิด” ตามด้วยชื่อโปรแกรม ซึ่งส่งไปเพราะชื่อฟังยาก เราอ่านจากหน้าของบริษัทเมื่อ 28 ธันวาคม 2026
 
 | ที่คุณเลือก | เสียงไปที่ไหน | เก็บหรือนำไปพัฒนา AI ไหม |
 |---|---|---|
@@ -56,7 +56,9 @@
 
 ## ลบทุกอย่าง
 
-ลบโปรแกรมตามปกติ แล้วเลือกให้ลบการตั้งค่าด้วย คีย์ที่ไม่ใช้แล้วให้ลบที่หน้าเว็บของบริษัท AI ด้วย ซึ่งเป็นที่เดียวที่ลบสิ่งที่ส่งไปแล้วได้
+ก่อนอื่นกด **เลิกเชื่อมต่อ** ในการตั้งค่า > AI และการตั้งค่า > เสียง คีย์ที่เก็บไว้ในเครื่องนี้จะถูกลบ แล้วลบโปรแกรมตามปกติ บน Windows จะถามว่าให้ลบการตั้งค่าด้วยไหม
+บน Ubuntu ดูคำสั่งได้[ที่นี่](docs/linux.md) บน Mac ย้ายคู่บินไปถังขยะ แล้วลบโฟลเดอร์ชื่อ Khubin ใน `~/Library/Application Support`, `~/Library/Logs` และ `~/Library/Caches` ด้วย
+คีย์ที่ไม่ใช้แล้วให้ลบที่หน้าเว็บของบริษัท AI ด้วย ซึ่งเป็นที่เดียวที่ลบสิ่งที่ส่งไปแล้วได้
 
 ---
 
@@ -98,7 +100,8 @@ Each company decides that, and may change it. We read their pages on 26 December
 ## If you choose another speech recognition
 
 Khubin always listens itself, on your computer. In Settings > Voice you can choose somebody else to hear it once more. Then the sound of every sentence that Khubin hears while the microphone is on goes there, straight
-from your computer, also what you say to people beside you. Silence is not sent, and neither are short commands that Khubin understands by itself, such as "stop". We read the pages of these companies on 28 December 2026:
+from your computer, also what you say to people beside you. Silence is not sent, and neither are short commands that Khubin understands by itself, such as "stop" or "scroll down"; only "open" and the name of a program
+is, because names are hard to hear. We read the pages of these companies on 28 December 2026:
 
 | Your choice | Where the sound goes | Is it kept, or used to improve an AI? |
 |---|---|---|
@@ -116,4 +119,6 @@ stay on your computer. These sites see your IP address, as every site does. The 
 
 ## Removing everything
 
-Remove the program as usual and let it remove the settings too. Delete a key that you no longer use on the site of the AI company; that is also the only place where something that was sent can be deleted.
+First press **Disconnect** in Settings > AI and in Settings > Voice: that deletes the key from this computer. Then remove the program as usual. Windows asks whether the settings should go too; for Ubuntu
+the command is [here](docs/linux.md); on a Mac move Khubin to the Trash, and with it the folders called Khubin in `~/Library/Application Support`, `~/Library/Logs` and `~/Library/Caches`.
+Delete a key that you no longer use on the site of the AI company as well; that is also the only place where something that was sent can be deleted.

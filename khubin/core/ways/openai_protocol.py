@@ -13,6 +13,7 @@ import asyncio
 import base64
 import io
 import json
+import math
 import re
 import time
 import uuid
@@ -50,6 +51,9 @@ SILENCE = 60                    # seconds without a single byte in the middle of
 CONNECT = 6                     # seconds until a computer takes our connection. One at home that is off never does, and a Mac would wait for more than a minute
 LIST, LIST_AT_HOME = 15, 45     # seconds for the list of models. While a Mac asks whether we may go into the local network it holds names back, for up to 35
 SHORT_WAIT = 3.0                # seconds that the person can wait for a service that says "in a moment"
+A_YEAR = 366 * 86400            # seconds: whoever asks us to wait for longer has made a mistake
+LONGEST = 10_000_000            # bytes of a list of models or a complaint: a camera at a mistyped address goes on for ever
+MOST_MODELS = 500               # among more nobody finds one, and the page would take seconds to show them
 GRACE = 0.25                    # seconds for the last bytes, when the reader has gone after a whole line: they say what the answer has cost
 STALE = {"prewarm": 1500, "ask": 240}   # seconds: OpenAI forgets the instructions after 30 minutes, Ollama puts the model away after 5
 PICTURE = 1436                  # tokens of a picture of 1456x819: 46 x 26 patches of 32 px, times 1.2
@@ -111,7 +115,7 @@ class ServiceError(BrainError):
         says, fix = words.get(self.about, (None, None))
         if self.about == "credit" and service.name == "OpenAI":
             fix = f"เติมเงินที่ {BILLING}", f"Add credit at {BILLING}"
-        about = service.name or service.base, model or "?", service.base
+        about = service.name or service.place, model or "?", service.place
         self.says = (says[0].format(*about), says[1].format(*about)) if says else None
         self.fix = (fix[0].format(*about), fix[1].format(*about)) if fix else None
         return self
@@ -153,6 +157,11 @@ class Service:
     patience: float = 20.0              # seconds until the service at least says that it has heard us
     second_ask: float = 4.0             # for Mind: seconds of silence before the spare session is asked too. give_up is at least as long
 
+    @property
+    def place(self) -> str:
+        """Its address for the person and for the log: without the password that some have in it."""
+        return re.sub(r"//[^/]*@", "//", self.base)
+
 
 # image.context_compression is said to depend on the model and the line when it is not given. Every place has to be exact, so: never.
 OPENAI = Service("OpenAI", "https://api.openai.com/v1", "responses", warm="prewarm", door="/", packs=True, detail="original", effort="low",
@@ -192,12 +201,12 @@ def service_for(address: str) -> Service:
     if host in KNOWN:
         return KNOWN[host]
     base = a if u.path.strip("/") else a + "/v1"
-    if host.endswith(".api.openai.com"):        # eu.api.openai.com and the like: everything stays in that region
-        return replace(OPENAI, base=base)
     if at_home(host):
         return replace(HOME, name=PORTS.get(port or 0, host), base=base)
     if u.scheme == "http":
         raise ServiceError("unknown", "the key and the pictures would travel unprotected: the address has to begin with https", "address")
+    if host.endswith(".api.openai.com"):        # eu.api.openai.com and the like: everything stays in that region
+        return replace(OPENAI, base=base)
     return Service(host, base, extra={"temperature": 0.1})
 
 
@@ -256,16 +265,16 @@ def _sum(p: tuple[float, ...], read: int, cached: int, stored: int, wrote: int) 
 
 
 def named_price(u: Mapping[str, Any]) -> float | None:
-    """What an answer has cost, when the service says so."""
-    if isinstance(ticks := u.get("cost_in_usd_ticks"), (int, float)):           # xAI
-        return ticks / 1e10
+    """What an answer has cost, when the service says so. NaN is none: with it no sum is ever more than a budget, and no page can read it."""
     cost = u.get("cost")
+    if isinstance(ticks := u.get("cost_in_usd_ticks"), (int, float)):           # xAI
+        cost = min(ticks, 1e300) / 1e10
     if isinstance(cost, dict):                                                  # Perplexity
         cost = cost.get("total_cost")
-    if not isinstance(cost, (int, float)):
+    if not isinstance(cost, (int, float)) or not 0 <= cost < math.inf:
         return None
-    if u.get("is_byok"):                                                        # OpenRouter with a key of another company: that one sends a bill too
-        cost += (u.get("cost_details") or {}).get("upstream_inference_cost") or 0
+    if u.get("is_byok") and isinstance(more := u.get("cost_details"), dict) and isinstance(theirs := more.get("upstream_inference_cost"), (int, float)):
+        cost += theirs if 0 <= theirs < math.inf else 0                         # OpenRouter with a key of another company: that one sends a bill too
     return cost
 
 
@@ -283,7 +292,7 @@ def _read_error(body: str) -> tuple[str, str, str]:
     try:
         d = json.loads(body)
     except (ValueError, RecursionError):
-        return "", "", re.sub(r"<[^>]*>|\s+", " ", body).strip()[:300]          # the page of some server in between
+        return "", "", re.sub(r"<[^<>]*>|\s+", " ", body).strip()[:300]         # the page of some server in between. [^>]: minutes for a megabyte of "<"
     if isinstance(d, list) and d and isinstance(d[0], dict):                    # Google
         d = d[0]
     if not isinstance(d, dict):
@@ -296,11 +305,11 @@ def _read_error(body: str) -> tuple[str, str, str]:
             text = "; ".join(f"{'.'.join(map(str, x.get('loc', [])))}: {x.get('msg', '')}" for x in det if isinstance(x, dict))
             return "", text, text[:600]
         more = meta if isinstance(meta := e.get("metadata"), dict) else {}      # OpenRouter
-        kind = " ".join(str(x) for x in (e.get("code"), e.get("type"), more.get("error_type"), more.get("provider_code"), more.get("limit_source")) if x)
+        kind = " ".join(str(x)[:100] for x in (e.get("code"), e.get("type"), more.get("error_type"), more.get("provider_code"), more.get("limit_source")) if x)
         text, param = e.get("message") or e.get("msg") or det or e.get("title") or "", str(e.get("param") or "")         # title: Paxa Labs, and RFC 9457
         text = text if isinstance(text, str) else json.dumps(text)
         if raw := more.get("raw"):                                              # what the company behind it has said: there stands the reason
-            inner = _read_error(raw if isinstance(raw, str) else json.dumps(raw))
+            inner = _read_error((raw if isinstance(raw, str) else json.dumps(raw))[:10_000])        # there may be one in this one too, and so on
             kind, param, text = f"{kind} {inner[0]}".strip(), param or inner[1], f"{text}: {inner[2]}"
         return kind, param, text[:600]
     return "", "", body[:300]
@@ -310,14 +319,12 @@ def _pause(headers: Mapping[str, str]) -> float | None:
     """How long the service asks us to wait, in seconds."""
     if headers.get("x-should-retry") == "false":
         return None
+    wait, after = None, headers.get("retry-after", "")
+    with suppress(ValueError, TypeError, OverflowError):
+        wait = max(0.0, parsedate_to_datetime(after).timestamp() - time.time())
     with suppress(ValueError):
-        if "retry-after-ms" in headers:
-            return float(headers["retry-after-ms"]) / 1000
-        if "retry-after" in headers:
-            return float(headers["retry-after"])
-    with suppress(ValueError, TypeError):
-        return max(0.0, parsedate_to_datetime(headers.get("retry-after", "")).timestamp() - time.time())
-    return None
+        wait = float(headers["retry-after-ms"]) / 1000 if "retry-after-ms" in headers else float(after)
+    return wait if wait is not None and 0 <= wait < A_YEAR else None            # "nan" and "inf" are numbers too
 
 
 def explain(status: int, body: str, headers: Mapping[str, str] = {}, key: str = "") -> ServiceError:
@@ -381,6 +388,16 @@ def explain(status: int, body: str, headers: Mapping[str, str] = {}, key: str = 
 
 
 # ---------------------------------------------------------------- the stream
+
+
+async def whole(resp: aiohttp.ClientResponse, most: int = LONGEST) -> str:
+    """All of an answer. Raises ServiceError when it does not end."""
+    body = b""
+    async for piece in resp.content.iter_any():
+        body += piece
+        if len(body) > most:
+            raise ServiceError("unknown", "it does not stop talking", "address")
+    return body.decode("utf-8", "replace")
 
 
 async def _events(resp: aiohttp.ClientResponse) -> AsyncGenerator[dict, None]:
@@ -534,10 +551,10 @@ def _line_error(e: BaseException, service: Service) -> ServiceError:
     if at_home(urlsplit(service.base).hostname or "") and isinstance(e, aiohttp.ClientConnectorError | aiohttp.ConnectionTimeoutError):
         # In the text: a name with several addresses has several errors. wait: the first try after an update is refused although it is allowed.
         if f"[Errno {host.LAN_REFUSED}]" in str(getattr(e, "os_error", "")):
-            return ServiceError("network", f"the system does not let us reach {service.base}", "lan", wait=1.0)
+            return ServiceError("network", f"the system does not let us reach {service.place}", "lan", wait=1.0)
         if isinstance(e, aiohttp.ClientConnectorDNSError):
-            return ServiceError("network", f"nobody has the name in {service.base}", "name")
-        return ServiceError("network", f"{service.name} does not answer at {service.base}", "not_running")
+            return ServiceError("network", f"nobody has the name in {service.place}", "name")
+        return ServiceError("network", f"{service.name} does not answer at {service.place}", "not_running")
     if isinstance(e, asyncio.TimeoutError):
         return ServiceError("network", f"no sign of life from {service.name}", "line")
     # A connection that the other side had closed long ago shows that only when it is used again. A new one will do.
@@ -902,7 +919,7 @@ class OpenAIBrain:
         try:
             async with await self._post(body) as resp:
                 if resp.status >= 300:
-                    raise explain(resp.status, await resp.text(errors="replace"), resp.headers, self._sent)
+                    raise explain(resp.status, await whole(resp), resp.headers, self._sent)
                 new, t.heard = self.service.speaks == "responses", True
                 try:
                     async with asyncio.timeout(None) as limit, aclosing(_events(resp)) as events:
@@ -1049,7 +1066,7 @@ class OpenAIBrain:
 
 async def _get(session: aiohttp.ClientSession, service: Service, key: str, path: str) -> dict:
     async with session.get(service.base + path, headers=_with_key(key), proxy=way_out(service.base), allow_redirects=False) as r:
-        text = await r.text(errors="replace")
+        text = await whole(r)
         if r.status >= 300:
             raise explain(r.status, text, r.headers, key)
         try:
@@ -1088,4 +1105,10 @@ async def listed(service: Service, key: str = "") -> dict[str, bool]:
             raise e.worded(service)
         except (aiohttp.ClientError, OSError) as e:
             raise _line_error(e, service).worded(service) from e
-    return {m["id"]: _sees(m) for m in models if isinstance(m, dict) and m.get("id")}
+    return {m["id"]: _sees(m) for m in models if isinstance(m, dict) and is_name(m.get("id"))}
+
+
+def is_name(name: Any) -> bool:
+    """Could it be that of a model? The page shows it, and the settings remember it, up to 500 letters: no mark that makes it look like another, and no half
+    of an emoji, which breaks the message to the page."""
+    return isinstance(name, str) and 0 < len(name) <= 500 and name.isprintable()

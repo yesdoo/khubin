@@ -20,8 +20,8 @@
   คนอื่นที่มีบัญชีของตัวเองในเครื่องเดียวกันสั่งไม่ได้
 - **คีย์ของ AI และของบริการฟังเสียง** เก็บในตัวจัดการข้อมูลประจำตัวของ Windows หรือพวงกุญแจของ Ubuntu ส่วนบน Mac และ Ubuntu ที่ไม่มีพวงกุญแจ เก็บเป็นไฟล์ที่มีแต่บัญชีของคุณที่เปิดได้ แต่ไม่ได้เข้ารหัส
   การล็อกอิน ChatGPT ก็เป็นไฟล์แบบเดียวกัน บน Windows ล็อกไว้กับบัญชี Windows ของคุณ โปรแกรมอื่นของคุณอ่านทั้งสองอย่างนี้ได้
-- **ถ้าใช้ Ollama หรือ LM Studio บนเครื่องที่มีหลายคนใช้** คู่บินส่งภาพไปที่โปรแกรมที่รออยู่ตรงนั้น โดยไม่รู้ว่าใครเป็นคนเปิด
-- **ถ้า AI หรือระบบฟังเสียงอยู่ในคอมพิวเตอร์อีกเครื่องในวงแลน** ภาพและเสียงจะไปถึงเครื่องนั้นโดยไม่ได้เข้ารหัส เว้นแต่ที่อยู่ขึ้นต้นด้วย https ใช้เฉพาะในเครือข่ายที่คุณไว้ใจ
+- **ถ้าใช้ Ollama หรือ LM Studio บนเครื่องที่มีหลายคนใช้** คู่บินส่งภาพหรือเสียงไปที่โปรแกรมที่รออยู่ตรงนั้น โดยไม่รู้ว่าใครเป็นคนเปิด
+- **ถ้า AI หรือระบบฟังเสียงอยู่ในคอมพิวเตอร์อีกเครื่องในวงแลน** ภาพ เสียง และคีย์ของเครื่องนั้นจะเดินทางไปโดยไม่ได้เข้ารหัส เว้นแต่ที่อยู่ขึ้นต้นด้วย https ใช้เฉพาะในเครือข่ายที่คุณไว้ใจ
 
 ## โหลดจากที่นี่เท่านั้น
 
@@ -54,8 +54,9 @@ A page that makes the AI *say* something silly is a mistake, but not a security 
   Khubin. Do not run programs that you do not trust. Other people with an account of their own on the same computer cannot do this.
 - **The key for the AI, and that for a speech recognition,** is in the Credential Manager of Windows or the keyring of Ubuntu. On a Mac, and on Ubuntu without a keyring, it is in a file that only your account can open, but that is not encrypted. The sign-in
   of ChatGPT is a file like that too, on Windows locked with your Windows account. Your other programs can read both.
-- **With Ollama or LM Studio on a computer that several people use**, Khubin sends the pictures to whatever program waits there, and cannot tell who has started it.
-- **With an AI or a speech recognition on another computer in your network**, pictures and sound travel there without encryption, unless the address begins with https. Do this only in a network that you trust.
+- **With Ollama or LM Studio on a computer that several people use**, Khubin sends the pictures or the sound to whatever program waits there, and cannot tell who has started it.
+- **With an AI or a speech recognition on another computer in your network**, pictures, sound and the key for that computer travel there without encryption, unless the address begins with https. Do this only in a
+  network that you trust.
 
 ## Download it only here
 

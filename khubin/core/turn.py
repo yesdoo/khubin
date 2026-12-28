@@ -107,7 +107,7 @@ class Turn:
         s, t = self.s, self.t
         t.turns += 1
         s.arm(moves=False)
-        s.show(THINKING, s.tr("looking" if t.turns == 1 else "thinking"))
+        s.show(THINKING, s.tr("looking" if t.turns == 1 else "thinking"), t.unseen)
         if self.last and time.monotonic() - t.last_at < STILL_COMING:
             # The turn before was broken off right after this step. A picture that does not show yet what the step has done makes
             # the AI take it a second time.
@@ -366,8 +366,8 @@ class Turn:
             verdict = s.guard.before_other(a)
         if isinstance(verdict, Refuse):
             return verdict.why
-        if verdict and verdict.kind == "discard" and KEEPS_NOTHING.search(t.said[-1].text):
-            verdict = None                              # that is what they have just said themselves
+        if verdict and verdict.kind == "discard" and all(map(KEEPS_NOTHING.search, filter(None, (t.said[-1].text, t.said[-1].own)))):
+            verdict = None                              # that is what they have just said themselves, and a service alone cannot say it for them
         if verdict:
             if a.verb in CLICKS and not verdict.note and verdict.kind not in ("send", "publish"):       # around those stands the message itself
                 near = spot.near or await s.hands.around(a.x, a.y, self.frame)

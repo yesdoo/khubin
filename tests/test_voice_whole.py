@@ -123,7 +123,7 @@ async def test_a_key_that_is_wrong_a_model_that_is_gone_and_what_it_has_cost(pag
         await p.click(".used button")
         await p.click(".used .danger")
         await n.d.until(lambda: n.app.settings["hearing"]["way"] == "own")
-        assert not host.secret_get(f"speech {base}")
+        await n.d.until(lambda: not host.secret_get(f"speech {base}"))          # a moment later: the store of keys may take its time
 
 
 async def test_the_key_of_the_ai_is_enough_for_one_click(page, openrouter):

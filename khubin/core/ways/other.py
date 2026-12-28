@@ -13,7 +13,7 @@ from . import keys, look_test
 from .keys import on_a_desk  # noqa: F401  (the bench asks the file of a brain for it)
 from .net import tidy
 from .openai_key import KEEPS_THE_KEY, KeyBrain, for_service
-from .openai_protocol import KNOWN, Profile, ServiceError, listed, service_for
+from .openai_protocol import KNOWN, MOST_MODELS, Profile, ServiceError, listed, service_for
 from .way import GONE, GOOD, NOT_SAVED, Step, Taken, Tell, Way, of_another, once_allowed, refused
 
 # These have learned to point from 0 to 1000 across and down. Qwen2.5 counts in pixels.
@@ -71,7 +71,7 @@ class Other(Way):
         except ServiceError as e:
             return refused(e)
         # those that can see; first the ones that have in their name what was typed
-        others = sorted((m for m, sees in there.items() if sees and m != model), key=lambda m: (model.lower() not in m.lower(), m))
+        others = sorted((m for m, sees in there.items() if sees and m != model), key=lambda m: (model.lower() not in m.lower(), m))[:MOST_MODELS]
         if not model:
             return Taken(False, ("เลือกโมเดล", "Choose a model"), code="model", choices=others)
         before = await asyncio.to_thread(keys.read, secret)

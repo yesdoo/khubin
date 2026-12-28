@@ -28,12 +28,13 @@ import aiohttp
 from .. import quick
 from . import openai_protocol as openai
 from .net import at_home, tidy, trusted, way_out
-from .openai_protocol import CONNECT, IDLE, Service, ServiceError, explain, named_price, service_for
+from .openai_protocol import CONNECT, IDLE, MOST_MODELS, Service, ServiceError, explain, is_name, named_price, service_for, whole
 
 RATE = 32_000                   # bytes of sound in a second
 KEEP_AT_HOME = 4                # seconds: most programs at home hang up after 5 without a question, and to call them again takes a thousandth
 LONGEST = 1_000_000             # bytes of an answer; the list of everything that OpenRouter has takes half of it
 DOLLARS_A_MINUTE = {("OpenAI", "gpt-transcribe"): 0.0045}       # for those who do not name it: developers.openai.com/api/docs/pricing, 28 December 2026
+UNKNOWN = 0.006 / 60            # dollars a second, when nobody names a price and there is a budget to be kept: rather too much than too little
 # Whoever offers these through OpenRouter keeps no sound (openrouter.ai/api/v1/endpoints/zdr), and that is what we tell the person.
 KEEP_NOTHING = ("microsoft/mai-transcribe-2.5", "microsoft/mai-transcribe-2", "elevenlabs/scribe-v3")
 
@@ -67,7 +68,7 @@ SPEAKS = re.compile(r"(?<![a-z])tts(?![a-z])|kokoro|piper", re.I)
 def service_at(address: str) -> Service:
     """What the person has typed or pasted -> a service. Raises ServiceError when it is no address, or when their voice would travel to it unprotected."""
     a = re.split(r"[?#]", "".join(address.split()).strip("\"'"))[0]
-    a = re.sub(r"(^|//)[^/@]*@", r"\1", a)                                  # a password in it would stand in the settings
+    a = re.sub(r"(^|//)[^/]*@", r"\1", a)                                   # a password in it would stand in the settings
     a = re.sub(r"(?<![\d.])0\.0\.0\.0(?![\d.])", "127.0.0.1", a)            # this is what a server prints when it starts
     s = service_for(COPIED.sub("", a))
     u = urlsplit(s.base)
@@ -91,9 +92,9 @@ def that_hear(models: list[Any], sure: bool = False) -> list[str]:
     on servers of its maker: with them the sound would leave the house."""
     found: dict[str, bool | None] = {}
     for m in models:
-        if isinstance(m, dict) and isinstance(name := m.get("id") or m.get("name"), str) and not m.get("remote_host"):
+        if isinstance(m, dict) and is_name(name := m.get("id") or m.get("name")) and not m.get("remote_host"):
             found[name] = said if (said := hears(m)) is not None else False if SPEAKS.search(name) else True if BY_NAME.search(name) else None
-    return sorted(n for n, h in found.items() if h) or sorted(n for n, h in found.items() if h is None and not sure)
+    return (sorted(n for n, h in found.items() if h) or sorted(n for n, h in found.items() if h is None and not sure))[:MOST_MODELS]
 
 
 # ---------------------------------------------------------------- asking
@@ -199,17 +200,12 @@ class Line:
         try:
             async with self._session().request("GET" if form is None else "POST", address, data=form, proxy=way_out(address), allow_redirects=False,
                                                headers={"Authorization": f"Bearer {tidy(key)}"} if key else {}) as r:
-                body = b""
-                async for piece in r.content.iter_any():
-                    body += piece
-                    if len(body) > LONGEST:
-                        raise ServiceError("unknown", "it does not stop talking", "address")
-                status, headers = r.status, r.headers
+                text, status, headers = await whole(r, LONGEST), r.status, r.headers
         except (aiohttp.ClientError, OSError) as e:                         # a TimeoutError is an OSError too
             raise openai._line_error(e, self.service) from e
         finally:
             self._used_at = time.time()
-        text, d = body.decode("utf-8", "replace"), None
+        d = None
         with suppress(ValueError, RecursionError):
             d = json.loads(text)
         if status < 300 and isinstance(d, list):
@@ -240,7 +236,7 @@ class Line:
         keep, now, old = KEEP_AT_HOME if self.at_home else IDLE, time.time(), self._http
         if not old or not 0 <= now - self._used_at < keep:
             self._http = aiohttp.ClientSession(connector=aiohttp.TCPConnector(keepalive_timeout=keep, ssl=trusted()), timeout=self._limit,
-                                               headers={"User-Agent": "khubin/1.0", "Accept-Encoding": "identity"})
+                                               cookie_jar=aiohttp.DummyCookieJar(), headers={"User-Agent": "khubin/1.0", "Accept-Encoding": "identity"})
             self._closing = asyncio.create_task(old.close()) if old else None
         self._used_at = now
         return self._http

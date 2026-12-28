@@ -8,6 +8,7 @@ import socket
 import ssl
 import sys
 import time
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -376,6 +377,23 @@ async def test_what_only_the_headers_say():
     assert explain(429, slow, {"x-ratelimit-limit-req-minute": "0"}).about == "credit", "Mistral, before anybody has paid: that does not pass by itself"
 
 
+@pytest.mark.parametrize("after", ["nan", "inf", "-inf", "1e999", "-5", "1" + "0" * 400, "soon", "Fri, 31 Dec 99999 23:59:59 GMT"])
+@pytest.mark.parametrize("field", ["retry-after", "retry-after-ms"])
+async def test_a_wait_that_makes_no_sense_is_none(field, after):
+    for body in ('{"message": "Rate limit exceeded"}', '{"error": {"code": "spend_limit"}}'):
+        e = explain(429, body, {field: after})
+        assert (e.about, e.wait) in (("rate", 1.0), ("budget", None)) and (e.resets_at or 0) < time.time() + 60
+
+
+@pytest.mark.parametrize("body", ["<" * 60_000, "< a" * 20_000, json.dumps({"error": {"message": "x", "metadata": {"raw": "<" * 60_000}}}),
+                                  '{"error":{"metadata":{"raw":' * 600 + '"' + "x" * 200_000 + '"' + "}}}" * 600, json.dumps({"error": {"code": "image " * 100_000}})])
+async def test_no_complaint_keeps_us_busy(body):
+    """While we read it nobody hears a stop. The first one took a second and a half, and a megabyte of it six minutes."""
+    t = time.monotonic()
+    e = explain(400, body)
+    assert time.monotonic() - t < 0.3 * SLOW and len(str(e)) < 2000
+
+
 async def test_a_short_wait_is_waited_for_and_a_long_one_is_not():
     busy = {"error": {"message": "Rate limit reached for gpt-6.2-sol", "type": "tokens", "param": None, "code": "rate_limit_exceeded"}}
     async with StandIn([Trouble(429, busy, {"retry-after-ms": "80"}), "look\n", Trouble(429, busy, {"retry-after": "56"}), Trouble(429, busy, {"x-should-retry": "false"})]) as s:
@@ -470,6 +488,13 @@ async def test_a_line_that_goes_dead_in_the_middle_of_an_answer(speaks, monkeypa
         await asyncio.sleep(0.1)
         assert s.asked[0].gone
         await b.close()
+
+
+async def test_a_password_in_an_address_is_neither_shown_nor_logged():
+    for address in ("http://me:se@cret@127.0.0.1:1/v1", "http://me:se@cret@nobody-has-this-name.invalid.local/v1"):
+        with pytest.raises(ServiceError) as e:
+            await check(service_for(address))
+        assert e.value.says and "cret" not in str(e.value) + str(e.value.says) + str(e.value.fix)
 
 
 async def test_a_computer_at_home_that_is_switched_off():
@@ -785,6 +810,12 @@ async def test_the_price_that_a_service_names():
     assert named({"cost": .95, "is_byok": False, "cost_details": {"upstream_inference_cost": 19}}) == .95 and named({"cost": 0}) == 0
     assert named({"cost": .01, "is_byok": True, "cost_details": {"upstream_inference_cost": .2}}) == pytest.approx(.21)
     assert named({"cost": {"input_tokens_cost": .1, "total_cost": .3}}) == .3 and named({"prompt_tokens": 5}) is None, "Perplexity"
+    for odd in ("x", [1], {"upstream_inference_cost": "x"}, None):
+        assert named({"cost": .01, "is_byok": True, "cost_details": odd}) == .01
+    assert named({"cost_in_usd_ticks": 10**400}) > 1e200, "more than fits into a number of dollars"
+    for odd in json.loads("[NaN, Infinity, -Infinity, -1]"):
+        assert named({"cost": odd}) is None and named({"cost_in_usd_ticks": odd if odd != float("inf") else -1}) is None
+        assert named({"cost": .01, "is_byok": True, "cost_details": {"upstream_inference_cost": odd}}) == .01
 
 
 @pytest.mark.parametrize("address,model,dollars", [
@@ -954,6 +985,35 @@ async def test_a_key_that_is_fetched_anew_for_every_question():
         await collect(b)
         assert (await failing(b)).code == "bad_key"
         await b.close()
+
+
+@pytest.mark.parametrize("status", [200, 500])
+async def test_a_camera_at_a_mistyped_address(status):
+    """Whatever it is asked, it answers with a film that never ends."""
+    sent = 0
+
+    async def film(r, w):
+        nonlocal sent
+        await r.readuntil(b"\r\n\r\n")
+        w.write(b"HTTP/1.1 %d x\r\nContent-Type: multipart/x-mixed-replace; boundary=x\r\n\r\n" % status)
+        with suppress(ConnectionError):
+            for _ in range(150):
+                w.write(b"x" * 1_000_000)
+                sent += 1
+                await w.drain()
+        w.close()
+    server = await asyncio.start_server(film, "127.0.0.1", 0)
+    with pytest.raises(ServiceError) as e:
+        await check(service_for("127.0.0.1:%d" % server.sockets[0].getsockname()[1]))
+    assert e.value.about == "address" and e.value.says and sent < 50, f"{sent} MB were read"
+    server.close()
+
+
+async def test_a_list_with_names_that_are_none():
+    """Half an emoji in one of them, and the settings never heard how it had gone: no message with that can be sent to a page."""
+    odd = ["good\ud83d", "good\u202egnp.exe", "good\n", "g" * 501, "", 7, None, ["good"], {"a": 1}]
+    async with StandIn(models=[{"id": x} for x in [*odd, "good"]]) as s:
+        assert await check(service_for(s.address), "sk-test") == ["good"]
 
 
 async def test_check():
