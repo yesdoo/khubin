@@ -427,7 +427,8 @@ event came later, earlier or was another one. With a service:
   keyboard or a click, whatever waits goes on first, with our words. A button on a card counts at once, but the hands wait: if the words turn
   out to be something new, nothing is done.
 - A yes to a card has to be heard by ours. When only the service has heard one, the bar asks for the clear word or the button. A "no" or a
-  "stop" counts from either. And what only the service takes for a plain command presses no key: it goes to the AI, whose steps the guard sees.
+  "stop" counts from either. The same goes for "without saving", which otherwise lets the "Don't Save" of a program pass without a question. And what
+  only the service takes for a plain command presses no key: it goes to the AI, whose steps the guard sees.
 - When the ears are started again, the microphone is lost or another service is chosen, whatever waits goes on with our words.
 - `Hearing.wake()` is called when a microphone opens, and when a voice begins: one that never closes by itself may have been open for hours.
 
@@ -456,7 +457,9 @@ letters ours, which knows these names, got 8 wrong, Qwen3-ASR 1.7B 9, Whisper la
 Eight programs were tried; `tests/ways/fake_hearing.py` says back what they have answered.
 
 The key lies in the store of the system as `speech <base>`. When there is none, the key counts with which the AI is asked at
-the same service, and then the budget of that AI counts for both.
+the same service, and then the budget of that AI counts for both; when nobody names a price, 0.6 US cents a minute are counted, rather too much than
+too little. Somebody who is connected but not in use hears nothing of us, and whoever leaves a service sends it nothing more from that moment on,
+however long the store of keys takes to forget the key.
 
 **Memory.** One long-lived session with the AI per open bar. When the conversation passes 45 pictures or 140k tokens, or nobody has
 asked anything for 45 minutes, a fresh warm session takes over with a short text summary written by us.
