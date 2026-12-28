@@ -496,7 +496,7 @@ function cover() {
 let subtitleTimer = 0;
 function subtitle() {
   const box = $("#subtitle");
-  const text = S.words || S.said;
+  const text = S.words ? S.words + (S.wait ? " …" : "") : S.said;                  // …: still being worked on, as the dots in the conversation say
   if (box.dataset.text === text) return;
   box.dataset.text = text;
   box.textContent = text;
