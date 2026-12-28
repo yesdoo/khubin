@@ -37,7 +37,7 @@ PICTURE = (1456, 819)
 DRAFT_HOLD = 4.0                # while the person types into our bar, keep our hands still for this long after each letter
 SENTENCE_LOST = 5               # seconds without a sound from the ears before half a sentence counts as a whole one
 TO_FINISH = 30                  # seconds from the last word or letter of somebody who has begun to answer, however short they have set the time for it
-FIRST_WORDS = 0.5               # seconds after which a slow computer still may not know what they have begun to say
+FIRST_WORDS = 0.5, 5            # seconds between which a slow computer may not know yet what they have begun to say. Later it is music, or a machine
 LEFT = 330                      # seconds without a voice or an answer after which nobody seems to be there any more
 # Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
@@ -457,7 +457,7 @@ class Session:
         """Stop everything, now. aloud: they said so; whatever else they say in that sentence still counts."""
         self.second.flush()                             # what they have said before is over with it, although a service still listens to it
         now = self._voice_at = time.monotonic()
-        self._deaf_to_rest = not aloud and bool(self._half or self._sentence_at and (not self.mic_on or now - self._sentence_at > FIRST_WORDS))
+        self._deaf_to_rest = not aloud and bool(self._half or self._sentence_at and (not self.mic_on or FIRST_WORDS[0] < now - self._sentence_at < FIRST_WORDS[1]))
         if self._deaf_to_rest:
             self.ui.cast("transcript", text="", final=True)         # the words that are shown are called off
         t = self.task

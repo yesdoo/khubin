@@ -566,7 +566,7 @@ The voice waits in the page and not in the line, so that Stop, answers and typed
 | `sentence_end_s` | `0.6` | so much silence ends a sentence, 0.4 to 3. But "stop", "wait", "no" and "stop listening" count at once |
 | `sensitivity` | `"normal"` | how readily a sound is taken for a voice: `low`, `normal`, `high` |
 | `answer_wait_s` | `300` | how long a question waits before the request is given up, 30 to 3600 |
-| `go_on_after` | `40` | pictures for the AI before the person is asked whether to go on, 5 to 500 |
+| `go_on_after` | `40` | pictures for the AI since the person's last words before they are asked whether to go on, 5 to 500 |
 | `hand_wait_s` | `1.6` | after a movement of the mouse the AI goes on when it has been still for so many seconds, 0.5 to 10 |
 | `blocked_apps` | password managers | programs the AI never clicks or types in |
 | `updates` | `true` | ask GitHub once a day whether there is a new version; installing it is always the person's own click |

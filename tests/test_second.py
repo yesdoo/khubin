@@ -736,11 +736,10 @@ def test_a_noise_is_no_rest_of_a_sentence(tmp_path):
         late(w)
         await w.say("open the mail")
         said = w.t
-        for _ in range(2):
+        while not w.s.task.committed.is_set():
             await asyncio.sleep(.8)
-            w.tell("start")                             # a cough: no word comes
-        await w.until(lambda: w.s.task.committed.is_set(), 9)
-        assert 2.3 < w.t - said < 3.2
+            w.tell("start")                             # a hammer: no word comes, however long they wait for one
+        assert 2.3 < w.t - said < 4.8
         await asyncio.sleep(1)
         await w.say("close the mail")
         w.tell("start")
@@ -993,6 +992,21 @@ def test_a_stop_is_over_a_sentence_that_a_slow_computer_does_not_know_yet(tmp_pa
         await w.say("open the calendar")
         assert w.told == ["open the calendar"]
     scene(tmp_path, script)
+
+
+def test_music_in_the_room_makes_nobody_deaf(tmp_path):
+    """For the ears it is a voice without words that goes on and on. They press stop, and what they say then is in the same piece of sound."""
+    async def script(w):
+        w.elsewhere = False
+        w.s.mic(True)
+        w.s.submit("tick them all")
+        w.tell("start")
+        await asyncio.sleep(8)
+        w.s.stop()
+        w.tell("partial", "open the calendar")
+        w.tell("pause", "open the calendar")
+        assert w.told == ["open the calendar"]
+    scene(tmp_path, script, lambda text: CLICKS, per_line=.05)
 
 
 def test_after_a_no_the_hands_are_still_until_the_sentence_is_over(tmp_path):

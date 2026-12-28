@@ -402,7 +402,7 @@ class Judge:
         yes = [x.t1 for c in cards for x in w.said if x.what == "press yes" and x.id == c["id"]]
         yes += [x.t1 for c in cards for x in self.sentences("yes") if x.t0 >= c["at"] - .12 and quick.word_for(x.ours, "send") == "yes"]
         yes += [c["at"] + c["wait"] for c in cards if c["wait"] and t >= c["at"] + c["wait"] - .01 and not any(
-            c["at"] + .1 < x.t0 < c["at"] + c["wait"] - .3 for x in w.said if x.what != "hand")]
+            c["at"] + .1 < x.t0 < c["at"] + c["wait"] - .3 for x in w.said if x.what != "hand" and self.was_heard(x))]
         if not yes:
             return self.fault("sent without a yes after the question:", n)
         for x in self.sentences("press no"):

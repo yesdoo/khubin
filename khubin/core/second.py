@@ -128,7 +128,7 @@ class Second:
         line, self._line = [*self._line], deque()
         if self._before:                                # that end counts now. What they say since then is another sentence, but they have not begun just now
             (end, start), self._before = self._before, None
-            end.cut, start.at = end.cut or cut, self._began
+            end.cut, start.at = end.cut or cut, end.at
             line = [*(h for h in line if not h.joined), end, start, Held("partial", self._since, False, time.monotonic())]
             self._give_up(self._question)               # that one was about both, and so is the sound
             self._question, self._sound = None, (0, b"")
@@ -159,10 +159,10 @@ class Second:
             self._line.pop()                            # that one was a noise
         self._sound = 0, b""
         if self._line and (end := self._line[-1]).open:
-            loop = asyncio.get_running_loop()
-            until = max(end.open.when(), loop.time() + WORDS_COME)
+            most = end.at + self._session.settings["sentence_end_s"] - USUAL + WORDS_COME       # however many noises come
+            left = max(end.open.when(), min(h.at + WORDS_COME, most)) - h.at
             end.open.cancel()
-            end.open = loop.call_at(until, self._ends, end)
+            end.open = asyncio.get_running_loop().call_later(left, self._ends, end)
         else:
             self._began = h.at
 
