@@ -560,7 +560,7 @@ The voice waits in the page and not in the line, so that Stop, answers and typed
 | `remote` | `{"on":false,"devices":[]}` | the page for phone and Mac |
 | `start_early` | `true` | begin with steps that can be undone while the person is still talking |
 | `hearing` | `{"way":"own","of":{}}` | who turns speech into words: `own`, `openrouter`, `openai` or `other`, and what belongs to each of them: address, model, and how many seconds the test sentence took. A key never stands here |
-| `mic_off_s` | `60` | the microphone closes after so many seconds without a voice, 5 to 3600; `0`: never by itself |
+| `mic_off_s` | `60` | the microphone closes after so many seconds without a voice, 5 to 3600, but not while a request is at work or asks something; `0`: never by itself |
 | `sentence_end_s` | `0.6` | so much silence ends a sentence, 0.4 to 3 |
 | `sensitivity` | `"normal"` | how readily a sound is taken for a voice: `low`, `normal`, `high` |
 | `answer_wait_s` | `300` | how long a question waits before the request is given up, 30 to 3600 |

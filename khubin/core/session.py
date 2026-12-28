@@ -78,7 +78,7 @@ class Session:
         self._allowing: asyncio.Task | None = None      # the system is asked to let the person allow us something
         self._resumed = asyncio.Event()
         self._ids = itertools.count(1)
-        self._hand_at = 0.0                             # when the person last touched mouse or keyboard, or told us to wait
+        self._hand_at = 0.0                             # when the person last touched mouse or keyboard
         self._soft_pause = False
         self._draft_at = 0.0
         self._submitted_at = 0.0
@@ -398,7 +398,7 @@ class Session:
         if self.second.waiting:
             return
         quiet, most = time.monotonic() - self._voice_at, self.settings["mic_off_s"]
-        if most and (self.mic_on or self.mic_waits) and not self.busy and not self._card and quiet > most:
+        if most and (self.mic_on or self.mic_waits) and (self.paused or not self.busy) and not self._card and quiet > most:
             listened = self.mic_on
             self.mic(False)
             if listened:                                # behind a locked screen it was off already, and nobody has to hear of it
@@ -478,7 +478,8 @@ class Session:
             self.takeover(kind)
 
     def _pause(self, soft: bool) -> None:
-        self.paused, self._soft_pause, self._hand_at = True, soft, time.monotonic()
+        self.paused, self._soft_pause = True, soft
+        self._voice_at = time.monotonic()               # they may want to say how it goes on: keep listening for a while
         self._resumed.clear()
         self.arm(False)
         self._break_off()

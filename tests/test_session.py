@@ -791,21 +791,41 @@ async def test_and_so_does_the_computer_of_somebody_who_has_left_a_paused_reques
     w = World(tmp_path, ['click 1 1 "a"\nlook\n'] * 99, per_line=0.02)
     w.s.submit("clean up")
     await w.until(lambda: w.driver.acts)
-    w.s._hand_at = time.monotonic() - 400               # the last time was long ago
+
+    def later(seconds):
+        w.s._voice_at, w.s._hand_at = w.s._voice_at - seconds, w.s._hand_at - seconds
+    later(9999)
     w.s.takeover("button") if how == "a click" else w.s.submit("wait")
     assert w.s.paused and w.s.at_work
-    w.s._hand_at -= 300
+    later(300)
     assert w.s.at_work
-    w.s._hand_at -= 100
+    later(100)
     assert w.s.busy and not w.s.at_work
-    w.s.hand("move")
-    assert w.s.at_work, "they are back"
-    w.s._hand_at -= 400
-    w.s.voice()
-    assert w.s.at_work
-    w.s._voice_at -= 400
+    for back in (lambda: w.s.hand("move"), w.s.voice):
+        back()
+        assert w.s.at_work, "they are back"
+        later(400)
+        assert not w.s.at_work
     w.s.resume()
     assert w.s.at_work, "it goes on, and is done also when nobody is there"
+    w.s.stop()
+
+
+async def test_a_microphone_does_not_stay_open_for_a_request_that_is_paused(tmp_path):
+    """They took the mouse and left, and whatever was said in the room for the rest of the day was heard and let the AI go on."""
+    w = World(tmp_path, ['click 1 1 "a"\nlook\n'] * 99, per_line=0.02)
+    w.s.mic(True)
+    w.s.submit("clean up")
+    await w.until(lambda: w.driver.acts)
+    for paused in (False, True):
+        w.s._voice_at -= 100
+        w.s.tick()
+        assert w.s.mic_on is not paused, "as long as it works somebody may want to say stop"
+        if not paused:
+            w.s.takeover("button")
+            w.s.tick()
+            assert w.s.mic_on and w.s.sub == TEXTS["paused_sub"][1], "they may want to say how it goes on"
+    assert w.s.paused and (w.s.state, w.s.sub) == (S.PAUSED, TEXTS["paused_sub_deaf"][1])
     w.s.stop()
 
 
