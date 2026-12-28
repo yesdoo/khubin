@@ -2,6 +2,7 @@
 import pytest
 
 from khubin import __version__
+from khubin.core.settings import DEFAULTS
 from khubin.ui.app import ASIDE, FROM_BAR, App
 from khubin.ui.system import Pointer
 from khubin.ui.words import words
@@ -207,6 +208,19 @@ def test_the_settings_window_is_told_everything_when_it_opens(app, tell):
     assert {"words", "settings", "usage", "remote"} <= set(told) and app.panel.host.text == words("en")["settings"]
     assert told["settings"]["values"]["language"] == "en"
     assert told["settings"]["options"]["version"] == __version__ and told["settings"]["options"]["log"].endswith("khubin.log")
+    assert told["settings"]["options"]["usual"] == DEFAULTS, "the way back to the usual values has them from the one place where they stand"
+
+
+def test_who_turns_speech_into_words_goes_both_ways(app, core, tell):
+    tell("hearing", chosen="own", trouble="")                                           # before the window is there
+    tell("settings", values={"language": "en"}, options={}, open=True)
+    page = app.panel.page.view
+    page.says("ready")
+    assert page.got("hearing")[-1] == {"chosen": "own", "trouble": ""}
+    tell("hearing", chosen="openrouter", trouble="It does not answer")
+    assert page.got("hearing")[-1]["chosen"] == "openrouter"
+    page.says("hearing", press="way", value="own")
+    assert core.got("hearing") == [{"press": "way", "value": "own"}]
 
 
 def test_a_changed_setting_counts_at_once(app, core, bar, tell):

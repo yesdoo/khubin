@@ -9,7 +9,7 @@ import re
 import pytest
 
 from khubin.core.settings import DEFAULTS, VALID
-from khubin.core.texts import TEXTS
+from khubin.core.texts import TEXTS, lasting
 from khubin.ui import panel, story, words
 from khubin.ui.bar import rounded
 from khubin.ui.glass import shape
@@ -26,6 +26,7 @@ def test_every_word_the_pages_ask_for_exists_in_both_languages():
     asked = set(re.findall(r'\bt\("([a-z_0-9]+)"', code)) | set(re.findall(r'data-(?:t|tip)="([a-z_0-9]+)"', code))
     asked = {k for k in asked if not k.endswith("_")}               # those are put together from two parts:
     asked |= {"pos_" + p for p in ("left", "center", "right")} | {"model_" + m for m in ("standard", "careful", "light")}
+    asked |= {"sense_" + s for s in ("low", "low_sub", "normal", "high", "high_sub")} | {"speech_" + s for s in ("network", "no_room")}
     asked |= {"speed_" + s for s in ("slow", "normal", "fast")} | {"theme_" + s for s in re.findall(r"^  (\w+): \{ background", code, re.M)}
     asked |= set(re.findall(r'\["((?:sec|set)_\w+)", "\w+", \w+Section\]', code)) | set(re.findall(r'\["\w+", "(\w+)", "(?:good|bad)?"\]', code))
     asked |= {"hotkey_bad_key", "hotkey_alone", "hotkey_common", "hotkey_busy", "hotkey_in_use"}
@@ -48,6 +49,18 @@ def test_the_sentences_about_keys_name_the_keys_of_this_computer():
     assert mac["hotkey_alone"] == "Hold Cmd or Ctrl together with it" and mac["hotkey_common"].endswith("Try adding Option")
     assert words.words("th")["hotkey_alone"] == "ต้องกดพร้อม Super, Ctrl หรือ Alt" and words.words("en", hold=("ctrl", "shift"))["hotkey_alone"] == "Hold Ctrl together with it"
     assert not [k for k, text in words.words("th").items() if re.search(r"\{\D", text)]                 # nothing is left to be filled in but {0}
+
+
+def test_times_are_said_as_people_say_them_and_the_same_everywhere():
+    """The start says when the microphone goes off, and the settings do: one in Python, the other on the page."""
+    said = {5: "5 seconds", 0.6: "0.6 seconds", 1: "1 second", 1.6: "1.6 seconds", 59: "59 seconds", 60: "1 minute", 75: "1 min 15 s", 90: "1½ minutes", 120: "2 minutes", 150: "2½ minutes",
+            600: "10 minutes", 3599: "59 min 59 s", 3600: "1 hour"}
+    assert {s: lasting("en", s) for s in said} == said and lasting("th", 90) == "1 นาทีครึ่ง" and lasting("th", 45) == "45 วินาที"
+    ask = js("common.js", "controls.js")
+    for language in ("th", "en"):
+        ask(f"(setWords({json.dumps(words.words(language))}, '{language}', {{}}), 1)")
+        for seconds in {*said, 1.0, 10.0, *range(5, 3601, 7)}:
+            assert ask(f"lasting({seconds})") == lasting(language, seconds), seconds
 
 
 def test_the_core_has_the_last_word_about_texts():

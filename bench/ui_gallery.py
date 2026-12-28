@@ -219,7 +219,8 @@ print(json.dumps([[r[i].x + X.value, r[i].y + Y.value, r[i].w, r[i].h] for i in 
 NOW = time.time()
 VALUES = {"language": "th", "model": "standard", "speed": "normal", "confirm": "ask", "countdown_s": 5, "instructions": "", "hotkey": "super+j",
           "listen_on_open": True, "mic": "", "theme": {"background": "", "text": "", "accent": ""}, "position": "center",
-          "remote": {"on": False, "devices": []}, "start_early": True, "debug_log": False,
+          "remote": {"on": False, "devices": []}, "start_early": True, "debug_log": False, "hearing": {"way": "own", "of": {}}, "mic_off_s": 60, "sentence_end_s": 0.6,
+          "sensitivity": "normal", "answer_wait_s": 300, "go_on_after": 40, "hand_wait_s": 1.6,
           "blocked_apps": ["1Password", "Bitwarden", "KeePassXC", "Seahorse", "org.gnome.Terminal"]}
 OPTIONS = {"mics": [{"id": "a", "name": "Logitech BRIO Analog Stereo"}, {"id": "b", "name": "HD Pro Webcam C920 Digital Stereo (IEC958)"}],
            "version": "1.0.0", "programs": []}
@@ -562,9 +563,99 @@ async def settings_work(s: Scene) -> None:
     await s.settings(2, instructions=s.say("longer"))
 
 
+async def voice(s: Scene, state: str = "ours", change: bool = False, **values: object) -> None:
+    """The page about talking, while the speech recognition is in one of the states of tests/ui/pretend.py."""
+    from tests.ui.pretend import hearing
+    s.p.cast("speech", state="fetching" if state == "missing" else "here", share=0.43, why="", mb=665)
+    s.p.cast("hearing", **hearing(state, s.language))
+    await s.settings(3, **values)
+    if change:
+        await s.in_settings(805, 143)
+        await asyncio.sleep(0.3)
+
+
 @scene(WINDOW)
 async def settings_voice(s: Scene) -> None:
-    await s.settings(3)
+    await voice(s)
+
+
+@scene(WINDOW)
+async def settings_voice_fine(s: Scene) -> None:
+    await voice(s, mic_off_s=0, sentence_end_s=1.2, sensitivity="high")
+    await s.in_settings(360, 543)
+    await asyncio.sleep(0.5)
+
+
+@scene(WINDOW)
+async def settings_voice_choosing(s: Scene) -> None:
+    await voice(s, change=True)
+
+
+@scene(WINDOW)
+async def settings_voice_choosing_with_a_key(s: Scene) -> None:
+    await voice(s, "known", change=True)
+
+
+@scene(WINDOW)
+async def settings_voice_key(s: Scene) -> None:
+    await voice(s, "key")
+
+
+@scene(WINDOW)
+async def settings_voice_connecting(s: Scene) -> None:
+    await voice(s, "connecting")
+
+
+@scene(WINDOW)
+async def settings_voice_refused(s: Scene) -> None:
+    await voice(s, "refused")
+
+
+@scene(WINDOW)
+async def settings_voice_service(s: Scene) -> None:
+    await voice(s, "service")
+
+
+@scene(WINDOW)
+async def settings_voice_connected(s: Scene) -> None:
+    await voice(s, "good")
+
+
+@scene(WINDOW)
+async def settings_voice_address(s: Scene) -> None:
+    await voice(s, "address")
+
+
+@scene(WINDOW)
+async def settings_voice_runs_here(s: Scene) -> None:
+    await voice(s, "offers")
+
+
+@scene(WINDOW)
+async def settings_voice_models(s: Scene) -> None:
+    await voice(s, "models")
+
+
+@scene(WINDOW)
+async def settings_voice_at_home(s: Scene) -> None:
+    await voice(s, "home")
+
+
+@scene(WINDOW)
+async def settings_voice_silent(s: Scene) -> None:
+    await voice(s, "silent")
+
+
+@scene(WINDOW)
+async def settings_voice_not_fetched(s: Scene) -> None:
+    await voice(s, "missing")
+
+
+@scene(WINDOW)
+async def settings_work_fine(s: Scene) -> None:
+    await s.settings(2, answer_wait_s=90, go_on_after=100, hand_wait_s=0.5)
+    await s.in_settings(360, 662)
+    await asyncio.sleep(0.5)
 
 
 @scene(WINDOW)

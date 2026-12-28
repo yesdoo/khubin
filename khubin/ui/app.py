@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import __version__, wire
+from ..core.settings import DEFAULTS
 from ..host import state_dir
 from .bar import Bar, when_screen_changes
 from .glass import Glass, target
@@ -18,7 +19,7 @@ MOVING = {"thinking", "acting"}             # the AI has its hands on the mouse
 BUSY = MOVING | {"confirm", "ask"}          # its drawings are still part of the work
 # What the pages say that the core has to know, unchanged.
 FROM_BAR = {"submit", "mic", "stop", "resume", "close", "open", "quit", "answer", "reply", "drafting", "open_settings", "start_again", "report", "update"}
-FROM_PANEL = {"set", "ai", "want_history", "remote_on", "remote_code", "revoke", "recording", "speech", "update"}
+FROM_PANEL = {"set", "ai", "hearing", "want_history", "remote_on", "remote_code", "revoke", "recording", "speech", "update"}
 ASIDE = 10_000                              # ms: no click of the AI, and no drag, takes longer
 
 
@@ -175,6 +176,11 @@ class App:
         self.last["ai"] = p
         self.panel.send("ai", **p)
 
+    def on_hearing(self, p: dict) -> None:
+        """Who turns speech into words, and whom one could choose for it."""
+        self.last["hearing"] = p
+        self.panel.send("hearing", **p)
+
     def on_welcome(self, p: dict) -> None:
         self.start.send("welcome", **p)
 
@@ -278,12 +284,12 @@ class App:
 
     def _tell_panel_settings(self) -> None:
         file = str(state_dir() / "khubin.log").replace(str(Path.home()), "~", 1)
-        self.panel.send("settings", values=self.values, options={**self.options, "log": file, "version": __version__})
+        self.panel.send("settings", values=self.values, options={**self.options, "log": file, "version": __version__, "usual": DEFAULTS})
 
     def _tell_panel_everything(self) -> None:
         self.panel.send("words", **self._all_words())
         self._tell_panel_settings()
-        for name in ("usage", "remote", "ai", "speech"):
+        for name in ("usage", "remote", "ai", "hearing", "speech"):
             if name in self.last:
                 self.panel.send(name, **self.last[name])
         if "update" in self.last:

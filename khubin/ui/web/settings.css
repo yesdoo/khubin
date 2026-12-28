@@ -102,6 +102,21 @@ kbd { display: inline-block; min-width: 30px; padding: 0 9px; border-radius: 8px
 .offers button:hover, .offers .on { background: var(--fill-more); }
 .offers small { min-width: 0; font-size: 12px; color: var(--quiet); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
+/* A number that can be switched off. It keeps its room, or in a narrow window everything below would jump up. */
+.both { display: flex; align-items: center; gap: 18px; }
+.both .away { visibility: hidden; }
+
+/* What few people need. Its numbers stand below each other, although one counts seconds and the next one times. */
+.fold { scroll-margin-bottom: 24px; }
+.fold .stepper span { min-width: 56px; }
+:lang(th) .fold .stepper span { min-width: 37px; }
+.fold > summary { min-height: 44px; margin-bottom: 8px; padding: 10px 18px 10px 12px; border-radius: 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary:hover { background: rgb(var(--ink) / .05); }
+.fold > summary .icon { color: var(--quiet); transform: rotate(-90deg); transition: transform .16s var(--ease); }
+.fold[open] > summary .icon { transform: none; }
+.fold > summary small { min-width: 0; font-size: 13px; line-height: 20px; color: var(--quiet); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
 .word { height: 40px; padding: 0 20px; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--fill); white-space: nowrap; transition: background-color .1s linear; }
 .word:hover { background: var(--fill-more); }
 .word[hidden] { display: none; }
@@ -110,6 +125,7 @@ kbd { display: inline-block; min-width: 30px; padding: 0 9px; border-radius: 8px
 .word.accent:hover { background: color-mix(in srgb, var(--accent), white 16%); }
 .word.danger { background: var(--stop); color: #fff; }
 .end { margin-top: 14px; display: flex; justify-content: flex-end; }
+.end[hidden] { display: none; }
 
 .copyable { margin-top: 10px; padding: 6px 6px 6px 14px; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: rgb(0 0 0 / .28); }
 .copyable code, .copyable > span { min-width: 0; font: 13px/20px var(--mono); overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; cursor: text; }

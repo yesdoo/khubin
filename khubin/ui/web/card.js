@@ -1,31 +1,55 @@
 "use strict";
-// One page of the start, or the page that connects an AI in the settings, from what core/first_run.py says about it. It decides nothing.
-// act(what, value) tells the core what the person did. main(button) puts another button, {text, act}, in the place of the main one, null: the page's own.
+// One page of the start, or a page of the settings that connects an AI or somebody who listens, from what core/first_run.py says about it. It decides nothing.
+// act(what, value) tells the core what the person did. main(button) shows the buttons below: this one, {text, act}, in the place of the main one, or null:
+// those of the page itself.
 
 const typed = new Map();            // what stands in the fields: a key that was refused must not take the address away. Forgotten with the page
+let entry = null;                   // the fields on the page: {button(): the one that sends them, null as long as something is missing; pick(model)}
 
-function cardParts(p, act, main) {
+/** What a page consists of, from top to bottom: [what it shows, how it is made]. */
+const cardParts = (p, act, box, head) => [
+  [{ title: p.title }, () => [el(head, { lines: p.title })]],
+  [{ lines: p.lines }, () => p.lines.map((x) => el("p", { lines: x }))],
+  p.steps.length && [{ steps: p.steps }, () => [el("ol.steps", {}, ...p.steps.map((x) => el("li", { lines: x })))]],
+  p.examples && [{ examples: p.examples }, () => practice(p, act)],
+  p.trouble && !p.request && [{ trouble: p.trouble }, () => [el("p.trouble", { role: "alert", lines: p.trouble })]],        // above what has to be done about it
+  p.ways && [{ ways: p.ways, more: p.more }, () => [ways(p, act)]],
+  p.offers && [{ offers: p.offers }, () => [el("p.choose", { text: p.offered }), few(p.offers, (id) => act("go", id))]],
+  p.field && [{ field: p.field, way: p.way, send: p.send }, () => [secret(p, act, box)]],
+  p.fields && [{ fields: p.fields, way: p.way, send: p.send }, () => fields(p, act, box)],
+  p.choices?.length && [{ choices: p.choices, choose: p.choose }, () => choices(p, act)],
+  p.request && [{ request: p.request, waiting: p.waiting }, () => [wish(p, act)]],
+  p.trouble && p.request && [{ failed: p.trouble }, () => [el("p.trouble", { role: "alert", lines: p.trouble })]],
+  p.keys?.length && [{ keys: p.keys }, () => [el("div.keys", {}, ...keyCaps(p.keys))]],
+  p.on && [{ on: p.on }, () => [el("div.has", {}, ...p.on.map((x) => el(`div${x.ok ? "" : ".no"}`, {}, icon(x.ok ? "check" : "minus"), el("span", { text: x.text }))))]],
+  p.progress && [{ progress: p.progress }, () => [loading(p.progress)]],
+  p.browser && [{ browser: p.browser }, () => [browser(p.browser, act)]],
+  p.report && [{ report: p.report }, () => [told(p)]],
+  p.note && [{ note: p.note }, () => [el("p.small", { lines: p.note })]],
+  p.privacy && [{ privacy: p.privacy }, () => [el("button.link", { type: "button", text: p.privacy, on: { click: () => act("privacy") } })]],
+].filter(Boolean);
+
+/** Put a page into its box, below a title: head is "h1" or "h2". What shows the same as before is not touched: the core has news at any time, and somebody may
+ *  just be writing in one of the fields. */
+function showCard(box, p, act, main, head) {
+  if (!p.fields && !p.field) entry = null;
   if (!p.fields && !p.field && !p.progress) typed.clear();
-  return [
-    ...p.lines.map((x) => el("p", { lines: x })),
-    p.steps.length ? el("ol.steps", {}, ...p.steps.map((x) => el("li", { lines: x }))) : null,
-    ...(p.examples ? practice(p, act) : []),
-    p.trouble && !p.request ? el("p.trouble", { role: "alert", lines: p.trouble }) : null,       // above what has to be done about it
-    p.ways ? ways(p, act) : null,
-    p.field ? secret(p, act, main) : null,
-    ...(p.fields ? fields(p, act, main) : []),
-    p.choices?.length && p.choose ? el("p.choose", { text: p.choose }) : null,
-    p.choices?.length ? choices(p, act) : null,
-    p.request ? wish(p, act) : null,
-    p.trouble && p.request ? el("p.trouble", { role: "alert", lines: p.trouble }) : null,
-    p.keys?.length ? el("div.keys", {}, ...keyCaps(p.keys)) : null,
-    p.on ? el("div.has", {}, ...p.on.map((x) => el(`div${x.ok ? "" : ".no"}`, {}, icon(x.ok ? "check" : "minus"), el("span", { text: x.text })))) : null,
-    p.progress ? loading(p.progress) : null,
-    p.browser ? browser(p.browser, act) : null,
-    p.report ? told(p) : null,
-    p.note ? el("p.small", { lines: p.note }) : null,
-    p.privacy ? el("button.link", { type: "button", text: p.privacy, on: { click: () => act("privacy") } }) : null,
-  ].filter(Boolean);
+  const before = box.parts ?? new Map(), now = new Map();
+  for (const [what, make] of cardParts(p, act, box, head)) now.set(JSON.stringify(what), before.get(JSON.stringify(what)) ?? make());
+  for (const [what, all] of before) if (!now.has(what)) for (const e of all) e.remove();
+  let next = box.firstChild;
+  for (const e of [...now.values()].flat()) {
+    if (e === next) next = e.nextSibling;
+    else box.insertBefore(e, next);
+  }
+  box.parts = now;
+  box.settle = () => {                                          // the buttons too: one that is made anew under the mouse misses its click
+    const button = entry?.button() ?? null, own = JSON.stringify([p.main, p.other, p.request]);
+    if (button === box.button && own === box.own) return;
+    Object.assign(box, { button, own });
+    main(button);
+  };
+  box.settle();
 }
 
 const enters = (field, does) => field.addEventListener("keydown", (e) => {
@@ -60,41 +84,47 @@ function ways(p, act) {
   return box;
 }
 
+/** One text field of a page. Several pages may have one with the same name: that of the AI and that of the speech recognition both ask for an address. */
+function writing(p, id, props, card) {
+  const name = `${p.step} ${p.way} ${id}`, field = el("input", { ...PLAIN, "aria-label": props.placeholder, ...props, value: typed.get(name) ?? props.value });
+  field.addEventListener("input", () => { typed.set(name, field.value); card.settle(); });
+  return field;
+}
+
 /** Hidden like a password: somebody may be looking, and the next picture of the screen too. */
-function secret(p, act, main) {
-  const field = el("input", { type: "password", ...PLAIN, "aria-label": p.field, placeholder: p.field, value: typed.get(p.way + "key") });
-  const give = () => { if (field.value.trim()) act("key", field.value); };
-  const look = () => { typed.set(p.way + "key", field.value); main(field.value.trim() ? { text: p.send, act: give } : null); };
-  field.addEventListener("input", look);
-  enters(field, give);
-  setTimeout(() => { field.focus({ preventScroll: true }); field.select(); look(); });     // what they agree to stands above it, and has to be read first
+function secret(p, act, card) {
+  const field = writing(p, "key", { type: "password", placeholder: p.field }, card), send = { text: p.send, act: () => { if (field.value.trim()) act("key", field.value); } };
+  enters(field, send.act);
+  entry = { button: () => (field.value.trim() ? send : null) };
+  setTimeout(() => { field.focus({ preventScroll: true }); field.select(); });              // what they agree to stands above it, and has to be read first
   return el("div.wish", {}, field);
 }
 
 /** Another service: address, key and model. */
-function fields(p, act, main) {
-  const boxes = p.fields.map((f) => [f, el("input", { type: f.hidden ? "password" : "text", ...PLAIN, "aria-label": f.text, placeholder: f.text, value: typed.get(p.way + f.id) ?? f.value })]);
+function fields(p, act, card) {
+  const boxes = p.fields.map((f) => [f, writing(p, f.id, { type: f.hidden ? "password" : "text", placeholder: f.text, value: f.value }, card)]);
   const ready = () => boxes.every(([f, box]) => box.value.trim() || !f.need);
-  const give = () => { if (ready()) act("key", JSON.stringify(Object.fromEntries(boxes.map(([f, box]) => [f.id, box.value])))); };
-  const look = () => {
-    for (const [f, box] of boxes) typed.set(p.way + f.id, box.value);
-    main(ready() ? { text: p.send, act: give } : null);
-  };
-  for (const [, box] of boxes) {
-    box.addEventListener("input", look);
-    enters(box, give);
-  }
-  p.pick = (model) => {
-    boxes.find(([f]) => f.id === "model")[1].value = model;
-    look();
-    give();
-  };
-  setTimeout(() => { if (p.choices.length) $(".few button").focus(); else (boxes.find(([, box]) => !box.value) ?? boxes[0])[1].focus({ preventScroll: true }); look(); });
+  const send = { text: p.send, act: () => { if (ready()) act("key", JSON.stringify(Object.fromEntries(boxes.map(([f, box]) => [f.id, box.value])))); } };
+  for (const [, box] of boxes) enters(box, send.act);
+  entry = { button: () => (ready() ? send : null), pick: (model) => {
+    const box = boxes.find(([f]) => f.id === "model")[1];
+    box.value = model;
+    box.dispatchEvent(new Event("input"));
+    send.act();
+  } };
+  setTimeout(() => (boxes.find(([, box]) => !box.value) ?? boxes[0])[1].focus({ preventScroll: true }));
   return boxes.map(([, box]) => el("div.wish", {}, box));
 }
 
-/** Models, one click each. */
-const choices = (p, act) => el("div.ways.few", {}, ...p.choices.map((c) => el("button", { type: "button", on: { click: () => (p.pick ? p.pick(c.id) : act("go", c.id)) } }, el("b", { text: c.text }), icon("down"))));
+/** Names, one click each. */
+const few = (names, does) => el("div.ways.few", {}, ...names.map((c) => el("button", { type: "button", on: { click: () => does(c.id) } }, el("b", { text: c.text }), icon("down"))));
+
+/** Models. After an address without the name of one they are what is asked for now. */
+function choices(p, act) {
+  const list = few(p.choices, (id) => (p.fields ? entry.pick(id) : act("go", id)));
+  if (p.fields) setTimeout(() => list.firstChild.focus());
+  return [p.choose ? el("p.choose", { text: p.choose }) : null, list].filter(Boolean);
+}
 
 function loading({ text, share }) {
   const bar = el("i"), known = typeof share === "number" && share >= 0;
@@ -120,11 +150,4 @@ function told(p) {
   const text = el("pre.told", { tabindex: 0, text: p.report });
   const b = el("button.word.small", { type: "button", on: { click: () => { T.send("copy", { text: p.report }); b.replaceChildren(icon("check", 18), p.copy); } } }, icon("copy", 18), el("span", { text: p.copy }));
   return el("div", {}, text, b);
-}
-
-/** Has anything changed that would have to be drawn again? A progress only moves its bar, so that nobody loses a field in which they write. */
-function sameCard(before, now) {
-  if (!before || !before.progress !== !now.progress) return false;
-  const still = ({ progress, ...rest }) => JSON.stringify(rest);
-  return still(before) === still(now);
 }
