@@ -52,12 +52,13 @@ def test_the_way_to_a_page_is_written_as_its_buttons_are_called():
 
 
 def test_whoever_removes_it_hears_first_what_deletes_their_keys():
-    """On Ubuntu the script leaves them in the keyring, also with --all, and the page with its command did not say so."""
+    """On Ubuntu the script leaves them in the keyring, also with --all, and the page with its command did not say so. Under Voice the button is only seen
+    after "Change"."""
     for name in ("PRIVACY.md", "docs/linux.md"):
         text = (ROOT / name).read_text("utf-8")
         for i in (0, 1):
             line = next((x for x in text.splitlines() if f"**{ALL['ai_leave'][i]}**" in x), "")
-            assert all(f"{ALL['settings'][i]} > {ALL[key][i]}" in line for key in ("sec_ai", "sec_voice")), name
+            assert all(" > ".join(ALL[key][i] for key in ("settings", *way)) in line for way in (("sec_ai",), ("sec_voice", "hear_change"))), name
 
 
 def test_what_the_program_says_is_only_shown_where_it_is_true():
