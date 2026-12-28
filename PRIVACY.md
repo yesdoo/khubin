@@ -37,7 +37,7 @@
 ## ถ้าคุณเลือกบริการฟังเสียงอื่น
 
 คู่บินฟังเสียงเองในเครื่องของคุณเสมอ ในการตั้งค่า > เสียง คุณเลือกให้บริการอื่นฟังซ้ำด้วยได้ จากนั้นเสียงของทุกประโยคที่คู่บินได้ยินตอนไมโครโฟนเปิดอยู่จะส่งตรงจากเครื่องของคุณไปที่นั่น รวมถึงที่คุณคุยกับคนข้าง ๆ
-ความเงียบและคำสั่งสั้น ๆ ที่คู่บินเข้าใจเอง เช่น “หยุด” ไม่ถูกส่งไป เราอ่านจากหน้าของบริษัทเมื่อ 28 ธันวาคม 2026
+ความเงียบและคำสั่งสั้น ๆ ที่คู่บินเข้าใจเอง เช่น “หยุด” หรือ “เลื่อนลง” ไม่ถูกส่งไป ยกเว้น “เปิด” ตามด้วยชื่อโปรแกรม ซึ่งส่งไปเพราะชื่อฟังยาก เราอ่านจากหน้าของบริษัทเมื่อ 28 ธันวาคม 2026
 
 | ที่คุณเลือก | เสียงไปที่ไหน | เก็บหรือนำไปพัฒนา AI ไหม |
 |---|---|---|
@@ -96,7 +96,8 @@ Each company decides that, and may change it. We read their pages on 26 December
 ## If you choose another speech recognition
 
 Khubin always listens itself, on your computer. In Settings > Voice you can choose somebody else to hear it once more. Then the sound of every sentence that Khubin hears while the microphone is on goes there, straight
-from your computer, also what you say to people beside you. Silence is not sent, and neither are short commands that Khubin understands by itself, such as "stop". We read the pages of these companies on 28 December 2026:
+from your computer, also what you say to people beside you. Silence is not sent, and neither are short commands that Khubin understands by itself, such as "stop" or "scroll down"; only "open" and the name of a program
+is, because names are hard to hear. We read the pages of these companies on 28 December 2026:
 
 | Your choice | Where the sound goes | Is it kept, or used to improve an AI? |
 |---|---|---|

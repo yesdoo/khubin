@@ -608,6 +608,18 @@ async def test_a_look_costs_nothing_and_tells_nobody_anything(window, far, monke
         assert not a.asked and not b.asked + b.looked
 
 
+async def test_who_is_not_in_use_hears_nothing_of_us(window, at_home):
+    """Not even that somebody has opened the settings. Its models are only shown while it is in use."""
+    await window.do(do="choose", way="own")
+    at_home.asked.clear()
+    at_home.looked.clear()
+    await window.do(do="look")
+    window.hearing.wake()
+    assert await window.ask() is None and not at_home.asked + at_home.looked and window.way("other")["connected"]
+    await window.do(do="choose", way="other")
+    assert window.now["chosen"] == "other" and at_home.looked and "gemma4:e2b" in window.way("other")["models"]
+
+
 async def test_leaving_hangs_up(window, used, recwarn):
     await window.ask()
     window.hearing.do({"do": "connect", "way": "openrouter", "key": KEY})

@@ -279,7 +279,7 @@ class Hearing:
                 self._keys[way] = False
 
     async def _models_of_other(self) -> list[str]:
-        if not self._keys.get("other"):
+        if self.settings["hearing"]["way"] != "other" or not self._keys.get("other"):         # only shown for the one in use, and nobody else is to hear of us
             return []
         line = Line(service_at(self.settings["hearing"]["of"]["other"]["address"]), hurry=LEAST)
         try:
