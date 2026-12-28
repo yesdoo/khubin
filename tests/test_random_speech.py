@@ -487,12 +487,12 @@ class Judge:
         self.answers += 1
 
         def look(n=self.answers):
-            s, here = self.w.app.session, self.w.app._listens_here
+            app, s, here = self.w.app, self.w.app.session, self.w.app._listens_here
             if n != self.answers or by != ("lock" if self.w.locked else ""):
                 return                                  # it was another one just now, or is by now
             if by and here:
                 self.fault("it listens behind the locked screen")
-            elif not by and self.surely and not here and now() - self.w.died_at > 3:
+            elif not by and self.surely and not here and "ears" not in app.given_up | app.starting:      # they had died too often, and get another chance
                 self.fault("the microphone is closed, and nobody has closed it")
             elif not by and here and not self.perhaps:
                 self.fault("the microphone is open, and would be closed without the lock:", s.state, s.second.waiting, s.busy)
@@ -600,7 +600,7 @@ class World:
         self.sending, self.notes, self.settled, self.faults, self.story = 0, [], set(), [], deque(maxlen=3000)
         self.numbers, self.places = itertools.count(1), itertools.count(1)
         self.words, self.air, self.at, self.mouth_free, self.breaks, self.changed = {}, {}, 0, 0.0, [], []
-        self.locked, self.behind, self.slept, self.died_at = False, False, 0.0, 0.0             # behind: the microphone is closed because of the lock
+        self.locked, self.behind, self.slept = False, False, 0.0        # behind: the microphone is closed because of the lock
         self.good = {9}                                 # the ports of those who have passed the test sentence
         self.judge = Judge(self)
 
@@ -817,7 +817,6 @@ class World:
                 self.tell("world", "the ears die")
                 self.lose_the_sentence()
                 self.judge.sign(False)
-                self.died_at = now()
                 self.ears.helper.die()
             elif x < .5 and self.service:
                 own = app.settings["hearing"]["way"] == "own"
