@@ -440,7 +440,8 @@ class Judge:
         x = next(x for x in spoken if heard[0] in x.words)
         since, words = self.begun(x), [word for y in spoken if y.t0 >= self.begun(x) for word in y.words]
         before = words[:words.index(heard[0])]
-        if any(since - .1 < at < now() for at in self.w.breaks) or not x.heard or quick.word_for(" ".join(word.ours for word in before)) \
+        plain = any(quick.word_for(" ".join(getattr(word, who) for word in before)) for who in ("ours", "really"))
+        if any(since - .1 < at < now() for at in self.w.breaks) or not x.heard or plain \
                 or now() - self.begun(x, max(self.w.end, .608)) > Z.PATIENCE:
             return                                      # they or we have broken it in two, or it is long, or it began with a "no" that waited for nobody
         if heard[0] is not x.words[0]:

@@ -806,6 +806,18 @@ def test_a_stop_after_a_silence_is_no_part_of_the_sentence_before(tmp_path, ours
     scene(tmp_path, script, lambda text: CLICKS, per_line=.01, slow=5)
 
 
+@pytest.mark.parametrize("word,then", [("หยุด", "stopped"), ("เดี๋ยว", "paused")])
+def test_a_stop_that_only_the_service_has_heard_does_not_wait_for_a_late_end(tmp_path, word, then):
+    async def script(w):
+        late(w, ours=False)
+        w.s.submit("tick them all")
+        await w.until(lambda: w.driver.acts, 10)
+        await w.say("ยูส", word)
+        await asyncio.sleep(.5)
+        assert w.s.paused if then == "paused" else not w.s.busy
+    scene(tmp_path, script, lambda text: CLICKS, per_line=.05, slow=.6)
+
+
 @BOTH
 def test_nothing_is_done_with_what_they_have_just_changed(tmp_path, ours):
     """"Not that one ... the one below", with two seconds between: the hands went on with the wrong ones."""

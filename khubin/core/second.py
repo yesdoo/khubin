@@ -139,7 +139,7 @@ class Second:
             self._pass_on(h)
 
     def settle(self) -> None:
-        """The microphone is closed, or another one: nobody goes on with a sentence any more."""
+        """Nobody goes on with a sentence any more, for instance because the microphone is closed, or another one is open."""
         for h in [h for h in self._line if h.open]:
             self._ends(h)
 
@@ -246,6 +246,8 @@ class Second:
         if not q.over:
             q.late.cancel()
             q.over, q.sound, q.words = True, b"", words or ""
+            if quick.word_for(q.words) in AT_ONCE:
+                self.settle()                           # that is no sentence with a rest, whoever has heard it
             self._go_on()
 
     @staticmethod
