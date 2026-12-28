@@ -126,8 +126,8 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
         taken = judged(line.model, *await once_allowed(lambda: _time(line, key), tell), thai)
     except ServiceError as e:
         taken = refused(e)
-        if e.about in ("request", "model") and not line.model:
-            taken.says, taken.fix = NO_MODEL            # its list is empty, or nobody in it hears, and without a name it does nothing
+        if e.about in ("request", "model", "deaf") and not line.model:
+            taken.says, taken.fix = NO_MODEL            # its list is empty, or nobody in it hears
         elif e.about in ("model", "deaf", "privacy", "verify"):
             taken.choices = await _others(who, line, key)
         elif e.about == "loading":
