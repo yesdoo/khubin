@@ -452,16 +452,18 @@ server at home when the microphone opens or a voice begins after four minutes wi
 model away, one that was off may be back, and in another network a stranger may have that address. A computer at home is asked
 one thing at a time.
 
-Nobody can be chosen before the test sentence has come back from them ("ล้าง cache ใน Chrome", spoken by a computer). It shows
-whether they know Thai, which they need not when the person speaks English to us, and whether they answer within 5 s; not
-whether they are good. For that there were 40 sentences in Thai with English names in them, spoken by a computer: of 100
-letters ours, which knows these names, got 8 wrong, Qwen3-ASR 1.7B 9, Whisper large-v3 10, its turbo 16, medium 29, small 32.
+Nobody can be chosen before the test sentence has come back from them ("ล้าง cache ใน Chrome", spoken by a computer). An
+address, a key or a model that only lacks credit, or is out of order just now, is remembered all the same, but it takes the
+place of nobody who is in use or has worked before. The sentence shows whether they know Thai, which they need not when the
+person speaks English to us, and whether they answer within 5 s; not whether they are good. For that there were 40 sentences
+in Thai with English names in them, spoken by a computer: of 100 letters ours, which knows these names, got 8 wrong,
+Qwen3-ASR 1.7B 9, Whisper large-v3 10, its turbo 16, medium 29, small 32.
 Eight programs were tried; `tests/ways/fake_hearing.py` says back what they have answered.
 
 The key lies in the store of the system as `speech <base>`. When there is none, the key counts with which the AI is asked at
-the same service, and then the budget of that AI counts for both; when nobody names a price, 0.6 US cents a minute are counted, rather too much than
-too little. Somebody who is connected but not in use hears nothing of us, and whoever leaves a service sends it nothing more from that moment on,
-however long the store of keys takes to forget the key.
+the same service, and then the budget of that AI counts for both; when nobody names a price, 0.6 US cents a minute are
+counted, rather too much than too little. Somebody who is connected but not in use hears nothing of us, and whoever leaves a
+service sends it nothing more from that moment on, however long the store of keys takes to forget the key.
 
 **Memory.** One long-lived session with the AI per open bar. When the conversation passes 45 pictures or 140k tokens, or nobody has
 asked anything for 45 minutes, a fresh warm session takes over with a short text summary written by us.
