@@ -56,7 +56,7 @@ class Task:
     last_at: float = 0.0
     committed: asyncio.Event = field(default_factory=asyncio.Event)     # the person has finished the sentence
     outcome: tuple[str, str] | None = None              # ("done" | "fail" | "stopped", sentence)
-    started: float = field(default_factory=time.monotonic)
+    started: float = field(default_factory=lambda: time.monotonic())      # looked up anew each time: in the tests that play with time the clock is another one
     first_action: float | None = None
     gen: int = 0                                        # generation of the turn that is running
     turns: int = 0
