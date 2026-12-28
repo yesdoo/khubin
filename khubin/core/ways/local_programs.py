@@ -43,6 +43,7 @@ import aiohttp
 from ... import host
 from ...host import tied
 from ..fetch import AGENT, MB, FetchError, File, OnProgress, Progress, Teller, checksum, download
+from .transcribe import BY_NAME, SPEAKS
 
 log = logging.getLogger("khubin")
 
@@ -243,12 +244,12 @@ async def _llamacpp(s: aiohttp.ClientSession, base: str, token: str) -> Runtime 
 
 
 async def _other(s: aiohttp.ClientSession, base: str, token: str) -> Runtime | None:
-    """vLLM, Jan, mlx-vlm and the like: they name their models but not what these can do."""
+    """vLLM, Jan, mlx-vlm and the like: they name their models but not what these can do. speaches and LocalAI have some that only listen or speak."""
     _, d = await _json(s, base + "/v1/models", token=token)
     if not isinstance(d, dict) or not isinstance(d.get("data"), list):
         return None
     ids = [m["id"] for m in d["data"] if isinstance(m, dict) and isinstance(m.get("id"), str)]
-    return Runtime("other", base, "", tuple(Model(i, i, True if NAMES_THAT_SEE.search(i) else None) for i in ids)) if ids else None
+    return Runtime("other", base, "", tuple(Model(i, i, True if NAMES_THAT_SEE.search(i) else False if BY_NAME.search(i) or SPEAKS.search(i) else None) for i in ids)) if ids else None
 
 
 # ------------------------------------------------------------------ let a running program fetch a model

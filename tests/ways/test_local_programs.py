@@ -20,6 +20,7 @@ import pytest
 from khubin.core import fetch
 from khubin.core.ways import local_programs as local
 from khubin.core.ways.local_programs import Build, Choice, File, LocalError, Own, Progress, Runtime, build_for, download, find, look, pull, unpack
+from tests.ways.fake_hearing import StandIn
 from tests.ways.fake_local import Files, Stand, llamacpp_one, llamacpp_router, lmstudio, lmstudio_old, ollama, plain
 
 
@@ -104,6 +105,15 @@ def test_others_tell_only_names():
         async with Stand(plain) as s:
             r = await look(s.base)
             assert r.kind == "other" and [(m.id, m.sees) for m in r.seeing()] == [("inclusionAI/UI-Venus-2-9B", True), ("meta/llama-3", None)]
+    run(go())
+
+
+def test_who_only_listens_or_speaks_is_no_ai():
+    """Whoever has speaches or LocalAI for the speech is not offered a Whisper to look at the screen."""
+    async def go():
+        for kind, left in (("speaches", []), ("vllm", []), ("parakeet", []), ("localai", ["small-q5", "voice-en"])):        # these names tell nobody anything
+            async with StandIn(kind) as s:
+                assert [m.id for m in (await look(s.address)).seeing()] == left
     run(go())
 
 
