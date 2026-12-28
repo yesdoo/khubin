@@ -68,6 +68,7 @@ LISTENS_AT_HOME = ("กำลังให้ลองฟังประโยค
 HEARD = ("ใช้ได้แล้ว ได้ยินประโยคทดสอบว่า “{0}” ใช้เวลา {1:.1f} วินาที", "It works. It heard the test sentence as “{0}”, in {1:.1f} seconds")
 HEARD_NOTHING = ("ไม่ได้ยินอะไรในประโยคทดสอบ", "It heard nothing in the test sentence")
 NO_THAI = ("รุ่นนี้ฟังภาษาไทยไม่ออก ได้ยินประโยคทดสอบว่า “{0}”", "This model does not know Thai: it heard the test sentence as “{0}”")
+BUT_NO_THAI = ("ใช้ได้แล้ว แต่ฟังภาษาไทยไม่ออก ได้ยินประโยคทดสอบว่า “{0}”", "It works, but does not know Thai: it heard the test sentence as “{0}”")
 TOO_SLOW = ("ช้าเกินไป ใช้ {1:.0f} วินาทีกับประโยคสั้น ๆ", "This is too slow: {1:.0f} seconds for a short sentence")
 QUICKER = ("ใช้รุ่นที่เล็กกว่า หรือเครื่องที่มีการ์ดจอ", "Use a smaller model, or a computer with a graphics card")
 RATHER_SLOW = ("ช้าไปหน่อยสำหรับการพูดคุย รุ่นที่เล็กกว่าหรือการ์ดจอช่วยได้", "That is slow for talking. A smaller model or a graphics card helps")
@@ -169,7 +170,7 @@ def judged(model: str, text: str, took: float, thai: bool, home: bool = True) ->
     if thai and not knows:                              # whoever speaks something else may want it all the same
         return Taken(False, says(NO_THAI), ANOTHER, "unknown")
     advice = (RATHER_SLOW if home else RATHER_SLOW_FAR) if took > SLOW else OURS_KNOWS_THAI if thai and SMALL.search(model) else ""
-    return Taken(True, says(HEARD if knows else NO_THAI), advice, about={"model": model, "seconds": round(took, 2)})
+    return Taken(True, says(HEARD if knows else BUT_NO_THAI), advice, about={"model": model, "seconds": round(took, 2)})
 
 
 async def _others(who: Who, line: Line, key: str) -> list[str]:

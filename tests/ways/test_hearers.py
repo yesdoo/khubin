@@ -183,7 +183,7 @@ async def test_a_model_that_knows_no_thai(home):
         t = await connect(WHO["other"], {"address": s.address}, {}, True, nothing)
         assert not t.kept and "ฟังภาษาไทยไม่ออก" in t.says[0] and "Lang cash ne chrome" in t.says[1]
         t = await connect(WHO["other"], {"address": s.address}, {}, False, nothing)
-        assert t.kept and "does not know Thai" in t.says[1], "whoever speaks English may want it all the same"
+        assert t.kept and "It works, but does not know Thai" in t.says[1], "whoever speaks English may want it all the same"
 
 
 async def test_whoever_is_told_to_choose_another_model_gets_them_to_choose_from(far, monkeypatch):
