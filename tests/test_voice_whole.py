@@ -9,12 +9,10 @@ from dataclasses import replace
 import pytest
 
 from khubin import host
-from khubin.core.ways import net, openai_protocol
+from khubin.core import hearing
+from khubin.core.ways import hearers, net, openai_protocol, transcribe
 from tests.test_start_whole import kept, newcomer, section, services  # noqa: F401  (fixtures)
-
-hearing = pytest.importorskip("khubin.core.hearing", reason="the branches of 0.9.0 are not joined yet")
-from khubin.core.ways import hearers, transcribe  # noqa: E402
-from tests.ways.fake_hearing import StandIn, Trouble  # noqa: E402
+from tests.ways.fake_hearing import StandIn, Trouble
 
 SOUND, KEY = bytes(range(256)) * 375, "sk-or-v1-0123456789abcdef"
 

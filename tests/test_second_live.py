@@ -5,18 +5,15 @@ import sys
 import time
 
 import numpy as np
-import pytest
 
-pytest.importorskip("khubin.core.ways.hearers", reason="the branches of 0.9.0 are not joined yet")
-
-from khubin.core import app as A  # noqa: E402
-from khubin.core.ways import hearers  # noqa: E402
-from khubin.core.ways.transcribe import begun  # noqa: E402
-from tests.pace import SLOW  # noqa: E402
-from tests.test_app import running, seen, until  # noqa: E402, F401  (running is a fixture)
-from tests.test_ears_live import pytestmark, room  # noqa: E402, F401  (skips without the model)
-from tests.test_ears_sounds import CLEAR_THE_CACHE, STOP_FIRST  # noqa: E402
-from tests.ways.fake_hearing import StandIn, Trouble  # noqa: E402
+from khubin.core import app as A
+from khubin.core.ways import hearers
+from khubin.core.ways.transcribe import begun
+from tests.pace import SLOW
+from tests.test_app import running, seen, until  # noqa: F401  (running is a fixture)
+from tests.test_ears_live import pytestmark, room  # noqa: F401  (skips without the model)
+from tests.test_ears_sounds import CLEAR_THE_CACHE, STOP_FIRST
+from tests.ways.fake_hearing import StandIn, Trouble
 
 THEIRS = "ช่วยล้าง cache ของ Chrome ให้หน่อย"
 

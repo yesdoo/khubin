@@ -126,7 +126,7 @@ MORE: dict[str, tuple[str, str]] = {
     "set_end_sub": ("เพิ่ม ถ้าคู่บินตัดบทตอนที่คุณหยุดคิด", "Raise it when Khubin cuts you off while you think"),
     "set_sense": ("ความไวในการฟัง", "Sensitivity"),
     "sense_low": ("น้อย", "Low"),
-    "sense_low_sub": ("ห้องเสียงดัง หรือมีคนอื่นคุยกันอยู่", "A noisy room, or others talking nearby"),
+    "sense_low_sub": ("เปิดทีวีอยู่ หรือมีคนอื่นคุยกันใกล้ ๆ", "The television is on, or others are talking nearby"),
     "sense_normal": ("ปกติ", "Normal"),
     "sense_high": ("มาก", "High"),
     "sense_high_sub": ("คุณพูดเบา หรืออยู่ไกลไมโครโฟน", "You speak softly, or sit far away"),

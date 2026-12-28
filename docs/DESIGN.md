@@ -445,8 +445,9 @@ A sentence waits for 2.5 s, and as long again as this service needs for it by th
 7.5 s. The person hears of a trouble once. After two sentences in vain nobody asks the service for 30 s, then for a minute and
 so on up to ten; at once for ten minutes when only the person can put it right (the key, the credit), or until they open the
 settings. After that it has to hear two words of the test sentence first, and nobody waits for that. The same two words wake a
-server at home when the microphone opens after four minutes without a question: most of them put their model away, one that was
-off may be back, and in another network a stranger may have that address. A computer at home is asked one thing at a time.
+server at home when the microphone opens or a voice begins after four minutes without a question: most of them put their
+model away, one that was off may be back, and in another network a stranger may have that address. A computer at home is asked
+one thing at a time.
 
 Nobody can be chosen before the test sentence has come back from them ("ล้าง cache ใน Chrome", spoken by a computer). It shows
 whether they know Thai, which they need not when the person speaks English to us, and whether they answer within 5 s; not

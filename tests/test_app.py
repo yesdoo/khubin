@@ -994,8 +994,6 @@ async def test_the_settings_can_look_and_choose_who_listens(service, running, mo
     assert opened == ["https://example.com/keys"]
     await until(lambda: len(seen(running, "ui", "hearing")) == 4)
     assert seen(running, "ui", "hearing")[-1] == {**running.hearing.told(), "here": True, "page": {"step": "hear", "ears": "here", "way": "openai"}}
-    running._tell_hearing(**{**running.hearing.told(), "said": {"way": "openai", "ok": True, "says": "It works", "fix": "", "code": ""}})
-    await until(lambda: seen(running, "ui", "hearing")[-1]["page"]["way"] == "")        # it is done, and the list is there again
 
 
 async def test_the_page_about_who_listens_follows_the_language_and_the_download(service, running):

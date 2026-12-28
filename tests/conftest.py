@@ -4,8 +4,6 @@ import shutil
 import socket
 import sys
 import tempfile
-from importlib import import_module
-from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
@@ -40,10 +38,6 @@ secret_service.bus = _only_a_bus_of_our_own
 
 def pytest_unconfigure():
     shutil.rmtree(HOME, ignore_errors=True)
-
-
-if not find_spec("khubin.core.hearing"):                     # it is built at the same time as those who ask it (second.py, app.py)
-    sys.modules["khubin.core.hearing"] = import_module("tests.stub_hearing")
 
 
 @pytest.fixture

@@ -15,12 +15,12 @@ from typing import Any, Coroutine
 from .. import __version__, host, report, update
 from ..host import AlreadyRunning
 from ..wire import MAX_LINE, Child, WireError, encode
-from . import brain, first_words, ways
+from . import brain, ways
 from .ai import AI
 from .brain import Brain, BrainError, Usage
 from .eyes import Eyes
 from .first_run import AGREED, Facts, First
-from .first_words import WAYS
+from .first_words import HEARERS, WAYS
 from .hearing import Hearing
 from .mind import Mind
 from .models import Models
@@ -105,7 +105,7 @@ class App:
         self.ai = AI(self.settings, self._tell_ai, self.change, self.later)
         self.choosing = First(self.settings["language"], AGREED, ways=WAYS)         # the page of the AI in the settings
         self.hearing = Hearing(self.settings, self._tell_hearing, self.change, self.later, lambda text: self.ui.cast("say", text=text))
-        self.choosing_hearing = First(self.settings["language"], AGREED, ways=getattr(first_words, "HEARERS", ()))      # and that of the speech recognition
+        self.choosing_hearing = First(self.settings["language"], AGREED, ways=HEARERS)     # and that of the speech recognition
         self._tuned: dict[str, Any] = {}                # how the ears were told to listen
         self.welcome = self._new_welcome()
         self._fetching_ai = False                       # a model for this computer is on its way
@@ -596,10 +596,7 @@ class App:
 
     def _tell_hearing(self, **told: Any) -> None:
         self._tune()                                    # a service that rests after it has failed needs no sound
-        if told["said"] and told["said"]["ok"]:
-            self.choosing_hearing.way = ""
-        page = self.choosing_hearing.view(self._hearing_facts(), "hear") if self.choosing_hearing.ways else {}
-        self.ui.cast("hearing", **told, here=self.models.state == "here", page=page)
+        self.ui.cast("hearing", **told, here=self.models.state == "here", page=self.choosing_hearing.view(self._hearing_facts(), "hear"))
 
     def _press_hearing(self, do: str, value: str) -> None:
         for what, which in self.choosing_hearing.press(do, self._hearing_facts(), value, "hear"):

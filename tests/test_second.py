@@ -11,6 +11,7 @@ from khubin.core import quick
 from khubin.core import second as Z
 from khubin.core import session as S
 from khubin.core import state, turn
+from khubin.core.ways import hearers
 from tests import fakes
 from tests import test_random_session as R
 from tests.test_random_mind import now, play
@@ -648,7 +649,7 @@ def test_an_answer_in_plain_words_waits_for_the_end_of_the_sentence(tmp_path, ou
 
 def test_hearing_gives_up_before_we_do():
     """It knows why nobody answers, and says so."""
-    assert pytest.importorskip("khubin.core.ways.hearers").MOST < Z.PATIENCE
+    assert hearers.MOST < Z.PATIENCE
 
 
 def test_nobody_waits_for_ever(tmp_path):
