@@ -128,14 +128,19 @@ def test_the_name_of_a_service_or_a_model_is_the_persons_own(home, monkeypatch):
     """"Reaches llm.somchai-trading.example" stood in the report, for everybody to read."""
     from khubin import doctor, host
     from khubin.core.brain import Check
+    from khubin.core.settings import Settings
     from khubin.host import linux
     names = ("Reaches llm.somchai-trading.example", "Ollama has the model somchai-finetune", "llm.somchai-trading.example does not accept the key")
     monkeypatch.setattr(doctor, "load", lambda: type("Theirs", (), {"check": staticmethod(lambda: [Check(ok, n, n) for ok, n in zip((True, None, False), names)])}))
     monkeypatch.setattr(host, "trouble", lambda: "")
     monkeypatch.setattr(host, "tailscale", lambda: ("", ""))
     monkeypatch.setattr(host, "TEXTS", linux.TEXTS)
-    said, _ = report.collect({"state": "idle"})
+    Settings().set("hearing", {"way": "other", "of": {"other": {"address": "http://somchai-pc:8000/v1", "model": "somchai-whisper"}}})
+    trouble = {"way": "other", "trouble": "slow", "says": "somchai-pc is too slow at the moment"}
+    said, _ = report.collect({"state": "idle", "hearing": trouble})
     assert "somchai" not in said and "Ollama" not in said and "NO  The AI: something is wrong" in said, said
+    assert "-   Speech recognition by other at home\n" in said and "hearing slow," in said, said
+    assert "hearing ?," in report.collect({"hearing": {**trouble, "trouble": "somchai"}})[0] and "hearing fine," in report.collect({"state": "idle"})[0]
     assert [c.en for c in doctor.ai()] == list(names), "in the terminal of the person it stands in full"
 
 

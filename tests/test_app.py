@@ -85,6 +85,9 @@ async def test_everything_starts_and_knows_each_other(running):
     assert own["bar"] == [11] and own["overlay"] == 12 and 11 in own["windows"]
     assert seen(running, "driver", "hotkey")[-1] == {"open": host.DEFAULTS["hotkey"]}
     assert seen(running, "ui", "mic")[-1] == {"on": False, "available": False, "from": ""}
+    running.change("hearing", {"way": "other", "of": {}})
+    st = (await ask("status"))["r"]["hearing"]
+    assert (st["way"], st["trouble"]) == ("other", "address") and "ที่อยู่" in st["says"], "nobody could have chosen that in the settings"
 
 
 async def test_a_request_through_the_command_is_done_and_can_be_watched(running):

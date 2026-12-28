@@ -302,6 +302,7 @@ async def test_what_only_the_person_can_put_right_is_told_once_and_not_asked_aga
     used.trouble = [trouble]
     assert [await window.ask() for _ in range(5)] == [None] * 5 and len(used.asked) == 1
     assert window.said == [f"{says}. {FOR_NOW}"] and window.now["trouble"].startswith(says) and not window.hearing.elsewhere
+    assert (s := window.hearing.status())["says"] == window.now["trouble"] and s["way"] == "openrouter" and s["trouble"] in report.OURS and s["trouble"]
     for still in (True, False):
         await window.do(do="look")                       # they have been in the settings
         assert window.hearing.elsewhere and window.now["trouble"].startswith(says), "nobody knows yet whether it is right again"

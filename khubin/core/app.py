@@ -955,7 +955,7 @@ class App:
         elif method == "status":
             return {"ready": self.ready.is_set(), "state": s.state, "text": s.text, "task": s.task.n if s.busy else None, "gen": s.gen, "model": self.model_name(), "pid": os.getpid(),
                     "version": __version__, "parts": {n: c.alive for n, c in self.children.items()}, "trouble": s.trouble_code, "ears": self.ears_error,
-                    "mics": len(self.mics), "remote": self.remote is not None, "update": self.updates.now}
+                    "hearing": self.hearing.status(), "mics": len(self.mics), "remote": self.remote is not None, "update": self.updates.now}
         else:
             raise KeyError(method)
         return {}

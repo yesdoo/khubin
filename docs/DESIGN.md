@@ -478,8 +478,9 @@ asked anything for 45 minutes, a fresh warm session takes over with a short text
 `host.serve` and `host.connect`. The `khubin` command and the tests use it. Requests: `submit {text}`, `stop {}`, `resume {}`, `answer {yes, all:false}`, `reply {text}`, `toggle {}`,
 `show {focus:true}`, `hide {}`, `set {key, value}` (a setting), `quit {}`, `history {}` -> `{items}` (as in the UI
 protocol), `speech {kind:"partial|pause|final", text}` (what the ears would send; for tests), `status {}` -> `{ready, state,
-text, task, gen, model, pid, version, parts, trouble, ears, mics, remote, update}`, `update {}` (get the newest version), `watch {}` -> `{}` and from then on these
-events:
+text, task, gen, model, pid, version, parts, trouble, ears, hearing:{way, trouble, says}, mics, remote, update}` (`hearing`: who turns speech into
+words, and what is wrong with them, as a code of ours and in words for the person), `update {}` (get the newest version), `watch {}` -> `{}` and from
+then on these events:
 
 - `state {state, text}`
 - `action {n, verb, label, x, y, ok, err, ms, at_ms}` (`at_ms` counts from the request)
