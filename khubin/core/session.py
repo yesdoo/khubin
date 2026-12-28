@@ -37,6 +37,7 @@ PICTURE = (1456, 819)
 DRAFT_HOLD = 4.0                # while the person types into our bar, keep our hands still for this long after each letter
 SENTENCE_LOST = 5               # seconds without a sound from the ears before half a sentence counts as a whole one
 TO_FINISH = 30                  # seconds from the last word or letter of somebody who has begun to answer, however short they have set the time for it
+FIRST_WORDS = 0.5               # seconds after which a slow computer still may not know what they have begun to say
 LEFT = 330                      # seconds without a voice or an answer after which nobody seems to be there any more
 # Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
@@ -85,7 +86,7 @@ class Session:
         self._answered_at = 0.0                         # when a question of ours was answered last
         self._sentence_at = 0.0                         # when the sentence that is being spoken began, 0 between two
         self._half = ""                                 # what was heard so far of the sentence that is being spoken
-        self._heard_stop = False                        # that sentence began with "stop"
+        self._heard_stop = ""                           # that sentence began with "stop": its words when it stopped us
         self._deaf_to_rest = False                      # they have pressed stop in the middle of it: the rest is over too
         self._fold: asyncio.TimerHandle | None = None
         self._marks = False
@@ -299,7 +300,7 @@ class Session:
         if kind == "start" or not self._sentence_at:
             if kind == "start":
                 self._sentence_ends_here()              # the end of the one before got lost with ears that have crashed
-            self._heard_stop = self._deaf_to_rest = False
+            self._heard_stop, self._deaf_to_rest = "", False
             self._sentence_at, self._half = at, ""
         if kind == "start":
             if self.mic_on and not self.busy and not self._card and self.state in (IDLE, DONE):
@@ -314,16 +315,14 @@ class Session:
 
     def _heard(self, kind: str, text: str, cut: bool, own: str, at: float) -> None:
         word = quick.word_for(text, self._question_kind)
-        if self._heard_stop:                            # the rest of a sentence that already stopped us
-            if kind == "final":
-                self._heard_stop = False
-                if word != "stop":
-                    self.submit(text, True, cut, own, at)       # "หยุด เอาอันล่างแทน"
+        if word == "stop" and (self.busy or self._card) and (kind != "final" or self._heard_stop) and text != self._heard_stop:
+            self.stop(aloud=True)
+            self._heard_stop = text
+        elif self._heard_stop:                          # the rest of a sentence that already stopped us
+            if kind == "final" and word != "stop":
+                self.submit(text, True, cut, own, at)   # "หยุด เอาอันล่างแทน"
         elif kind == "partial":
-            if (self.busy or self._card) and word == "stop":
-                self.stop(aloud=True)
-                self._heard_stop = True
-            elif self.busy and word in ("pause", "no"):
+            if self.busy and word in ("pause", "no"):
                 self._draft_at = time.monotonic()       # keep the hands still until the sentence is over
         elif kind == "pause":
             self._heard_part(text)
@@ -413,8 +412,8 @@ class Session:
     def stop(self, aloud: bool = False) -> None:
         """Stop everything, now. aloud: they said so; whatever else they say in that sentence still counts."""
         self.second.flush()                             # what they have said before is over with it, although a service still listens to it
-        self._voice_at = time.monotonic()
-        self._deaf_to_rest = not aloud and bool(self._half or self._sentence_at and not self.mic_on)
+        now = self._voice_at = time.monotonic()
+        self._deaf_to_rest = not aloud and bool(self._half or self._sentence_at and (not self.mic_on or now - self._sentence_at > FIRST_WORDS))
         if self._deaf_to_rest:
             self.ui.cast("transcript", text="", final=True)         # the words that are shown are called off
         t = self.task

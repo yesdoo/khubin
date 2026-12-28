@@ -644,6 +644,44 @@ def test_an_answer_in_plain_words_waits_for_the_end_of_the_sentence(tmp_path, ou
     scene(tmp_path, script, lambda text: "Nine o'clock.\n", slow=.2, first_delay=1.2)
 
 
+# ---------------------------------------------------------------- the session itself, whoever listens
+
+
+def test_a_stop_that_comes_with_the_silence_waits_for_no_end(tmp_path):
+    """A slow computer has the word only after a quarter of a second."""
+    async def script(w):
+        w.elsewhere = False
+        w.s.submit("tick them all")
+        await w.until(lambda: w.driver.acts, 10)
+        await w.say("หยุด", partial=False, upto="pause")
+        assert not w.s.busy
+        w.s.submit("open the calendar")
+        w.tell("final", "หยุด", new=False)
+        assert w.s.busy, "that is the end of the same word"
+        await w.say("หยุด", upto="pause")
+        w.s.submit("open the mail")
+        w.tell("pause", "หยุด หยุด")
+        assert not w.s.busy, "and that is another one"
+    scene(tmp_path, script, lambda text: CLICKS, per_line=.05)
+
+
+@pytest.mark.parametrize("hand", ["the button", "typed"])
+def test_a_stop_is_over_a_sentence_that_a_slow_computer_does_not_know_yet(tmp_path, hand):
+    async def script(w):
+        w.elsewhere = False
+        w.s.mic(True)
+        w.tell("start")
+        await asyncio.sleep(.9)
+        w.s.stop() if hand == "the button" else w.s.submit("stop")
+        await asyncio.sleep(.3)
+        w.tell("pause", "delete everything")
+        w.tell("final", "delete everything", new=False)
+        assert not w.begun
+        await w.say("open the calendar")
+        assert w.told == ["open the calendar"]
+    scene(tmp_path, script)
+
+
 # ---------------------------------------------------------------- a service that does not answer
 
 
@@ -929,7 +967,7 @@ class Ears(R.Ears):
         w.judge.arrives(kind, text, began)
         was, kinds = s.busy or bool(s._card), (quick.word_for(text), quick.word_for(text, "ask"))
         s.second.hear(kind, sound, text=text, cut=cut, n=n)
-        if kind in ("partial", "final") and kinds == ("stop", "stop") and began not in w.judge.over:
+        if kind != "start" and kinds == ("stop", "stop") and began not in w.judge.over | w.judge.stops:
             if s.busy and was:
                 w.fault("ours heard a stop, and it goes on", text)
 
@@ -975,7 +1013,7 @@ class Judge(R.Judge):
         # service has lost what matters; in the middle of which they have also written something.
         self.heard_of, self.finished, self.passed, self.over, self.spoilt, self.typed_in = set(), {}, [], set(), set(), set()
         self.came, self.answers, self.tasks = {}, [], []                # when each wish came; what was written as an answer
-        self.hand_at, self.spoke_at = -1.0, -1.0                        # when a hand took over; when a voice was heard
+        self.hand_at, self.spoke_at, self.stops = -1.0, -1.0, set()     # when a hand took over; when a voice was heard; sentences that have stopped us
         self.going, self.fault = None, self.wrong                       # the sentence that the session is hearing right now
 
     def wrong(self, kind, *more):
@@ -1000,9 +1038,13 @@ class Judge(R.Judge):
             self.came |= {token: now() for token in R.TOKEN.findall(text)}
 
     def stopped(self):
-        """By the button, typed or spoken: it is over everything that was said before it, and over the rest of what is being said."""
+        """By the button, typed or spoken: it is over everything that was said before it. By hand also over the rest of what is being said: "stop, take
+        the one below" is one sentence."""
         super().stopped()
-        self.over |= {b for b in self.heard_of | {self.called_off} - {None} if self.going is None or b <= self.going}
+        if self.going is not None:
+            self.called_off = None
+            self.stops.add(self.going)
+        self.over |= {b for b in self.heard_of | {self.called_off} - {None} if self.going is None or b < self.going or b == self.going in self.passed}
 
     def goes_on(self, text, began, own, call):
         """The end of a sentence reaches the session."""
