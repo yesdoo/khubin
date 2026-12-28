@@ -59,16 +59,21 @@ NO_PORT = ("ใส่พอร์ตต่อท้ายด้วย เช่�
 LET_US_IN = ("เปิดโปรแกรมบนเครื่องนั้น และตั้งให้ทั้งโปรแกรมและไฟร์วอลล์รับเครื่องอื่นในวงแลน",
              "Start the program on that computer. The program and the firewall there have to accept other computers in your network")
 LM_STUDIO = ("LM Studio แปลงเสียงเป็นข้อความไม่ได้ ใช้ llama.cpp หรือ Ollama แทน", "LM Studio cannot turn speech into text. Use llama.cpp or Ollama instead")
+ONLINE = ("ดูว่าเครื่องนี้ต่ออินเทอร์เน็ตอยู่ แล้วลองใหม่", "Check the internet connection of this computer, then try again")
+LATER = ("รอสักครู่แล้วลองใหม่", "Wait a moment, then try again")
 CHOOSE = ("เลือกรุ่นที่จะใช้", "Choose a model")
 LISTENS = ("กำลังให้ลองฟังประโยคทดสอบ", "It is listening to a test sentence")
 LISTENS_AT_HOME = ("กำลังให้ลองฟังประโยคทดสอบ ถ้าต้องโหลดรุ่นก่อน อาจใช้เวลาถึงหนึ่งนาที",
                    "It is listening to a test sentence. If it has to load its model first, this may take up to a minute")
-HEARD = ("ใช้ได้แล้ว ได้ยินประโยคทดสอบว่า “{0}” ใน {1:.1f} วินาที", "It works. It heard the test sentence as “{0}”, in {1:.1f} seconds")
+HEARD = ("ใช้ได้แล้ว ได้ยินประโยคทดสอบว่า “{0}” ใช้เวลา {1:.1f} วินาที", "It works. It heard the test sentence as “{0}”, in {1:.1f} seconds")
 HEARD_NOTHING = ("ไม่ได้ยินอะไรในประโยคทดสอบ", "It heard nothing in the test sentence")
 NO_THAI = ("รุ่นนี้ฟังภาษาไทยไม่ออก ได้ยินประโยคทดสอบว่า “{0}”", "This model does not know Thai: it heard the test sentence as “{0}”")
 TOO_SLOW = ("ช้าเกินไป ใช้ {1:.0f} วินาทีกับประโยคสั้น ๆ", "This is too slow: {1:.0f} seconds for a short sentence")
 QUICKER = ("ใช้รุ่นที่เล็กกว่า หรือเครื่องที่มีการ์ดจอ", "Use a smaller model, or a computer with a graphics card")
 RATHER_SLOW = ("ช้าไปหน่อยสำหรับการพูดคุย รุ่นที่เล็กกว่าหรือการ์ดจอช่วยได้", "That is slow for talking. A smaller model or a graphics card helps")
+# The same two for a service on the internet, whose computers are not theirs to change.
+QUICKER_FAR = ("อินเทอร์เน็ตอาจช้าอยู่ ลองใหม่อีกครั้ง", "The internet connection may be slow just now. Try again")
+RATHER_SLOW_FAR = ("ช้าไปหน่อยสำหรับการพูดคุย อินเทอร์เน็ตอาจช้าอยู่", "That is slow for talking. The internet connection may be slow just now")
 OURS_KNOWS_THAI = ("แต่ของคู่บินเองฟังภาษาไทยแม่นกว่ารุ่นนี้", "But Khubin's own hears Thai better than this model")
 SMALL = re.compile(r"whisper.*(tiny|base|small|medium|turbo)", re.I)        # Thai with English names in it, 40 sentences: 16 to 32 wrong letters in 100, ours 8
 
@@ -120,8 +125,10 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
                 return Taken(False, CHOOSE, code="model", choices=there)
             line.model = there[0] if there else ""      # some programs have no list, and only one model
         tell(Step(LISTENS_AT_HOME if line.at_home else LISTENS))
-        taken = judged(line.model, *await once_allowed(lambda: _time(line, key), tell), thai)
+        taken = judged(line.model, *await once_allowed(lambda: _time(line, key), tell), thai, line.at_home)
     except ServiceError as e:
+        if e.about == "key" and not key:                # nobody has typed one: then there is none that it could refuse
+            e = ServiceError("no_key", str(e), "no_key").worded(line.service, line.model, WORDS)
         taken = refused(e)
         if e.about in ("model", "deaf", "privacy", "verify"):
             taken.choices = await _others(who, line, key)
@@ -131,6 +138,10 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
             taken.fix = NO_PORT
         elif e.about == "not_running" and not is_here(s.base):
             taken.fix = LET_US_IN                       # by themselves most programs, and the firewall of Windows, answer only their own computer
+        elif e.about == "line":
+            taken.fix = WORDS["address"][1] if line.at_home else ONLINE
+        elif e.about in ("rate", "server", "slow"):     # while they talk nobody has to do anything about it, but here nothing goes on by itself
+            taken.fix = LATER
         if e.about in KEEPS_THE_KEY:
             taken.about = {"model": line.model}         # nobody has to type it again
     finally:
@@ -142,18 +153,18 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
     return taken
 
 
-def judged(model: str, text: str, took: float, thai: bool) -> Taken:
-    """What the test sentence tells of a model: does it know Thai, and can anybody wait for it? Not whether it is good."""
+def judged(model: str, text: str, took: float, thai: bool, home: bool = True) -> Taken:
+    """What the test sentence tells of a model: does it know Thai, and can anybody wait for it? Not whether it is good. home: it runs on a computer of theirs."""
     def says(both: Both) -> Both:
         return both[0].format(text[:60], took), both[1].format(text[:60], took)
     if not text:
         return Taken(False, HEARD_NOTHING, ANOTHER, "unknown")
     if took > MOST - LEAST:
-        return Taken(False, says(TOO_SLOW), QUICKER, "unknown")
+        return Taken(False, says(TOO_SLOW), QUICKER if home else QUICKER_FAR, "unknown")
     knows = alike(text) >= ENOUGH
     if thai and not knows:                              # whoever speaks something else may want it all the same
         return Taken(False, says(NO_THAI), ANOTHER, "unknown")
-    advice = RATHER_SLOW if took > SLOW else OURS_KNOWS_THAI if thai and SMALL.search(model) else ""
+    advice = (RATHER_SLOW if home else RATHER_SLOW_FAR) if took > SLOW else OURS_KNOWS_THAI if thai and SMALL.search(model) else ""
     return Taken(True, says(HEARD if knows else NO_THAI), advice, about={"model": model, "seconds": round(took, 2)})
 
 

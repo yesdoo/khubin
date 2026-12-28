@@ -150,7 +150,7 @@ async def test_a_computer_in_the_network_from_the_address_on(window):
     async with StandIn("speaches", key="home-key", says=WORDS) as s:
         given = {"way": "other", "address": f"127.0.0.1:{s.port}"}
         await window.do(do="connect", **given, key="", model="")
-        assert window.now["said"]["code"] == "bad_key" and window.now["chosen"] == "own" and "does not accept this key" in window.hearing.facts()["trouble"]
+        assert window.now["said"]["code"] == "no_key" and window.now["chosen"] == "own" and "There is no key for 127.0.0.1" in window.hearing.facts()["trouble"]
         await window.do(do="connect", **given, key="home-key", model="nope")
         assert window.hearing.facts()["choices"] == ("Systran/faster-whisper-small",) and "has no model nope" in window.now["said"]["says"]
         await window.do(do="connect", **given, key="home-key", model="")
@@ -239,7 +239,7 @@ async def test_a_key_that_they_have_taken_away_from_the_ai_is_gone_here_too(wind
         assert await window.ask() == WORDS
         host.secret_delete("openai")
         s.asked.clear()
-        assert await window.ask() is None and not s.asked and window.said == [f"There is no API key for OpenAI yet. {FOR_NOW}"]
+        assert await window.ask() is None and not s.asked and window.said == [f"There is no key for OpenAI. {FOR_NOW}"]
 
 
 async def test_without_credit_the_key_is_kept_and_ours_goes_on(window, far):
@@ -566,7 +566,7 @@ async def test_in_the_language_of_the_person(window, used):
     assert window.way("own")["name"] == "ของคู่บินเอง" and "OpenRouter และ Microsoft" in window.way("openrouter")["privacy"]
     used.trouble = [NO_CREDIT]
     assert await window.ask() is None and window.said == ["เครดิต OpenRouter หมดแล้ว ตอนนี้คู่บินฟังเองแทน"]
-    assert window.now["trouble"] == "เครดิต OpenRouter หมดแล้ว เติมเงินกับ OpenRouter แล้วใช้ต่อได้เลย"
+    assert window.now["trouble"] == "เครดิต OpenRouter หมดแล้ว เติมเงินที่ OpenRouter แล้วเชื่อมต่ออีกครั้ง"
     await window.do(do="model", way="openrouter", model="elevenlabs/scribe-v3")
     assert "OpenRouter และ ElevenLabs" in window.way("openrouter")["privacy"], "who gets the sound is the one whose model it is"
 

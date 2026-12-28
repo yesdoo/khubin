@@ -6,7 +6,7 @@ WORDS: dict[str, tuple[str, str]] = {
     "consent": ("โหมดมาตรฐานและโหมดรอบคอบใช้ Opus 5.6 ซึ่ง Anthropic เก็บภาพหน้าจอที่ส่งไปอย่างน้อย 30 วันแล้วลบ ถ้าไม่ต้องการ ให้เลือกโหมดประหยัด",
                 "The standard and the careful mode use Opus 5.6. Anthropic keeps the pictures of your screen that it sees for at least 30 days, then deletes them. "
                 "If you do not want that, choose the light mode"),
-    "no_key.": ("ยังไม่ได้ใส่ API key ของ Claude", "There is no Claude API key yet"),
+    "no_key.": ("ยังไม่ได้ใส่คีย์ของ Claude", "There is no Claude key yet"),
     "overloaded.": ("ตอนนี้มีคนใช้ Claude เยอะ รอสักครู่แล้วลองใหม่", "Claude is very busy. Try again in a moment"),
     "bad_key.key": ("คีย์ Claude นี้ใช้ไม่ได้", "This Claude key does not work"),
     "bad_key.key_sub": ("คีย์อาจหมดอายุหรือถูกลบไปแล้ว สร้างคีย์ใหม่แล้ววางในการตั้งค่า", "It may have expired or been deleted. Create a new one and paste it in Settings"),

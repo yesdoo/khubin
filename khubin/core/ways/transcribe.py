@@ -42,9 +42,11 @@ ANOTHER = ("เลือกรุ่นอื่น", "Choose another model")
 WORDS = openai.WORDS | {
     "no_key": (openai.WORDS["no_key"][0], ("ใส่คีย์ก่อน", "Enter it first")),
     "key": (openai.WORDS["key"][0], ("คัดลอกคีย์ทั้งหมดมาวางใหม่", "Copy all of the key once more and paste it")),
+    "credit": (openai.WORDS["credit"][0], ("เติมเงินที่ {0} แล้วเชื่อมต่ออีกครั้ง", "Add credit there, then connect again")),
+    "own_budget": (openai.WORDS["own_budget"][0], ("เพิ่มงบได้ในการตั้งค่า > AI", "You can raise it in Settings > AI")),
     **{about: (openai.WORDS[about][0], ANOTHER) for about in ("model", "privacy")},
     "deaf": (("รุ่น {1} ฟังเสียงไม่ได้", "{1} cannot hear"), ANOTHER),
-    "address": (("ที่ {2} ไม่มีระบบแปลงเสียงเป็นข้อความ", "Nothing at {2} turns speech into text"), ("ตรวจที่อยู่และพอร์ตอีกครั้ง", "Check the address and the port")),
+    "address": (("ที่ {2} ไม่มีระบบฟังเสียง", "Nothing at {2} turns speech into text"), ("ตรวจที่อยู่และพอร์ตอีกครั้ง", "Check the address and the port")),
     "not_running": (("ไม่มีใครตอบที่ {0}", "Nobody answers at {0}"), ("เปิดโปรแกรมที่นั่นก่อน", "Start the program there first")),
     "line": (("ต่อกับ {0} ไม่ได้", "There is no connection to {0}"), None),
     "slow": (("{0} ตอบช้าเกินไป", "{0} takes too long to answer"), None),
@@ -139,6 +141,8 @@ class Line:
             except ServiceError as e:
                 if self._give_in(e):            # comes to an end: there are three things to give in to
                     continue
+                if e.about == "address" and self.service.name in ("OpenAI", "OpenRouter"):
+                    e.about = "server"          # nobody has typed that address: they have trouble, or somebody in between answers with a page of his own
                 if not again or e.wait is None or e.wait > 1 or e.about == "rate":
                     raise e.worded(self.service, self.model, WORDS)
                 again = False
