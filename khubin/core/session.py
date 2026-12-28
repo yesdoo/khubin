@@ -24,7 +24,7 @@ from .hands import Hands
 from .mind import Mind
 from .prompt import Said, Step
 from .second import Ours, Second
-from .settings import Settings
+from .settings import DEFAULTS, Settings
 from .show import caption, recoloured, shape
 from .state import ACTING, ASK, CONFIRM, DONE, ERROR, IDLE, LISTENING, PAUSED, THINKING, Card, Frame, Task
 from .texts import TEXTS, lasting, tr
@@ -36,6 +36,7 @@ from .words import clean, short, title_of
 PICTURE = (1456, 819)
 DRAFT_HOLD = 4.0                # while the person types into our bar, keep our hands still for this long after each letter
 SENTENCE_LOST = 5               # seconds without a sound from the ears before half a sentence counts as a whole one
+TO_FINISH = 30                  # seconds from the last word or letter of somebody who has begun to answer, however short they have set the time for it
 LEFT = 330                      # seconds without a voice or an answer after which nobody seems to be there any more
 # Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
@@ -698,19 +699,23 @@ class Session:
     async def _answer_to(self, card: Card, countdown: float | None = None) -> Any:
         """The person's answer, None when nobody gave one. A countdown ends in a yes by itself, but not once they have begun
         to speak or to write: that may be "not yet"."""
-        until = card.opened + (countdown or self.settings["answer_wait_s"])
+        def until() -> float:
+            if countdown:
+                return card.opened + countdown
+            begun = max(self._voice_at, self._draft_at) + TO_FINISH - card.opened
+            return card.opened + max(self.settings["answer_wait_s"], min(begun, DEFAULTS["answer_wait_s"]))
         while True:
-            left = max(0.05 if self.second.waiting else 0.0, until - time.monotonic())
+            left = max(0.05 if self.second.waiting else 0.0, until() - time.monotonic())
             try:
                 return await asyncio.wait_for(asyncio.shield(card.answer), min(left, 0.1) if countdown else left)
             except asyncio.TimeoutError:
                 if card.answer.done():
                     return card.answer.result()         # a "no" in the last instant counts
                 if countdown and (self._drafting or self._voice_at > card.opened):
-                    countdown, until = None, card.opened + self.settings["answer_wait_s"]
+                    countdown = None
                     card.shown["seconds"] = None
                     self.ui.cast(card.kind, id=card.id, **card.shown)
-                elif time.monotonic() >= until and not self.second.waiting:         # what they have said may be the answer
+                elif time.monotonic() >= until() and not self.second.waiting:       # what they have said may be the answer
                     return True if countdown else None
 
     async def confirm(self, t: Task, ask: Ask, a: Action | None = None, frame: Frame | None = None) -> bool:

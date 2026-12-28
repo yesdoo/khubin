@@ -79,6 +79,21 @@ async def test_the_phone_gives_no_more_time_than_the_core(running, phone):      
     await until(lambda: running.session.task.outcome == ("done", "sent"), 2)
 
 
+async def test_the_phone_does_not_give_up_somebody_who_is_answering(running, phone):       # noqa: F811
+    """The core waits for them, and the phone said that nobody had answered."""
+    running.settings._v["answer_wait_s"] = 1.0
+    running.answers[:] = ['click 5 5 "Send"\ndone "sent"\n'] * 20
+    await phone.send("submit", text="send it for me now please")
+    card = await phone.next("card", 8)
+    assert card["seconds"] <= 1.0
+    await asyncio.sleep(0.4)
+    running._on_ears("speech_start", {}, None)
+    await asyncio.sleep(1.1)
+    assert running.session.card_info
+    await phone.decide(card)
+    await until(lambda: running.session.task.outcome == ("done", "sent"), 2)
+
+
 async def test_no_from_the_phone_and_stop(running, phone):       # noqa: F811
     running.answers[:] = ['click 5 5 "Delete"\ndone "gone"\n'] * 20
     await phone.send("submit", text="delete all of it for me")

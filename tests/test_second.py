@@ -501,6 +501,49 @@ def test_an_answer_in_the_last_seconds_is_an_answer(tmp_path):
     scene(tmp_path, script, lambda text: 'done "sent"\n' if "Anan" in text else 'ask "To whom?"\n', slow=7.0)
 
 
+@pytest.mark.parametrize("how", ["said", "written"])
+def test_who_has_begun_to_answer_may_finish(tmp_path, how):
+    """They had chosen 30 s, and the question went away with half of their answer. That is so with ours too."""
+    async def script(w):
+        w.elsewhere = False
+        w.settings.set("answer_wait_s", 30)
+        w.s.submit("send the report")
+        await w.until(lambda: w.s.card_info, 10)
+        await asyncio.sleep(25)
+        if how == "said":
+            await w.say("to everybody who " + "really " * 40 + "wants it", pace=.5)
+        else:
+            for _ in range(20):
+                w.s.drafting(True)                      # bar.js: at most once a second
+                await asyncio.sleep(1)
+            w.s.reply(w.s.card_info["id"], "to everybody who wants it")
+        assert (await w.finished(20))["result"] == "done" and len(w.begun) == 1
+    scene(tmp_path, script, lambda text: 'done "sent"\n' if "everybody" in text else 'ask "To whom?"\n')
+
+
+@pytest.mark.parametrize("line", ['ask "To whom?"\n', 'click 5 5 "Send"\nlook\n'], ids=["a question", "a countdown of 30 s"])
+@pytest.mark.parametrize("chosen,letters,ends", [
+    (30, [29], 59), (30, [10, 29, 45], 75), (30, range(5, 1000, 5), 300), (60, [10], 60), (300, [10, 299], 300), (3600, [20], 3600)])
+def test_a_question_does_not_wait_for_ever_for_somebody_who_has_begun_to_answer(tmp_path, line, chosen, letters, ends):
+    async def script(w):
+        w.settings._v |= {"answer_wait_s": chosen, "confirm": "countdown", "countdown_s": 30}
+        w.s.submit("send the report")
+        await w.until(lambda: w.s.card_info, 10)
+        opened = w.s._card.opened
+
+        async def writes():
+            for at in letters:
+                await asyncio.sleep(opened + at - now())
+                w.s.drafting(True)
+        writing = asyncio.create_task(writes())
+        await asyncio.sleep(opened + ends - .2 - now())
+        assert w.s.card_info
+        await asyncio.sleep(.4)
+        assert not w.s.busy and w.of("task")[-1]["text"] == w.s.tr("no_answer") and not w.driver.acts
+        writing.cancel()
+    scene(tmp_path, script, lambda text: line)
+
+
 @pytest.mark.parametrize("hears,did,told", [("กด enter", [], True), ("ปิดแท็บ", [], True), ("วาง", [], True), ("หยุดฟัง", [], False)])
 def test_no_key_is_pressed_for_what_only_a_service_has_heard(tmp_path, hears, did, told):
     """A server that invents "press Enter" pressed it, in whatever was in front. The AI sees what is there, and the guard what it does."""
@@ -1003,6 +1046,11 @@ class Judge(R.Judge):
         if event in ("confirm", "ask", "guide") and self.waits is not None:
             self.fault("a question although a finished sentence waits", event)
 
+    def ended(self, t):
+        super().ended(t)
+        if t.outcome == ("stopped", self.w.s.tr("no_answer")) and now() - self.spoke_at < 29 and now() - list(self.cards.values())[-1]["at"] < 299:
+            self.fault("nobody has answered, it says, to somebody who speaks", [x.text for x in t.said])
+
     def odd(self):
         since = self.waits
         return super().odd() or (f"a sentence waits for {now() - since:.1f} s" if since is not None and now() - since > Z.PATIENCE + .1 else "")
@@ -1040,6 +1088,7 @@ class Storm(R.World):
         self.end, self.filler, self.shown = r.choice([.608, .608, 1.5, 3.0]), r.choice([0, 0, 0, 6]), {}      # how much silence ends a sentence; how they speak
         self.came_in, self.said_in, self.own = [], {}, ""               # events of the ears: (sentence, kind, when); the wishes in each sentence; see passed_on
         s.settings._v["mic_off_s"] = r.choice([0, 5, 60])
+        s.settings._v["answer_wait_s"] = self.answer_time = r.choice([8, 30, 300])
         self.service = s.second.hearing = Service(self)
         self.speech, s.speech = s.speech, self.passed_on
         run, reply, takeover, cast = s._run, s.reply, s.takeover, self.bar.cast

@@ -355,7 +355,9 @@ as throwing the work away.
 **Speech.** `pause` starts a turn early: only steps that can be undone may run before `final`. If the person keeps
 talking, the unfinished turn is interrupted and restarted with the longer sentence; steps already done are told to the
 AI. A sentence that arrives while a task runs is added to that task, not a new one, unless the AI already said `done`. Neither
-`done` nor an answer in plain words ends a request before `final`: with the rest of the sentence it would begin again.
+`done` nor an answer in plain words ends a request before `final`: with the rest of the sentence it would begin again. A question of
+ours is not given up while somebody answers it, however short they have set `answer_wait_s`: they have 30 s from their last word or letter, up to
+the five minutes that everybody gets who has changed nothing.
 
 **A second hearing.** Our recogniser always listens: it cuts the sound into sentences, finds the words that are shown meanwhile, and
 understands plain commands. When the person has chosen a service as well (the setting `hearing`), that one hears each sentence once more
