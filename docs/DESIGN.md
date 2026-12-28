@@ -279,13 +279,13 @@ the last requests, kept in memory only).
 `hello` -> `{ready, engine, mics:[{id,name}], denied, error|null, msg}`; it may be asked again to see which microphones there are
 now. Without an `error` they can listen at once, and keep the sound while the model still loads (`ready:false`). Events to
 it: `listen {on, source:"mic"|"remote", mic, dropped}` (`dropped`: nobody has pressed the button, the phone has gone away),
-`pcm` + bytes (16 kHz mono s16le, from the browser page), `cancel {}`, `tune {end_ms, sense:"low|normal|high", sound}` (after every
+`pcm` + bytes (16 kHz mono s16le, from the browser page), `cancel {}`, `tune {end_ms, sense:"low|normal|high", sound}` (after their first
 `hello`, and whenever one of the three has changed; it opens and closes nothing, and counts at once).
 Events from it: `ready {}`, `mic {id, name, missing}` (which one is listened to; `missing`: the chosen one that is not
 there), `level {v}` (about 15 per second), `speech_start {}`, `partial {text}`,
-`pause {text, n}` (about 0.25 s of silence: the core may start on it), `final {text, cut, n}` (as much silence as `end_ms` says, 0.4 to 3 s, or
-0.6 s when nobody has said anything: committed; our core never asks for more than 0.6 s, see "A late end"; `cut:true`: the sound broke off and they may
-have said more, so it approves nothing),
+`pause {text, n}` (about 0.25 s of silence: the core may start on it), `final {text, cut, n}` (as much silence as `end_ms` says, 0.4 to 3 s:
+committed; our core never asks for more than 0.6 s, see "A late end"; `cut:true`: the sound broke off and they may have said more, so it
+approves nothing). After a noise without words comes nothing but its `speech_start`. And
 `trouble {code:"no_mic|mic_denied|mic_lost|engine", msg}` (`denied`, `mic_denied`: the system does not let us use one)
 
 **The sound.** `n` is the number of a silence. No other silence has it as long as the ears live, and a `final` that ends the silence of the
@@ -539,7 +539,7 @@ app only looks whether it is there (`tailscale serve status --json`) and shows t
         def shown(self, id: str) -> None: ...        # only now is this question on the phone's screen: what was said before
                                                      # is no answer to it
         def watch_screen(self, on: bool, fps: int = 10) -> None: ...   # then Remote.frame(jpeg, size) is called
-        def now(self) -> dict: ...                   # state, text, sub, card, transcript, mic: for a page that just joined;
+        def now(self) -> dict: ...                   # state, text, sub, card, mic, language: for a page that just joined;
                                                      # answer_wait_s: how long the core waits for an answer
         def changed(self) -> None: ...               # devices or connections changed: save settings, tell the bar
 
