@@ -62,6 +62,7 @@ class Session:
         self.mic_on = False
         self.mic_from = ""                              # "phone" or "laptop" when it is the microphone of a paired device
         self.muted = False                              # switched off on purpose, or because it was quiet: it does not open by itself then
+        self.mic_waits = False                          # closed only because the screen is locked: it opens again with that
         self.mic_here = False                           # this computer has a microphone that can be used
         self.scale = 1.0                                # css px to screen px, reported by the driver at the start
         self.where: dict = {}                           # the monitor that the driver works on, in the places of the desktop
@@ -82,6 +83,7 @@ class Session:
         self._draft_at = 0.0
         self._submitted_at = 0.0
         self._voice_at = 0.0                            # the last sound of a voice
+        self._behind = time.time() - time.monotonic()   # how far our clock is behind the one on the wall: more after a sleep of the computer
         self._answered_at = 0.0                         # when a question of ours was answered last
         self._sentence_at = 0.0                         # when the sentence that is being spoken began, 0 between two
         self._half = ""                                 # what was heard so far of the sentence that is being spoken
@@ -368,15 +370,17 @@ class Session:
         while self.second.waiting or writing and self._drafting:
             await asyncio.sleep(0.05)
 
-    def mic(self, on: bool, source: str = "mic", dropped: bool = False, broken: bool = False, device: str = "") -> None:
+    def mic(self, on: bool, source: str = "mic", dropped: bool = False, broken: bool = False, device: str = "", locked: bool = False) -> None:
         """dropped: the phone has gone away in the middle of whatever they were saying. broken: nobody wants this, but the
-        ears or the microphone have failed. device: the name of the phone or computer that they speak into, with source "remote"."""
-        self.mic_on = on
+        ears or the microphone have failed. device: the name of the phone or computer that they speak into, with source "remote".
+        locked: only as long as the screen is, and whatever they were saying breaks off too."""
+        self.mic_on, self.mic_waits = on, locked
         self.mic_from = "" if not on or source == "mic" else "laptop" if COMPUTER.search(device) else "phone"
-        if not broken:
+        if not (broken or locked):
             self.muted = not on
-        self._voice_at = time.monotonic()
-        self.ears.cast("listen", on=on, source=source, mic=self.settings["mic"], dropped=dropped)
+        if not locked:                                  # the silence goes on: when it has been long enough, it does not open again
+            self._voice_at = time.monotonic()
+        self.ears.cast("listen", on=on, source=source, mic=self.settings["mic"], dropped=dropped or locked)
         self.tell_mic()
         if self.paused and self.state == PAUSED:
             self._say_paused()
@@ -388,12 +392,16 @@ class Session:
 
     def tick(self) -> None:
         """Called about once a second: the microphone does not stay open for nobody."""
+        before, self._behind = self._behind, time.time() - time.monotonic()
+        self._voice_at -= max(0.0, self._behind - before)               # while a laptop sleeps nobody speaks either
         if self.second.waiting:
             return
         quiet, most = time.monotonic() - self._voice_at, self.settings["mic_off_s"]
-        if most and self.mic_on and not self.busy and not self._card and quiet > most:
+        if most and (self.mic_on or self.mic_waits) and not self.busy and not self._card and quiet > most:
+            listened = self.mic_on
             self.mic(False)
-            self.ui.cast("say", text=self.tr("mic_quiet", lasting(self.settings["language"], most)))
+            if listened:                                # behind a locked screen it was off already, and nobody has to hear of it
+                self.ui.cast("say", text=self.tr("mic_quiet", lasting(self.settings["language"], most)))
         if quiet > SENTENCE_LOST:
             self._sentence_ends_here()
 

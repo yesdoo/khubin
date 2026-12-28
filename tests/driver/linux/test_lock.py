@@ -1,10 +1,18 @@
-"""The lock screen, against stand-ins for GNOME's services on a bus of our own."""
+"""The lock screen, against stand-ins for GNOME's services on a bus of our own, and GNOME's own on a virtual desktop."""
+import asyncio
+import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+from bench import desk as desks
+from khubin.wire import Child
+from tests.test_app import running  # noqa: F401  (a fixture)
+from tests.test_locked import follows
 
 SCENE = '''
 import sys, threading
@@ -54,3 +62,68 @@ def test_without_a_desktop_nothing_is_locked(monkeypatch):
     r = subprocess.run([sys.executable, "-c", "from khubin.driver.linux.lock import Lock, Awake; print(Lock().is_on()); Awake().set(True)"], capture_output=True, text=True, timeout=30,
                        cwd=Path(__file__).resolve().parents[3])
     assert r.stdout == "False\n" and r.returncode == 0, r.stderr
+
+
+# ---------------------------------------------------------------- GNOME's own
+
+# GNOME can lock the screen only when there is a login screen, and asks the system for that when it starts.
+LOGIN = '''
+from gi.repository import Gio, GLib
+XML = '<node><interface name="org.gnome.DisplayManager.Manager"><property name="Version" type="s" access="read"/></interface></node>'
+bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+bus.register_object("/org/gnome/DisplayManager/Manager", Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], None, lambda *_: GLib.Variant("s", "46.2"), None)
+Gio.bus_own_name_on_connection(bus, "org.gnome.DisplayManager", Gio.BusNameOwnerFlags.NONE, None, None)
+print("here", flush=True)
+GLib.MainLoop().run()
+'''
+
+
+class Gnome:
+    """A virtual desktop of its own, whose screen can be locked."""
+
+    def __init__(self):
+        self.desk, _ = desks.start(f"{os.environ.get('KHUBIN_TEST_DESK', 'drvtest')[:18]}-lock", desks.Options(size="1280x720", scale=1), owner=os.getpid())
+        self.desk.spawn([sys.executable, "-u", "-c", LOGIN], log="login")
+        self.until(lambda: (self.desk.dir / "log/login.log").read_text() == "here\n")
+        self.desk.spawn(["gnome-shell", "--x11", "--replace"], log="wm")
+        self.until(lambda: self.saver("GetActive") == "(false,)")
+
+    def until(self, what, seconds=20):
+        desks._wait("the lock screen", what, seconds)
+
+    def saver(self, method, *args):
+        return subprocess.run(["gdbus", "call", "--session", "--dest", "org.gnome.ScreenSaver", "--object-path", "/org/gnome/ScreenSaver", "--method", f"org.gnome.ScreenSaver.{method}", *args],
+                              env=self.desk.env, capture_output=True, text=True, timeout=15).stdout.strip()
+
+    def driver(self):
+        return self.desk.command([sys.executable, "-m", "khubin.driver"], {"PYTHONPATH": str(Path(__file__).resolve().parents[3]), "PYTHONDONTWRITEBYTECODE": "1"})
+
+
+@pytest.fixture(scope="module")
+def gnome():
+    g = Gnome()
+    yield g
+    g.desk.stop()
+
+
+async def test_the_microphone_goes_with_the_lock_screen_of_gnome(gnome, running, monkeypatch):  # noqa: F811
+    took = await follows(running, monkeypatch, gnome.driver(), lambda: gnome.saver("Lock"), lambda: gnome.saver("SetActive", "false"))
+    assert max(took) < 50, f"{took} ms for a question"
+
+
+async def test_a_gnome_that_hangs_behind_its_lock_screen_has_not_unlocked_it(gnome):
+    c = Child("driver", gnome.driver())
+    await c.start()
+    shell = next(pid for pid, name in gnome.desk.processes() if name == "gnome-shell")
+    try:
+        await c.call("hello", timeout=30)
+        for method, args, by in (("GetActive", (), ""), ("Lock", (), "lock"), ("SetActive", ("false",), "")):
+            gnome.saver(method, *args)
+            assert await c.call("locked") == {"by": by}
+            os.kill(shell, signal.SIGSTOP)
+            assert await c.call("locked") == {"by": by}, "what it said last"
+            os.kill(shell, signal.SIGCONT)
+            await asyncio.sleep(0.5)
+    finally:
+        os.kill(shell, signal.SIGCONT)
+        await c.stop()

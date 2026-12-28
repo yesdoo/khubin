@@ -120,7 +120,7 @@ MORE: dict[str, tuple[str, str]] = {
     "sec_voice": ("เสียง", "Voice"),
     "set_quiet": ("ปิดไมโครโฟนเองเมื่อเงียบ", "Turn the microphone off by itself"),
     "set_quiet_sub": ("เมื่อไม่มีใครพูดนาน {0}", "After {0} without a voice"),
-    "set_quiet_never": ("ฟังต่อไปจนกว่าคุณจะปิดเอง", "It listens until you turn it off yourself"),
+    "set_quiet_never": ("ฟังต่อไปจนกว่าคุณจะปิดเองหรือล็อกหน้าจอ", "It listens until you turn it off yourself or lock the screen"),
     "fine_voice": ("จบประโยคเมื่อไร ไวแค่ไหน เริ่มก่อนพูดจบไหม", "When a sentence ends, how sensitive it is, starting early"),
     "set_end": ("เงียบนานแค่ไหนถือว่าพูดจบ", "How long a pause ends a sentence"),
     "set_end_sub": ("เพิ่ม ถ้าคู่บินตัดบทตอนที่คุณหยุดคิด", "Raise it when Khubin cuts you off while you think"),

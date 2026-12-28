@@ -413,6 +413,15 @@ AI. A sentence that arrives while a task runs is added to that task, not a new o
 ours is not given up while somebody answers it, however short they have set `answer_wait_s`: they have 30 s from their last word or letter, up to
 the five minutes that everybody gets who has changed nothing.
 
+**A locked screen.** Behind it nobody sees that we listen, and with a service chosen whatever is said in the room would go on being sent there. So the
+core asks the driver whether the screen is locked: when the microphone of this computer opens, and every 3 s from then on. A locked one closes it,
+without a word and not for good (`mic_waits`): what was being said breaks off as with a microphone that is lost, a service gets no more of it, and new
+ears do not open it either. It opens again with the screen when it would be open if nobody had locked that: the bar is still there, nobody has switched
+the microphone off, and the last voice is not longer ago than `mic_off_s`, for which the time that a laptop has slept counts too. The question of
+Windows for a permission changes nothing, nor does a driver that is slow, starting or gone. The microphone of a phone stays open, because whoever
+speaks into it sees its page. `tests/test_locked.py` lets two of us live through the same at random, one of them with a screen that is locked now and
+then: whenever it is open, both are alike.
+
 **A second hearing.** Our recogniser always listens: it cuts the sound into sentences, finds the words that are shown meanwhile, and
 understands plain commands. When the person has chosen a service as well (the setting `hearing`), that one hears each sentence once more
 as soon as they fall silent, and its words count. Everything that the ears report goes through `second.py`, in order. While ours is
