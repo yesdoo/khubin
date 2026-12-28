@@ -302,9 +302,9 @@ def believed(text: str, own: str, seconds: float) -> str:
         return ""
     if (word := quick.word_for(text)) == "stop":
         return text
-    # Of 680 answers of eight models to one whole sentence three had less than two thirds of our letters, and those were rubbish. With a silence in the middle a
-    # small Whisper lost the second half 9 times in 20
-    return "" if len(o) > 1.5 * len(t) and word in LITTLE or len(o) > 11 and 3 * _said(t) < 2 * _said(o) else text
+    # Of 680 answers of eight models to one whole sentence three had less than 60 % of our letters, and those were rubbish. With a silence in the middle a small
+    # Whisper lost one half 9 times in 20
+    return "" if len(o) > 1.5 * len(t) and word in LITTLE or len(o) > 11 and _said(t) < 0.6 * _said(o) else text
 
 
 # ---------------------------------------------------------------- the test sentence

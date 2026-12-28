@@ -395,7 +395,7 @@ OWN = "เปิดเมลของอนันต์แล้วตอบว�
     ("พิมพ์ว่า ขอบคุณที่รับชมครับ", "พิมพ์ว่าขอบคุณที่รับชมครับ"), ("หยุด หยุด หยุด หยุด หยุด หยุด", "หยุดหยุดหยุดหยุดหยุดหยุด"), ("โอนเงิน 1000000 บาท", "โอนเงินหนึ่งล้านบาท"),
     ("(1) open the file (2) close it", "one open the file two close it"), ("เปิดเมลของอนันต์แล้วตอบว่าได้ครับ เจอกันบ่ายสองโมงที่ร้านเดิม", "เปิดเมล"),
     ("Please open the letter to Anan and write that we are coming at ten", "open the letter to a nun and write that we come"),
-    ("15% ของ 1,290", "สิบห้าเปอร์เซ็นต์ของหนึ่งพันสองร้อยเก้าสิบ"), ("请打开浏览器", "ชิงต้าไคหลิวหล่านฉี"), ("หยุดก่อน", "ช่วยหยุดเพลงที่เปิดอยู่ก่อนนะครับ")])
+    ("ลังแค่ในครม", "ล้าง cache ใน Chrome"), ("15% ของ 1,290", "สิบห้าเปอร์เซ็นต์ของหนึ่งพันสองร้อยเก้าสิบ"), ("请打开浏览器", "ชิงต้าไคหลิวหล่านฉี"), ("หยุดก่อน", "ช่วยหยุดเพลงที่เปิดอยู่ก่อนนะครับ")])
 def test_what_counts(text, own):
     assert believed(text, own, 3.0) == text
 
@@ -409,7 +409,7 @@ def test_what_counts(text, own):
     ("ครับ", OWN, "a polite word was left of a sentence"), ("ได้เลย", OWN, "a yes was left of a sentence"), ("ไม่", "ไม่ใช่อันนั้น เอาอันล่าง", "and of this one only the no"),
     ("เดี๋ยว", "เดี๋ยวเอาอันล่างแทน", "or the wait"),
     ("ทำสลายพ่อ point 5 จากไฟนี้", "ทำสไลด์ PowerPoint ห้าหน้าจากไฟล์นี้ เพิ่มนัดใน Google Calendar วันศุกร์บ่ายสามโมง", "the second half is missing: a real whisper.cpp"),
-    ("ปิด ChatGPT แล้วกลับไปหน้าเดิม", "ปิด ChatGPT แล้วกลับไปหน้าเดิม แต่อย่าเพิ่งส่งเมล", "and that was what they do not want"),
+    ("ปิด ChatGPT แล้วกลับไปหน้าเดิม", "ปิด ChatGPT แล้วกลับไปหน้าเดิม แต่อย่าเพิ่งส่งเมลถึงลูกค้านะ", "and that was what they do not want"),
     ("การใช้สื่อสังคมออนไลน์เพื่อส่งเสริมการศึกษาเป็นสิ่งที่สำคัญมากในยุคดิจิทัล", "ฮัลโหล", "a sentence of its own"), (OWN + " ".join(f" ข้อ {i}" for i in range(60)), OWN, "nobody speaks so fast")])
 def test_what_does_not_count(text, own, why):
     assert believed(text, own, 3.0) == "", why
