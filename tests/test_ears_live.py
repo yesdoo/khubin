@@ -10,8 +10,11 @@ import numpy as np
 import pytest
 
 from khubin.core import quick
+from khubin.ears.hearing import Hearing
+from khubin.ears.listener import SENSES, Listener
 from khubin.ears.recogniser import FILES
-from khubin.ears.service import VOICE
+from khubin.ears.service import THREADS, VOICE
+from khubin.ears.voice import FRAME, Voice
 from khubin.host import models_dir
 from khubin.wire import Child
 from tests.pace import SLOW
@@ -28,9 +31,14 @@ def room(seconds, loud=30):
 
 class Ears:
     def __init__(self):
-        self.events, self.log = [], []
-        self.child = Child("ears", [sys.executable, "-m", "khubin.ears"], on_event=lambda e, p, _d: self.events.append((time.monotonic(), e, p)),
+        self.events, self.sounds, self.log = [], [], []
+        self.child = Child("ears", [sys.executable, "-m", "khubin.ears"], on_event=self.hear,
                            on_log=self.log.append, env={**os.environ, "PYTHONPATH": str(Path(__file__).parents[1])})
+
+    def hear(self, event, p, sound):
+        self.events.append((time.monotonic(), event, p))
+        if sound:
+            self.sounds.append((p["n"], sound))
 
     async def until(self, name, seconds=5.0, after=0.0):
         end = time.monotonic() + seconds
@@ -79,6 +87,31 @@ def test_the_decoder_in_parts_gives_the_same_numbers_as_the_whole():
     assert np.array_equal(c, odds[:, 0, 0]) and all(np.array_equal(x, y) for x, y in zip(state, state_of_part))
 
 
+def test_a_stop_over_a_television_and_one_from_far_away():
+    """What "low" and "high" are there for. "normal" takes the first for a part of what the television says, and does not notice the second."""
+    hearing, voice = Hearing(models_dir() / "ears", THREADS), Voice(models_dir() / "ears" / VOICE)
+
+    def stops(sound, sense, noise=30):
+        said = []
+        ears = Listener(voice, lambda _e, *_sound, text="", **_p: said.append(text))
+        ears.tune(600, sense, False)
+        voice.forget()
+        sound = ((sound + room(len(sound) / 16000, noise)).astype("<i2") / 32768).astype(np.float32)
+        for i in range(0, len(sound), FRAME):
+            ears.feed(sound[i:i + FRAME])
+            while job := ears.job():
+                ears.done(job, hearing.words(job))
+        return any(quick.word_for(text) == "stop" for text in said)
+
+    sentence = np.append(CLEAR_THE_CACHE * 0.09, np.zeros(2400))            # 21 dB quieter than whoever says stop
+    television, at = np.append(np.tile(sentence, 2), np.zeros(16000)), len(sentence) * 3 // 4
+    television[at:at + len(STOP_FIRST)] += STOP_FIRST
+    alone = np.concatenate([np.zeros(8000), STOP_FIRST, np.zeros(16000)])
+    assert stops(television, "low") and not stops(television, "normal")
+    assert stops(0.009 * alone, "high", 20) and not stops(0.009 * alone, "normal", 20)
+    assert all(stops(alone, sense) for sense in SENSES), "and in a quiet room everybody is heard"
+
+
 async def test_the_whole_life_of_the_ears():
     t = time.monotonic()
     e = Ears()
@@ -112,6 +145,16 @@ async def test_the_whole_life_of_the_ears():
             if early[-1] > 0.2:
                 break
         assert early[-1] > 0.2, early
+
+        # they want to think for longer, and the sound goes along to somebody who hears better
+        e.child.cast("tune", end_ms=1200, sense="normal", sound=True)
+        everything = np.concatenate([room(0.5), CLEAR_THE_CACHE, room(1.8)])
+        begin = await e.play(everything)
+        at, p = await e.until("final", after=begin)
+        (n, sound), = e.sounds
+        assert at - begin > 0.5 + len(CLEAR_THE_CACHE) / 16000 + 0.7 and n == p["n"], "with the usual end it is there after 0.4 s"
+        assert sound in everything.tobytes() and len(CLEAR_THE_CACHE) < len(sound) / 2 < len(CLEAR_THE_CACHE) + 0.8 * 16000
+        e.child.cast("tune", end_ms=600, sense="normal", sound=False)
 
         # switched off in the middle of a word
         begin = await e.play(room(0.3), CLEAR_THE_CACHE[:16000])

@@ -47,7 +47,7 @@ class Shout:
     FRAMES, GAP, LONGEST = 6, 3, 45         # 0.2 to 1.4 s long; the "s-t" in "stop" has a hole of up to 0.1 s
 
     def __init__(self) -> None:
-        self._floor = -50.0
+        self._floor = self.db = -50.0           # db: how loud the last frame was
         self.forget()
 
     def forget(self) -> None:
@@ -60,7 +60,7 @@ class Shout:
 
     def __call__(self, frame: np.ndarray) -> int:
         """When such a sound has just ended: how many frames ago it began. Otherwise 0."""
-        db = _decibels(frame)
+        db = self.db = _decibels(frame)
         self._floor = max(-80.0, min(db, self._floor + 0.06))       # down at once, up by 2 dB a second
         if db > max(self._floor + self.LOUD, self.LEAST):
             self._long, self._loud, self._gap = self._long + self._gap + 1, self._loud + 1, 0

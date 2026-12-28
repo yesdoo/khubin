@@ -22,7 +22,7 @@ class FakeVoice:
 
 class NoShout:
     """The numbers in the frames would be very loud sounds; shouting has tests of its own, further below."""
-    going_on = 0
+    going_on, db = 0, 0.0
     __call__ = lambda self, frame: 0
     forget = lambda self: None
 
@@ -39,6 +39,7 @@ class World:
     def __init__(self, slow=False):
         self.events, self.slow, self.jobs, self.at = [], slow, [], 0
         self.told = []                                      # of each pause and final: the event, its words, its number, its sound
+        self.cut = []                                       # words of a sentence that broke off
         self.voice = FakeVoice()
         self.l = Listener(self.voice, self.tell)
         self.l._shout = NoShout()
@@ -48,6 +49,8 @@ class World:
         self.events.append((self.at, event, text))
         if event in ("pause", "final"):
             self.told.append((event, text, n, sound))
+        if cut:
+            self.cut.append(text)
 
     def hears(self, sound):
         speech = sound[::FRAME]

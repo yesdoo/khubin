@@ -1,4 +1,4 @@
-"""What `tune` changes: how much silence ends a sentence, and the sound that comes along with the words."""
+"""What `tune` changes: how much silence ends a sentence, how readily something is taken for a voice, and the sound that comes along with the words."""
 import hashlib
 import random
 
@@ -11,7 +11,7 @@ from khubin.ears.voice import FRAME
 from tests.test_ears_listener import World, check_story
 from tests.test_ears_sounds import CLEAR_THE_CACHE, STOP_FIRST
 
-# ------------------------------------------------------------------ untuned, or tuned to the usual, the ears do what they always did
+# ------------------------------------------------------------------ "normal" is what the ears did before they could be tuned
 
 
 class Told:
@@ -81,7 +81,7 @@ def mark(seen):
     return hashlib.sha256(repr(seen).encode()).hexdigest()[:6]
 
 
-# Both were recorded with the listener as it was before `tune` came. Whoever changes the ears on purpose records them anew.
+# Both were recorded with the listener as it was before `tune` came. Whoever changes what "normal" means on purpose records them anew.
 ALWAYS = """7a95eb d40716 67919e 787cc2 1151fe e8d0b8 d2a8e4 ae9cfa b05658 dc1801 31fcb4 3fb2b7
             aa09ab 2d8133 21a7ad 5f3a50 cf7851 146c78 0c35f8 19ab67 16f89e 9fe088 b296e2 aa230a""".split()
 # What the voice detector says to "หยุดก่อน", a second of silence and "ล้าง cache ใน Chrome" in a quiet room, frame by frame in hundredths ...
@@ -94,11 +94,11 @@ SPOKEN = """19 speech_start 24>21 26>23. 29>26 34>31 39>36. 45 pause 56 final
 
 
 @pytest.mark.parametrize("tuned", [False, True])
-def test_the_ears_do_what_they_always_did(tuned):
+def test_normal_does_what_the_ears_always_did(tuned):
     def ears(*a):
         l = Listener(*a)
         if tuned:
-            l.tune(600, True)
+            l.tune(600, "normal", True)
         return l
     assert [mark(everything(ears, *life(n), n)) for n in range(24)] == ALWAYS
     said, l = [], ears(Told(int(n) / 100 for n in ODDS.split()), lambda event, *_sound, **p: event != "partial" and said.append(f"{at} {event}"))
@@ -114,9 +114,9 @@ def test_the_ears_do_what_they_always_did(tuned):
 # ------------------------------------------------------------------ how much silence ends a sentence
 
 
-def tuned(end_ms=600, sound=False, slow=False):
+def tuned(end_ms=600, sense="normal", sound=False, slow=False):
     w = World(slow=slow)
-    w.l.tune(end_ms, sound)
+    w.l.tune(end_ms, sense, sound)
     return w
 
 
@@ -172,6 +172,120 @@ def test_a_word_after_much_noise_is_not_thrown_away_with_it():
         w.nothing = False
         w.work()
         assert w.names()[-1] == "pause" and len([x for x in w.last("pause").split() if 221 <= int(x) <= 240]) == 2, end_ms
+
+
+# ------------------------------------------------------------------ how readily something is taken for a voice
+
+
+@pytest.mark.parametrize("sense, speech, sure", [("low", .35, .5), ("normal", .35, .5), ("high", .12, .3)])
+def test_what_is_taken_for_a_voice(sense, speech, sure):
+    def hears(p, n):
+        """Does it want to know what this was, and does it say that somebody speaks?"""
+        told = []
+        ears = Listener(Told([0] * 20 + [p] * n + [0] * 9), lambda event, *_a, **_p: told.append(event))
+        ears.tune(600, sense, False)
+        ears.feed(np.zeros((29 + n) * FRAME, np.float32))
+        return ears.job() is not None, told == ["speech_start"]
+    assert hears(speech, 2) == hears(sure - .01, 60) == (True, False) and hears(sure, 3) == (True, True)
+    assert hears(speech - .01, 60) == hears(1, 1) == (False, False)
+
+
+class Company(World):
+    """There is somebody else in the room. say("A40 b60"): somebody speaks for 40 frames, and then another, 20 dB quieter. c is a bang."""
+
+    def __init__(self, sense="low"):
+        super().__init__()
+        self.l.tune(600, sense, False)
+
+    def say(self, script):
+        for part in script.split():
+            self.l._shout.db = {"A": -20, "a": -29, "B": -5, "b": -40, "c": -10}.get(part[0], -70)
+            super().say(part if part[0] == "." else f"s{part[1:]}")
+
+    def finals(self):
+        return [text for _, e, text in self.events if e == "final"]
+
+
+def test_a_television_does_not_keep_a_sentence_open():
+    w = Company()
+    w.say(".20 A40 b80")
+    assert w.finals()[0].startswith("21 31 41 51") and [a for a, e, _ in w.events if e == "final"] == [60 + L.LATELY - 1 + 19]
+    w = Company("normal")
+    w.say(".20 A40 b80")
+    assert not w.finals(), "which is why there is another way to listen"
+
+
+def test_who_speaks_softer_in_the_middle_of_a_sentence_is_still_the_same():
+    w = Company()
+    w.say(".20 A20 a60 A20 .30")
+    assert w.finals() == ["21 31 41 51 61 71 81 91 101 111"]
+
+
+def test_who_gets_louder_by_and_by_goes_on_with_the_same_sentence():
+    w = Company()
+    w.say(".20")
+    for w.l._shout.db in range(-45, -10):
+        World.say(w, "s2")
+    w.say(".30")
+    assert len(w.finals()) == 1 and w.finals()[0].startswith("21 31 41")
+
+
+def test_who_speaks_up_over_a_television_is_heard_alone():
+    """Otherwise a "หยุด" would only be a word in the sentence of the television, and nobody would stop."""
+    w = Company()
+    w.say(".20 b100 A12 b60")
+    first = 121 - L.BEFORE // 2                             # their soft beginning is there too
+    assert w.finals()[1] == f"{first} {first + 10} {first + 20}"
+    assert [e for e in w.names() if e != "partial"][:5] == ["speech_start", "final", "speech_start", "pause", "final"]
+    w = Company()
+    w.say(".20 A40 .30 b100")
+    before = len(w.events)
+    w.say("A12 b60")
+    assert w.names()[before:][0] == "speech_start" and len(w.finals()) == 2, "now it is known who speaks here, and nothing is told of the television"
+    w.say("b100")
+    w.slow = True
+    w.say("A5")
+    assert w.l.job() is None, "and nobody listens to the rest of it first: a stop must not wait"
+
+
+def test_a_bang_in_the_middle_of_a_sentence_cuts_it_in_two_and_costs_no_word():
+    w = Company()
+    w.say(".20 A40 c2 A40 .30")
+    first = 61 - L.BEFORE // 2
+    assert w.finals() == ["21 31 41 51", " ".join(str(first + 10 * i) for i in range(5))]
+    assert w.cut == ["21 31 41 51"], "but half a sentence approves nothing"
+
+
+def test_after_somebody_has_spoken_only_a_stop_counts_from_the_others():
+    w = Company()
+    w.say(".20 A40 .30")
+    before = len(w.events)
+    w.say("b60 .30 b200 .30")
+    assert len(w.events) == before, "neither words nor the news that somebody speaks: the microphone may well switch itself off"
+    w.hears = lambda _sound: "หยุด"
+    w.say("b12 .30")
+    assert w.names()[before:][0] == "speech_start" and w.finals()[-1] == "หยุด"
+    w = Company()
+    w.say(".20 A40 .30 a40 .30")
+    assert len(w.finals()) == 2, "nobody speaks equally loud all the time"
+
+
+def test_who_has_shouted_is_understood_when_they_speak_normally_again():
+    w = Company()
+    w.say(".20 B25 .30 A40 .30")
+    assert len(w.finals()) == 2
+
+
+def test_switched_off_while_the_television_talks():
+    """That is no order either. But the next microphone may be further away, so it begins anew."""
+    w = Company()
+    w.say(".20 A40 .30 b40")
+    before = len(w.events)
+    w.l.finish()
+    w.work()
+    assert len(w.events) == before
+    w.say(".20 b40 .30")
+    assert len(w.finals()) == 2
 
 
 # ------------------------------------------------------------------ the number of a silence
@@ -281,7 +395,7 @@ def test_two_sentences_in_the_line_have_a_sound_each():
 def test_a_shout_brings_its_sound():
     told, r = [], np.random.default_rng(0)
     ears = Listener(Told([0.0] * 62), lambda e, sound=None, **p: told.append((e, p.get("text"), p.get("n"), sound)))
-    ears.tune(600, True)
+    ears.tune(600, "normal", True)
     room, loud = r.standard_normal(62 * FRAME).astype(np.float32) * 1e-3, slice(40 * FRAME, 52 * FRAME)
     room[loud] *= 200
     ears.feed(room)
@@ -293,18 +407,18 @@ def test_a_shout_brings_its_sound():
 def test_switched_over_in_the_middle_of_a_sentence():
     w = World()
     w.say(".20 s30")
-    w.l.tune(600, True)
+    w.l.tune(600, "normal", True)
     w.say(".30")
     assert frames_of(w.told[0][3])[0] == 8, "nothing of it had been put away"
     w = World()
     w.say(".20 s150 .7 s150")
     assert w.l._now.settled
-    w.l.tune(600, True)
+    w.l.tune(600, "normal", True)
     w.say(".30 s30 .30")
     assert [s is None for *_, s in w.told] == [True, True, False, True], "half a sentence would become other words; the next one is whole"
     w = tuned(sound=True)
     w.say(".20 s150 .7 s150")
-    w.l.tune(600, False)
+    w.l.tune(600, "normal", False)
     w.say(".30")
     assert all(s is None for *_, s in w.told), "from this moment on nothing is given away"
 
@@ -315,15 +429,17 @@ def test_a_radio_does_not_fill_the_memory():
     assert [(e, s) for e, *_, s in w.told] == [("final", None)]
 
 
-@pytest.mark.parametrize("seed", range(80))
-def test_any_order_of_things_with_the_sound(seed):
+@pytest.mark.parametrize("sense", ["low", "normal", "high"])
+@pytest.mark.parametrize("seed", range(60))
+def test_any_order_of_things_with_the_sound(seed, sense):
     """As in test_ears_listener.py. Whatever happens, each silence has one number and one sound, with every word of it and nothing of other sentences."""
     r = np.random.default_rng(seed)
-    w = tuned(int(r.integers(400, 3001)), sound=True, slow=True)
+    w = tuned(int(r.integers(400, 3001)), sense, sound=True, slow=True)
     waiting = None
-    for _ in range(80):
+    for _ in range(60):
         what = r.random()
         if what < 0.88:
+            w.l._shout.db = float(r.choice([-20, -20, -26, -32, -40]))
             w.say(f"{'s' if r.random() < 0.6 else '.'}{r.integers(1, 90 if r.random() < 0.4 else 9)}")
         else:
             (w.l.finish if what < 0.93 else w.l.cancel if what < 0.95 else w.l.cut_off if what < 0.97 else lambda: setattr(w, "nothing", not w.nothing))()
@@ -345,6 +461,7 @@ def test_any_order_of_things_with_the_sound(seed):
         assert (sound is not None) == (bool(text) and n not in numbers[:i]), (event, text)
         if sound is not None:
             these = frames_of(sound)
-            assert these == list(range(these[0], these[-1] + 1)) and these[0] > end and {int(x) for x in text.split()} <= set(these)
+            assert these == list(range(these[0], these[-1] + 1)) and these[0] > end
+            assert sense == "low" or {int(x) for x in text.split()} <= set(these), "with others in the room, theirs may come last"
         if event == "final" and sound is not None:
-            end = these[-1] - L.PAUSE
+            end = these[-1] - L.PAUSE - L.BEFORE * (sense == "low")         # who speaks up over somebody has the moment before that in their sentence
