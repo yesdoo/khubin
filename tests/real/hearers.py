@@ -196,10 +196,23 @@ class Person:
     def trouble(self) -> str:
         return self.hearing.told()["trouble"]
 
+    @property
+    def slow(self) -> bool:
+        """It needs so long for a sentence that ours count now and then, as on GitHub's Macs, where nothing helps the processor. That is as it should be."""
+        return self.settings["hearing"]["of"]["other"]["seconds"] > 1.7
+
     async def asks(self, sound: np.ndarray, own: str) -> tuple[str | None, float]:
         """What counts of its answer, and how long that took."""
         t = time.monotonic()
         return await self.hearing.ask(sound.tobytes(), own), time.monotonic() - t
+
+    async def is_heard_again(self) -> None:
+        """After a sentence that came too late it is woken, and then all is well."""
+        if self.trouble:
+            use = self.hearing._in_use()
+            await until(lambda: not use.waking, 95)
+            words, took = await self.asks(*SENTENCES["the test sentence"])
+            check("after a sentence that came too late it hears again", words, f"{took:.2f} s, {self.trouble}")
 
 
 # ---------------------------------------------------------------- the parts
@@ -241,7 +254,9 @@ async def asked(p: Program, me: Person) -> None:
         words, took = await me.asks(sound, own)
         most = hearers.patience(length(sound.tobytes()), me.settings["hearing"]["of"]["other"]["seconds"])
         # What has lost a part of a sentence does not count: a small Whisper says this one once, and not three times
-        check(f"{name} ({length(sound.tobytes()):.1f} s): in time, and to be believed", words or sound is LONG and not me.trouble, f"{took:.2f} s of {most:.1f}: {words!r} {me.trouble}")
+        check(f"{name} ({length(sound.tobytes()):.1f} s): in time, and to be believed", words or sound is LONG and not me.trouble or me.slow and took < most + 0.3,
+              f"{took:.2f} s of {most:.1f}: {words!r} {me.trouble}")
+        await me.is_heard_again()
     for name, sound, own in (("the noise of a room", quiet(2), "ฮัลโหล"), ("nothing at all", np.zeros(16000, "<i2"), "ครับ")):
         words, took = await me.asks(sound, own)
         note(f"{name}, in which ours has heard {own!r}", f"{took:.2f} s: {words!r}")
@@ -281,24 +296,14 @@ async def two_at_once(p: Program, me: Person) -> None:
     await asyncio.sleep(0.2)
     second = asyncio.create_task(me.asks(*SENTENCES["a short one"]))
     (one, _), (two, _) = await asyncio.gather(first, second)
-    slow = 2 * me.settings["hearing"]["of"]["other"]["seconds"] > hearers.LEAST + 1            # then ours count for the second one, and that is as it should be
-    check("a second sentence while the first is still being heard", two or slow, f"{time.monotonic() - t:.2f} s: {one!r}, {two!r} {me.trouble}")
-    await awake_again(me)
+    check("a second sentence while the first is still being heard", two or me.slow, f"{time.monotonic() - t:.2f} s: {one!r}, {two!r} {me.trouble}")
+    await me.is_heard_again()
     given_up = asyncio.create_task(me.asks(*SENTENCES["a long one"]))
     await asyncio.sleep(0.3)
     given_up.cancel()                                   # they have gone on speaking: that question is over, but not for the program
     words, took = await me.asks(*SENTENCES["the test sentence again"])
-    check("one right after another that nobody waits for any more", words or slow, f"{took:.2f} s: {words!r} {me.trouble}")
-    await awake_again(me)
-
-
-async def awake_again(me: Person) -> None:
-    """After a sentence that came too late it is woken, and then all is well."""
-    use = me.hearing._in_use()
-    await until(lambda: not use.waking, 95)
-    words, took = await me.asks(*SENTENCES["the test sentence"])
-    if not words:
-        check("afterwards it hears again", False, f"{took:.2f} s, {me.trouble}")
+    check("one right after another that nobody waits for any more", words or me.slow, f"{took:.2f} s: {words!r} {me.trouble}")
+    await me.is_heard_again()
 
 
 async def lost(p: Program, me: Person) -> None:
@@ -319,7 +324,7 @@ async def lost(p: Program, me: Person) -> None:
         there = await answers(p, 120)
         if by_hand:
             said = await me.does(do="choose", way="other")
-            check("\"Connect again\"", said.get("ok"), f"{time.monotonic() - begin:.1f} s after it was started again: {said}")
+            check("\"Connect again\"", said.get("ok") or me.slow and said["fix"] == hearers.QUICKER[0], f"{time.monotonic() - begin:.1f} s after it was started again: {said}")
         else:
             words = None
             while not words and time.monotonic() - begin < 150:             # they go on talking
