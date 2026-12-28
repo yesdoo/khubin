@@ -126,7 +126,7 @@ GONE: Both = ("เลิกเชื่อมต่อแล้ว", "Disconnect
 
 # How keys begin. Only what cannot be anything else: "sk-" alone is used by many.
 WHOSE = (("sk-ant-", "Claude"), ("sk-or-", "OpenRouter"), ("sk-proj-", "OpenAI"), ("sk-svcacct-", "OpenAI"), ("gsk_", "Groq"), ("xai-", "xAI"), ("AIza", "Google Gemini"),
-         ("AQ.", "Google Gemini"))
+         ("AQ.", "Google Gemini"), ("pxa_", "Paxa Labs"))
 
 
 def of_another(key: str, name: str) -> Taken | None:
