@@ -94,9 +94,9 @@ class OnAMac:
 
     def opens_the_settings(self, menu: str, settings: str) -> None:
         U.Person.ui = U.pid_of("khubin.ui")
-        if not U.bar_window():
+        if not until(U.bar_window, 15):                 # it comes by itself: the shortcut would put it away again
             U.key("j", "ctrl", "cmd")
-        until(U.bar_window, 5)
+            until(U.bar_window, 5)
         time.sleep(0.5)
         U.press(menu)
         U.press(settings)
