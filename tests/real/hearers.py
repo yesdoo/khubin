@@ -51,9 +51,11 @@ class Program:
     model: str = ""                     # to be chosen when it offers several
     welcome: str = ""                   # by itself it answers only its own computer. This lets others in
     listed: bool = True                 # it says of a model that this one hears: only then somebody is offered a program that runs already
+    locked: str = ""                    # started like that it wants the key KEY
     log: str = "docker logs --tail 30 hears"
 
 
+KEY = "a-word-of-our-own"
 DOCKER = "docker rm -f hears >/dev/null 2>&1; docker run -d --name hears -p {0}:{0} "
 RECIPE = "llama-server -hf ggml-org/Qwen3-ASR-1.7B-GGUF -c 4096 --host 0.0.0.0 --port 8080"
 PROGRAMS = {
@@ -62,15 +64,17 @@ PROGRAMS = {
                       welcome="sudo mkdir -p /etc/systemd/system/ollama.service.d && printf '[Service]\\nEnvironment=OLLAMA_HOST=0.0.0.0\\n' | "
                               "sudo tee /etc/systemd/system/ollama.service.d/lan.conf && sudo systemctl daemon-reload && sudo systemctl restart ollama"),
     "llamacpp": Program(8080, DOCKER.format(8080) + "-v hub:/root/.cache ghcr.io/ggml-org/llama.cpp:server -hf ggml-org/Qwen3-ASR-0.6B-GGUF -c 4096 --host 0.0.0.0 --port 8080 "
-                                                    "--sleep-idle-seconds 15", asleep="sleep 18"),
+                                                    "--sleep-idle-seconds 15", asleep="sleep 18", locked=f" --api-key {KEY}"),
     "speaches": Program(8000, DOCKER.format(8000) + "-e STT_MODEL_TTL=15 ghcr.io/speaches-ai/speaches:latest-cpu",
                         "curl -sS -X POST http://127.0.0.1:8000/v1/models/Systran/faster-whisper-small", asleep="sleep 18"),
     # A processor alone needs 5 seconds with "small" in these two, and then nobody is taken
     "whispercpp": Program(8080, "mkdir -p /tmp/hears && curl -sfL -o /tmp/hears/base.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin && "
                                 + DOCKER.format(8080) + "-v /tmp/hears:/models ghcr.io/ggml-org/whisper.cpp:main 'whisper-server --host 0.0.0.0 -m /models/base.bin'", listed=False),
     "localai": Program(8080, DOCKER.format(8080) + "localai/localai:latest run whisper-base-q5_1",
-                       asleep="curl -sS -X POST http://127.0.0.1:8080/backend/shutdown -H 'Content-Type: application/json' -d '{\"model\": \"whisper-base-q5_1\"}'"),
-    "recipe": Program(8080, "winget install llama.cpp --source winget" if WINDOWS else "brew install llama.cpp", start=RECIPE, stop="taskkill /F /IM llama-server.exe" if WINDOWS else "killall -9 llama-server"),
+                       asleep="curl -sS -X POST http://127.0.0.1:8080/backend/shutdown -H 'Content-Type: application/json' -d '{\"model\": \"whisper-base-q5_1\"}'",
+                       locked=f" --api-keys {KEY}"),
+    "recipe": Program(8080, "winget install llama.cpp --source winget" if WINDOWS else "brew install llama.cpp", start=RECIPE, stop="taskkill /F /IM llama-server.exe" if WINDOWS else "killall -9 llama-server",
+                      locked=f" --api-key {KEY}"),
 }
 failed: list[str] = []
 
@@ -182,14 +186,14 @@ class Person:
         await until(lambda: not self.jobs, seconds)
         return self.hearing.told()["said"] or {}
 
-    async def connects(self, address: str, model: str = "") -> dict:
+    async def connects(self, address: str, model: str = "", key: str = "") -> dict:
         """Types the address, and presses the model when it is asked for one."""
         self.steps.clear()
-        said = await self.does(do="connect", way="other", address=address, key="", model="")
+        said = await self.does(do="connect", way="other", address=address, key=key, model="")
         if said.get("code") == "model":
             offered = self.hearing.facts()["choices"]
             note("it offers", offered)
-            said = await self.does(do="connect", way="other", address=address, key="", model=model or offered[0])
+            said = await self.does(do="connect", way="other", address=address, key=key, model=model or offered[0])
         return said
 
     @property
@@ -431,6 +435,20 @@ async def aloud(p: Program, me: Person) -> None:
         await asyncio.wait_for(task, 20)
 
 
+async def with_a_key(p: Program, me: Person) -> None:
+    """Started so that it wants one, as docs/speech-at-home.md says."""
+    if not p.locked:
+        return
+    sh(p.stop)
+    start(replace(p, start=p.start + p.locked)) if p.start.startswith("llama-server") else sh(p.get + p.locked)
+    await answers(p, 120)
+    for key, code in (("", "no_key"), ("another-word", "bad_key"), (KEY, "")):
+        said = await me.connects(f"127.0.0.1:{p.port}", p.model, key)
+        check(f"it wants a key, and they type {key or 'none'!r}", said.get("code") == code and said.get("ok") is not bool(code), said)
+    words, took = await me.asks(*SENTENCES["the test sentence"])
+    check("with the key it hears", words or me.slow, f"{took:.2f} s: {words!r} {me.trouble}")
+
+
 async def main(names: list[str]) -> int:
     for name in names:
         me, p = Person(), PROGRAMS[name]
@@ -444,7 +462,7 @@ async def main(names: list[str]) -> int:
         if not await answers(p, 60):                    # after its installer Ollama has gone again now and then
             start(p)
             await answers(p, 60)
-        for part in (without_a_model, connected, asked, put_away, two_at_once, lost, from_another_computer, *([aloud] if ALOUD else [])):
+        for part in (without_a_model, connected, asked, put_away, two_at_once, lost, from_another_computer, *([aloud] if ALOUD else []), with_a_key):
             print(f"\n--- {part.__name__}", flush=True)
             try:
                 if await asyncio.wait_for(part(PROGRAMS[name], me), 700) is False:
