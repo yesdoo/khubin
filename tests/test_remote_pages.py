@@ -222,6 +222,11 @@ async def test_words_on_which_a_slower_recogniser_is_still_at_work():
         await t.shows(".you.live .more")
         assert await t.words(".you.live") == "เปิดเมลจากสมชาย" and await t.words(".you.live .open") == "", "nothing of it is half heard"
         assert "busy" in await t.page.get_attribute("#now", "class") and await t.words("#now b") == "Ready"
+        await asyncio.sleep(0.5)
+        brightest = "Math.max(...[...document.querySelectorAll('.you .more i')].map((i) => getComputedStyle(i).opacity))"
+        for _ in range(30):
+            assert await t.page.evaluate(brightest) > 0.7, "none of the dots can be seen"
+            await asyncio.sleep(0.05)
         r.event("transcript", text="เปิดอีเมลจากสมชาย", final=True)
         await t.gone(".you.live")
         assert await t.page.locator(".you:visible").all_inner_texts() == ["เปิดอีเมลจากสมชาย"] and "busy" not in await t.page.get_attribute("#now", "class")

@@ -458,6 +458,17 @@ async def test_a_quiet_sign_says_that_a_slower_recogniser_is_still_at_work(bar):
     await bar.until(f"{reads(TH['looking'])} && capsule.offsetWidth < 260")
 
 
+async def test_one_of_the_dots_can_always_be_seen(bar):
+    listens(bar)
+    bar.send("transcript", text="เปิดเมล", final=False, wait=True)
+    await bar.until("getComputedStyle($('#words .more')).opacity === '1'")
+    seen = []
+    for _ in range(30):
+        seen.append(await bar.js("Math.max(...[...document.querySelectorAll('#words .more i')].map((i) => getComputedStyle(i).opacity))"))
+        await asyncio.sleep(0.05)
+    assert min(seen) > 0.7, seen
+
+
 async def test_the_words_stay_as_long_as_they_are_worked_on(bar):
     listens(bar)
     bar.send("state", state="acting", text="คลิก ส่ง", sub="3")

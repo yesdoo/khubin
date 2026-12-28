@@ -94,8 +94,8 @@ body { --anchor: .5; --edge: 12px; }
 /* Something is still coming. With a quick recogniser it is there before anybody sees the dots. */
 #words .more { display: flex; align-items: center; gap: 3px; margin-left: 6px; animation: arrive .16s var(--ease) .3s backwards; }
 #words .more i { width: 3px; height: 3px; border-radius: 50%; background: var(--quiet); animation: beat .7s ease-in-out infinite alternate; }
-#words .more i + i { animation-delay: -.45s; }
-#words .more i + i + i { animation-delay: -.2s; }
+#words .more i + i { animation-delay: -.93s; }                  /* a third of the way to and fro behind each other: one is always bright */
+#words .more i + i + i { animation-delay: -.47s; }
 #words > .new { animation: arrive .16s var(--ease); }
 @keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
 #step { margin-left: 10px; font-size: 13px; color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
