@@ -17,7 +17,7 @@ async def listens(running, monkeypatch):  # noqa: F811
     monkeypatch.setattr(A, "LOCK", 1000)
     (running.tmp / "log.headset").touch()
     running.show()
-    await until(lambda: running.session.mic_on)
+    await until(lambda: told(running))
     await looks(running)
     return running
 
@@ -67,12 +67,12 @@ async def follows(app, monkeypatch, driver, lock, unlock):
 async def test_it_closes_with_the_screen_and_opens_with_it(listens, monkeypatch):
     monkeypatch.setattr(A, "LOCK", 0)
     (listens.tmp / "log.locked").write_text("lock")
-    await until(lambda: seen(listens, "ui", "mic")[-1] == {"on": False, "available": True, "from": ""})
+    await until(lambda: seen(listens, "ui", "mic")[-1] == {"on": False, "available": True, "from": ""} and len(told(listens)) == 2)
     assert listens.session.state == "idle" and told(listens) == [(True, False), (False, True)], "half a sentence is no request"
     await asyncio.sleep(1.2)
     assert not listens.session.mic_on
     (listens.tmp / "log.locked").write_text("")
-    await until(lambda: seen(listens, "ui", "mic")[-1]["on"] and seen(listens, "ui", "state")[-1]["state"] == "listening")
+    await until(lambda: seen(listens, "ui", "mic")[-1]["on"] and seen(listens, "ui", "state")[-1]["state"] == "listening" and len(told(listens)) == 3)
     assert listens.session.mic_on and told(listens)[2:] == [(True, False)] and not seen(listens, "ui", "say"), "nobody has to hear of it"
     monkeypatch.setattr(A, "LOCK", 1000)
     listens.listen_here(False)
@@ -159,8 +159,13 @@ async def test_what_would_be_closed_without_the_lock_stays_closed(listens, how):
     else:
         listens._on_ears("trouble", {"code": "engine", "msg": "out of memory"}, None)
     await looks(listens, "")
+
+    def opened():
+        return [on for on, _ in told(listens)].count(True)
+    before = 2 if how == "a phone listens instead" else 1
+    await until(lambda: opened() == before)
     await asyncio.sleep(0.1)
-    assert not listens.session.mic_on and [on for on, _ in told(listens)].count(True) == (2 if how == "a phone listens instead" else 1)
+    assert not listens.session.mic_on and opened() == before
     assert how == "the ears are broken" or not seen(listens, "ui", "say"), "it was off already, and nobody hears of the silence"
 
 
