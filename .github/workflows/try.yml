@@ -1,0 +1,21 @@
+name: try lock arm
+on: { push: { branches: [try-lock-arm] } }
+permissions: { contents: read }
+jobs:
+  arm:
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: python -m pip install --disable-pip-version-check -q -r requirements-dev.txt -r packaging/win/requirements.in
+      - run: python probe_arm.py
+        timeout-minutes: 3
+      - shell: pwsh
+        run: |
+          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' | Select-Object AutoAdminLogon, ForceAutoLogon, DefaultUserName | Format-List
+          Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue | Format-List
+          exit 0
