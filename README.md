@@ -24,22 +24,6 @@ It asks before it sends, pays or deletes something for good. It can miss one, so
 | **[Windows](https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup.exe)** | open it; no administrator needed ([for ARM](https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup-arm64.exe)) | Windows 10 (22H2) or 11 |
 | **[Ubuntu](docs/linux.md)** | one command | Ubuntu 24.04, logged in with "Ubuntu on Xorg" |
 
-## Which AI?
-
-Khubin is free. The AI that thinks for it is not ours, so you choose one at the first start. You can change it at any time.
-
-| If you ... | take | It costs | Good to know |
-|---|---|---|---|
-| pay for ChatGPT Plus or Pro already | **Sign in with ChatGPT** | nothing more | You sign in in the browser. A free ChatGPT account does not work |
-| only want to try it | **a free key from Google Gemini** | nothing, no card needed | Slower and limited per day. Google may use the pictures of your screen, and people there may look at them |
-| want to use it every day | **a key from Claude or OpenAI** | about 1 to 5 US cents a request, paid in advance from 5 dollars | Leave automatic refilling (*auto-reload*) off, then what you paid in is about the most you can lose |
-| want nothing to leave your computer | **an AI on your computer** | nothing | An experiment: for short, single steps, and it often misses. Needs a graphics card with 6 GB or a Mac with 16 GB, and will be slow on most Macs |
-
-Whoever has an account at another service, such as OpenRouter, can use that too.
-
-**A key is not a subscription.** It is a long code that you make on the site of the AI company and paste into Khubin once. What you use with it is paid there, apart from any monthly plan: ChatGPT Plus or Claude Pro do
-not pay for a key. The prices are our estimates of 26 December 2026. Khubin shows what has been spent, and you can set a budget for the month.
-
 Download Khubin only from here ([why](SECURITY.md#download-it-only-here)).
 
 <details>
@@ -63,6 +47,22 @@ Khubin is new, so Windows does not know it yet.
 - In the blue window: **More info**, then **Run anyway**.
 - No **Run anyway**? Then Smart App Control is on, or your PC is in S mode, and Windows lets only known programs run. Khubin does not work on this PC yet. We do not advise switching Smart App Control off.
 </details>
+
+## Which AI?
+
+Khubin is free. The AI that thinks for it is not ours, so you choose one at the first start. You can change it at any time.
+
+| If you ... | take | It costs | Good to know |
+|---|---|---|---|
+| pay for ChatGPT Plus or Pro already | **Sign in with ChatGPT** | nothing more | You sign in in the browser. A free ChatGPT account does not work |
+| only want to try it | **a free key from Google Gemini** | nothing, no card needed | Slower and limited per day. Google may use the pictures of your screen, and people there may look at them |
+| want to use it every day | **a key from Claude or OpenAI** | about 1 to 5 US cents a request, paid in advance from 5 dollars | Leave automatic refilling (*auto-reload*) off, then what you paid in is about the most you can lose |
+| want nothing to leave your computer | **an AI on your computer** | nothing | An experiment: for short, single steps, and it often misses. Needs a graphics card with 6 GB or a Mac with 16 GB, and will be slow on most Macs |
+
+Whoever has an account at another service, such as OpenRouter, can use that too.
+
+**A key is not a subscription.** It is a long code that you make on the site of the AI company and paste into Khubin once. What you use with it is paid there, apart from any monthly plan: ChatGPT Plus or Claude Pro do
+not pay for a key. The prices are our estimates of 26 December 2026. Khubin shows what has been spent, and you can set a budget for the month.
 
 ## The first five minutes
 

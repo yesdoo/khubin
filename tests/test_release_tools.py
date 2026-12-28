@@ -112,6 +112,17 @@ def test_the_page_of_a_release_tells_about_this_one(project):
     assert not release.exists() or "--notes-file packaging/notes.md" in release.read_text("utf-8")
 
 
+def test_how_to_open_it_the_first_time_stands_where_the_page_of_a_release_leads():
+    """The link led to the table with the downloads, and what to press when a Mac or Windows refuses stood three screens of a phone below."""
+    from tools.check_release import slug
+    links = re.findall(r"khubin(?:/blob/main/(README\.th\.md))?#([^)]+)\)", (PROJECT / "packaging/notes.md").read_text("utf-8"))
+    assert [page for page, _ in links] == ["README.th.md", ""]
+    for page, anchor in links:
+        parts = re.split(r"^## +(.+)$", (PROJECT / (page or "README.md")).read_text("utf-8"), flags=re.M)
+        there = next(text for head, text in zip(parts[1::2], parts[2::2]) if slug(head) == anchor)
+        assert "Open Anyway" in there and "Run anyway" in there, page
+
+
 def test_the_project_itself():
     from khubin import update
     from tools.release_key import public_keys
