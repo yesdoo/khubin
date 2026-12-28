@@ -19,7 +19,7 @@
 
    ถ้าระบบถามเรื่องไฟร์วอลล์ ให้อนุญาตในเครือข่ายส่วนตัว (Private) แล้วเปิดหน้าต่างนี้ทิ้งไว้ ถ้าปิด เครื่องนั้นจะเลิกฟัง
 3. หาที่อยู่ของเครื่องนั้น เปิดเทอร์มินัลอีกหน้าต่าง บน Windows พิมพ์ `ipconfig` แล้วดูบรรทัด IPv4 Address บน Mac พิมพ์ `ipconfig getifaddr en0` จะได้ตัวเลขแบบ `192.168.1.20`
-4. บนเครื่องที่ใช้คู่บิน ไปที่ **⋮ > การตั้งค่า > เสียง > เปลี่ยน > บริการอื่น หรือคอมพิวเตอร์ในวงแลน** ใส่ตัวเลขนั้นตามด้วย `:8080` เช่น `192.168.1.20:8080` แล้วกด **เชื่อมต่อ**
+4. บนเครื่องที่ใช้คู่บิน ไปที่ **⋮ > การตั้งค่า > เสียง > เปลี่ยน > บริการอื่น หรือคอมพิวเตอร์ในวงแลน** ใส่ตัวเลขนั้นตามด้วย `:8080` เช่น `192.168.1.20:8080` แล้วกด **เชื่อมต่อ** ถ้าเป็นเครื่องเดียวกับที่ใช้คู่บิน ไม่ต้องใส่อะไร คู่บินหาเจอเองและมีปุ่มให้กดในหน้านั้น
 
 คู่บินจะให้ลองฟังหนึ่งประโยค แล้วบอกว่าได้ยินว่าอะไรและใช้เวลาเท่าไร วันไหนเครื่องนั้นไม่ตอบ คู่บินจะบอกคุณและฟังเองแทน
 
@@ -59,7 +59,7 @@ On the computer that is to listen, best with a graphics card, or a Mac with an M
 
    If the firewall asks, allow it in private networks. Leave this window open: when it closes, that computer no longer listens.
 3. Find the address of that computer. In another terminal type `ipconfig` on Windows and look for IPv4 Address, or `ipconfig getifaddr en0` on a Mac. It looks like `192.168.1.20`.
-4. On the computer with Khubin: **⋮ > Settings > Voice > Change > Another service, or a computer in your network**. Enter that address with `:8080` behind it, for instance `192.168.1.20:8080`, and press **Connect**.
+4. On the computer with Khubin: **⋮ > Settings > Voice > Change > Another service, or a computer in your network**. Enter that address with `:8080` behind it, for instance `192.168.1.20:8080`, and press **Connect**. If it is the same computer, there is nothing to enter: Khubin finds it, and offers it on that page.
 
 Khubin lets it listen to one sentence, and tells you what it has heard and how long that took. When that computer does not answer one day, Khubin says so and listens by itself.
 
