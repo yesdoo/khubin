@@ -83,12 +83,36 @@ async def test_another_service_step_by_step(acme):
     host.secret_put(f"service {acme.address}", "the one before")
     t = await w.connect(there | {"key": "sk-test", "model": "a"}, nothing)         # it answers, but not with clicks
     assert not t.kept and "form that Khubin needs" in t.says[1] and host.secret_get(f"service {acme.address}") == "the one before"
+    assert t.choices == ["b"], "whoever is told to choose another model gets them to choose from"
     acme.answers = [Trouble(402, {"error": {"message": "Insufficient credits"}})]
     t = await w.connect(there | {"key": "sk-test", "model": "a"}, nothing)
-    assert t.kept and "credit" in t.says[1] and t.about["model"] == "a" and host.secret_get(f"service {acme.address}") == "sk-test"
+    assert t.kept and "credit" in t.says[1] and t.about["model"] == "a" and host.secret_get(f"service {acme.address}") == "sk-test" and not t.choices
     assert w.connected(t.about)
     await w.disconnect(t.about)
     assert not w.connected(t.about) and host.secret_get(f"service {acme.address}") is None
+
+
+@pytest.mark.parametrize("says,asked", [
+    (Trouble(400, {"error": {"message": "The supported API model names are eyes-pro or eyes-flash, but you passed eyes.", "type": "invalid_request_error"}}), 1),
+    (Trouble(400, {"error": "E 4711"}), 3), (Trouble(404, {"error": "?"}), 1)])          # nobody knows these words: but there is a list
+async def test_a_model_that_is_not_there_is_called_so_and_the_others_are_offered(acme, says, asked):
+    """They had typed "deepseek" for "deepseek-flash", and all they read was that the service did not accept the request."""
+    acme.models = [{"id": "big"}, {"id": "eyes-pro", "input_modalities": ["text"]}, {"id": "eyes-flash", "input_modalities": ["text", "image"]}]
+    acme.answers = lambda _: says
+    t = await other.WAY.connect({"address": acme.address, "key": "sk-test", "model": "eyes"}, nothing)
+    assert not t.kept and t.says == ("Acme ไม่มีรุ่น eyes หรือคีย์นี้ใช้รุ่นนี้ไม่ได้", "Acme has no model eyes, or this key may not use it") and len(acme.asked) == asked
+    assert t.choices == ["eyes-flash", "big"], "first what sounds like it, and nothing that cannot see"
+
+
+async def test_a_model_that_is_there_is_not_called_missing(acme):
+    acme.models = [{"id": "big"}, {"id": "eyes-pro", "input_modalities": ["text"]}, {"id": "eyes-flash"}]
+    acme.answers = lambda _: Trouble(400, {"error": "E 4711"})
+    for model, says, others in (("eyes-flash", "Acme did not accept the request", ["big"]), ("eyes-pro", "eyes-pro cannot see pictures", ["big", "eyes-flash"])):
+        t = await other.WAY.connect({"address": acme.address, "key": "sk-test", "model": model}, nothing)
+        assert (t.kept, t.says[1], t.choices) == (False, says, others)
+    acme.models = []                                    # it does not say what it has
+    t = await other.WAY.connect({"address": acme.address, "key": "sk-test", "model": "eyes"}, nothing)
+    assert (t.says[1], t.choices) == ("Acme did not accept the request", [])
 
 
 def test_what_is_missing_is_no_key_and_not_a_crash(home):

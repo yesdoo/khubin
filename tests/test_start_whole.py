@@ -372,6 +372,27 @@ async def test_an_ai_from_the_settings_its_budget_and_leaving_it(newcomer, servi
     assert "sk-" not in json.dumps(n.app.settings.all()) and (host.secret_get("openai") == given["key"])
 
 
+@pytest.mark.parametrize("language,says", [("en", "Acme has no model qwen"), ("th", "Acme ไม่มีรุ่น qwen")])
+async def test_a_wrong_name_of_a_model_is_put_right_with_one_click(newcomer, services, language, says):
+    given, _ = await services.other()
+    n = newcomer(language=language)
+    n.app.welcome.first.done = True
+    await section(n)
+    p = n.settings
+    await p.click(".ways .rest")
+    await p.click(".ways button >> nth=-1")
+    for i, text in enumerate((given["address"], given["key"], "qwen")):
+        await p.fill(f".wish input >> nth={i}", text)
+    await p.click(".ends .accent")
+    await p.wait_for_selector(f".trouble:has-text('{says}')")
+    assert await p.locator(".few button").all_inner_texts() == ["acme/qwen3-vl", "acme/pointer-9b"], "first what sounds like it"
+    await kept(n, f"settings-{language}-6-no-such-model")
+    await p.click(".few button >> nth=0")
+    await n.d.until(lambda: n.app.settings["ai"]["way"] == "other", 20)
+    assert n.app.settings["ai"]["of"]["other"]["model"] == given["model"]
+    await p.wait_for_selector(f".used:has-text('{given['model']}')")
+
+
 async def test_what_has_to_be_agreed_to_can_be_done_in_the_settings_too(newcomer, services):
     await claude(services, "ok")
     n = newcomer()

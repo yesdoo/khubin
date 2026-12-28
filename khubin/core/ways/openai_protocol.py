@@ -348,16 +348,22 @@ def explain(status: int, body: str, headers: Mapping[str, str] = {}, key: str = 
         return ServiceError("unknown", say, "region")
     if body.lstrip()[:1] == "<" and status in (401, 403, 407, 451, 511):        # not the service: a firewall, a proxy, a hotel's sign-in page
         return ServiceError("network", say, "line")
-    if status == 401 or found(r"invalid.api.key|incorrect api key|no api key|api key not valid|missing scopes|insufficient permission|authentication"):
-        return ServiceError("bad_key", say, "key")
     if found(r"data policy|settings/privacy"):          # OpenRouter: all who offer this model collect what they are sent, as with many free ones
         return ServiceError("unknown", say, "privacy", param=param)
     if found(r"(image|vision|multimodal|modalit).{0,80}(not support|unsupported|not enabled|not allowed|only support)",
              r"(not support|unsupported|no endpoints).{0,80}(image|vision|multimodal)",
              r"not a multimodal model|at most 0 image|content must be a string"):
         return ServiceError("unknown", say, "pictures", param=param)
-    if found(r"model_not_found|invalid.model|not a valid model|unknown model|no endpoints found|no models loaded",
-             r"model.{0,80}(does not exist|not found|not exist|is not available|decommissioned)"):
+    # Everybody has words of their own for a model that they do not have, or not for this key; some say it with 401 or 503, some in Chinese. But
+    # "… with this model is not supported" is about one of our wishes, and _less helps.
+    if re.match(r"(body\.)?model(?![\w.])", param) or found(
+            r"(invalid|unknown|unsupported|no such|not a valid).model|model_not_|supported( \w+)? model names|not allowed to access model",
+            r"(?<!/)model.{0,80}(not exist|not (be )?found|is not available|decommissioned|deprecated|no longer (available|accessible|supported))",
+            r"(?<!this )model( \S+)? is not supported|no endpoints found|no available channel for model|no models loaded|模型.{0,60}(不存在|无可用)"):
+        return ServiceError("unknown", say, "model", param=param)
+    if status == 401 or found(r"invalid.api.key|incorrect api key|no api key|api key not valid|missing scopes|insufficient permission|authentication"):
+        return ServiceError("bad_key", say, "key")
+    if status in (403, 404) and body.lstrip()[:1] != "<" and found(r"(?<![/\w])model\b"):       # forbidden or not there, and not the address "/models"
         return ServiceError("unknown", say, "model", param=param)
     if status >= 500 or status == 408 or found(r"overloaded|server_error|unavailable|at capacity|timed? ?out|disconnected"):
         return ServiceError("overloaded", say, "server", wait=wait if wait is not None else None if headers.get("x-should-retry") == "false" else 0.4)
@@ -1044,15 +1050,21 @@ async def _get(session: aiohttp.ClientSession, service: Service, key: str, path:
 
 def _sees(model: dict) -> bool:
     """False only when the service says that this model takes no pictures."""
-    kinds = (model.get("architecture") or {}).get("input_modalities")               # OpenRouter
+    made = model.get("architecture")                                                # OpenRouter puts it in there, DeepSeek beside the name
+    kinds = (made if isinstance(made, dict) else model).get("input_modalities")
     able = (model.get("capabilities") or {}) if isinstance(model.get("capabilities"), dict) else {}
     return "image" in kinds if kinds else able.get("vision") is not False           # Mistral
 
 
 async def check(service: Service, key: str = "") -> list[str]:
-    """Is the key right, and which models does it open? Costs nothing. Raises ServiceError when something is wrong.
+    """Is the key right, and which models that can see does it open? Costs nothing. Raises ServiceError when something is wrong.
 
     It cannot tell whether there is money on the account: that shows only with a question that is paid for."""
+    return sorted(m for m, sees in (await listed(service, key)).items() if sees)
+
+
+async def listed(service: Service, key: str = "") -> dict[str, bool]:
+    """The same for all of its models: can it see?"""
     async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=trusted()), timeout=aiohttp.ClientTimeout(total=15),
                                      headers={"User-Agent": "khubin/1.0"}) as session:
         try:
@@ -1061,8 +1073,8 @@ async def check(service: Service, key: str = "") -> list[str]:
             models = (await _get(session, service, tidy(key), "/models")).get("data") or []
         except ServiceError as e:
             if e.about == "key" and re.search(r"api\.model\.read|missing scopes", str(e), re.I):
-                return []                               # a key that may ask but not look into the list is a good key
+                return {}                               # a key that may ask but not look into the list is a good key
             raise e.worded(service)
         except (aiohttp.ClientError, OSError) as e:
             raise _line_error(e, service).worded(service) from e
-    return sorted(m["id"] for m in models if isinstance(m, dict) and m.get("id") and _sees(m))
+    return {m["id"]: _sees(m) for m in models if isinstance(m, dict) and m.get("id")}

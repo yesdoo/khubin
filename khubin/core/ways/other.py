@@ -13,12 +13,13 @@ from . import keys, look_test
 from .keys import on_a_desk  # noqa: F401  (the bench asks the file of a brain for it)
 from .net import tidy
 from .openai_key import KEEPS_THE_KEY, KeyBrain, for_service
-from .openai_protocol import KNOWN, Profile, ServiceError, check, service_for
+from .openai_protocol import KNOWN, Profile, ServiceError, listed, service_for
 from .way import GONE, GOOD, NOT_SAVED, Step, Taken, Tell, Way, of_another, refused
 
 # These have learned to point from 0 to 1000 across and down. Qwen2.5 counts in pixels.
 COUNTS_TO_1000 = re.compile(r"qwen-?3|qwen-?4|internvl|ui-?venus|gui-?owl|holo-?\d|gemini|gemma-?[34]|deepseek", re.I)
 LOOKING = ("กำลังให้ลองกดปุ่มเล็ก 12 ปุ่มบนภาพทดสอบ", "It is trying to find 12 small buttons on a test picture")
+OF_THE_MODEL = {"model", "pictures", "privacy", "verify", "request", "size"}        # what another model of the same service may put right
 
 
 @lru_cache(32)
@@ -66,21 +67,25 @@ class Other(Way):
         about = {"address": s.base, "model": model, "grid": bool(COUNTS_TO_1000.search(model))}
         tell(Step(("กำลังต่อกับ " + s.name, "Connecting to " + s.name)))
         try:
-            there = await check(s, key)
+            there = await listed(s, key)
         except ServiceError as e:
             return refused(e)
+        # those that can see; first the ones that have in their name what was typed
+        others = sorted((m for m, sees in there.items() if sees and m != model), key=lambda m: (model.lower() not in m.lower(), m))
         if not model:
-            return Taken(False, ("เลือกโมเดล", "Choose a model"), code="model", choices=there)
+            return Taken(False, ("เลือกโมเดล", "Choose a model"), code="model", choices=others)
         before = await asyncio.to_thread(keys.read, secret)
         saved = await asyncio.to_thread(keys.keep, secret, key) if key else True
         kept = False
         try:
             tell(Step(LOOKING))
             t, about["grid"] = await self._try(about)
-            kept = t.kept
+            kept, t.choices = t.kept, [] if t.kept else others
         except ServiceError as e:
+            if e.about in ("request", "address") and there and not there.get(model):        # nobody knows these words, but its own list explains them
+                e = ServiceError(e.code, str(e), "pictures" if model in there else "model").worded(s, model)
             t = refused(e, kept=e.about in KEEPS_THE_KEY - {"server", "rate"})
-            kept = t.kept
+            kept, t.choices = t.kept, others if e.about in OF_THE_MODEL else []
         except BrainError as e:
             t = refused(e)
         finally:
