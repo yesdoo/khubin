@@ -15,12 +15,13 @@ from typing import Any, Coroutine
 from .. import __version__, host, report, update
 from ..host import AlreadyRunning
 from ..wire import MAX_LINE, Child, WireError, encode
-from . import brain, ways
+from . import brain, first_words, ways
 from .ai import AI
 from .brain import Brain, BrainError, Usage
 from .eyes import Eyes
 from .first_run import AGREED, Facts, First
 from .first_words import WAYS
+from .hearing import Hearing
 from .mind import Mind
 from .models import Models
 from .prompt import system_prompt
@@ -103,12 +104,16 @@ class App:
         self.models = Models(self.later, self._on_models, lambda kind: self.later(self._model_is_here(kind)))
         self.ai = AI(self.settings, self._tell_ai, self.change, self.later)
         self.choosing = First(self.settings["language"], AGREED, ways=WAYS)         # the page of the AI in the settings
+        self.hearing = Hearing(self.settings, self._tell_hearing, self.change, self.later, lambda text: self.ui.cast("say", text=text))
+        self.choosing_hearing = First(self.settings["language"], AGREED, ways=getattr(first_words, "HEARERS", ()))      # and that of the speech recognition
+        self._tuned: dict[str, Any] = {}                # how the ears were told to listen
         self.welcome = self._new_welcome()
         self._fetching_ai = False                       # a model for this computer is on its way
         self._report = ("", "")                         # what "Report a problem" would tell, and of which system
         self._watching: asyncio.Task | None = None      # the AI keeps an eye on its own way, see _watch_brain
-        self.session = Session(self.driver, self.ui, self.ears, self.mind, self.settings, picture=self.picture, emit=self.emit, log=log.warning)
-        self.session.lacks = self._lacks
+        self.session = Session(self.driver, self.ui, self.ears, self.mind, self.settings, hearing=self.hearing, picture=self.picture, emit=self.emit,
+                               log=log.warning)
+        self.session.lacks, self.second = self._lacks, self.session.second
 
     # ================================================================ starting and ending
 
@@ -174,7 +179,7 @@ class App:
             await self.remote.stop()
         if self.server:
             self.server.close()
-        await asyncio.gather(self.mind.close(), self.eyes.close(), *(c.stop() for c in self.children.values()), return_exceptions=True)
+        await asyncio.gather(self.mind.close(), self.eyes.close(), self.hearing.close(), *(c.stop() for c in self.children.values()), return_exceptions=True)
         await ways.close()                              # after the conversations
 
     async def _tick(self) -> None:
@@ -182,8 +187,7 @@ class App:
         while True:
             await asyncio.sleep(1)
             self.session.tick()
-            # Somebody is at work, perhaps without touching anything here: then the screen must not lock itself.
-            at_work = self.session.busy or self.session.mic_on or bool(self.remote and self.remote.connected)
+            at_work = self.session.at_work or bool(self.remote and self.remote.connected)
             if at_work != self._awake:
                 self._awake = at_work
                 self.driver.cast("awake", on=at_work)
@@ -265,6 +269,9 @@ class App:
                     self.driver.cast("keyboard", on=True)
             await self._find_screen()
         elif name == "ears":
+            self.second.flush()
+            self._tuned = {}
+            self._tune()
             self.mics, self.mic_denied = r.get("mics") or [], bool(r.get("denied"))
             # While the model still loads they can listen already, and keep the sound until then.
             self._ears_state(not r.get("error"), r.get("error") or self._without_mics(r))
@@ -280,6 +287,8 @@ class App:
             log.info("%s ended with the desktop", name)
             self.quitting.set()
             return
+        if name == "ears":
+            self.second.flush()
         if name == "ui":                                # nobody else would say that these are over
             self._recording = False
             if self._writing:
@@ -380,21 +389,23 @@ class App:
             self.toggle()
 
     def _on_ears(self, event: str, p: dict, data: bytes | None) -> None:
-        s, here = self.session, self.mic_source == "mic"        # who speaks into a phone does not see the window of the start
+        here = self.mic_source == "mic"                 # who speaks into a phone does not see the window of the start
         if event == "final" and here and self.welcome.heard(p.get("text", "")):
             self.ui.cast("transcript", text=p.get("text", ""), final=True)
         elif event == "level":
             self.ui.cast("level", v=p.get("v", 0))
         elif event == "speech_start":
-            s.speech("start")
+            self.hearing.wake()                         # the microphone may have been open for hours, and the laptop have been carried elsewhere
+            self.second.hear("start")
         elif event in ("partial", "pause", "final"):
             if event == "pause" and here and self.welcome.listens:           # those words are for the window: nothing may begin with them
                 event = "partial"
-            s.speech(event, p.get("text", ""), cut=bool(p.get("cut")))
+            self.second.hear(event, data, text=p.get("text", ""), cut=bool(p.get("cut")), n=p.get("n", 0))
         elif event == "trouble":
             log.warning("ears: %s %s", p.get("code"), p.get("msg"))
             self.mic_denied = p.get("code") == "mic_denied"
-            s.mic(False, broken=True)                   # first: with the state of the ears everybody hears that nobody listens
+            self.second.flush()
+            self.session.mic(False, broken=True)        # first: with the state of the ears everybody hears that nobody listens
             self._ears_state(p.get("code") != "engine", p.get("code", "engine"))
             self.ui.cast("say", text=self.tr(p["code"] if p.get("code") in ("no_mic", "mic_lost", "mic_denied") else "ears_dead"))
         elif event == "mic" and p.get("missing"):
@@ -403,6 +414,13 @@ class App:
             self._ears_state(True, "" if self.mics else "no_mic")
             if self.visible:
                 self._listen_if_wanted()
+
+    def _tune(self) -> None:
+        """How the ears listen, and whether the sound is wanted too: only a service needs that."""
+        s = self.settings
+        tune = {"end_ms": round(1000 * s["sentence_end_s"]), "sense": s["sensitivity"], "sound": self.hearing.elsewhere}
+        if tune != self._tuned and self.ears.cast("tune", **tune):
+            self._tuned = tune
 
     def _without_mics(self, hello: dict) -> str:
         """What is wrong, as far as the ears can tell from their list: nothing, or there is none, or the system does not let us use them."""
@@ -460,9 +478,12 @@ class App:
         elif event == "open_settings":
             self._tell_settings(open=True)
             self.ai.do({"do": "look"})
+            self.hearing.do({"do": "look"})
             self.later(self._count_mics())
         elif event == "ai":
             self._press_ai(p["press"], str(p.get("value", ""))) if "press" in p else self.ai.do(p)
+        elif event == "hearing":
+            self._press_hearing(p["press"], str(p.get("value", ""))) if "press" in p else self.hearing.do(p)
         elif event == "welcome":
             self.welcome.on_page(p)
         elif event == "start_again":
@@ -569,6 +590,24 @@ class App:
             self.welcome.carry_out(*order)
         self.ai.tell()
 
+    def _hearing_facts(self) -> Facts:
+        return replace(self.welcome.facts, **{**self._facts(), **self.hearing.facts()})
+
+    def _tell_hearing(self, **told: Any) -> None:
+        self._tune()                                    # a service that rests after it has failed needs no sound
+        if told["said"] and told["said"]["ok"]:
+            self.choosing_hearing.way = ""
+        page = self.choosing_hearing.view(self._hearing_facts(), "hear") if self.choosing_hearing.ways else {}
+        self.ui.cast("hearing", **told, here=self.models.state == "here", page=page)
+
+    def _press_hearing(self, do: str, value: str) -> None:
+        for what, which in self.choosing_hearing.press(do, self._hearing_facts(), value, "hear"):
+            if what == "page":
+                self._browse(which)
+            else:
+                self.hearing.do({"do": what, **(json.loads(which) if what == "connect" else {"way": which})})
+        self._tell_hearing(**self.hearing.told())
+
     def fetch_speech(self, on: bool) -> None:
         """Now, or later."""
         self.change("fetch_speech", on)
@@ -583,6 +622,7 @@ class App:
             await self._start_eyes()
             return
         await self.restart("ears")
+        self._tell_hearing(**self.hearing.told())
         if not self.welcome.shown and self.ears_ready and self.mics:
             self.ui.cast("say", text=self.tr("ears_ready"))
 
@@ -662,7 +702,8 @@ class App:
             self._tell_settings()
 
     async def _warm(self) -> None:
-        """Have an AI session ready by the time the person has said what they want."""
+        """Have an AI session ready by the time the person has said what they want, and whoever listens."""
+        self.hearing.wake()
         try:
             await self.mind.start()
             await self.mind.wake()
@@ -687,6 +728,8 @@ class App:
             return
         self.mic_source, self.mic_device = "mic", ""
         self.session.mic(on)
+        if on:
+            self.hearing.wake()
 
     def _why_deaf(self) -> str:
         if self.models.state != "here":
@@ -708,12 +751,17 @@ class App:
             self._tell_settings()
             return
         if key == "language":
-            self.choosing.language = self.welcome.first.language = value
+            self.choosing.language = self.choosing_hearing.language = self.welcome.first.language = value
             self.ui.cast("language", code=value)
             self.session.refresh()
             self.ai.tell()
+            self._tell_hearing(**self.hearing.told())
         elif key == "theme":
             self.ui.cast("theme", **value)
+        elif key in ("hearing", "sentence_end_s", "sensitivity"):
+            if key == "hearing":
+                self.second.flush()                     # whoever has left a service waits for it no longer
+            self._tune()
         elif key == "hotkey":
             self.later(self._grab_hotkey())
         elif key in ("ai", "model", "instructions"):
@@ -857,7 +905,7 @@ class App:
             if card := s.card_info:
                 s.reply(card["id"], p["text"])
         elif method == "speech":
-            s.speech(p["kind"], p.get("text", ""))
+            self.second.hear(p["kind"], text=p.get("text", ""))
         elif method == "toggle":
             self.toggle()
         elif method == "show":
@@ -977,7 +1025,8 @@ class RemoteHub:
 
     def now(self) -> dict:
         s = self.app.session
-        return {"state": s.state, "text": s.text, "sub": s.sub, "mic": s.mic_on, "card": s.card_info, "language": self.app.settings["language"]}
+        return {"state": s.state, "text": s.text, "sub": s.sub, "mic": s.mic_on, "card": s.card_info, "language": self.app.settings["language"],
+                "answer_wait_s": self.app.settings["answer_wait_s"]}
 
     def changed(self) -> None:
         a = self.app

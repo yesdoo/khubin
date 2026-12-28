@@ -342,7 +342,7 @@ async def test_keep_going_is_an_answer_to_keep_going(tmp_path, answer):
     w.s.submit("sort all files")
     await w.until(lambda: cards(w), 6)
     say(w, answer)
-    await w.until(lambda: len(w.driver.acts) > S.ASK_AGAIN_AFTER)
+    await w.until(lambda: len(w.driver.acts) > w.settings["go_on_after"])
     assert len(cards(w)) == 1 and w.s.state != S.CONFIRM
 
 
@@ -384,9 +384,9 @@ async def test_not_yet_in_time_stops_the_countdown(tmp_path):
     assert w.driver.did == []
 
 
-async def test_nobody_answered_is_not_silence(tmp_path, monkeypatch):
-    monkeypatch.setattr(S, "ANSWER_TIME", 0.03)
+async def test_nobody_answered_is_not_silence(tmp_path):
     w = World(tmp_path, ['click 3 3 "Send"\n'])
+    w.settings._v["answer_wait_s"] = 0.03
     w.s.submit("send the quotation")
     await w.finished()
     await asyncio.sleep(2)
@@ -497,9 +497,9 @@ async def test_writing_in_the_bar_holds_the_hands_as_long_as_it_takes(tmp_path):
     assert len(w.driver.acts) == n
 
 
-async def test_the_microphone_stays_on_for_a_moment_after_a_long_request(tmp_path, monkeypatch):
-    monkeypatch.setattr(S, "MIC_OFF_AFTER", 0.15)
+async def test_the_microphone_stays_on_for_a_moment_after_a_long_request(tmp_path):
     w = World(tmp_path, ['click 1 1 "a"\nclick 2 2 "b"\nclick 3 3 "c"\ndone "finished"\n'], per_line=0.06)
+    w.settings._v["mic_off_s"] = 0.15
     w.s.mic(True)
     say(w, "do something long")
     await w.finished()
@@ -599,10 +599,10 @@ async def test_a_sound_of_thinking_is_not_sent_to_the_ai(tmp_path):
     assert not w.asked
 
 
-async def test_the_microphone_does_not_go_off_without_a_word(tmp_path, monkeypatch):
-    monkeypatch.setattr(S, "MIC_OFF_AFTER", -1)
+async def test_the_microphone_does_not_go_off_without_a_word(tmp_path):
     w = World(tmp_path, [])
     w.s.mic(True)
+    w.s._voice_at -= 61
     w.s.tick()
     assert not w.s.mic_on and w.ui.last("say")
 
@@ -767,9 +767,9 @@ async def test_the_title_says_what_the_button_does(tmp_path, button, title):
     assert (await the_card(tmp_path, f'!click 5 5 "{button}"', at=button))["title"] == tr("en", title)
 
 
-async def test_a_card_about_a_long_request_says_which(tmp_path, monkeypatch):
-    monkeypatch.setattr(S, "ASK_AGAIN_AFTER", 1)
+async def test_a_card_about_a_long_request_says_which(tmp_path):
     w = World(tmp_path, ["look\n"] * 9)
+    w.settings._v["go_on_after"] = 1
     w.s.submit("sort all files by year")
     await w.until(lambda: cards(w))
     assert "sort all files by year" in cards(w)[0]["note"]

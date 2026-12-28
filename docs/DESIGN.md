@@ -118,7 +118,8 @@ Events to the driver:
   screen px per css px, which the driver can only guess by itself
 - `aside_done {n}`: our own windows let the mouse through, or do not any more, as `aside {n, on}` had asked
 - `keyboard {on}`: our bar has the keyboard, or no longer. From our own ui, for a system where nobody else can see that
-- `awake {on}`: keep the desktop from locking the screen, while a request runs, somebody speaks or a phone is connected
+- `awake {on}`: keep the desktop from locking the screen, while a request runs, somebody speaks or a phone is connected. Not for a question or a
+  microphone that has been open for more than 5½ minutes without an answer or a voice
 - `watch {clicks, changes}`: report the person's clicks (`person_click`, used when teaching) and large changes of the
   screen (`changed {share}`, at most 4 per second; used to clear drawings)
 
@@ -262,7 +263,7 @@ One bar, top centre, 10 px below the GNOME panel, which changes shape instead of
 - A tray icon is not available on plain GNOME without an extension; do not depend on one.
 
 What people dislike about Skydive, and what we do: it uses quota while silent (we send nothing to the AI unless somebody
-asked for something, and the microphone switches itself off after 60 s without speech); it acts too early (only steps
+asked for something, and the microphone switches itself off after a minute without a voice, or whenever they like); it acts too early (only steps
 that can be undone run before the sentence is finished); it asks again and again (one yes can cover all steps of the same
 kind in one request); it fails to start without saying why (the bar names the part that failed); its circles stay on
 screen after the page has changed (ours go); it leaves no trace of what it did (the settings window lists the steps of
@@ -342,6 +343,7 @@ noise it found three words that nobody had said; `normal` and `low` found one.
     eyes.py      reads the text on the pixels around a click, so that the guard need not trust the AI's own words; the reading
                  itself happens in a process of its own (eyes_worker, _layout, _nets, _text)
     quick.py     exact spoken/typed commands that need no AI ("stop", "เลื่อนลง", "หยุด")
+    second.py    the second hearing: what our recogniser has heard waits until the service that the person has chosen has heard it too
     settings.py  settings.json in the settings folder, and starting with the login
     texts.py     every sentence shown to the person, Thai and English; those that name a system are in host/
 
@@ -401,7 +403,33 @@ as throwing the work away.
 
 **Speech.** `pause` starts a turn early: only steps that can be undone may run before `final`. If the person keeps
 talking, the unfinished turn is interrupted and restarted with the longer sentence; steps already done are told to the
-AI. A sentence that arrives while a task runs is added to that task, not a new one, unless the AI already said `done`.
+AI. A sentence that arrives while a task runs is added to that task, not a new one, unless the AI already said `done`. Neither
+`done` nor an answer in plain words ends a request before `final`: with the rest of the sentence it would begin again. A question of
+ours is not given up while somebody answers it, however short they have set `answer_wait_s`: they have 30 s from their last word or letter, up to
+the five minutes that everybody gets who has changed nothing.
+
+**A second hearing.** Our recogniser always listens: it cuts the sound into sentences, finds the words that are shown meanwhile, and
+understands plain commands. When the person has chosen a service as well (the setting `hearing`), that one hears each sentence once more
+as soon as they fall silent, and its words count. Everything that the ears report goes through `second.py`, in order. While ours is
+chosen it goes on at once: 2,000 random sessions were played with the code from before there was a choice and with this one, and not one
+event came later, earlier or was another one. With a service:
+
+- What ours understands by itself is asked of nobody. "Stop", "wait", "no" and "stop listening" wait for nothing, and take along what was
+  said before them, with our words.
+- A `pause` waits too, and is dropped when they go on speaking. Its question serves the end of the same silence as well, and what follows
+  a cough, as long as our words stay the same. A piece of more than 15 s is asked about at its end only.
+- While a finished sentence waits nothing is done and nothing is asked: no step, no new picture, no card, and no question gives up. It
+  could make all of that wrong. The microphone stays open. After 8 s at most our words count, whatever has become of the service.
+- What the person does by hand comes after what they have said. A stop is over all of it. When they type something, or take over with the
+  keyboard or a click, whatever waits goes on first, with our words. A button on a card counts at once, but the hands wait: if the words turn
+  out to be something new, nothing is done.
+- A yes to a card has to be heard by ours. When only the service has heard one, the bar asks for the clear word or the button. A "no" or a
+  "stop" counts from either. And what only the service takes for a plain command presses no key: it goes to the AI, whose steps the guard sees.
+- When the ears are started again, the microphone is lost or another service is chosen, whatever waits goes on with our words.
+- `Hearing.wake()` is called when a microphone opens, and when a voice begins: one that never closes by itself may have been open for hours.
+
+`tests/test_second.py` plays all of this at random, with ears that mishear and die, a service that is slow, silent or wrong, and somebody who
+types, presses, talks on and changes their mind.
 
 **Memory.** One long-lived session with the AI per open bar. When the conversation passes 45 pictures or 140k tokens, or nobody has
 asked anything for 45 minutes, a fresh warm session takes over with a short text summary written by us.
@@ -444,7 +472,8 @@ app only looks whether it is there (`tailscale serve status --json`) and shows t
         def shown(self, id: str) -> None: ...        # only now is this question on the phone's screen: what was said before
                                                      # is no answer to it
         def watch_screen(self, on: bool, fps: int = 10) -> None: ...   # then Remote.frame(jpeg, size) is called
-        def now(self) -> dict: ...                   # state, text, sub, card, transcript, mic: for a page that just joined
+        def now(self) -> dict: ...                   # state, text, sub, card, transcript, mic: for a page that just joined;
+                                                     # answer_wait_s: how long the core waits for an answer
         def changed(self) -> None: ...               # devices or connections changed: save settings, tell the bar
 
     class Remote:
@@ -468,8 +497,8 @@ oldest one from the busiest address has to go, so that nobody can keep the perso
 
 Stop is in view in every arrangement, also above the phone's keyboard. A question that does not fit there, or on a small
 phone, gets the room of the capsule and the picture; its yes counts only after all of what it is about was on the screen. A
-countdown ends too when somebody touches the question, or is writing when it comes. After 60 s without an answer the request
-ends as if nobody had been there, not as if they had said no.
+countdown ends too when somebody touches the question, or is writing when it comes. After 60 s without an answer (sooner, when
+`answer_wait_s` is less) the request ends as if nobody had been there, not as if they had said no.
 
 The voice waits in the page and not in the line, so that Stop, answers and typed words overtake it. It travels as 8 bit
 µ-law, and as 4 bit ADPCM once more than 0.6 s of it is waiting (short commands are understood a little worse then).
@@ -491,6 +520,13 @@ The voice waits in the page and not in the line, so that Stop, answers and typed
 | `position` | `"center"` | where the bar sits at the top: `left`, `center`, `right` |
 | `remote` | `{"on":false,"devices":[]}` | the page for phone and Mac |
 | `start_early` | `true` | begin with steps that can be undone while the person is still talking |
+| `hearing` | `{"way":"own","of":{}}` | who turns speech into words: `own`, `openrouter`, `openai` or `other`, and what belongs to each of them: address, model, and how many seconds the test sentence took. A key never stands here |
+| `mic_off_s` | `60` | the microphone closes after so many seconds without a voice, 5 to 3600; `0`: never by itself |
+| `sentence_end_s` | `0.6` | so much silence ends a sentence, 0.4 to 3 |
+| `sensitivity` | `"normal"` | how readily a sound is taken for a voice: `low`, `normal`, `high` |
+| `answer_wait_s` | `300` | how long a question waits before the request is given up, 30 to 3600 |
+| `go_on_after` | `40` | pictures for the AI before the person is asked whether to go on, 5 to 500 |
+| `hand_wait_s` | `1.6` | after a movement of the mouse the AI goes on when it has been still for so many seconds, 0.5 to 10 |
 | `blocked_apps` | password managers | programs the AI never clicks or types in |
 | `updates` | `true` | ask GitHub once a day whether there is a new version; installing it is always the person's own click |
 | `debug_log` | `false` | also write what was asked and done to the log |

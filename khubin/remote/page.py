@@ -385,6 +385,8 @@ class Page:
             left = self.remote.limits.card_s
             self._until = time.monotonic() + left
             self._late = asyncio.get_running_loop().call_later(left, self._too_late, card.id)
+            # The core may be set to give up sooner. It does that itself, and not on somebody who is just answering.
+            left = max(0.0, min(left, card.since + self.remote.now().get("answer_wait_s", 3600) - time.monotonic()))
         self._put(card.message(left))
 
     def _put_card_away(self) -> None:

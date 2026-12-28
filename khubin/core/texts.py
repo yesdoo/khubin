@@ -111,7 +111,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "hotkey_taken": ("ปุ่มลัดเปิดแถบมีโปรแกรมอื่นใช้อยู่ เลือกปุ่มอื่นในการตั้งค่า", "Another program uses the shortcut for this bar. Pick another in Settings"),
     "too_long": ("บทสนทนายาวเกินไปแล้ว กด “ลองใหม่” ได้เลย", "This conversation has become too long. Press “Try again”"),
     "no_answer": ("ยังไม่ได้ทำ เพราะไม่มีคำตอบ กด “ลองใหม่” เพื่อทำต่อ", "Not done, because nobody answered. Press “Try again” to go on"),
-    "mic_quiet": ("ปิดไมโครโฟนให้แล้ว เพราะเงียบไป 1 นาที", "Microphone off after a minute of silence"),
+    "mic_quiet": ("ปิดไมโครโฟนให้แล้ว เพราะเงียบไป {0}", "Microphone off after {0} of silence"),
     "same_thing": ("ลองหลายครั้งแล้วยังไม่สำเร็จ ลองสั่งอีกแบบ หรือทำขั้นนี้เองแล้วกด “ลองใหม่”", "Tried several times without success. Ask in another way, or do this step yourself and press “Try again”"),
     # when there is no bar to say it with
     "no_start": ("คู่บินเปิดไม่ขึ้น ดูสาเหตุได้ในเทอร์มินัลด้วยคำสั่ง: khubin doctor", "Khubin could not start. This command in a terminal tells you why: khubin doctor"),
@@ -154,6 +154,14 @@ TEXTS: dict[str, tuple[str, str]] = {
     "set_position": ("ตำแหน่งแถบ", "Position of the bar"),
     "set_remote": ("สั่งจากมือถือหรือ Mac", "Use from a phone or Mac"),
     "set_debug": ("บันทึกละเอียดเพื่อหาสาเหตุปัญหา", "Detailed log for finding problems"),
+    # how long something lasts, see lasting()
+    "time_s": ("{0} วินาที", "{0} seconds"),
+    "time_1s": ("1 วินาที", "1 second"),
+    "time_min": ("{0} นาที", "{0} minutes"),
+    "time_1min": ("1 นาที", "1 minute"),
+    "time_half": ("{0} นาทีครึ่ง", "{0}½ minutes"),
+    "time_min_s": ("{0} นาที {1} วินาที", "{0} min {1} s"),
+    "time_hour": ("1 ชั่วโมง", "1 hour"),
     # why a step was not carried out, in the list of recent requests; the other reasons are in ui/words.py
     "why_locked": ("หน้าจอล็อกอยู่ หรือระบบถามคุณอยู่", "The screen was locked, or the system was asking you something"),
     "why_not_allowed": ("ระบบยังไม่ให้คู่บินทำ", "The system did not let Khubin do it yet"),
@@ -168,3 +176,15 @@ def tr(lang: str, key: str, *args) -> str:
     th, en = TEXTS[key]
     s = th if lang == "th" else en
     return s.format(*args) if args else s
+
+
+def lasting(lang: str, seconds: float) -> str:
+    """How long that is, the way people say it: 90 -> "1½ minutes". Up to an hour, the longest of our settings. ui/web/controls.js does the same."""
+    if seconds < 60:
+        return tr(lang, "time_1s") if seconds == 1 else tr(lang, "time_s", f"{seconds:g}")
+    minutes, rest = divmod(round(seconds), 60)
+    if minutes >= 60:
+        return tr(lang, "time_hour")
+    if rest:
+        return tr(lang, "time_half", minutes) if rest == 30 else tr(lang, "time_min_s", minutes, rest)
+    return tr(lang, "time_1min") if minutes == 1 else tr(lang, "time_min", minutes)
