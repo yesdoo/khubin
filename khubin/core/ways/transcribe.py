@@ -33,6 +33,7 @@ from .openai_protocol import CONNECT, IDLE, Service, ServiceError, explain, name
 RATE = 32_000                   # bytes of sound in a second
 KEEP_AT_HOME = 4                # seconds: most programs at home hang up after 5 without a question, and to call them again takes a thousandth
 LONGEST = 1_000_000             # bytes of an answer; the list of everything that OpenRouter has takes half of it
+MOST_MODELS = 500               # among more nobody finds one, and the page would take seconds to show them
 DOLLARS_A_MINUTE = {("OpenAI", "gpt-transcribe"): 0.0045}       # for those who do not name it: developers.openai.com/api/docs/pricing, 28 December 2026
 # Whoever offers these through OpenRouter keeps no sound (openrouter.ai/api/v1/endpoints/zdr), and that is what we tell the person.
 KEEP_NOTHING = ("microsoft/mai-transcribe-2.5", "microsoft/mai-transcribe-2", "elevenlabs/scribe-v3")
@@ -88,12 +89,12 @@ def hears(model: Mapping[str, Any]) -> bool | None:
 
 def that_hear(models: list[Any], sure: bool = False) -> list[str]:
     """Those that turn speech into words; when none is known to, and nobody has to be sure, those of which nobody knows it. Without the models that Ollama runs
-    on servers of its maker: with them the sound would leave the house."""
+    on servers of its maker: with them the sound would leave the house. And without what is no name: the page shows them, and the settings remember one."""
     found: dict[str, bool | None] = {}
     for m in models:
-        if isinstance(m, dict) and isinstance(name := m.get("id") or m.get("name"), str) and not m.get("remote_host"):
+        if isinstance(m, dict) and isinstance(name := m.get("id") or m.get("name"), str) and len(name) <= 200 and name.isprintable() and not m.get("remote_host"):
             found[name] = said if (said := hears(m)) is not None else False if SPEAKS.search(name) else True if BY_NAME.search(name) else None
-    return sorted(n for n, h in found.items() if h) or sorted(n for n, h in found.items() if h is None and not sure)
+    return (sorted(n for n, h in found.items() if h) or sorted(n for n, h in found.items() if h is None and not sure))[:MOST_MODELS]
 
 
 # ---------------------------------------------------------------- asking
@@ -240,7 +241,7 @@ class Line:
         keep, now, old = KEEP_AT_HOME if self.at_home else IDLE, time.time(), self._http
         if not old or not 0 <= now - self._used_at < keep:
             self._http = aiohttp.ClientSession(connector=aiohttp.TCPConnector(keepalive_timeout=keep, ssl=trusted()), timeout=self._limit,
-                                               headers={"User-Agent": "khubin/1.0", "Accept-Encoding": "identity"})
+                                               cookie_jar=aiohttp.DummyCookieJar(), headers={"User-Agent": "khubin/1.0", "Accept-Encoding": "identity"})
             self._closing = asyncio.create_task(old.close()) if old else None
         self._used_at = now
         return self._http

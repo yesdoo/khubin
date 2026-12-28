@@ -74,6 +74,8 @@ def test_who_of_them_hears():
     mixed = [{"id": "tts-1"}, {"id": "whisper-1"}, {"id": "gpt-x"}, {"id": "gemini-asr"}, {"id": "kokoro"}, 5, {"id": None}]
     assert that_hear(mixed) == ["gemini-asr", "whisper-1"] and that_hear([{"id": "b"}, {"id": "a"}, {"id": "tts-1"}]) == ["a", "b"]
     assert that_hear([{"id": "b"}], sure=True) == [], "what we offer by ourselves has to be able to hear"
+    odd = ["", "whisper\u202egnp.exe", "whisper\n1", "whisper-" + "x" * 900_000, *(f"whisper-{i}" for i in range(50_000))]
+    assert len(that_hear([{"id": x} for x in odd])) == transcribe.MOST_MODELS and that_hear([{"id": x} for x in odd[:4]]) == [], "nothing that nobody could choose"
 
 
 # ---------------------------------------------------------------- the question and the answer
@@ -329,6 +331,17 @@ async def test_a_key_does_not_follow_somebody_to_another_address(home):
         line = line_to(s)
         await refusal(line)
         assert not other.asked and s.asked[0].headers["Authorization"] == f"Bearer {KEY}"
+        await line.close()
+
+
+async def test_nobody_knows_them_again_by_a_cookie(home):
+    async with StandIn("speaches", says="ok") as s:
+        s.address = s.address.replace("127.0.0.1", "localhost")             # from a number nobody takes cookies
+        s.kind = replace(s.kind, headers={"Set-Cookie": "who=this-one; Path=/"})
+        line = line_to(s)
+        for _ in range(2):
+            await line.transcribe(SOUND, KEY)
+        assert "Cookie" not in s.asked[1].headers
         await line.close()
 
 
