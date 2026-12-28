@@ -129,7 +129,7 @@ class Second:
         if self._before:                                # that end counts now. What they say since then is another sentence, but they have not begun just now
             (end, start), self._before = self._before, None
             end.cut, start.at = end.cut or cut, end.at
-            line = [*(h for h in line if not h.joined), end, start, Held("partial", self._since, False, time.monotonic())]
+            line = [*(h for h in line if not h.joined or h.kind == "final"), end, start, Held("partial", self._since, False, time.monotonic())]
             self._give_up(self._question)               # that one was about both, and so is the sound
             self._question, self._sound = None, (0, b"")
         for h in line:

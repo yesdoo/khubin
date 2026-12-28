@@ -956,6 +956,26 @@ def test_a_question_about_both_parts_is_none_about_the_second_one(tmp_path, type
     scene(tmp_path, script, lambda text: "wait 30000\ndone\n", slow=3)
 
 
+def test_a_whole_sentence_of_two_parts_waits_behind_nobody_for_nothing(tmp_path):
+    """It still waited for the service when they were in the middle of the next one and typed something: it was gone, without a word."""
+    async def script(w):
+        late(w, ours=False)
+        await w.say("open the mail")
+        await w.say("and answer it")
+        await asyncio.sleep(2.6)
+        await w.say("then close")
+        await asyncio.sleep(.5)
+        w.tell("start")
+        w.tell("partial", "the window")
+        assert w.s.second.waiting and not w.begun
+        w.s.submit("in dark mode")
+        assert w.told == ["open the mail and answer it", "then close", "in dark mode"]
+        w.tell("final", "the window")
+        await asyncio.sleep(9)
+        assert w.told[3:] == ["the window"]
+    scene(tmp_path, script, lambda text: "wait 30000\ndone\n", slow=7.5)
+
+
 # ---------------------------------------------------------------- the session itself, whoever listens
 
 
