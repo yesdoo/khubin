@@ -440,9 +440,10 @@ async def main(names: list[str]) -> int:
         if name == "recipe":
             start(p)
         note("fetched and started", f"{time.monotonic() - t:.0f} s, it answers after {await answers(p, 600):.0f} s more")
-        await asyncio.sleep(5)                          # the installer of Ollama starts it anew at its end
-        if not await answers(p, 60):
+        await asyncio.sleep(5)
+        if not await answers(p, 60):                    # after its installer Ollama has gone again now and then
             start(p)
+            await answers(p, 60)
         for part in (without_a_model, connected, asked, put_away, two_at_once, lost, from_another_computer, *([aloud] if ALOUD else [])):
             print(f"\n--- {part.__name__}", flush=True)
             try:
