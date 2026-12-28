@@ -145,7 +145,7 @@ class Place:
 
     def lines(self, helper):
         try:
-            return [json.loads(x) for x in open(self.folder / f"log.{helper}")]
+            return [json.loads(x) for x in open(self.folder / f"log.{helper}") if x.endswith("\n")]       # see log() in test_app.py
         except FileNotFoundError:
             return []
 

@@ -48,12 +48,16 @@ async def running(home, monkeypatch):
     await asyncio.wait_for(task, 10)
 
 
-def seen(app, helper, event):
+def log(app, helper):
+    """What it was told. It is still writing: of a line that goes over the end of a page of the file, the first half can be read a moment before the rest."""
     try:
-        lines = [json.loads(x) for x in open(app.tmp / f"log.{helper}")]
+        return [json.loads(x) for x in open(app.tmp / f"log.{helper}") if x.endswith("\n")]
     except FileNotFoundError:
         return []
-    return [p for e, p in lines if e == event]
+
+
+def seen(app, helper, event):
+    return [p for e, p in log(app, helper) if e == event]
 
 
 async def ask(method, **p):
@@ -587,7 +591,7 @@ def on_monitor(app, id_, x):
 
 async def test_the_bar_is_told_on_which_monitor_it_belongs_before_it_is_shown(running):
     def told():
-        return [(e, p) for e, p in map(json.loads, open(running.tmp / "log.ui")) if e in ("screen", "show")]
+        return [(e, p) for e, p in log(running, "ui") if e in ("screen", "show")]
     running.show()
     await until(lambda: told())
     assert told() == [("show", {"focus": True, "age": 0})], "there is one screen, and nothing to say about it"
