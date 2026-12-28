@@ -135,6 +135,14 @@ def test_the_bar_knows_that_it_asks_something(app, tell):
     assert not app.bar.host.asking
 
 
+@pytest.mark.parametrize("on,rest", [(True, "listening"), (False, "idle")])
+def test_when_the_window_of_the_start_takes_a_problem_over_the_bar_still_shows_an_open_microphone(app, bar, tell, on, rest):
+    tell("mic", on=on, available=True, **{"from": ""})
+    tell("state", state="error", text="Khubin is not connected to an AI yet")
+    tell("welcome_window", open=True, aside=False)
+    assert bar.got("state")[-1] == {"state": rest, "text": "", "sub": ""}
+
+
 # ---------------------------------------------------------------- drawings
 
 
