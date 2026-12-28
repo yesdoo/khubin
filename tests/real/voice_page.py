@@ -102,7 +102,7 @@ class OnAMac:
     def things(self) -> list[Thing]:
         return [Thing(self.KINDS.get(t["role"], ""), t["name"].split("\n")[0].strip(), t["x"], t["y"], t["w"], t["h"]) for t in U.things(U.pid_of("khubin.ui"))]
 
-    click, write = staticmethod(U.click if MAC else None), staticmethod(U.write if MAC else None)
+    go, click, write = (staticmethod(f) for f in ((U.go, U.click, U.write) if MAC else (None,) * 3))
 
     def key(self, name: str) -> None:
         U.key("a", "cmd") if name == "all" else U.key(name)
@@ -169,7 +169,7 @@ class OnWindows:
                     print(f"     [reading our pages: {e}]", flush=True)
         return out
 
-    click, write = staticmethod(click_there if not MAC else None), staticmethod(d.write if not MAC else None)
+    go, click, write = (staticmethod(f) for f in ((lambda x, y: d.mouse(round(x), round(y)), click_there, d.write) if not MAC else (None,) * 3))
 
     def key(self, name: str) -> None:
         d.press("ctrl+a" if name == "all" else name)
@@ -217,7 +217,7 @@ class Page:
         return until(lambda: self.find(name, **which), seconds)
 
     def brings(self, name: str, seconds: float = 10, **which: str) -> Thing | None:
-        """Turns the wheel until it can be seen and has stood still for half a second: a page that glides tells its new places a moment late."""
+        """Turns the wheel until it can be seen and has stood still for half a second."""
         before, since = None, 0.0
         end = time.monotonic() + seconds
         while time.monotonic() < end:
@@ -233,7 +233,12 @@ class Page:
         return None
 
     def presses(self, name: str, seconds: float = 10, kind: str = "button", beside: str = "") -> bool:
-        t = self.brings(name, seconds, kind=kind, beside=beside)
+        for _ in range(4):
+            if t := self.brings(name, seconds, kind=kind, beside=beside):
+                self.hands.go(t.x + t.w / 2, t.y + t.h / 2)
+                time.sleep(0.3)
+            if t == self.find(name, kind, beside):      # after gliding, Windows is told the last bit of the way only when something happens on the page
+                break
         if not check(f"{name or beside!r} can be pressed", t, f"at {t.x + t.w / 2:.0f} {t.y + t.h / 2:.0f}" if t else self.reads()):
             self.hands.picture(f"missing-{self.language}-{self.n}")
             return False
