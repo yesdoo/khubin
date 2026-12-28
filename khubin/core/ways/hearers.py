@@ -74,6 +74,7 @@ RATHER_SLOW = ("ช้าไปหน่อยสำหรับการพู�
 # The same two for a service on the internet, whose computers are not theirs to change.
 QUICKER_FAR = ("อินเทอร์เน็ตอาจช้าอยู่ ลองใหม่อีกครั้ง", "The internet connection may be slow just now. Try again")
 RATHER_SLOW_FAR = ("ช้าไปหน่อยสำหรับการพูดคุย อินเทอร์เน็ตอาจช้าอยู่", "That is slow for talking. The internet connection may be slow just now")
+NO_OTHER = ("ที่นั่นไม่มีรุ่นอื่นให้เลือก ใช้ของคู่บินเองหรือเจ้าอื่นแทน", "There is no other model there. Use Khubin's own, or another service")
 OURS_KNOWS_THAI = ("แต่ของคู่บินเองฟังภาษาไทยแม่นกว่ารุ่นนี้", "But Khubin's own hears Thai better than this model")
 SMALL = re.compile(r"whisper.*(tiny|base|small|medium|turbo)", re.I)        # Thai with English names in it, 40 sentences: 16 to 32 wrong letters in 100, ours 8
 
@@ -126,10 +127,15 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
             line.model = there[0] if there else ""      # some programs have no list, and only one model
         tell(Step(LISTENS_AT_HOME if line.at_home else LISTENS))
         taken = judged(line.model, *await once_allowed(lambda: _time(line, key), tell), thai, line.at_home)
+        if not taken.kept and taken.fix != QUICKER_FAR:
+            taken.choices = await _others(who, line, key)
+            taken.fix = taken.fix if taken.choices or taken.fix != ANOTHER else NO_OTHER
     except ServiceError as e:
         taken = refused(e)
         if e.about in ("model", "deaf", "privacy", "verify"):
             taken.choices = await _others(who, line, key)
+            if who.service and not taken.choices and taken.fix == ANOTHER:       # with an address of their own they may know another one by name
+                taken.fix = NO_OTHER
         elif e.about == "address" and line.at_home and urlsplit(s.base).port == 1234:
             taken.fix = LM_STUDIO
         elif e.about == "not_running" and not urlsplit(s.base).port:

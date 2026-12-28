@@ -186,6 +186,23 @@ async def test_a_model_that_knows_no_thai(home):
         assert t.kept and "does not know Thai" in t.says[1], "whoever speaks English may want it all the same"
 
 
+async def test_whoever_is_told_to_choose_another_model_gets_them_to_choose_from(far, monkeypatch):
+    deaf_to_thai = replace(KINDS["speaches"], heard="Lang cash ne chrome.")
+    two = [{"id": m, "task": "automatic-speech-recognition"} for m in ("english-only", "whisper-large-v3")]
+    for lists, choices, fix in ((two, ["whisper-large-v3"], "Choose another model"), (two[:1], [], "no other model")):
+        monkeypatch.setitem(KINDS, "speaches", replace(deaf_to_thai, lists={"/v1/models": json.dumps({"data": lists}, separators=(",", ":"))}))
+        async with StandIn("speaches") as s:
+            t = await connect(WHO["other"], {"address": s.address, "model": "english-only"}, {}, True, nothing)
+            assert not t.kept and "does not know Thai" in t.says[1] and t.choices == choices and fix in t.fix[1]
+    # OpenAI has only one, and nobody has seen yet whether it knows Thai
+    monkeypatch.setitem(KINDS, "openai", replace(KINDS["openai"], heard="Lancash, Necrone."))
+    gone = Trouble(404, {"error": {"message": "The model `gpt-transcribe` does not exist or you do not have access to it.", "code": "model_not_found"}})
+    for trouble in ([], [gone]):
+        async with StandIn("openai", key="sk-1", trouble=trouble) as s:
+            t = await connect(far("openai", s), {"key": "sk-1"}, {}, True, nothing)
+            assert not t.kept and t.choices == [] and "no other model" in t.fix[1] and "Khubin's own" in t.fix[1]
+
+
 async def test_a_server_that_still_loads_its_model(home, monkeypatch):
     slept = []
     monkeypatch.setattr(hearers.asyncio, "sleep", lambda s, real=asyncio.sleep: slept.append(s) or real(0))
