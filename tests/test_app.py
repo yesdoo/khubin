@@ -874,11 +874,11 @@ async def chosen(app, **answers):
 async def test_the_ears_are_told_how_to_listen_after_each_hello_and_with_each_change(service, running):
     usual = {"end_ms": 600, "sense": "normal", "sound": False}
     await until(lambda: seen(running, "ears", "tune") == [usual])
-    for key, value in (("sentence_end_s", 1.25), ("sensitivity", "low"), ("sensitivity", "low"), ("mic_off_s", 30), ("sensitivity", "loud")):
+    for key, value in (("sentence_end_s", 2), ("sentence_end_s", 0.45), ("sensitivity", "low"), ("sensitivity", "low"), ("mic_off_s", 30), ("sensitivity", "loud")):
         running.change(key, value)
     await chosen(running)
-    slow = {"end_ms": 1250, "sense": "low", "sound": True}
-    assert seen(running, "ears", "tune") == [usual, {**usual, "end_ms": 1250}, {**slow, "sound": False}, slow]
+    slow = {"end_ms": 450, "sense": "low", "sound": True}
+    assert seen(running, "ears", "tune") == [usual, {**usual, "end_ms": 450}, {**slow, "sound": False}, slow], "a later end is nothing for the ears"
     (running.tmp / "log.headset").touch()
     running.show()
     await until(lambda: running.session.mic_on)

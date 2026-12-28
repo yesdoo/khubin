@@ -281,7 +281,8 @@ it: `listen {on, source:"mic"|"remote", mic, dropped}` (`dropped`: nobody has pr
 Events from it: `ready {}`, `mic {id, name, missing}` (which one is listened to; `missing`: the chosen one that is not
 there), `level {v}` (about 15 per second), `speech_start {}`, `partial {text}`,
 `pause {text, n}` (about 0.25 s of silence: the core may start on it), `final {text, cut, n}` (as much silence as `end_ms` says, 0.4 to 3 s, or
-0.6 s when nobody has said anything: committed; `cut:true`: the sound broke off and they may have said more, so it approves nothing),
+0.6 s when nobody has said anything: committed; our core never asks for more than 0.6 s, see "A late end"; `cut:true`: the sound broke off and they may
+have said more, so it approves nothing),
 `trouble {code:"no_mic|mic_denied|mic_lost|engine", msg}` (`denied`, `mic_denied`: the system does not let us use one)
 
 **The sound.** `n` is the number of a silence. No other silence has it as long as the ears live, and a `final` that ends the silence of the
@@ -407,7 +408,10 @@ as throwing the work away.
 **Speech.** `pause` starts a turn early: only steps that can be undone may run before `final`. If the person keeps
 talking, the unfinished turn is interrupted and restarted with the longer sentence; steps already done are told to the
 AI. A sentence that arrives while a task runs is added to that task, not a new one, unless the AI already said `done`. Neither
-`done` nor an answer in plain words ends a request before `final`: with the rest of the sentence it would begin again. A question of
+`done` nor an answer in plain words ends a request before `final`: with the rest of the sentence it would begin again. A "stop" counts as soon as it is
+understood, also when that is only at the short silence. After a "no" or "wait" the hands are still until the sentence is over. What was begun before a
+question was on the screen is no answer to it, neither to a card nor to a question of the AI: a yes is passed over, anything else is something new. Who
+writes in the middle of a sentence has said it once: its end takes the place of what the AI has of it. A question of
 ours is not given up while somebody answers it, however short they have set `answer_wait_s`: they have 30 s from their last word or letter, up to
 the five minutes that everybody gets who has changed nothing.
 
@@ -431,8 +435,17 @@ event came later, earlier or was another one. With a service:
 - When the ears are started again, the microphone is lost or another service is chosen, whatever waits goes on with our words.
 - `Hearing.wake()` is called when a microphone opens, and when a voice begins: one that never closes by itself may have been open for hours.
 
+**A late end.** Who wants more than 0.6 s of silence before a sentence ends (`sentence_end_s`) has it waited for in `second.py` too; for the ears it
+ends as always. The other way was tried: with ears that waited for 3 s, a "stop" 1.2 s after some other words was one more word of theirs, and 0 of 20
+were understood (12 of 20 with the usual end). And nobody knew for 3 s that something had been said: a mail went out without the change, and the AI went
+on in the middle of the person's own work. Now a finished sentence stays open for the rest of the time, and whatever is written above of one that waits
+is true of it. When they go on in time, both parts are one sentence, for the AI and for the service. "Stop", "wait", "no" and "stop listening" are never
+the rest of one: then the end before them was one, but it approves nothing. When the microphone is closed there is nothing to wait for, and after a minute
+of one sentence nobody waits any more: so long only a television goes on.
+
 `tests/test_second.py` plays all of this at random, with ears that mishear and die, a service that is slow, silent or wrong, and somebody who
-types, presses, talks on and changes their mind.
+types, presses, talks on and changes their mind. `tests/test_random_speech.py` goes from the sound to the deed, with the real ears but for their networks
+and the whole core, and judges only by what was really said and what was done.
 
 **A service that hears.** Our own recogniser always listens. When the person has chosen a service, on the internet or on a
 computer in their network, that one hears each piece of speech once more (`Hearing.ask`): only what ours has heard words in,
@@ -549,7 +562,7 @@ The voice waits in the page and not in the line, so that Stop, answers and typed
 | `start_early` | `true` | begin with steps that can be undone while the person is still talking |
 | `hearing` | `{"way":"own","of":{}}` | who turns speech into words: `own`, `openrouter`, `openai` or `other`, and what belongs to each of them: address, model, and how many seconds the test sentence took. A key never stands here |
 | `mic_off_s` | `60` | the microphone closes after so many seconds without a voice, 5 to 3600; `0`: never by itself |
-| `sentence_end_s` | `0.6` | so much silence ends a sentence, 0.4 to 3 |
+| `sentence_end_s` | `0.6` | so much silence ends a sentence, 0.4 to 3. But "stop", "wait", "no" and "stop listening" count at once |
 | `sensitivity` | `"normal"` | how readily a sound is taken for a voice: `low`, `normal`, `high` |
 | `answer_wait_s` | `300` | how long a question waits before the request is given up, 30 to 3600 |
 | `go_on_after` | `40` | pictures for the AI before the person is asked whether to go on, 5 to 500 |

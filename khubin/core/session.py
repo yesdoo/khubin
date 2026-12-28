@@ -416,6 +416,7 @@ class Session:
             self.muted = not on
         self._voice_at = time.monotonic()
         self.ears.cast("listen", on=on, source=source, mic=self.settings["mic"], dropped=dropped)
+        self.second.settle()
         self.tell_mic()
         if self.paused and self.state == PAUSED:
             self._say_paused()
