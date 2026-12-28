@@ -553,11 +553,15 @@ async def test_no_port_is_open_until_the_page_for_the_phone_is_switched_on(runni
 
 async def test_the_screen_does_not_lock_while_somebody_is_at_work(running):
     """Also when they only watch from a phone, and a driver that was started again has to be asked anew."""
-    running.answers[:] = ['ask "Which one?"\n']
+    running.answers[:] = ['ask "Which one?"\n', "wait 30000\n"]
     running.session.submit("help me with this please")
     await until(lambda: seen(running, "driver", "awake") == [{"on": True}])
     running.children["driver"].cast("die")
     await until(lambda: seen(running, "driver", "awake") == [{"on": True}] * 2, 8)
+    running.session._card.opened -= 400                 # they have left, and it waits for as long as they have chosen
+    await until(lambda: seen(running, "driver", "awake")[-1] == {"on": False})
+    running.session.reply(running.session.card_info["id"], "the blue one")
+    await until(lambda: seen(running, "driver", "awake")[-1] == {"on": True})
     running.session.stop()
     await until(lambda: seen(running, "driver", "awake")[-1] == {"on": False})
 

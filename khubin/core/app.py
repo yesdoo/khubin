@@ -187,8 +187,7 @@ class App:
         while True:
             await asyncio.sleep(1)
             self.session.tick()
-            # Somebody is at work, perhaps without touching anything here: then the screen must not lock itself.
-            at_work = self.session.busy or self.session.mic_on or bool(self.remote and self.remote.connected)
+            at_work = self.session.at_work or bool(self.remote and self.remote.connected)
             if at_work != self._awake:
                 self._awake = at_work
                 self.driver.cast("awake", on=at_work)

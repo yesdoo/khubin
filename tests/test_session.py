@@ -581,6 +581,29 @@ async def test_the_microphone_does_not_stay_open_for_nobody(tmp_path):
     assert not w.s.mic_on and w.ears.last("listen")["on"] is False
 
 
+async def test_the_computer_of_somebody_who_has_left_locks_itself_although_we_still_listen_or_ask(tmp_path):
+    """They had chosen that the microphone never closes, or that a question waits for an hour, and their screen never locked itself again."""
+    w = World(tmp_path, ['ask "Which one?"\n'])
+    w.settings.set("mic_off_s", 0)
+    w.settings.set("answer_wait_s", 3600)
+    assert not w.s.at_work
+    w.s.mic(True)
+    w.s._voice_at -= 300
+    assert w.s.at_work
+    w.s._voice_at -= 100
+    w.s.tick()
+    assert w.s.mic_on and not w.s.at_work
+    w.s.submit("clean up")
+    assert w.s.at_work, "it is done for them, also when nobody is there"
+    await w.until(lambda: w.s._card)
+    w.s._card.opened -= 300                             # as long as a question waits when nobody has changed that
+    assert w.s.at_work
+    w.s._card.opened -= 100
+    assert w.s.busy and not w.s.at_work
+    w.s.voice()
+    assert w.s.at_work
+
+
 async def test_colours_of_the_notes_can_be_changed_by_asking(tmp_path):
     w = World(tmp_path, ["style background #123 text white\ndone\n"])
     w.s.submit("make the background dark blue")

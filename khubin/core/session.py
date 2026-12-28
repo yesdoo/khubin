@@ -36,6 +36,7 @@ from .words import clean, short, title_of
 PICTURE = (1456, 819)
 DRAFT_HOLD = 4.0                # while the person types into our bar, keep our hands still for this long after each letter
 SENTENCE_LOST = 5               # seconds without a sound from the ears before half a sentence counts as a whole one
+LEFT = 330                      # seconds without a voice or an answer after which nobody seems to be there any more
 # Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
 OFFER_ALL = {"send", "delete", "publish", "cancel", "answer"}
@@ -92,6 +93,14 @@ class Session:
     @property
     def busy(self) -> bool:
         return self.task is not None and self.task.outcome is None
+
+    @property
+    def at_work(self) -> bool:
+        """The screen must not lock itself, although perhaps nobody touches anything. But a question may wait for an hour and a microphone stay open for ever,
+        and the computer of somebody who has left has to lock itself all the same."""
+        if self.busy and not self._card:
+            return True
+        return (self.busy or self.mic_on) and time.monotonic() - max(self._voice_at, self._card.opened if self._card else 0.0) < LEFT
 
     @property
     def card_info(self) -> dict | None:
