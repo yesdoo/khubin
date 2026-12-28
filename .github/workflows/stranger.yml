@@ -1,0 +1,29 @@
+name: stranger
+on: { push: { branches: [try-stranger] } }
+permissions: { contents: read }
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: this machine has no desktop, and the script says which packages are missing
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q python3-gi python3-dbus python3-pil gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-atspi-2.0 > /tmp/apt.txt 2>&1 || { tail -20 /tmp/apt.txt; exit 1; }
+      - name: the line from the guide
+        run: |
+          wget -qO- https://github.com/yesdoo/khubin/releases/latest/download/install.sh | bash
+      - name: what is there now
+        run: |
+          ls -la ~/.local/share/khubin ~/.local/share/khubin/current/ ~/.local/bin
+          export PATH=$HOME/.local/bin:$PATH
+          du -sh ~/.local/share/khubin
+          khubin --version || true
+          khubin doctor || true
+      - name: the same line once more
+        run: |
+          wget -qO- https://github.com/yesdoo/khubin/releases/latest/download/install.sh | bash
+          ls -la ~/.local/share/khubin
+      - name: and away again
+        run: |
+          bash ~/.local/share/khubin/current/app/install.sh --uninstall
+          ls -la ~/.local/share/khubin ~/.local/bin 2>&1 || true
