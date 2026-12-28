@@ -758,6 +758,10 @@ class App:
             self._tell_hearing(**self.hearing.told())
         elif key == "theme":
             self.ui.cast("theme", **value)
+        elif key in ("hearing", "sentence_end_s", "sensitivity"):
+            if key == "hearing":
+                self.second.flush()                     # whoever has left a service waits for it no longer
+            self._tune()
         elif key == "hotkey":
             self.later(self._grab_hotkey())
         elif key in ("ai", "model", "instructions"):
@@ -768,10 +772,6 @@ class App:
                 self.ai.tell()                          # one may ask for a consent that the other does not
         elif key == "mic" and self.session.mic_on:
             self.session.mic(True, source=self.mic_source)
-        elif key in ("hearing", "sentence_end_s", "sensitivity"):
-            if key == "hearing":
-                self.second.flush()                # whoever has left a service waits for it no longer
-            self._tune()
 
     async def _renew_mind(self, other: bool = False) -> None:
         """The AI has to be told new standing instructions, or be another model or, with `other`, another AI: that needs new sessions."""

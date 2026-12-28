@@ -554,16 +554,6 @@ async def test_a_request_right_after_a_stop_is_no_answer_to_the_old_question(tmp
     assert (await w.finished(n=2))["asked"] == "second thing please" and w.driver.did == ["click 2 2"]
 
 
-async def test_the_microphone_does_not_stay_open_for_nobody(tmp_path):
-    w = World(tmp_path, [])
-    w.s.mic(True)
-    w.s.tick()
-    assert w.s.mic_on
-    w.s._voice_at -= 61
-    w.s.tick()
-    assert not w.s.mic_on and w.ears.last("listen")["on"] is False
-
-
 @pytest.mark.parametrize("seconds,language,says", [
     (5, "en", "after 5 seconds of silence"), (60, "en", "after 1 minute of silence"), (120, "en", "after 2 minutes of silence"),
     (5, "th", "เพราะเงียบไป 5 วินาที"), (60, "th", "เพราะเงียบไป 1 นาที"), (3600, "th", "เพราะเงียบไป 1 ชั่วโมง"), (0, "en", None)])
@@ -579,6 +569,16 @@ async def test_the_microphone_closes_after_the_silence_that_they_have_chosen_and
     w.s.tick()
     assert w.s.mic_on is (seconds == 0)
     assert says is None or w.ui.last("say")["text"].endswith(says)
+
+
+async def test_the_microphone_does_not_stay_open_for_nobody(tmp_path):
+    w = World(tmp_path, [])
+    w.s.mic(True)
+    w.s.tick()
+    assert w.s.mic_on
+    w.s._voice_at -= 61
+    w.s.tick()
+    assert not w.s.mic_on and w.ears.last("listen")["on"] is False
 
 
 async def test_colours_of_the_notes_can_be_changed_by_asking(tmp_path):
