@@ -284,6 +284,7 @@ there), `level {v}` (about 15 per second), `speech_start {}`, `partial {text}`,
     brain.py     what the AI looks like to everybody else, and which one is used; ScriptedBrain for tests
     ways/        the ways to an AI, one file each: keys of Claude, OpenAI and Gemini, a ChatGPT account, other services, a model at home
     ai.py        what the settings window sees and does about them
+    hearing.py   who turns speech into words besides our own recogniser: the question to a service, and the same for the settings window
     prompt.py    system prompt and the text that goes with each picture. What differs from system to system comes from host/
     actions.py   the action language
     guard.py     which steps wait for the person, and which are never taken
@@ -353,6 +354,29 @@ as throwing the work away.
 **Speech.** `pause` starts a turn early: only steps that can be undone may run before `final`. If the person keeps
 talking, the unfinished turn is interrupted and restarted with the longer sentence; steps already done are told to the
 AI. A sentence that arrives while a task runs is added to that task, not a new one, unless the AI already said `done`.
+
+**A service that hears.** Our own recogniser always listens. When the person has chosen a service, on the internet or on a
+computer in their network, that one hears each piece of speech once more (`Hearing.ask`): only what ours has heard words in,
+as `POST {base}/audio/transcriptions`, a form with the model, `response_format=json`, the language and a WAV of 16 kHz. No
+answer is trusted. It becomes one line, and it does not count when it is longer than anybody speaks, says one thing without
+end, is one of the sentences that recognisers make up in silence, or has only a "yes" where ours has heard a sentence. Then,
+and whenever something goes wrong, ours counts.
+
+A sentence waits for 2.5 s, and as long again as this service needs for it by the test sentence, but never for more than
+7.5 s. The person hears of a trouble once. After two sentences in vain nobody asks the service for 30 s, then for a minute and
+so on up to ten; at once for ten minutes when only the person can put it right (the key, the credit), or until they open the
+settings. After that it has to hear two words of the test sentence first, and nobody waits for that. The same two words wake a
+server at home when the microphone opens after four minutes without a question, because most of them put their model away. A
+computer at home is asked one thing at a time.
+
+Nobody can be chosen before the test sentence has come back from them ("ล้าง cache ใน Chrome", spoken by a computer). It shows
+whether they know Thai, which they need not when the person speaks English to us, and whether they answer within 5 s; not
+whether they are good. For that there were 40 sentences in Thai with English names in them, spoken by a computer: of 100
+letters ours, which knows these names, got 8 wrong, Qwen3-ASR 1.7B 9, Whisper large-v3 10, its turbo 16, medium 29, small 32.
+Eight programs were tried; `tests/ways/fake_hearing.py` says back what they have answered.
+
+The key lies in the store of the system as `speech <base>`. When there is none, the key counts with which the AI is asked at
+the same service, and then the budget of that AI counts for both.
 
 **Memory.** One long-lived session with the AI per open bar. When the conversation passes 45 pictures or 140k tokens, or nobody has
 asked anything for 45 minutes, a fresh warm session takes over with a short text summary written by us.

@@ -5,6 +5,7 @@
     other.py                                any service that speaks OpenAI's protocol, with an address and a model
     local.py                                a model on this computer
     way.py                                  what the settings can ask of each: `Way`
+    hearers.py, transcribe.py               no AI, but who can turn speech into words, and how one asks them: see ../hearing.py
     net.py, keys.py, purse.py, grid.py, look_test.py       what they share
 
 The setting "ai" says what the person has chosen: {"way": its id, "of": {id: what belongs to that way}, "agreed": [what they have agreed to]}. It is
