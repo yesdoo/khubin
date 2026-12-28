@@ -116,6 +116,30 @@ async def test_a_server_at_home_is_found_wanting_and_found_again(page, language)
         assert not await p.locator(".card").count()
 
 
+async def test_whoever_has_just_chosen_somebody_reads_so_on_the_last_page(page):
+    """The window hears of the settings when it opens. After a service had been connected in it, it went on promising that no sound leaves this computer."""
+    n, p = await page()
+
+    async def promised():
+        await p.click("[data-section=about]")
+        said = await p.inner_text("#sheet")
+        await p.click("[data-section=voice]")
+        assert ("no sound leaves it" in said) is not (sent := "Your voice goes to 127.0.0.1" in said)
+        return not sent
+    assert await promised()
+    async with StandIn("localai") as s:
+        await p.click("[data-key=change]")
+        await p.click(".ways button >> nth=3")
+        await p.fill(".wish input >> nth=0", f"127.0.0.1:{s.port}")
+        await p.press(".wish input >> nth=0", "Enter")
+        await p.wait_for_selector(".used:has-text('127.0.0.1:%d')" % s.port)
+        assert not await promised()
+        await p.click("[data-key=change]")
+        await p.click(".ways button >> nth=0")
+        await p.wait_for_selector(".used:has-text(\"Khubin's own\")")
+        assert await promised()
+
+
 async def test_whoever_closes_the_window_in_the_middle_finds_the_page_as_it_was(page, openrouter):
     """They have changed their mind about a key, and come back a day later because of the microphone: there was nothing but the page for that key."""
     n, p = await page()

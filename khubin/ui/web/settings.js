@@ -116,7 +116,8 @@ function aboutSection() {
       all.show();
       versions.show();
       version.textContent = t("version", S.options.version ?? "");
-      const hearer = S.values.hearing?.way ?? "own", w = S.hearing?.ways.find((x) => x.id === hearer);
+      const hearer = S.hearing?.chosen ?? S.values.hearing?.way ?? "own";                   // the values are those of the moment in which the window opened
+      const w = S.hearing?.ways.find((x) => x.id === hearer);
       lay(goes, `${t("about_private")} ${hearer === "own" ? t("about_voice") : t("about_voice_sent", w ? address(w) : t("hear_service"))}`);
       open.lastChild.replaceChildren(...keyCaps((S.values.hotkey ?? "").split("+")));
       const view = usageView(S.usage);
