@@ -247,14 +247,31 @@ def test_trouble_with_one_who_listens_is_no_trouble_with_another():
     first.press("way", f, "other", "hear")
     page = first.view(f, "hear")
     assert page["trouble"] and [x["value"] for x in page["fields"]] == ["http://192.168.1.20:8080/v1", "", "m"], "nobody types it twice"
-    # one that was chosen with one click and does not work: the next click leads to its key
-    f = Facts(connected=(OWN, "openrouter"), hearing={"way": OWN, "of": {}})
+
+
+def test_one_that_was_chosen_with_a_click_and_wants_more_gets_its_page():
+    first, f = First("en", ways=HEARERS), Facts(connected=(OWN, "openrouter"), hearing={"way": OWN, "of": {}})
     first.press("way", f, "openrouter", "hear")
-    f = replace(f, trouble="OpenRouter does not accept this key")
-    assert "ways" in first.view(f, "hear") and first.view(f, "hear")["trouble"] and first.press("way", f, "openrouter", "hear") == [("cancel", "")]
-    assert first.view(f, "hear")["field"]
-    first.press("key", f, "sk-or-2", "hear")
-    assert first.view(f, "hear")["trouble"], "the new one is no better, and that stands above the field"
+    assert "ways" in first.view(f, "hear"), "nothing flickers while the store of keys is asked"
+    assert first.view(replace(f, fetching=-1), "hear")["progress"]
+    failed = replace(f, trouble="OpenRouter does not accept this key")
+    assert first.view(failed, "hear")["field"] and first.view(failed, "hear")["trouble"], "here it can be put right"
+    assert first.press("key", failed, "sk-or-2", "hear") == [("connect", '{"way": "openrouter", "key": "sk-or-2"}')]
+    assert first.press("back", failed, "", "hear") == [("cancel", "")] and "ways" in first.view(f, "hear")
+    assert first.press("way", f, "openrouter", "hear") == [("choose", "openrouter")], "and they can try it once more"
+
+
+def test_when_the_model_that_we_ask_for_is_gone_another_one_can_be_taken():
+    """The first one that we offer is a preview of Microsoft. The key was refused together with it, so it goes along once more."""
+    first, f = First("en", ways=HEARERS), Facts(hearing={"way": OWN, "of": {}})
+    first.press("way", f, "openrouter", "hear")
+    first.press("key", f, "sk-or-1", "hear")
+    f = replace(f, trouble="OpenRouter has no model mai-transcribe-2.5", choices=("mai-transcribe-2", "scribe-v3"))
+    page = first.view(f, "hear")
+    assert [c["id"] for c in page["choices"]] == ["mai-transcribe-2", "scribe-v3"] and page["choose"] and page["field"] and page["trouble"] and not page["steps"]
+    assert given(first.press("model", f, '{"key": " sk-or-1 ", "model": "scribe-v3", "address": "x"}', "hear")) == {"way": "openrouter", "key": "sk-or-1", "model": "scribe-v3"}
+    for wrong in ('{"key": "sk-or-1", "model": "another"}', "x", "[]", "{}"):
+        assert first.press("model", f, wrong, "hear") == [], wrong
 
 
 def test_nobody_can_be_chosen_to_listen_before_ours_is_there():

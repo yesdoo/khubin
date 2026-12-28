@@ -127,7 +127,7 @@ class First:
         out: dict[str, Any] = {"step": step, "n": plan.index(step) + 1 if step in plan else 0, "of": len(plan), "language": self.language}
         if not step:
             return out
-        which, way = self._which(step, f), self._way()
+        which, way = self._which(step, f), self._way(f)
         words, hearer = WORDS[which], self._hearer(f)
         args = {"ai": f.ai_name or self._say("some_ai"), "pane": pane(f.version, self.language), "screen": self._say("pane_screen"), "who": way.who if way else "",
                 "hearer": hearer, "quiet": self._say("goes_off", time=lasting(self.language, f.mic_off_s)) if f.mic_off_s else self._say("stays_on")}
@@ -163,7 +163,7 @@ class First:
 
     def _view_ways(self, out: dict[str, Any], which: str, way: Way | None, f: Facts) -> None:
         """What the pages of the AI and those of the speech recognition have in common: whom to choose, a key, an address."""
-        out["way"] = self.way
+        out["way"] = way.id if way else ""
         if f.trouble and which not in ("ai_wait", "hear_wait") and not (out["step"] == "hear" and way and not self._blamed(way, f)):
             out["trouble"] = f.trouble
         if which in ("ai", "hear"):
@@ -176,9 +176,11 @@ class First:
             note = self._t(way.note, {}) if way.note else ""
             out |= {"lines": [note if way.agree else self._t(way.sub, {})], "steps": [self._t(x, {}) for x in way.steps], "note": "" if way.agree else note,
                     "field": self._say("paste"), "send": self._say("agree" if way.agree else "connect")}        # what they agree to stands first, never below the edge
+            if out["step"] == "hear" and f.choices:             # the model that we have asked for is not to be had: the steps are done, another one is wanted
+                out |= {"steps": [], "note": "", "choices": self._models(f), "choose": self._say("choose_model")}
         elif which in ("ai_other", "hear_other") and way:
             out |= {"fields": [{"id": id, "text": self._t(name, {}), "hidden": id == "key", "need": id == "address", "value": f.other.get(id, "")} for id, name in way.fields], "send": self._say("connect"),
-                    "choices": [{"id": m, "text": m} for m in f.choices], "choose": self._say("choose_model")}
+                    "choices": self._models(f), "choose": self._say("choose_model")}
             if which == "hear_other" and f.choices:
                 out["note"] = ""                                # they have read it, and the list needs the room
             elif which == "hear_other" and f.offers:
@@ -197,6 +199,10 @@ class First:
                 out["trouble"] = f.trouble
         elif which == "hear_wait":
             out["progress"] = {"text": f.ai_says or self._say("trying_ears"), "share": f.fetching}
+
+    @staticmethod
+    def _models(f: Facts) -> list[dict[str, str]]:
+        return [{"id": m, "text": m} for m in f.choices]
 
     def _running(self, f: Facts) -> list[dict[str, str]]:
         """What runs on this computer already and could be used."""
@@ -224,7 +230,7 @@ class First:
         if step == "see" and f.screen == "asking":
             return "see_again"
         if step in ("ai", "hear"):
-            way = self._way()
+            way = self._way(f)
             if step == "hear" and f.ears != "here":
                 return "hear_first"
             if f.fetching is not None:
@@ -238,8 +244,10 @@ class First:
             return {"no": f"voice_off_{MAC if f.system == MAC else 'other'}", "yes": "voice_try"}.get(f.mic, f"voice_{MAC if f.system == MAC else 'other'}")
         return step
 
-    def _way(self) -> Way | None:
-        return next((w for w in self.ways if w.id == self.way), None)
+    def _way(self, f: Facts) -> Way | None:
+        """The one whose page is open: they have opened it, or it was tried with one click and wants something more."""
+        id = self.way or (self.candidate if f.trouble or f.choices else "")
+        return next((w for w in self.ways if w.id == id and w.own_page), None)
 
     def _has(self, f: Facts) -> list[tuple[str, bool]]:
         out = [("ai", f.ai)]
@@ -282,8 +290,8 @@ class First:
             self._leave("try")
             return []
         if step in ("ai", "hear") and (orders := self._press_ways(step, do, value, f)) is not None:
-            if step == "hear" and orders:
-                self.candidate = {"connect": self.way, "choose": value, "cancel": ""}.get(orders[0][0], self.candidate)
+            if step == "hear" and orders and orders[0][0] in ("connect", "choose", "cancel"):
+                self.candidate = {"connect": self.way, "choose": value}.get(orders[0][0], "")
             return orders
         if do == "allow" and step in ("see", "control"):
             return [("ask", "screen" if step == "see" else "control")]
@@ -315,8 +323,8 @@ class First:
         return None
 
     def _press_ways(self, step: str, do: str, value: str, f: Facts) -> list[tuple[str, str]] | None:
-        way = self._way()
-        if step == "hear" and do not in ("way", "go", "page", "key", "back", "cancel"):
+        way = self._way(f)
+        if step == "hear" and do not in ("way", "go", "page", "key", "model", "back", "cancel"):
             return None                                         # nobody agrees to anything there, and no browser signs them in
         if do == "way" and (new := next((w for w in self.ways if w.id == value), None)):
             if step == "hear":
@@ -335,7 +343,11 @@ class First:
         if do == "page" and way and way.page:
             return [("page", way.page)]
         if do == "key" and way and way.fields:
-            return [("connect", json.dumps({"way": way.id, **together}))] if (together := self._together(way, value)) else []
+            together = self._together(value, *(id for id, _ in way.fields))
+            return [("connect", json.dumps({"way": way.id, **together}))] if together.get("address") else []
+        if do == "model" and way and way.page:                  # with the key that stands in the field: it was not kept
+            together = self._together(value, "key", "model")
+            return [("connect", json.dumps({"way": way.id, **together}))] if together.get("model") in f.choices else []
         if do == "key" and way and way.page and value.strip():
             return [("agree", way.id)] * way.agree + [("connect", json.dumps({"way": way.id, "key": value.strip()}))]
         if do == "paste" and value.strip():
@@ -348,10 +360,8 @@ class First:
         return None
 
     def _press_hearer(self, new: Way, f: Facts) -> list[tuple[str, str]]:
-        """Ours, or one whose key we have, is one click away. For the one in use the page opens, where its key or its address can be changed, and also
-        for one that has just been tried and does not work."""
-        failed = bool(f.trouble) and new.id == self.candidate
-        if new.id == OWN or new.id in f.connected and new.id != f.hearing.get("way") and not failed:
+        """Ours, or one whose key we have, is one click away. For the one in use the page opens, where its key or its address can be changed."""
+        if new.id == OWN or new.id in f.connected and new.id != f.hearing.get("way"):
             self.way = ""
             return [("choose", new.id)]
         self.way = new.id
@@ -363,16 +373,13 @@ class First:
         return next(({"address": a, "model": m} for a, _, m in f.offers if value == json.dumps({"address": a, "model": m})), {})
 
     @staticmethod
-    def _together(way: Way, value: str) -> dict[str, str]:
-        """What was typed into several fields, as JSON: only the fields that we know. {} while the address is missing."""
+    def _together(value: str, *names: str) -> dict[str, str]:
+        """What was typed into several fields, as JSON: only the fields that we know."""
         try:
             given = json.loads(value)
         except ValueError:
             return {}
-        if not isinstance(given, dict):
-            return {}
-        kept = {id: str(given.get(id, "")).strip() for id, _ in way.fields}
-        return kept if kept["address"] else {}
+        return {id: str(given.get(id, "")).strip() for id in names} if isinstance(given, dict) else {}
 
     def tried(self, text: str, f: Facts) -> dict[str, str] | None:
         """What they have typed or said on the page with the list: how it has to move, None when this is no plain command for that."""

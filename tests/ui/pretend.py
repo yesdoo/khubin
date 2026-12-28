@@ -393,34 +393,41 @@ class Core:
 # ---------------------------------------------------------------- what the core says about the speech recognition
 
 HOME = {"address": "http://192.168.1.20:8080/v1", "model": "whisper-large-v3", "seconds": 1.4}
-ROUTER = {"address": "https://openrouter.ai/api/v1", "model": "microsoft/mai-transcribe-2.5", "seconds": 0.6}
-GOES = {"openrouter": ("เสียงของทุกประโยคส่งไปที่ OpenRouter และ Microsoft ซึ่งไม่เก็บไว้", "The sound of every sentence goes to OpenRouter and Microsoft, and neither keeps it"),
-        "openai": ("เสียงของทุกประโยคส่งไปที่ OpenAI ซึ่งไม่เก็บไว้", "The sound of every sentence goes to OpenAI, which does not keep it"),
-        "other": ("เสียงของทุกประโยคส่งไปที่คอมพิวเตอร์ในเครือข่ายของคุณ", "The sound of every sentence goes to a computer in your network")}
-SAYS = {"wrong": ("OpenRouter ไม่รับคีย์นี้ คัดลอกคีย์ทั้งหมดมาวางใหม่", "OpenRouter does not accept this key. Copy all of the key once more and paste it here"),
-        "silent": ("ไม่พบ 192.168.1.20 เปิดโปรแกรมบนเครื่องนั้นก่อน ระหว่างนี้คู่บินฟังเอง", "192.168.1.20 does not answer. Start the program there first. Until then Khubin listens itself"),
-        "good": ("ใช้ได้แล้ว ได้ยินว่า “ล้าง cache ใน Chrome” ใน 0.6 วินาที", "It works, and heard “ล้าง cache ใน Chrome” after 0.6 seconds")}
+MODELS = ["microsoft/mai-transcribe-2.5", "microsoft/mai-transcribe-2", "elevenlabs/scribe-v3"]
+ROUTER = {"address": "https://openrouter.ai/api/v1", "model": MODELS[0], "seconds": 0.6}
+COSTS = {OWN: ("ฟรี", "Free"), "openrouter": ("ราว 4 ถึง 20 บาทต่อ 1,000 ประโยค จ่ายตรงกับ OpenRouter", "About 10 to 60 US cents for 1,000 sentences, paid to OpenRouter"),
+         "openai": ("ราว 10 บาทต่อ 1,000 ประโยค จ่ายตรงกับ OpenAI", "About 30 US cents for 1,000 sentences, paid to OpenAI"), "other": ("ฟรี", "Free")}
+GOES = {OWN: ("เสียงไม่ออกจากเครื่องนี้", "Your voice stays on this computer"),
+        "openrouter": ("เสียงของคุณส่งไปที่ OpenRouter และ Microsoft ซึ่งไม่เก็บและไม่นำไปฝึก AI", "Your voice goes to OpenRouter and Microsoft, who do not keep it and train no AI with it"),
+        "openai": ("เสียงของคุณส่งไปที่ OpenAI ซึ่งไม่เก็บและไม่นำไปฝึก AI", "Your voice goes to OpenAI, which does not keep it and trains no AI with it"),
+        "other": ("เสียงของคุณไม่ออกจากเครือข่ายของคุณ", "Your voice stays in your own network")}
+SAYS = {"wrong": ("OpenRouter ไม่รับคีย์นี้ คัดลอกคีย์ทั้งหมดมาวางใหม่", "OpenRouter does not accept this key. Copy all of the key once more and paste it"),
+        "gone": ("OpenRouter ไม่มีรุ่น microsoft/mai-transcribe-2.5 หรือคีย์นี้ใช้รุ่นนี้ไม่ได้ เลือกรุ่นอื่น", "OpenRouter has no model microsoft/mai-transcribe-2.5, or this key may not use it. Choose another model"),
+        "silent": ("ไม่พบ 192.168.1.20 ที่ http://192.168.1.20:8080/v1 เปิดโปรแกรมนั้นก่อน แล้วลองใหม่", "192.168.1.20 does not answer at http://192.168.1.20:8080/v1. Start it first, then try again"),
+        "good": ("ใช้ได้แล้ว ได้ยินประโยคทดสอบว่า “ล้าง cache ใน Chrome” ใน 0.6 วินาที", "It works. It heard the test sentence as “ล้าง cache ใน Chrome”, in 0.6 seconds")}
 
 
 def hearing(state: str = "ours", language: str = "en", **more: Any) -> dict[str, Any]:
-    """The message `hearing` (core/hearing.py), with the page that the real First makes. state: ours | service | good (one that has just been connected) | home (a
-    computer in the LAN) | silent (which has stopped answering) | known (ours, and there is a key that the AI uses) | key | address | offers | connecting |
-    refused | models | missing (ours has not been fetched)."""
+    """The message `hearing` (core/hearing.py), with the page that the real First makes of it.
+
+    state: ours | known (ours, and there is a key that the AI uses) | missing (ours has not been fetched)
+           service | good (it has just been connected) | home (a computer in the LAN) | silent (which has stopped answering)
+           key | refused | gone (the key is good, but that model is not to be had) | address | offers | models | connecting"""
     say = lambda pair: pair[language != "th"]  # noqa: E731
     chosen = {"service": "openrouter", "good": "openrouter", "home": "other", "silent": "other"}.get(state, OWN)
-    of = {"openrouter": ROUTER} if chosen == "openrouter" else {"other": HOME} if chosen == "other" else {}
-    keys = {OWN, *of} | ({"openrouter"} if state == "known" else set())
+    of = {"openrouter": {"openrouter": ROUTER}, "other": {"other": HOME}}.get(chosen, {})
+    keys, listed = {OWN, *of} | ({"openrouter"} if state == "known" else set()), {OWN: [], "openrouter": MODELS, "openai": ["gpt-transcribe"], "other": [HOME["model"]]}
     first = First(language, ways=HEARERS)
-    f = Facts(ears="fetching" if state == "missing" else "here", connected=tuple(keys), hearing={"way": chosen, "of": of}, other=of.get("other", {}),
-              trouble=say(SAYS["silent"]) if state == "silent" else "")
-    if way := {"key": "openrouter", "refused": "openrouter", "address": "other", "offers": "other", "models": "other"}.get(state):
+    f = Facts(ears="fetching" if state == "missing" else "here", connected=tuple(keys), hearing={"way": chosen, "of": of}, other=of.get("other", {}))
+    if way := {"key": "openrouter", "refused": "openrouter", "gone": "openrouter", "address": "other", "offers": "other", "models": "other"}.get(state):
         first.press("way", f, way, "hear")
-    if state in ("refused", "models"):
-        first.press("key", f, "sk-or-1" if state == "refused" else '{"address": "192.168.1.20:8080"}', "hear")
-    f = replace(f, **{"refused": {"trouble": say(SAYS["wrong"])}, "models": {"choices": ("whisper-large-v3", "whisper-large-v3-turbo", "qwen3-asr-1.7b"), "other": {"address": HOME["address"]}},
-                      "offers": {"offers": (("http://127.0.0.1:8000/v1", "speaches", "whisper-large-v3"),)}, "connecting": {"fetching": -1}}.get(state, {}))
-    known = {OWN: [], "openrouter": ["microsoft/mai-transcribe-2.5", "microsoft/mai-transcribe-2", "elevenlabs/scribe-v3"], "openai": ["gpt-transcribe"], "other": [HOME["model"]]}
-    ways = [{"id": w.id, "name": say(w.name), "privacy": say(GOES.get(w.id, w.sub)), "costs": say(w.sub), "connected": w.id in keys, "address": "", "model": "", "seconds": None,
-             "models": known[w.id], "spent": {"today": 0.004, "month": 0.21} if w.id == chosen == "openrouter" else None, **of.get(w.id, {})} for w in HEARERS]
+    if state in ("refused", "gone", "models"):
+        first.press("key", f, '{"address": "192.168.1.20:8080"}' if state == "models" else "sk-or-1", "hear")
+    now = {"silent": {"trouble": say(SAYS["silent"])}, "refused": {"trouble": say(SAYS["wrong"])}, "gone": {"trouble": say(SAYS["gone"]), "choices": tuple(MODELS[1:])},
+           "models": {"choices": ("whisper-large-v3", "whisper-large-v3-turbo", "qwen3-asr-1.7b"), "other": {"address": HOME["address"]}},
+           "offers": {"offers": (("http://127.0.0.1:8000/v1", "speaches", "whisper-large-v3"),)}, "connecting": {"fetching": -1}}
+    f = replace(f, **now.get(state, {}))
+    ways = [{"id": w.id, "name": say(w.name), "privacy": say(GOES[w.id]), "costs": say(COSTS[w.id]), "connected": w.id in keys, "address": "", "model": "", "seconds": None,
+             "models": listed[w.id], "spent": {"today": 0.004, "month": 0.21} if w.id == chosen == "openrouter" else None, **of.get(w.id, {})} for w in HEARERS]
     return {"chosen": chosen, "here": state != "missing", "ways": ways, "trouble": f.trouble if state == "silent" else "", "page": first.view(f, "hear"),
             "said": {"way": chosen, "ok": True, "says": say(SAYS["good"]), "fix": "", "code": ""} if state == "good" else None, **more}

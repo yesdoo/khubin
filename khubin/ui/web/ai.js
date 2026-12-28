@@ -25,20 +25,20 @@ function money(change, explain) {
   return { box: el("div.money", {}, el("span", { text: "$" }), field), show };
 }
 
-/** What one of them has cost, and the budget where there can be one: {rows, show(spent)}. */
-function costs(spent, change) {
+/** What the one in use has cost, and its budget where there can be one: {rows, show(w)}. */
+function costs({ id, spent }, tell) {
   const sum = el("b"), sub = el("div.hint"), rows = [el("div.row", {}, el("div.name", {}, el("div.label", { text: t("ai_spent") }), sub), el("div.how", {}, sum))];
   let budget = null;
   if ("budget" in spent) {
     let r;
-    budget = money(change, (...how) => r.explain(...how));
+    budget = money((usd) => tell("budget", { way: id, usd }), (...how) => r.explain(...how));
     r = row(t("ai_budget"), t("ai_budget_sub"), budget);
     rows.push(r);
   }
-  const show = (now) => {
-    sum.textContent = dollars(now.month);
-    sub.textContent = t("ai_spent_sub", dollars(now.today)) + (now.guessed ? " " + t("ai_spent_guessed") : "");
-    budget?.show(now.budget);
+  const show = ({ spent: { month, today, guessed, budget: most } }) => {
+    sum.textContent = dollars(month);
+    sub.textContent = t("ai_spent_sub", dollars(today)) + (guessed ? " " + t("ai_spent_guessed") : "");
+    budget?.show(most);
   };
   return { rows, show };
 }
@@ -55,12 +55,13 @@ function refresh(box, shown, make) {
 }
 
 /** event: what the core calls it, also in S. name(w): what one of them is called, title(name): in the row of the one in use, hints(w): what is said of it there.
- *  change: on the button that shows the others, none: when there is nobody. more(w, tell): further rows about the one in use. fixed(w): nobody can disconnect
- *  it. brief: only the one in use is shown, with that button beside it, until they press it. listed(w): is it worth a row of its own when it is not in use? */
-function chooser(event, { name = (w) => w.name, title = (words) => words, hints, change, none = "", more = () => [], fixed = () => false, brief = false, listed = () => true }) {
-  const top = el("div"), rest = el("div"), said = el("p.hint.good"), below = el("div"), box = el("div", {}, top, rest, said, below);
+ *  change: on the button that shows the others, none: when there is nobody. more(w, tell): further rows about it, {rows, show(w)}. fixed(w): nobody can disconnect
+ *  it. meanwhile: what happens while the one in use does not work. brief: only that one is shown, with the button for the others beside it, until they press
+ *  it. listed(w): is it worth a row of its own when it is not in use? */
+function chooser(event, { name = (w) => w.name, title = (words) => words, hints, change, none = "", more = () => null, fixed = () => false, meanwhile = "", brief = false, listed = () => true }) {
+  const top = el("div"), rest = el("div"), said = el("p"), below = el("div"), box = el("div", {}, top, rest, said, below);
   const tell = (what, p = {}) => T.send(event, { do: what, ...p });
-  let leaving = "", wide = false, wanted = "", card = null, spent = null;
+  let leaving = "", wide = false, wanted = "", card = null, details = [];
 
   const press = (what, value = "") => {
     wanted = what === "way" ? value : "";
@@ -68,6 +69,7 @@ function chooser(event, { name = (w) => w.name, title = (words) => words, hints,
   };
   const open = (on) => {
     wide = on;
+    if (!on) press("cancel");                                   // what went wrong with somebody whom they do not take after all is over
     shown.show();                                               // the whole section: what does not belong here makes room
   };
   const leave = (w) => small(t(leaving === w.id ? "ai_leave_sure" : "ai_leave"), () => {
@@ -80,9 +82,9 @@ function chooser(event, { name = (w) => w.name, title = (words) => words, hints,
 
   function inUse(w, trouble, opened) {
     const buttons = brief && !opened ? [trouble && small(t("ai_renew"), () => press("way", w.id), { key: "renew" }), changes()] : [!fixed(w) && leave(w)];
-    spent = w.spent ? costs(w.spent, (usd) => tell("budget", { way: w.id, usd })) : null;
-    return group(el("div.row.used", {}, about(title(name(w)), hints(w)), el("div.how.pile", {}, ...buttons.filter(Boolean)), trouble ? el("div.problem", { role: "alert", lines: trouble }) : null),
-      ...more(w, tell), ...(spent?.rows ?? []));
+    details = [more(w, tell), w.spent && costs(w, tell)].filter(Boolean);
+    const wrong = trouble ? [el("div.problem", { role: "alert", lines: trouble }), el("div.problem.calm", { lines: meanwhile })] : [];
+    return group(el("div.row.used", {}, about(title(name(w)), hints(w)), el("div.how.pile", {}, ...buttons.filter(Boolean)), ...wrong), ...details.flatMap((x) => x.rows));
   }
 
   const others = (all) => (all.length ? [el("h2", { text: t("ai_others") }), group(...all.map((w) => el("div.row", {}, about(name(w), [w.model || w.costs]),
@@ -107,18 +109,21 @@ function chooser(event, { name = (w) => w.name, title = (words) => words, hints,
   function show() {
     const a = S[event];
     if (!a?.page) return;
-    const w = a.ways.find((x) => x.id === a.chosen), good = a.said?.ok ? [a.said.says, a.said.fix].filter(Boolean).join(" · ") : "", had = box.contains(document.activeElement);
+    const w = a.ways.find((x) => x.id === a.chosen), words = [a.said?.says, a.said?.fix].filter(Boolean).join(" · "), had = box.contains(document.activeElement);
     const plain = Boolean(a.page.ways) && (brief || !a.page.trouble);
-    if (good && said.textContent !== good || plain && wanted && wanted === a.chosen && !a.page.trouble) [wide, wanted] = [false, ""];       // it is connected, or chosen
-    said.textContent = good;
-    said.hidden = !good;
+    if (a.said?.ok && said.textContent !== words || plain && wanted && wanted === a.chosen && !a.page.trouble) [wide, wanted] = [false, ""];        // it is connected, or chosen
     const opened = wide || !w || !plain, all = a.ways.filter((x) => x.connected && x.id !== a.chosen && (!brief || opened) && listed(x));
+    said.textContent = a.said?.ok || brief && !opened && a.said?.code ? words : "";      // another model did not work: no page is open that could say so
+    said.className = a.said?.ok ? "hint good" : "problem";
+    said.hidden = !said.textContent;
     const trouble = opened && a.page.trouble ? "" : a.trouble;                                         // it stands on the page already
-    refresh(top, [a.chosen, a.own, w && [name(w), hints(w), w.models, w.model, Boolean(w.spent)], trouble, brief && opened, leaving], () => [
-      a.own && el("p.lead", { lines: t("ai_own") }),
-      w ? !(brief && opened && fixed(w)) && inUse(w, trouble, opened) : !a.own && none && el("p.lead", { lines: none })].filter(Boolean));
+    refresh(top, [a.chosen, a.own, w && [name(w), hints(w), w.models, Boolean(w.spent)], trouble, brief && opened, leaving], () => {
+      details = [];
+      return [a.own && el("p.lead", { lines: t("ai_own") }),
+        w ? !(brief && opened && fixed(w)) && inUse(w, trouble, opened) : !a.own && none && el("p.lead", { lines: none })].filter(Boolean);
+    });
     refresh(rest, [all.map((x) => [x.id, name(x), x.model || x.costs]), leaving], () => others(all));
-    if (w?.spent) spent?.show(w.spent);
+    for (const x of details) x.show(w);                         // what they have just pressed may have been refused
     lower(a, opened);
     if (had && document.activeElement === document.body) $(opened ? ".wish input, .ways button, .ends button" : "[data-key=change]", box)?.focus({ preventScroll: true });
   }

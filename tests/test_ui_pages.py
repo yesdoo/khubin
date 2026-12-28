@@ -608,7 +608,7 @@ async def test_a_number_ends_where_the_core_ends_it(settings, key):
 async def test_who_never_wants_it_off_switches_that_off_and_the_number_is_kept(settings):
     row = await tuned(settings, mic_off_s=300)
     switch, number = f"{row}.querySelector('[role=switch]')", f"it.see({row}.querySelector('.stepper'))"
-    place = f"(({{ x, y }}) => [x, y, {row}.offsetHeight])({switch}.getBoundingClientRect())"
+    place = f"[{switch}.offsetLeft, {switch}.offsetTop, {row}.offsetHeight]"
     await settings.js("($('#sheet').style.width = '400px', 1)")                             # a narrow window, in which the number stands below its name
     before = await settings.js(place)
     await settings.js(f"it.press({switch})")
@@ -638,7 +638,7 @@ async def test_back_to_the_usual_values(settings):
 # ---- who listens
 
 
-STATES = ("ours", "service", "good", "home", "silent", "known", "key", "address", "offers", "connecting", "refused", "models", "missing")
+STATES = ("ours", "known", "missing", "service", "good", "home", "silent", "key", "refused", "gone", "address", "offers", "models", "connecting")
 SPILLS = """[...document.querySelectorAll('#sheet *')].filter((e) => it.see(e) && e.textContent && !e.matches('svg *, summary small')).filter((e) => {
   const r = e.getBoundingClientRect(), around = (e.closest('.group, .ways button, .word, .wish, .fold') ?? document.querySelector('#sheet')).getBoundingClientRect();
   return r.width && (r.left < around.left - 1 || r.right > around.right + 1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline');
@@ -661,7 +661,7 @@ async def test_the_page_about_the_voice_in_every_state(engine, language):
             await listens(p, state, language)
             await section(p, "voice")
             said = hearing(state, language)
-            opens = state in ("key", "address", "offers", "connecting", "refused", "models")
+            opens = state in ("key", "refused", "gone", "address", "offers", "models", "connecting")
             for change in (False, True) if not opens and state != "missing" else (False,):
                 if change:
                     await p.js(f"it.press({json.dumps(w['hear_change'])})")
@@ -670,12 +670,12 @@ async def test_the_page_about_the_voice_in_every_state(engine, language):
                 assert (w["set_listen"] in seen) is not (opens or change), f"{state}: what one can choose has the page for itself"
                 if opens or change:
                     assert said["page"]["title"] in seen
-                    end = await p.js("$('.ends').lastElementChild.getBoundingClientRect().bottom")
+                    end = await p.js("((b) => b.offsetTop + b.offsetHeight)($('.ends').lastElementChild)")
                     assert end <= 680 or change and said["chosen"] != "own", f"{state}: its buttons lie {end - 680} px below the edge"
                 elif state == "missing":
                     assert "40%" in seen and seen.count(said["page"]["lines"][0]) == 1 and w["hear_change"] not in seen and said["page"]["title"] not in seen
                 else:
-                    assert (said["trouble"] in seen) and ("$0.21" in seen) is (said["chosen"] == "openrouter") and (w["hear_took"].split("{")[0] in seen) is (said["chosen"] != "own")
+                    assert said["trouble"] in seen and (w["hear_meanwhile"] in seen) is (state == "silent") and ("$0.21" in seen) is (said["chosen"] == "openrouter") and (w["hear_took"].split("{")[0] in seen) is (said["chosen"] != "own")
                 if state == "good" and not change:
                     assert said["said"]["says"] in seen
         assert not p.got("problem"), p.log
@@ -692,10 +692,11 @@ async def test_changing_who_listens_and_changing_ones_mind(settings):
     assert await settings.js("document.activeElement.closest('.ways') !== null"), "the keyboard goes along"
     assert await settings.js("[...document.querySelectorAll('.ways small')].map((e) => e.textContent)[0]") == TH["ai_in_use"]
     await settings.js(f"it.press({close})")
+    assert await settings.heard("hearing", count=2) == {"press": "cancel", "value": ""}
     assert await settings.js(f"document.activeElement === it.button({change}) && it.see(it.row({json.dumps(TH['set_listen'])}))")
     await settings.js(f"it.press({change})")
     await settings.js("it.press([...document.querySelectorAll('.ways button')][0])")                        # ours is in use already: that is an answer too
-    assert await settings.heard("hearing", count=2) == {"press": "way", "value": "own"}
+    assert await settings.heard("hearing", count=3) == {"press": "way", "value": "own"}
     await listens(settings)
     await settings.until(f"it.see(it.button({change})) && !document.querySelector('.ways')")
 
@@ -760,16 +761,35 @@ async def test_a_server_on_this_computer_and_the_models_of_another_are_one_click
     assert json.loads((await settings.heard("hearing", count=3))["value"]) == {"address": "192.168.1.20:8080", "key": "", "model": "qwen3-asr-1.7b"}
 
 
+async def test_a_model_that_is_gone_is_replaced_by_another_with_the_same_key(settings):
+    await listens(settings, "key")
+    await section(settings, "voice")
+    await settings.js("it.write(document.querySelector('.wish input'), 'sk-or-1')")
+    await listens(settings, "connecting")
+    await listens(settings, "gone")
+    await settings.until("document.activeElement === document.querySelector('.few button')")
+    assert await settings.js("document.querySelector('.trouble').textContent") == hearing("gone", "th")["page"]["trouble"]
+    await settings.js("it.press('elevenlabs/scribe-v3')")
+    sent = await settings.heard("hearing", count=2)
+    assert sent["press"] == "model" and json.loads(sent["value"]) == {"key": "sk-or-1", "model": "elevenlabs/scribe-v3"}
+
+
 async def test_the_one_in_use_has_models_a_way_to_leave_it_and_a_way_back(settings):
     await listens(settings, "service")
     await section(settings, "voice")
     await settings.js("it.press('elevenlabs/scribe-v3')")
     assert await settings.heard("hearing", count=2) == {"do": "model", "way": "openrouter", "model": "elevenlabs/scribe-v3"}
+    await listens(settings, "service", said={"way": "openrouter", "ok": False, "says": "OpenRouter ไม่มีรุ่นนี้", "fix": "เลือกรุ่นอื่น", "code": "unknown"})
+    chosen = f"it.row({json.dumps(TH['hear_model'])}).querySelector('[aria-checked=true]').textContent"
+    await settings.until(f"{chosen} === 'microsoft/mai-transcribe-2.5' && document.body.textContent.includes('OpenRouter ไม่มีรุ่นนี้ · เลือกรุ่นอื่น')")       # and why the old one stays
     await settings.js(f"it.press({json.dumps(TH['hear_change'])})")
     await settings.js(f"(it.button({json.dumps(TH['ai_leave'])}).focus(), it.press({json.dumps(TH['ai_leave'])}))")
     assert len(settings.got("hearing")) == 2 and await settings.js(f"document.activeElement === it.button({json.dumps(TH['ai_leave_sure'])})"), "it asks once more, and the keyboard is still there"
     await settings.js(f"it.press({json.dumps(TH['ai_leave_sure'])})")
     assert await settings.heard("hearing", count=3) == {"do": "disconnect", "way": "openrouter"}
+    for state in ("key", "service", "ours"):                        # ours takes over while they are on another page, and what the other one has cost goes with it
+        await listens(settings, state)
+        assert await settings.js("document.body.textContent.includes('$0.21')") is (state == "service") and not settings.got("problem"), state
 
 
 async def test_one_that_does_not_answer_says_so_and_changes_nothing_else(settings):

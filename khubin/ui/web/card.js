@@ -4,7 +4,7 @@
 // those of the page itself.
 
 const typed = new Map();            // what stands in the fields: a key that was refused must not take the address away. Forgotten with the page
-let entry = null;                   // the fields on the page: {button(): the one that sends them, null as long as something is missing; pick(model)}
+let entry = null;                   // the fields on the page: {button(): the one that sends them, null as long as something is missing; pick(model): sends them with it}
 
 /** What a page consists of, from top to bottom: [what it shows, how it is made]. */
 const cardParts = (p, act, box, head) => [
@@ -95,7 +95,7 @@ function writing(p, id, props, card) {
 function secret(p, act, card) {
   const field = writing(p, "key", { type: "password", placeholder: p.field }, card), send = { text: p.send, act: () => { if (field.value.trim()) act("key", field.value); } };
   enters(field, send.act);
-  entry = { button: () => (field.value.trim() ? send : null) };
+  entry = { button: () => (field.value.trim() ? send : null), pick: (model) => act("model", JSON.stringify({ key: field.value, model })) };
   setTimeout(() => { field.focus({ preventScroll: true }); field.select(); });              // what they agree to stands above it, and has to be read first
   return el("div.wish", {}, field);
 }
@@ -119,10 +119,10 @@ function fields(p, act, card) {
 /** Names, one click each. */
 const few = (names, does) => el("div.ways.few", {}, ...names.map((c) => el("button", { type: "button", on: { click: () => does(c.id) } }, el("b", { text: c.text }), icon("down"))));
 
-/** Models. After an address without the name of one they are what is asked for now. */
+/** Models. Below the fields of an address or a key they are what is asked for now. */
 function choices(p, act) {
-  const list = few(p.choices, (id) => (p.fields ? entry.pick(id) : act("go", id)));
-  if (p.fields) setTimeout(() => list.firstChild.focus());
+  const list = few(p.choices, (id) => (entry ? entry.pick(id) : act("go", id)));
+  if (entry) setTimeout(() => list.firstChild.focus());
   return [p.choose ? el("p.choose", { text: p.choose }) : null, list].filter(Boolean);
 }
 

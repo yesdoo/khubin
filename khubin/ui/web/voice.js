@@ -4,7 +4,9 @@
 function voiceSection(go) {
   const hears = chooser("hearing", {
     name: address, title: (name) => t("hear_is", name), change: t("hear_change"), brief: true, fixed: (w) => w.id === "own",
-    hints: (w) => [w.privacy, [!several(w) && w.model && t("ai_model", w.model), w.seconds != null && t("hear_took", w.seconds.toFixed(1))].filter(Boolean).join(" · ")],
+    hints: (w) => [w.id === "own" ? `${w.costs} · ${w.privacy}` : w.privacy,
+      [!several(w) && w.model && t("ai_model", w.model), w.seconds != null && t("hear_took", w.seconds.toFixed(1))].filter(Boolean).join(" · ")],
+    meanwhile: t("hear_meanwhile"),
     more: modelRow, listed: (w) => w.seconds != null,             // somebody whose key is only there for the AI stands among those one can choose
   });
   const usual = S.options.usual ?? {};
@@ -42,10 +44,9 @@ const address = (w) => (w.id === "other" && w.address ? w.address.replace(/^http
 
 /** Its models, when there are more than one. Another one is tried before it is kept. */
 function modelRow(w, tell) {
-  if (!several(w)) return [];
+  if (!several(w)) return null;
   const control = choice(w.models.map((m) => ({ value: m, text: m })), (model) => tell("model", { way: w.id, model }), "list");
-  control.show(w.model);
-  return [row(t("hear_model"), "", control)];
+  return { rows: [row(t("hear_model"), "", control)], show: ({ model }) => control.show(model) };
 }
 
 /** Our own speech recognition, as long as it is not here: how far its download is, and the button to put it off or to begin. Until then nobody else can be

@@ -81,12 +81,16 @@ def _about(v: dict) -> bool:
 
 
 def _hearing(v: Any) -> bool:
-    return (isinstance(v, dict) and set(v) == {"way", "of"} and _heard_by(v["way"]) and isinstance(v["of"], dict) and all(_heard_by(k) for k in v["of"])
-            and all(isinstance(about, dict) and set(about) <= {"address", "model", "seconds"} and all(isinstance(about.get(k, ""), str) and len(about.get(k, "")) <= 500 for k in ("address", "model"))
-                    and _between(0, 600, whole=False)(about.get("seconds", 0)) for about in v["of"].values()))
+    return (isinstance(v, dict) and set(v) == {"way", "of"} and _hearer(v["way"]) and isinstance(v["of"], dict)
+            and all(_hearer(way) and isinstance(about, dict) and _heard_by(about) for way, about in v["of"].items()))
 
 
-_heard_by = _one_of("own", "openrouter", "openai", "other")
+def _heard_by(v: dict) -> bool:
+    return (set(v) <= {"address", "model", "seconds"} and all(isinstance(v.get(k, ""), str) and len(v.get(k, "")) <= 500 for k in ("address", "model"))
+            and _between(0, 600, whole=False)(v.get("seconds", 0)))
+
+
+_hearer = _one_of("own", "openrouter", "openai", "other")
 VALID: dict[str, Callable[[Any], bool]] = {
     "language": _one_of("th", "en"),
     "ai": _ai,

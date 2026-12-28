@@ -107,6 +107,7 @@ MORE: dict[str, tuple[str, str]] = {
     "hear_took": ("ประโยคทดสอบใช้เวลา {0} วินาที", "The test sentence took {0} seconds"),
     "hear_model": ("รุ่น", "Model"),
     "hear_service": ("บริการที่คุณเลือก", "the service that you have chosen"),
+    "hear_meanwhile": ("ตอนนี้คู่บินฟังเองแทน", "Khubin listens by itself for now"),
     "speech": ("ระบบฟังเสียง", "Speech recognition"),
     "speech_sub": ("แปลงเสียงเป็นข้อความในเครื่องนี้ ขนาดราว {0} MB", "Turns speech into text on this computer. About {0} MB"),
     "speech_failed": ("โหลดไม่สำเร็จ คู่บินจะลองใหม่เอง", "It could not be fetched. Khubin tries again by itself"),
