@@ -441,8 +441,8 @@ ends as always. The other way was tried: with ears that waited for 3 s, a "stop"
 were understood (12 of 20 with the usual end). And nobody knew for 3 s that something had been said: a mail went out without the change, and the AI went
 on in the middle of the person's own work. Now a finished sentence stays open for the rest of the time, and whatever is written above of one that waits
 is true of it. When they go on in time, both parts are one sentence, for the AI and for the service. "Stop", "wait", "no" and "stop listening" are never
-the rest of one: then the end before them was one, but it approves nothing. When the microphone is closed there is nothing to wait for, and after a minute
-of one sentence nobody waits any more: so long only a television goes on.
+the rest of one: then the end before them was one, but it approves nothing. When the microphone is closed there is nothing to wait for. A request that runs
+stands still for 8 s of one sentence at most, then it hears what was said so far; and after a minute nobody waits any more: so long only a television goes on.
 
 `tests/test_second.py` plays all of this at random, with ears that mishear and die, a service that is slow, silent or wrong, and somebody who
 types, presses, talks on and changes their mind. `tests/test_random_speech.py` goes from the sound to the deed, with the real ears but for their networks

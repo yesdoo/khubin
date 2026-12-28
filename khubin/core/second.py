@@ -26,7 +26,8 @@ if TYPE_CHECKING:
     from .hearing import Hearing
     from .session import Session
 
-PATIENCE = 8.0                  # seconds for one question. Hearing gives up sooner, but whatever goes wrong there, nobody waits longer than this
+PATIENCE = 8.0                  # seconds that a request which runs waits at most for what they are saying: for a service, or for their late end. Hearing gives
+                                # up sooner, but whatever goes wrong there, nobody waits longer than this
 LONG = 15 * 32_000              # bytes: a longer piece is asked about at its end only, and not at every short silence
 AT_ONCE = {"stop", "pause", "no", "mute"}       # words of ours that wait for nothing
 USUAL = 0.6                     # seconds of silence after which the ears end a sentence, at the latest
@@ -106,7 +107,7 @@ class Second:
         at_once = quick.word_for(h.text) in AT_ONCE
         if kind == "final":
             self._before = None
-            if late > 0 and h.text and s.mic_on and not (at_once or s.deaf) and h.at - self._began < ENDLESS:
+            if late > 0 and h.text and s.mic_on and not (at_once or s.deaf) and h.at - self._began < (PATIENCE if self._holds_up else ENDLESS):
                 h.open = asyncio.get_running_loop().call_later(late, self._ends, h)
                 h.sound = self._sound[1] if self._sound[0] == n else b""
         if kind in ("pause", "final") and not _plain(h.text) and not s.deaf:
@@ -165,6 +166,16 @@ class Second:
         else:
             self._began = h.at
 
+    @property
+    def _holds_up(self) -> bool:
+        """Something runs that does not know what they are saying, and stands still for it."""
+        return self._session.busy and not self._session.begun_early
+
+    def _long_enough(self, end: Held) -> None:
+        """They go on and on, or a television does. What runs has to know by now what they have said until that end."""
+        if self._before and self._before[0] is end and self._holds_up:
+            self.flush()
+
     def _ends(self, h: Held) -> None:
         """They have not gone on."""
         h.open.cancel()
@@ -178,6 +189,7 @@ class Second:
             start, end = self._line.pop(), self._line.pop()
             end.open.cancel()
             end.open, self._before, self._since = None, (end, start), ""
+            asyncio.get_running_loop().call_later(max(0, self._began + PATIENCE - time.monotonic()), self._long_enough, end)
 
     def _whole(self, h: Held, sound: bytes | None, q: Question | None) -> tuple[bytes | None, Question | None]:
         """When they have gone on before their sentence had ended, this is the rest of it. But a word that waits for nothing never is: then the end was one."""

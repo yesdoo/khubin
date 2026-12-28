@@ -726,6 +726,29 @@ def test_a_television_has_an_end_too(tmp_path):
 
 
 @BOTH
+def test_what_runs_does_not_stand_still_for_ever_while_somebody_goes_on_and_on(tmp_path, ours):
+    async def script(w):
+        late(w, ours)
+        w.driver.act_time = .25
+        w.s.submit("tick them all")
+        await w.until(lambda: w.driver.acts, 10)
+        heard = []
+
+        async def speaks():
+            for i in range(12):
+                await w.say(f"news {i} and more")
+                await asyncio.sleep(.5)
+        speaking = asyncio.create_task(speaks())
+        while not speaking.done():
+            await asyncio.sleep(.1)
+            if len(w.told) > len(heard) + 1:
+                heard.append(round(w.t, 1))
+        assert 2 <= len(heard) <= 6 and max(b - a for a, b in zip([0, *heard], heard)) < Z.PATIENCE + 2, heard
+        assert sum(x.count("news") for x in w.told) >= 10 and len(set(" ".join(w.told).split("news"))) == sum(x.count("news") for x in w.told) + 1
+    scene(tmp_path, script, lambda text: CLICKS, per_line=.01, slow=.3, hears=lambda really: " ".join(really.replace("\0", " ").split()))
+
+
+@BOTH
 @pytest.mark.parametrize("early", [True, False])
 def test_a_stop_after_a_silence_is_no_part_of_the_sentence_before(tmp_path, ours, early):
     """"Take the blue ones", two seconds, "stop": the real recogniser wrote one sentence, nobody understood the stop, and the AI went on."""
