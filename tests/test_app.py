@@ -50,9 +50,10 @@ async def running(home, monkeypatch):
 
 
 def log(app, helper):
-    """What it was told. It is still writing: of a line that goes over the end of a page of the file, the first half can be read a moment before the rest."""
+    """What it was told. It is still writing: of a line that goes over the end of a page of the file, the first half can be read a moment before the rest. So all
+    is read in one go: line by line, that rest would be the next line."""
     try:
-        return [json.loads(x) for x in open(app.tmp / f"log.{helper}") if x.endswith("\n")]
+        return [json.loads(x) for x in (app.tmp / f"log.{helper}").read_text().split("\n")[:-1]]
     except FileNotFoundError:
         return []
 
