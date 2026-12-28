@@ -1,0 +1,10 @@
+name: Is there a Mac with an Intel processor
+on: { push: { branches: [try-probe3] } }
+permissions: {}
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3] } }
+    runs-on: macos-15-intel
+    timeout-minutes: 3
+    steps:
+      - run: sw_vers -productVersion; uname -m; xcodebuild -version; which codesign hdiutil; ls /Applications | grep -i xcode
