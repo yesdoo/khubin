@@ -457,7 +457,9 @@ def tells_somebody(address: str, asked: str = "") -> bool:
     if u.scheme.lower() not in ("http", "https", "") or _LOOKS_UP.fullmatch(host) or s in asked:
         return False
     parts = [unquote_plus(p.partition("=")[2] or p) for p in re.split(r"[&;]", u.query) + u.fragment.split("&") if p] + [unquote_plus(p) for p in u.path.split("/")]
-    return any(_says_much(p) and len(_without(p, asked)) > min(60, 0.4 * len(p)) or any(m not in asked for m in re.findall(r"[^\s@/]+@(?:[\w-]+\.)+[^\W\d_]{2,}", p)) for p in parts if len(p) > 8)
+    mails = [m for p in parts if len(p) > 8 for m in re.findall(r"[^\s@/]+@(?:[\w-]+\.)+[^\W\d_]{2,}", p)]
+    # Also all of them together: a letter in pieces of 50 is the same letter.
+    return any(_says_much(p) and len(_without(p, asked)) > min(60, 0.4 * len(p)) for p in (*parts, "".join(parts))) or any(m not in asked for m in mails)
 
 
 def _says_much(s: str) -> bool:
