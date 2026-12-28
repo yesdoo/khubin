@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from khubin.core.first_words import HEARERS, HERE, OURS, WAYS, WORDS
-from khubin.ui.words import MORE
+from khubin.ui.words import ALL, MORE
 
 ROOT = Path(__file__).parents[1]
 STAYS = re.compile(r"(?=.*\b(?:voice|speech|sound)\b)(?=.*(?:\bstays?\b|\bleaves?\b|\btext on (?:this|your)\b))|(?=.*เสียง)(?=.*(?:ไม่ออก|ออกจากเครื่อง|ส่งออก|เป็นข้อความใน))", re.I | re.S)
@@ -30,11 +30,20 @@ def mac():
 
 
 @pytest.mark.parametrize("place, least", [("README.md", 1), ("README.th.md", 1), ("PRIVACY.md", 4), ("SECURITY.md", 0), ("site/site.js", 1), ("packaging/win/before.en.txt", 1),
-                                          ("packaging/win/before.th.txt", 1), ("docs/linux.md", 0), ("packaging/mac/build.py", 2)])
+                                          ("packaging/win/before.th.txt", 1), ("docs/linux.md", 0), ("packaging/notes.md", 0), ("packaging/mac/build.py", 2)])
 def test_what_stands_outside_of_the_program_names_the_exception(place, least):
     said = [p for p in (mac() if place.endswith("build.py") else paragraphs(place)) if STAYS.search(p)]
     assert len(said) >= least, "nothing found: has the sentence gone, or does this test no longer see it?"
     assert not [p for p in said if not UNLESS.search(p)] and not A_MINUTE.search("\n".join(said))
+
+
+def test_the_way_to_a_page_is_written_as_its_buttons_are_called():
+    ways = [" > ".join(("⋮", *(ALL[key][i] for key in ("settings", "sec_voice", "hear_change")), HEARERS[-1].name[i])) for i in (0, 1)]
+    recipe = (ROOT / "docs/speech-at-home.md").read_text("utf-8")
+    assert all(f"**{way}**" in recipe for way in ways)
+    for i, name in enumerate(("README.th.md", "README.md")):
+        text = (ROOT / name).read_text("utf-8")
+        assert all(f"{ALL['settings'][i]} > {ALL[key][i]}" in text for key in ("sec_voice", "set_remote")), name
 
 
 def test_what_the_program_says_is_only_shown_where_it_is_true():
