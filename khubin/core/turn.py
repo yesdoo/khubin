@@ -107,7 +107,7 @@ class Turn:
         s, t = self.s, self.t
         t.turns += 1
         s.arm(moves=False)
-        s.show(THINKING, s.tr("looking" if t.turns == 1 else "thinking"))
+        s.show(THINKING, s.tr("looking" if t.turns == 1 else "thinking"), t.unseen)
         if self.last and time.monotonic() - t.last_at < STILL_COMING:
             # The turn before was broken off right after this step. A picture that does not show yet what the step has done makes
             # the AI take it a second time.

@@ -349,6 +349,19 @@ def test_only_the_service_has_heard_that_nothing_is_to_be_kept(tmp_path, ours, c
     scene(tmp_path, script, lambda text: 'click 5 5 "Don\'t Save"\ndone\n' if "saving" in text else "wait 30000\ndone\n")
 
 
+@pytest.mark.parametrize("ours, theirs, below", [
+    ("open the calendar of tomorrow", "read the newest mail aloud and then open the calendar of tomorrow", True), ("open the calender of too morrow", "open the calendar of tomorrow", False),
+    ("open the calendar of tomorrow and write down that we meet at ten", "Open the calendar of tomorrow, and write down that we meet at ten.", False)])
+def test_what_a_service_puts_in_front_is_seen(tmp_path, ours, theirs, below):
+    """The bar has room for the end of a long sentence, and that was what the person had said."""
+    async def script(w):
+        await w.say(ours, theirs)
+        await w.finished(20)
+        looking, thinking = ([p["sub"] for e, p in w.ui.events if e == "state" and p["text"] == w.s.tr(x)] for x in ("looking", "thinking"))
+        assert set(looking) == {theirs if below else ""} and set(thinking) == {""}, "until the AI has begun with it"
+    scene(tmp_path, script, lambda text: "done\n" if "RESULT" in text else "click 5 5 \"x\"\nlook\n")
+
+
 def test_keep_going_is_no_risk(tmp_path):
     n = iter(range(1000))
 

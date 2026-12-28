@@ -146,7 +146,7 @@ class Session:
     def slow(self) -> None:
         """The AI has been silent for longer than usual."""
         if self.state == THINKING:
-            self.show(THINKING, self.tr("slow"))
+            self.show(THINKING, self.tr("slow"), self.sub)
 
     def refresh(self) -> None:
         """The bar was restarted: show it where we are."""
@@ -278,7 +278,7 @@ class Session:
         t = Task([said], n=next(self._ids), asked_again_at=self.settings["go_on_after"], notes=list(self.aside))
         if said.finished:
             t.committed.set()
-        self.show(THINKING, self.tr("looking"))
+        self.show(THINKING, self.tr("looking"), t.unseen)
         self._run(t, plain)
 
     def voice(self) -> None:
