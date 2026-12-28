@@ -120,6 +120,12 @@
 .you.waiting { opacity: .55; }
 .you.live { background: none; box-shadow: inset 0 0 0 1.5px var(--accent); }
 .you .open { color: var(--quiet); }
+/* Something is still coming. With a quick recogniser it is there before anybody sees the dots. */
+.you .more { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; animation: fade .16s linear .3s backwards; }
+.you .more i { width: 4px; height: 4px; border-radius: 50%; background: var(--quiet); animation: fade .7s ease-in-out infinite alternate; }
+.you .more i + i { animation-delay: -.45s; }
+.you .more i + i + i { animation-delay: -.2s; }
+@keyframes fade { from { opacity: 0; } }
 .ai { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; max-width: 94%; }
 .ai p { white-space: pre-line; }
 .ai .head { margin-top: 6px; }

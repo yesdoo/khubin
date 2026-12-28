@@ -234,6 +234,7 @@ SAID = {
                "Three mails need an answer before noon: Somchai asks about tomorrow's meeting, accounting wants the corrected quotation, and the coffee supplier says that the November invoice is still open. All replies are drafted, nothing is sent yet"),
     "question": ("มีคุณสมชายสองคนในรายชื่อ: สมชาย ใจดี (ฝ่ายขาย) กับ สมชาย รักไทย (บัญชี) จะส่งถึงคนไหนครับ?",
                  "There are two people called Somchai: Somchai Jaidee (sales) and Somchai Rakthai (accounting). Which one should get it?"),
+    "sales": ("คนที่อยู่ฝ่ายขาย", "The one in sales"),
     "send_button": ("ส่ง", "Send"),
     "mail_app": ("นกพิราบเมล", "Pigeon Mail"),
     "row": ("คลิก รายงานยอดขายประจำเดือนธันวาคมของทีมขายภาคเหนือและภาคตะวันออก", "Click December sales report of the northern and eastern sales teams"),
@@ -271,6 +272,7 @@ class Scene:
         self.state("idle")
         p.cast("theme", background="", text="", accent="")
         p.cast("mic", on=False, available=True, **{"from": ""})
+        p.cast("transcript", text="", final=True)
         p.cast("usage", limit="five_hour", used=0.42, resets_at=round(NOW + 7000), warning=False)
         p.cast("settings", values={**VALUES, "language": self.language}, options=OPTIONS, open=False)
         p.cast("hide")
@@ -393,6 +395,25 @@ async def hearing_a_lot(s: Scene) -> None:
     text = s.say("longer")
     s.p.cast("transcript", text=text[:90], final=False)
     s.p.cast("transcript", text=text[:104], final=False)
+
+
+@scene(TOP)
+async def heard_but_still_worked_on(s: Scene) -> None:
+    await listening(s)
+    s.p.cast("transcript", text=s.say("short"), final=False, wait=True)
+
+
+@scene(TOP)
+async def a_lot_heard_but_still_worked_on(s: Scene) -> None:
+    await listening(s)
+    s.p.cast("transcript", text=s.say("mail"), final=False, wait=True)
+
+
+@scene(CARD)
+async def an_answer_that_is_still_worked_on(s: Scene) -> None:
+    await question(s)
+    s.p.cast("mic", on=True, available=True, **{"from": "phone"})
+    s.p.cast("transcript", text=s.say("sales"), final=False, wait=True)
 
 
 @scene(TOP)

@@ -184,7 +184,8 @@ How the driver works (all proven on a virtual copy of the target desktop):
 ## UI protocol (`python -m khubin.ui`)
 
 Events to the ui: `state {state, text, sub}` with state one of `idle listening thinking acting paused confirm ask done
-error`; `transcript {text, final}` (an empty text with `final`: what is shown was called off); `level {v}`; `say {text}`;
+error`; `transcript {text, final, wait}` (`wait`: they have finished, but a slower recogniser is still at work on the sentence, so
+other words may come with `final`; an empty text with `final`: what is shown was called off); `level {v}`; `say {text}`;
 `confirm {id, title, detail, note, kind, seconds|null, offer_all:bool}`; `ask {id, text}`; `mic {on, available,
 from:""|"phone"|"laptop"}` (`available`: this computer has one that can be used; `from`: the open one is that of a paired phone or
 computer); `history {items:[{asked, result, text, seconds, at, steps:[{line,
@@ -224,6 +225,7 @@ One bar, top centre, 10 px below the GNOME panel, which changes shape instead of
 | typing | grows with the text to 460, then wraps into a rounded rectangle up to 6 lines | text, send button |
 | listening | capsule 300 to 460 | mark with live level, live transcript (partial text quiet, settled text bright), mute, stop |
 | listening to a paired device | the same | a telephone or a laptop instead of the microphone, and words that say so |
+| still working on what was said | as wide as before, also when the words that count are shorter | their words with three dots behind them, stop |
 | thinking / acting | capsule as wide as its caption, at most 460 | mark (arrows sway), caption of the step ("คลิก ส่ง"), step count, stop |
 | paused | capsule | "หยุดรอคุณอยู่", continue button, stop |
 | confirm | capsule and a card below it, 420 wide | what will happen, what the AI says about it, in a box the exact thing as we read it ourselves (where, question or amount, command, text), yes / no, countdown ring if there is one; a ring is drawn around the target on the screen |

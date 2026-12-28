@@ -105,8 +105,9 @@ class Story:
         return [state]
 
     def _on_transcript(self, p: dict) -> list[dict]:
+        """wait: they have finished, but a slower recogniser is still at work on the sentence."""
         text, final = _text(p.get("text")), bool(p.get("final"))
-        words = {"t": "words", "text": "" if final else text}
+        words = {"t": "words", "text": "" if final else text, "wait": bool(p.get("wait")) and not final}
         return [words, self.add("you", text=text, spoken=True)] if final and text else [words]
 
     def _on_say(self, p: dict) -> list[dict]:

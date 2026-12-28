@@ -9,7 +9,7 @@ const S = {
   state: "idle", text: "", sub: "",
   mic: false, from: "", ears: true, focused: false,     // from: a "phone" or a "laptop", when it is their microphone. ears: there is one here that can be used
   typing: false,                        // the field is in use, whatever else is going on
-  heard: null,                          // what was said last: {text, settled}
+  heard: null,                          // what was said last: {text, settled, waits, wide}, see "transcript"
   bubble: "", card: null, menu: false, hover: false,
   anchor: 0.5, usage: null, speech: null, update: null, hotkey: "",
 };
@@ -24,12 +24,12 @@ const field = new Field($("#field"), { most: 6, past: asked, send: submit, leave
 
 // ---------------------------------------------------------------- what to show
 
-const running = () => BUSY.has(S.state) || S.mic;
+const running = () => BUSY.has(S.state) || S.mic || S.heard?.waits;
 const wordOnly = () => !S.text || S.text === t("done") || S.text === t("stopped");
-/** It is the person's turn: to answer, to go on, or to click the spot that has a circle around it. */
-const theirs = () => WAITING.has(S.state) || S.sub === t("waiting_you");
-/** Their words are shown, and not ours. When it is their turn ours say so. */
-const quoting = () => S.heard !== null && !WAITING.has(S.state);
+/** It is the person's turn: to answer, to go on, or to click the spot that has a circle around it. Not any more while we work on what they said. */
+const theirs = () => !S.heard?.waits && (WAITING.has(S.state) || S.sub === t("waiting_you"));
+/** Their words are shown, and not ours. When it is their turn ours say so, but not once they have said something that we still work on. */
+const quoting = () => S.heard !== null && (S.heard.waits || S.heard.wide > 0 || !WAITING.has(S.state));
 
 function view() {
   if (!S.open) return running() || S.bubble ? "badge" : "away";
@@ -62,7 +62,7 @@ function render() {
   const arriving = shownView === "away" && now !== "away";       // then everything has to be in its place at once
   shownView = now;
   body.className = Object.entries({
-    [now]: true, arriving, busy: (S.state === "thinking" || S.state === "acting") && !theirs(), waiting: theirs(), hearing: S.mic,
+    [now]: true, arriving, busy: (S.heard?.waits || S.state === "thinking" || S.state === "acting") && !theirs(), waiting: theirs(), hearing: S.mic,
     good: S.state === "done" && S.text !== t("stopped"), bad: S.state === "error",
     typing: S.typing, focused: S.focused, draft: draft && S.typing, menu: S.menu, warned: S.usage?.warning, newer: S.update?.possible && S.update.state === "new",
     [S.from]: S.from,                                           // whose microphone it is
@@ -74,7 +74,7 @@ function render() {
     mic: inField ? !draft && (!busy || S.mic) : S.mic || S.state === "listening",
     more: inField && !draft && !busy,
     send: inField && draft,
-    stop: busy || (!inField && S.mic),
+    stop: busy || (!inField && (S.mic || S.heard?.waits)),
   };
   for (const [name, b] of Object.entries(buttons)) b.classList.toggle("off", !shown[name]);
   buttons.mic.classList.toggle("on", S.mic);
@@ -371,7 +371,7 @@ T.on("state", ({ state, text = "", sub = "" }) => {
   if (state === "idle") Object.assign(S, { mic: false, from: "" });
   if (begins && !field.text) S.typing = false;        // they do not write, but have said it, here or into a phone. The keyboard stays: a letter is enough
   if (begins || state === "error" || (state === "done" && text === t("stopped"))) S.bubble = "";
-  if (S.heard && BUSY.has(state)) forget(1200);       // time to see what was understood, before the steps take its place
+  if (S.heard && BUSY.has(state) && !WAITING.has(state)) forget(1200);     // time to see what was understood, before the steps take its place
   else if (state !== "listening") S.heard = null;
   if (S.card && (S.card.id === "error" ? state !== "error" : !BUSY.has(state))) cardIsOver();
   if (state === "done" && !wordOnly()) tell(text);
@@ -408,14 +408,18 @@ function forget(ms) {
   }, ms);
 }
 
-T.on("transcript", ({ text, final }) => {
+const LATE = 10000;                     // ms: by then it is over, even if nobody has told us
+
+/** wait: they have finished, but a slower recogniser is still at work on the sentence and may find other words. Three dots behind it say so.
+ *  heard.wide: how wide the capsule was meanwhile. It stays so for the words that count in the end. */
+T.on("transcript", ({ text, final, wait = false }) => {
   let same = 0;
-  const before = S.heard?.text ?? "";
-  if (final) same = text.length;
-  else while (same < text.length && text[same] === before[same]) same++;
+  const before = S.heard;
+  if (final || wait) same = text.length;
+  else while (same < text.length && text[same] === before?.text[same]) same++;
   while (same > 0 && /\p{M}/u.test(text[same] ?? "")) same--;             // never between a letter and its marks
-  S.heard = text ? { text, settled: same } : null;
-  forget(final || BUSY.has(S.state) ? 1600 : 6000);
+  S.heard = text ? { text, settled: same, waits: wait, wide: before?.waits ? before.wide : 0 } : null;
+  forget(wait ? LATE : final || BUSY.has(S.state) ? 1600 : 6000);
   render();
 });
 

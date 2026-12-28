@@ -214,6 +214,19 @@ async def test_words_appear_while_they_are_spoken():
         await t.shows(".you", "เปิดเมลจากสมชาย")
 
 
+async def test_words_on_which_a_slower_recogniser_is_still_at_work():
+    async with page_server() as r, browser("chrome") as b, tab(b, r) as t:
+        await t.pair()
+        r.event("transcript", text="เปิดเมล", final=False)
+        r.event("transcript", text="เปิดเมลจากสมชาย", final=False, wait=True)
+        await t.shows(".you.live .more")
+        assert await t.words(".you.live") == "เปิดเมลจากสมชาย" and await t.words(".you.live .open") == "", "nothing of it is half heard"
+        assert "busy" in await t.page.get_attribute("#now", "class") and await t.words("#now b") == "Ready"
+        r.event("transcript", text="เปิดอีเมลจากสมชาย", final=True)
+        await t.gone(".you.live")
+        assert await t.page.locator(".you:visible").all_inner_texts() == ["เปิดอีเมลจากสมชาย"] and "busy" not in await t.page.get_attribute("#now", "class")
+
+
 async def test_a_question_is_answered_in_the_text_field():
     hub = FakeHub()
     async with page_server(hub) as r, browser("chrome") as b, tab(b, r) as t:
