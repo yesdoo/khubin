@@ -116,6 +116,37 @@ async def test_a_server_at_home_is_found_wanting_and_found_again(page, language)
         assert not await p.locator(".card").count()
 
 
+async def test_whoever_closes_the_window_in_the_middle_finds_the_page_as_it_was(page, openrouter):
+    """They have changed their mind about a key, and come back a day later because of the microphone: there was nothing but the page for that key."""
+    n, p = await page()
+
+    async def closed_and_opened():
+        n.d.app.panel.host.closed()
+        await n.d.until(lambda: n.d.app.panel.page is None)
+        await section(n, "voice")
+        await n.settings.wait_for_selector("[data-key=change]")
+        return n.settings
+    async with StandIn("openrouter", key=KEY, late=0.4) as s:
+        openrouter(s)
+        for typed in ("", "sk-or-v1-wrong"):
+            await p.click("[data-key=change]")
+            await p.click(".ways button >> nth=1")
+            await p.wait_for_selector(".wish input:focus")
+            if typed:
+                await n.d.type(typed)
+                await n.d.key("Return")
+                await p.wait_for_selector(".trouble")
+            p = await closed_and_opened()
+            assert await p.is_visible("text=Turn the microphone off automatically") and not await p.locator(".card, .problem:visible").count(), typed
+        await p.click("[data-key=change]")
+        await p.click(".ways button >> nth=1")
+        await p.fill(".wish input", KEY)
+        await p.press(".wish input", "Enter")
+        await p.wait_for_selector(".loading")
+        p = await closed_and_opened()                                       # what is being tried goes on
+        await p.wait_for_selector(".used:has-text('OpenRouter')")
+
+
 async def test_another_server_with_a_key(page):
     """From one computer at home to another: only the address is typed, and then the key that this one wants."""
     n, p = await page()
