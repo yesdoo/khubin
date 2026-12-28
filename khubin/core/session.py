@@ -375,6 +375,8 @@ class Session:
         """Stop everything, now. aloud: they said so; whatever else they say in that sentence still counts."""
         self._voice_at = time.monotonic()
         self._deaf_to_rest = not aloud and bool(self._half or self._sentence_at and not self.mic_on)
+        if self._deaf_to_rest:
+            self.ui.cast("transcript", text="", final=True)         # the words that are shown are called off
         t = self.task
         was_busy = self.busy or self._card is not None
         self._unpause()

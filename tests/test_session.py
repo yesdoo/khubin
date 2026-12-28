@@ -575,6 +575,19 @@ async def test_the_bar_hears_whose_microphone_it_is(tmp_path, device, where):
     assert w.ui.last("mic") == {"on": False, "available": False, "from": ""}
 
 
+async def test_a_sentence_that_was_called_off_is_not_shown_any_longer(tmp_path):
+    w = World(tmp_path, [])
+    w.s.mic(True)
+    w.s.speech("start")
+    w.s.speech("partial", "open the")
+    w.s.stop()
+    assert w.ui.last("transcript") == {"text": "", "final": True}
+    w.ui.events.clear()
+    w.s.speech("final", "open the calendar")
+    w.s.stop()
+    assert not w.ui.last("transcript") and not w.s.busy, "what comes after it is over too, and then there is nothing to call off"
+
+
 async def test_colours_of_the_notes_can_be_changed_by_asking(tmp_path):
     w = World(tmp_path, ["style background #123 text white\ndone\n"])
     w.s.submit("make the background dark blue")

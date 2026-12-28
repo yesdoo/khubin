@@ -349,6 +349,16 @@ async def test_a_question_that_nobody_answers_can_be_gone_on_with(core):
     await t.shows("#card h2", tr(app.settings["language"], "no_answer"))
 
 
+async def test_words_that_were_called_off_are_gone(core):
+    """After Stop in the middle of a sentence they stood there as if they were still being said."""
+    app, t = core
+    app._on_ears("speech_start", {}, None)
+    app._on_ears("partial", {"text": "open the"}, None)
+    await t.shows(".you.live", "open the")
+    await t.page.click("#stop")
+    await t.gone(".you.live", 2)
+
+
 async def test_no_minute_of_silence_when_they_said_stop_listening(core):
     app, t = core
     app._on_ears("final", {"text": "stop listening"}, None)

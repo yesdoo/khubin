@@ -184,7 +184,7 @@ How the driver works (all proven on a virtual copy of the target desktop):
 ## UI protocol (`python -m khubin.ui`)
 
 Events to the ui: `state {state, text, sub}` with state one of `idle listening thinking acting paused confirm ask done
-error`; `transcript {text, final}`; `level {v}`; `say {text}`;
+error`; `transcript {text, final}` (an empty text with `final`: what is shown was called off); `level {v}`; `say {text}`;
 `confirm {id, title, detail, note, kind, seconds|null, offer_all:bool}`; `ask {id, text}`; `mic {on, available,
 from:""|"phone"|"laptop"}` (`available`: this computer has one that can be used; `from`: the open one is that of a paired phone or
 computer); `history {items:[{asked, result, text, seconds, at, steps:[{line,
