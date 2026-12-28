@@ -1,0 +1,17 @@
+name: try lock saver
+on: { push: { branches: [try-lock-saver] } }
+permissions: { contents: read }
+jobs:
+  saver:
+    strategy: { fail-fast: false, matrix: { os: [windows-2025, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: python -m pip install --disable-pip-version-check -q -r requirements.txt -r packaging/win/requirements.in
+      - run: python probe_saver.py
+        timeout-minutes: 3
