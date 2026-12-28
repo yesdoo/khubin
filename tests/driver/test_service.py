@@ -547,6 +547,7 @@ def test_while_the_screen_is_locked(t, desk, page, by):
 def test_whether_the_screen_is_locked_is_told_at_once_whatever_else_goes_on(t, desk):
     """Asked every few seconds while the microphone is open."""
     step = t.acting("hold", text="shift", n=60_000)
+    until(lambda: desk.held)
     for by in ("", "lock", "uac", ""):
         desk.locked = by
         assert t.call("locked", timeout=1) == {"by": by}
