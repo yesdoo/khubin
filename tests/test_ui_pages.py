@@ -500,6 +500,19 @@ async def test_without_motion_the_dots_stand_still():
         await p.stop()
 
 
+async def test_without_motion_nobody_reads_how_far_an_attempt_is():
+    """A third of the line, which should run to and fro, stood still as if a third were done."""
+    async with chrome() as b:
+        p = await opened(lambda: InChrome(b), "settings")
+        p.send("settings", values=DEFAULTS, options={"mics": []})
+        who_hears(p, "connecting")
+        await section(p, "voice")
+        for motion, share in (("no-preference", 0.3), ("reduce", 1)):
+            await p.page.emulate_media(reduced_motion=motion)
+            assert await p.js("$('.loading .meter i').offsetWidth / $('.loading .meter').offsetWidth") == pytest.approx(share, abs=0.02)
+        await p.stop()
+
+
 async def test_an_answer_by_voice_is_shown_while_it_is_worked_on(bar):
     """The question stays open meanwhile. Nothing told them that they had been heard."""
     listens(bar)
@@ -976,6 +989,10 @@ async def test_who_begins_to_write_at_once_goes_on_in_the_same_field(settings):
     await settings.js(f"(T.receive({json.dumps(news)}), globalThis.first = document.activeElement, it.write(first, '1'), 1)")
     await asyncio.sleep(0.1)
     assert await settings.js("[document.activeElement === first, first.placeholder]") == [True, hearing("address", "th")["page"]["fields"][0]["text"]]
+    back = f"it.button({json.dumps(hearing('address', 'th')['page']['other']['text'])}).offsetTop"
+    with_connect = await settings.js(back)
+    await settings.js("it.write(first, '')")
+    assert await settings.js(back) == with_connect, "the button beside it stays where it is when the one to connect comes"
 
 
 async def test_what_was_wrong_is_written_anew_where_it_stands(settings):
@@ -1006,6 +1023,69 @@ async def test_a_server_on_this_computer_and_the_models_of_another_are_one_click
     await settings.until("document.activeElement === document.querySelector('.few button')")
     await settings.js("it.press('qwen3-asr-1.7b')")
     assert json.loads((await settings.heard("hearing", count=3))["value"]) == {"address": "192.168.1.20:8080", "key": "", "model": "qwen3-asr-1.7b"}
+
+
+@pytest.mark.parametrize("language", ["th", "en"])
+async def test_what_a_field_asks_for_can_be_read_in_every_window(language):
+    """The example of an address was cut off in the smallest window. 720: the usual window with GNOME's larger text."""
+    cut = """((c) => [...document.querySelectorAll('.wish input')].filter((e) => { c.font = getComputedStyle(e).font; return c.measureText(e.placeholder).width > e.clientWidth; })
+        .map((e) => e.placeholder))(document.createElement('canvas').getContext('2d'))"""
+    async with chrome() as b:
+        p = await opened(lambda: InChrome(b), "settings", language)
+        p.send("settings", values={**DEFAULTS, "language": language}, options={"mics": []})
+        who_hears(p, "address", language)
+        await section(p, "voice")
+        await p.until("document.querySelectorAll('.wish input').length === 3")
+        for width in (520, 720, 900):
+            await p.page.set_viewport_size({"width": width, "height": 420})
+            assert not await p.js(cut), width
+        await p.stop()
+
+
+async def test_another_computer_does_not_get_the_model_of_the_one_before(settings):
+    """The page shows the address and the model that they have used last. Only the address was changed, and the new server was asked for a model of the old one."""
+    of = {"address": "http://192.168.1.20:8080/v1", "model": "gemma4:e4b"}
+    page = hearing("address", "th")["page"]
+    page["fields"] = [{**f, "value": of.get(f["id"], "")} for f in page["fields"]]
+    who_hears(settings, "address", page=page)
+    await section(settings, "voice")
+    fields = "[...document.querySelectorAll('.wish input')]"
+    assert await settings.js(f"{fields}.map((e) => e.value)") == [of["address"], "", of["model"]]
+    await settings.js(f"it.write({fields}[0], '192.168.1.30:8000')")
+    assert await settings.js(f"{fields}.map((e) => e.value)") == ["192.168.1.30:8000", "", ""]
+    who_hears(settings, "connecting")
+    who_hears(settings, "address", page={**page, "trouble": "ไม่ตอบ"})
+    assert await settings.until(f"$('.trouble') && JSON.stringify({fields}.map((e) => e.value))") == '["192.168.1.30:8000","",""]', "and it does not come back"
+    assert await settings.js(f"document.activeElement === {fields}[0]")
+    await settings.js(f"(it.write({fields}[2], 'mine'), it.write({fields}[0], '192.168.1.40:8000'), 1)")
+    assert await settings.js(f"{fields}[2].value") == "mine", "what they have typed themselves is theirs"
+
+
+async def test_the_keyboard_goes_to_the_key_that_nobody_has_typed(settings):
+    page = hearing("address", "th")["page"]
+    who_hears(settings, "address")
+    await section(settings, "voice")
+    await settings.js("it.write(document.querySelector('.wish input'), '192.168.1.20:8080')")
+    who_hears(settings, "connecting")
+    who_hears(settings, "address", page={**page, "trouble": "ยังไม่ได้ใส่คีย์", "fields": [{**f, "wanted": f["id"] == "key"} for f in page["fields"]]})
+    assert await settings.until("$('.trouble') && document.activeElement.type") == "password"
+
+
+async def test_whoever_cannot_see_the_page_hears_how_it_went_and_what_the_numbers_count(settings):
+    who_hears(settings)
+    await section(settings, "voice")
+    await settings.js("(globalThis.how = document.querySelector('[role=status]'), 1)")
+    who_hears(settings, "good")
+    assert await settings.until("how.isConnected && !how.hidden && how.textContent") == hearing("good", "th")["said"]["says"], "it was there before, or nobody would be told"
+    row = f"it.row({json.dumps(TH['set_quiet'])})"
+    field, named = f"{row}.querySelector('input')", "(e, by) => e.getAttribute(by).split(' ').map((id) => document.getElementById(id).textContent).join(' ')"
+    for now, lasts in (("60", TH["time_1min"]), ("90", TH["time_half"].format(1))):
+        assert await settings.js(f"['role', 'aria-valuenow'].map((x) => {field}.getAttribute(x))") == ["spinbutton", now]
+        assert await settings.js(f"['aria-labelledby', 'aria-describedby'].map((by) => ({named})({field}, by))") == [TH["set_quiet"], f"{TH['seconds']} {TH['set_quiet_sub'].format(lasts)}"]
+        await settings.js(f"(it.key({field}, 'ArrowUp'), 1)")
+    who_hears(settings, "models")
+    page = hearing("models", "th")["page"]
+    assert await settings.until("document.querySelector('.few')?.getAttribute('aria-label')") == page["choose"]
 
 
 async def test_a_model_that_is_gone_is_replaced_by_another_with_the_same_key(settings):

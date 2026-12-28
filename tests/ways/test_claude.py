@@ -885,7 +885,7 @@ async def test_a_key_that_has_run_out_is_noticed_at_the_start(account, claude):
     assert [e.code for e in told] == ["bad_key"] and not claude.asked
 
 
-@pytest.mark.parametrize("key,script,ok,has", [("", [], [False], "no Claude API key yet"), (GOOD_KEY, [], [True], "works"), ("sk-ant-api03-" + "w" * 60, [], [False], "does not work"),
+@pytest.mark.parametrize("key,script,ok,has", [("", [], [False], "no Claude key yet"), (GOOD_KEY, [], [True], "works"), ("sk-ant-api03-" + "w" * 60, [], [False], "does not work"),
                                                (GOOD_KEY, [bad(NO_MONEY)], [False], "credit"),
                                                (GOOD_KEY, [Answer(headers={"anthropic-ratelimit-requests-limit": "10"})], [True, None], "works")])
 async def test_what_the_doctor_says(account, claude, key, script, ok, has):

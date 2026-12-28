@@ -65,7 +65,7 @@ GONE = "(The picture that came with this message is no longer shown.)"
 # What is not here (line, size) has its words in the program: they are the same for every AI.
 BILLING = "platform.openai.com/settings/organization/billing"
 WORDS: dict[str, tuple[tuple[str, str], tuple[str, str] | None]] = {
-    "no_key": (("ยังไม่ได้ใส่ API key ของ {0}", "There is no API key for {0} yet"), ("ใส่คีย์ในการตั้งค่า", "Enter it in Settings")),
+    "no_key": (("ยังไม่ได้ใส่คีย์ของ {0}", "There is no key for {0}"), ("ใส่คีย์ในการตั้งค่า", "Enter it in Settings")),
     "key": (("{0} ไม่รับคีย์นี้", "{0} does not accept this key"), ("คัดลอกคีย์มาใส่ใหม่ในการตั้งค่า", "Copy it again and enter it in Settings")),
     "credit": (("เครดิต {0} หมดแล้ว", "Your {0} credit is used up"), ("เติมเงินกับ {0} แล้วใช้ต่อได้เลย", "Add credit at {0} and go on")),
     "budget": (("ถึงวงเงินที่ตั้งไว้ใน {0} แล้ว", "You have reached the spending limit set at {0}"),

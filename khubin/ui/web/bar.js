@@ -11,7 +11,7 @@ const S = {
   typing: false,                        // the field is in use, whatever else is going on
   aside: false,                         // but nothing is written: it makes room for the steps of a request that they have said
   heard: null,                          // what was said last: {text, settled, waits, wide}, see "transcript"
-  bubble: "", card: null, menu: false, hover: false,
+  bubble: "", until: "", card: null, menu: false, hover: false,      // until: "mic" when the bubble says why nobody listens
   anchor: 0.5, usage: null, speech: null, update: null, hotkey: "",
 };
 
@@ -296,8 +296,9 @@ let folding = 0;
 /** Long enough to read: six seconds, and more for a text of many words. */
 const readingTime = (text) => Math.min(25000, Math.max(6000, 2000 + 60 * text.length));
 
-function tell(text) {
+function tell(text, until = "") {
   S.bubble = text;
+  S.until = until;
   bubble.textContent = text;
   bubble.scrollTop = 0;
   foldLater(readingTime(text));
@@ -397,6 +398,7 @@ function comeBack() {
 
 T.on("mic", ({ on, available = true, from = "" }) => {
   Object.assign(S, { mic: on, from, ears: available });
+  if (on && S.until === "mic") S.bubble = "";                    // they have pressed the button again at once
   if (!on && S.state === "listening") S.state = "idle";
   render();
 });
@@ -426,7 +428,7 @@ T.on("transcript", ({ text, final, wait = false }) => {
   render();
 });
 
-T.on("say", ({ text }) => { tell(text); render(); });
+T.on("say", ({ text, until }) => { tell(text, until); render(); });
 T.on("confirm", (p) => { openCard(confirmCard(p, { answer: answerWith("answer") })); comeBack(); render(); });
 T.on("ask", (p) => { openCard(askCard(p, { reply: answerWith("reply"), leave, layout: () => { drafting(S.card.field.text !== ""); renderSoon(); } })); comeBack(); render(); });
 T.on("close_card", ({ id }) => {

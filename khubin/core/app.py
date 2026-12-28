@@ -416,7 +416,7 @@ class App:
             self.second.flush()
             self.session.mic(False, broken=True)        # first: with the state of the ears everybody hears that nobody listens
             self._ears_state(p.get("code") != "engine", p.get("code", "engine"))
-            self.ui.cast("say", text=self.tr(p["code"] if p.get("code") in ("no_mic", "mic_lost", "mic_denied") else "ears_dead"))
+            self.ui.cast("say", text=self.tr(p["code"] if p.get("code") in ("no_mic", "mic_lost", "mic_denied") else "ears_dead"), until="mic")
         elif event == "mic" and p.get("missing"):
             self.ui.cast("say", text=self.tr("mic_other", p.get("name", "")))
         elif event == "ready":
@@ -753,7 +753,7 @@ class App:
             self.later(self._listen_after_all())
             return
         if on and not (self.ears_ready and self.mics):
-            self.ui.cast("say", text=self._why_deaf())
+            self.ui.cast("say", text=self._why_deaf(), until="mic")
             self.session.tell_mic()                     # it stays off, and the button has to show that
             return
         self.mic_source, self.mic_device = "mic", ""

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
-from .first_words import BESIDE, HERE, HEARERS, OWN, PRIVACY, SENT, WORDS, Way
+from .first_words import BESIDE, HERE, HEARERS, OWN, PRIVACY, RECIPE, SENT, WORDS, Way
 from .texts import lasting
 
 AGREED = 1                              # raise it when what is sent, or to whom, changes: then everybody is asked again
@@ -45,6 +45,8 @@ class Facts:
     trouble: str = ""                   # in the person's language: what did not work, or is wrong although it is connected
     choices: tuple[str, ...] = ()       # models: one of them has to be named
     offers: tuple[tuple[str, str, str], ...] = ()       # models that run on this computer: (address, program, model)
+    wants_key: bool = False             # what was wrong is that nobody has typed one
+    again: bool = False                 # it was not about the key: they pay, or the internet is back, and then the same once more is enough
     # what the system allows
     screen: str = "yes"                 # yes | no | asking (macOS shows its second question)
     control: str = "all"                # all | some (macOS 27.3: "Choose Apps") | none
@@ -180,11 +182,16 @@ class First:
             note = self._t(way.note, {}) if way.note else ""
             out |= {"lines": [note if way.agree else self._t(way.sub, {})], "steps": [self._t(x, {}) for x in way.steps], "note": "" if way.agree else note,
                     "field": self._say("paste"), "send": self._say("agree" if way.agree else "connect")}        # what they agree to stands first, never below the edge
+            if out["step"] == "hear" and f.again and way.id in f.connected:
+                out["main"] = {"do": "again", "text": self._say("connect")}
             if out["step"] == "hear" and f.choices:             # the model that we have asked for is not to be had: the steps are done, another one is wanted
                 out |= {"steps": [], "note": "", "choices": self._models(f), "choose": self._say("choose_model")}
         elif which in ("ai_other", "hear_other") and way:
-            out |= {"fields": [{"id": id, "text": self._t(name, {}), "hidden": id == "key", "need": id == "address", "value": f.other.get(id, "")} for id, name in way.fields], "send": self._say("connect"),
-                    "choices": self._models(f), "choose": self._say("choose_model")}
+            out |= {"fields": [{"id": id, "text": self._t(name, {}), "hidden": id == "key", "need": id == "address", "wanted": id == "key" and f.wants_key,
+                                "value": f.other.get(id, "")} for id, name in way.fields],
+                    "send": self._say("connect"), "choices": self._models(f), "choose": self._say("choose_model")}
+            if which == "hear_other":
+                out["recipe"] = self._say("recipe")
             if which == "hear_other" and f.choices:
                 out["note"] = ""                                # they have read it, and the list needs the room
             elif which == "hear_other" and f.offers:
@@ -288,8 +295,8 @@ class First:
         if do == "language" and value in ("th", "en"):
             self.language = value
             return [("language", value)]
-        if do == "privacy":
-            return [("page", PRIVACY)]
+        if do in ("privacy", "recipe"):
+            return [("page", PRIVACY if do == "privacy" else RECIPE)]
         if do in ("start", "start_later") and step == "hello":
             self.agreed = AGREED
             return [("fetch", "ears" if do == "start" else "eyes")]         # only now anything is fetched
@@ -341,7 +348,7 @@ class First:
 
     def _press_ways(self, step: str, do: str, value: str, f: Facts) -> list[tuple[str, str]] | None:
         way = self._way(f)
-        if step == "hear" and do not in ("way", "go", "page", "key", "model", "back", "cancel"):
+        if step == "hear" and do not in ("way", "go", "again", "page", "key", "model", "back", "cancel"):
             return None                                         # nobody agrees to anything there, and no browser signs them in
         if do == "way" and (new := next((w for w in self.ways if w.id == value), None)):
             if step == "hear":
@@ -350,6 +357,8 @@ class First:
                 return [("choose", new.id)]
             self.way = new.id if new.own_page else ""
             return [("cancel", "")] if new.own_page else [("connect", json.dumps({"way": new.id}))]         # what went wrong with another one is over
+        if do == "again" and way and way.id in f.connected:
+            return [("choose", way.id)]
         if do == "agree":
             return [("agree", "")]
         if do == "elsewhere":

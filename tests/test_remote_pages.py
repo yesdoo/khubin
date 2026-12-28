@@ -8,7 +8,7 @@ from threading import Thread
 
 import pytest
 
-from tests.remote_pages.browser import LIFE, MAC, PHONE, browser, tab
+from tests.remote_pages.browser import LIFE, MAC, PHONE, PHONE_FLAT, browser, tab
 from tests.remote_pages.kit import at_rest, calm, FakeHub, page_server, picture, until
 
 BOTH = pytest.mark.parametrize("name", ["chrome", "webkit"])
@@ -230,6 +230,16 @@ async def test_words_on_which_a_slower_recogniser_is_still_at_work():
         r.event("transcript", text="เปิดอีเมลจากสมชาย", final=True)
         await t.gone(".you.live")
         assert await t.page.locator(".you:visible").all_inner_texts() == ["เปิดอีเมลจากสมชาย"] and "busy" not in await t.page.get_attribute("#now", "class")
+
+
+async def test_on_its_side_the_words_on_the_picture_say_so_too():
+    async with page_server() as r, browser("chrome") as b, tab(b, r, PHONE_FLAT) as t:
+        await t.pair()
+        r.event("transcript", text="เปิดเมลจากสมชาย", final=False, wait=True)
+        await t.shows("#subtitle", "เปิดเมลจากสมชาย …")
+        r.event("transcript", text="เปิดอีเมลจากสมชาย", final=False)
+        await t.shows("#subtitle", "เปิดอีเมลจากสมชาย")
+        assert "…" not in await t.words("#subtitle")
 
 
 async def test_a_question_is_answered_in_the_text_field():

@@ -445,7 +445,7 @@ class Session:
             listened = self.mic_on
             self.mic(False)
             if listened:                                # behind a locked screen it was off already, and nobody has to hear of it
-                self.ui.cast("say", text=self.tr("mic_quiet", lasting(self.settings["language"], most)))
+                self.ui.cast("say", text=self.tr("mic_quiet", lasting(self.settings["language"], most)), until="mic")
         if quiet > SENTENCE_LOST:
             self._sentence_ends_here()
 

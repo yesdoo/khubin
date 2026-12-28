@@ -163,7 +163,11 @@ T.on("programs", ({ items }) => { S.programs = items; shown?.show(); });
 T.on("recorded", (p) => shown?.recorded?.(p));
 T.on("refused", ({ key }) => shown?.refused?.(key));
 T.on("state", ({ state }) => { if (state === "done" || state === "error") shown?.ended?.(); });
-T.on("closing", () => shown?.leave?.());
+T.on("closing", () => {
+  shown?.leave?.();
+  // A page for a key that they have left would be all that stands under "Voice" the next time. What is being tried goes on.
+  if (S.hearing?.page?.other?.do === "back") T.send("hearing", { press: "back" });
+});
 
 addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !e.defaultPrevented) T.send("close");

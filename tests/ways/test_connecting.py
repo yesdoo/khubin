@@ -93,6 +93,14 @@ async def test_another_service_step_by_step(acme):
     assert not w.connected(t.about) and host.secret_get(f"service {acme.address}") is None
 
 
+async def test_a_server_at_home_that_wants_a_key(home):
+    async with StandIn(models=[{"id": "a"}, {"id": "b"}]) as s:
+        t = await other.WAY.connect({"address": s.address}, nothing)
+        assert (t.kept, t.code) == (False, "no_key") and "There is no key for" in t.says[1], "nobody has typed one that it could refuse"
+        assert (await other.WAY.connect({"address": s.address, "key": "wrong"}, nothing)).code == "bad_key"
+        assert (await other.WAY.connect({"address": s.address, "key": "sk-test"}, nothing)).choices == ["a", "b"]
+
+
 @pytest.fixture
 def macos(monkeypatch):
     """Says for each try to reach another computer what comes of it; after that everything works."""

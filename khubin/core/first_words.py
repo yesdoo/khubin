@@ -50,6 +50,7 @@ class Way:
 
 
 PRIVACY = "https://github.com/yesdoo/khubin/blob/main/PRIVACY.md"
+RECIPE = "https://github.com/yesdoo/khubin/blob/main/docs/speech-at-home.md"        # how to let a computer of one's own listen
 OWN = "own"                             # the speech recognition that comes with the program
 
 LATER: Button = ("skip", ("ไว้ทีหลัง", "Not now"))
@@ -130,19 +131,19 @@ WORDS: dict[str, Words] = {
         main=("agree", ("ยอมรับ", "I agree")), other=("elsewhere", ("เลือก AI อื่น", "Choose another AI"))),
     "hear": Words(                                              # only in the settings
         ("เลือกระบบฟังเสียง", "Choose the speech recognition"),
-        (("ของคู่บินเองฟังไทยและอังกฤษได้ดีอยู่แล้ว เจ้าอื่นอาจเขียนคำอังกฤษและชื่อได้ถูกกว่า",
+        (("ของคู่บินเองฟังไทยและอังกฤษได้ดีอยู่แล้ว เจ้าอื่นอาจเขียนคำอังกฤษและชื่อได้ถูกต้องกว่า",
           "Khubin's own is good at Thai and English. Others may write English names better."),
          ("ถ้าเลือกเจ้าอื่น เสียงของทุกประโยคที่ไมโครโฟนได้ยินจะส่งไปที่นั่น รวมถึงที่คุณคุยกับคนข้าง ๆ ยกเว้นคำสั่งสั้น ๆ อย่าง “หยุด” ซึ่งคู่บินฟังเอง",
           "If you choose another, the sound of every sentence goes there, also what you say to people beside you. Only short commands like “stop” are heard right here."))),
     "hear_first": Words(                                        # ours is not here yet, and without it nobody would hear "stop"
         ("ต้องมีของคู่บินเองก่อน", "Khubin's own comes first"),
-        (("เมื่อมีแล้ว จะเลือกบริการอื่นหรือคอมพิวเตอร์ในวงแลนก็ได้ ต้องมีอันนี้ก่อน เพราะคู่บินฟังคำว่า “หยุด” เองเสมอ",
+        (("โหลดเสร็จแล้วจึงจะเลือกบริการอื่นหรือคอมพิวเตอร์ในวงแลนได้ ต้องมีอันนี้ก่อน เพราะคำว่า “หยุด” คู่บินฟังเองเสมอ",
           "Once it is here, you can choose a service or a computer in your network. It has to be here first, because Khubin always hears “stop” by itself."),)),
     "hear_other": Words(
         ("บริการอื่น หรือคอมพิวเตอร์ในวงแลน", "Another service, or a computer in your network"),
         (("ใช้ได้กับโปรแกรมและบริการที่รับเสียงแบบเดียวกับ OpenAI เช่น llama.cpp, Ollama, speaches และ LocalAI แต่ LM Studio ยังทำไม่ได้ เสียงของทุกประโยคจะส่งไปที่ที่อยู่นี้",
           "For programs and services that take sound the way OpenAI does, such as llama.cpp, Ollama, speaches and LocalAI. LM Studio cannot. The sound of every sentence goes to this address."),),
-        note=("ส่วนใหญ่ฟังภาษาไทยได้ไม่ดีกว่าของคู่บินเอง ถ้าเป็นบริการบนอินเทอร์เน็ต ดูก่อนว่าเก็บเสียงไปใช้ต่อหรือไม่",
+        note=("ส่วนใหญ่ฟังภาษาไทยไม่ดีไปกว่าของคู่บินเอง ถ้าเป็นบริการบนอินเทอร์เน็ต ดูก่อนว่าเก็บเสียงไปใช้ต่อหรือไม่",
               "Most of them hear Thai no better than Khubin's own. For a service on the internet, look up first whether it keeps the sound."),
         other=("back", ("ย้อนกลับ", "Back"))),
     "hear_wait": Words(
@@ -254,6 +255,7 @@ WORDS: dict[str, Words] = {
     "connect": Words(("เชื่อมต่อ", "Connect")),
     "agree": Words(("ยอมรับและเชื่อมต่อ", "Agree and connect")),
     "privacy": Words(("ข้อมูลไปไหนบ้าง", "What leaves your computer")),
+    "recipe": Words(("วิธีตั้งคอมพิวเตอร์ของคุณเอง", "How to set up a computer of your own")),
     "more_ways": Words(("วิธีอื่น", "More ways")),
     "some_ai": Words(("AI ที่คุณเลือก", "the AI that you choose")),
     "watch": Words(("ดูที่หน้าจอ", "Watch your screen")),
@@ -340,7 +342,7 @@ WAYS: tuple[Way, ...] = (
         ("สำหรับคนที่มีที่อยู่ คีย์ และชื่อรุ่นอยู่แล้ว เช่น OpenRouter", "For people who already have its address, a key and the name of a model, for example OpenRouter."), more=True,
         fields=(("address", ("ที่อยู่ เช่น https://openrouter.ai/api/v1", "Address, for example https://openrouter.ai/api/v1")),
                 ("key", ("คีย์ (เว้นว่างได้ถ้าไม่ต้องใช้)", "Key (leave it empty if none is needed)")),
-                ("model", ("ชื่อรุ่น (เว้นว่างเพื่อเลือกจากรายการ)", "Name of the model (leave it empty to choose from a list)")))),
+                ("model", ("ชื่อรุ่น (เว้นว่างเพื่อเลือกจากรายการ)", "Model name (leave it empty to choose from a list)")))),
 )
 
 # Who can turn speech into words, for the settings. Ours always listens too, and hears "stop" for itself. Prices and what each of them keeps are of 28 December
@@ -375,7 +377,7 @@ HEARERS: tuple[Way, ...] = (
     Way("other", ("บริการอื่น หรือคอมพิวเตอร์ในวงแลน", "Another service, or a computer in your network"),
         ("มีที่อยู่ก็ใช้ได้ เช่น คอมพิวเตอร์อีกเครื่องที่บ้านหรือที่ทำงาน", "All it needs is an address, for example of a computer at home or at work."),
         once=("มีที่อยู่ไว้แล้ว กดเพื่อใช้ได้เลย", "Its address is here already: one click."),
-        fields=(("address", ("ที่อยู่ เช่น 192.168.1.20:8080 หรือ https://…/v1", "Address, for example 192.168.1.20:8080 or https://…/v1")),
-                ("key", ("คีย์ (เว้นว่างได้ถ้าไม่ต้องใช้)", "Key (leave it empty if none is needed)")),
-                ("model", ("ชื่อรุ่น (เว้นว่างเพื่อเลือกจากรายการ)", "Name of the model (leave it empty to choose from a list)")))),
+        fields=(("address", ("ที่อยู่ เช่น 192.168.1.20:8080 หรือ https://…/v1", "Address, like 192.168.1.20:8080 or https://…/v1")),
+                ("key", ("คีย์ (เว้นว่างได้ถ้าไม่ต้องใช้ หรือ AI ใช้คีย์นี้อยู่แล้ว)", "Key (empty if none is needed, or your AI uses it)")),
+                ("model", ("ชื่อรุ่น (เว้นว่างเพื่อเลือกจากรายการ)", "Model name (leave it empty to choose from a list)")))),
 )

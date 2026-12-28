@@ -101,6 +101,17 @@ def test_the_page_for_the_download_shows_only_what_lies_beside_it(project):
     assert any("README.md" in x for x in unfinished(project)), "a release does not say that there is none"
 
 
+def test_the_page_of_a_release_tells_about_this_one(project):
+    from tools.check_release import broken_links, notes
+    assert notes(PROJECT) == [] and not [x for x in broken_links(PROJECT) if x.startswith("packaging")]
+    assert "does not say" in notes(project)[0], "it is not even there"
+    text = (PROJECT / "packaging/notes.md").read_text("utf-8")
+    (project / "packaging/notes.md").write_text(text.replace(version(), "0.1"), "utf-8")
+    assert version() in notes(project)[0]
+    release = PROJECT / ".github/workflows/release.yml"
+    assert not release.exists() or "--notes-file packaging/notes.md" in release.read_text("utf-8")
+
+
 def test_the_project_itself():
     from khubin import update
     from tools.release_key import public_keys

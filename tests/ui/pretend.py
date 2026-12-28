@@ -406,7 +406,7 @@ SAYS = {"wrong": ("OpenRouter ไม่รับคีย์นี้ คัด�
         "silent": ("ไม่มีใครตอบที่ 192.168.1.20:8080 เปิดโปรแกรมที่นั่นก่อน", "Nobody answers at 192.168.1.20:8080. Start the program there first"),
         "nobody": ("ไม่มีใครตอบที่ 192.168.1.20:8080 เปิดโปรแกรมบนเครื่องนั้น และตั้งให้ทั้งโปรแกรมและไฟร์วอลล์รับเครื่องอื่นในวงแลน",
                    "Nobody answers at 192.168.1.20:8080. Start the program on that computer. The program and the firewall there have to accept other computers in your network"),
-        "good": ("ใช้ได้แล้ว ได้ยินประโยคทดสอบว่า “ล้าง cache ใน Chrome” ใน 0.6 วินาที", "It works. It heard the test sentence as “ล้าง cache ใน Chrome”, in 0.6 seconds")}
+        "good": ("ใช้ได้แล้ว ได้ยินประโยคทดสอบว่า “ล้าง cache ใน Chrome” ใช้เวลา 0.6 วินาที", "It works. It heard the test sentence as “ล้าง cache ใน Chrome”, in 0.6 seconds")}
 
 
 def hearing(state: str = "ours", language: str = "en", **more: Any) -> dict[str, Any]:

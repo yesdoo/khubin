@@ -45,6 +45,29 @@ def openrouter(monkeypatch):
     return at
 
 
+async def test_a_microphone_that_is_open_again_is_not_said_to_be_off(newcomer):  # noqa: F811
+    """Whoever is cut short presses the button at once. For seconds the bar said both: "Listening", and below it that the microphone is off."""
+    n = newcomer(mics=[{"id": "m", "name": "Mic"}])
+    n.app.welcome.first.done, n.app.models.state = True, "here"
+    n.app.change("mic_off_s", 5)
+    n.app.arrive()
+    n.app._ears_state(True, "")
+    bar = n.d.app.bar.page.view.page
+    n.s.mic(True)
+    n.s._voice_at -= 6
+    n.s.tick()
+    await bar.wait_for_selector("#bubble.on:has-text('Microphone off after 5 seconds of silence')")
+    await bar.click("#mic")
+    await n.d.until(lambda: n.s.mic_on)
+    await bar.wait_for_selector("body.line")
+    assert not await bar.locator("#bubble.on").count()
+    n.app.ui.cast("say", text="The answer of the AI")
+    n.s.mic(False)
+    n.s.mic(True)
+    await n.d.rest()
+    assert await bar.inner_text("#bubble.on") == "The answer of the AI", "that one stays"
+
+
 @pytest.mark.parametrize("language", ["en", "th"])
 async def test_a_server_at_home_is_found_wanting_and_found_again(page, language):
     n, p = await page(language)
@@ -93,6 +116,56 @@ async def test_a_server_at_home_is_found_wanting_and_found_again(page, language)
         assert not await p.locator(".card").count()
 
 
+async def test_whoever_closes_the_window_in_the_middle_finds_the_page_as_it_was(page, openrouter):
+    """They have changed their mind about a key, and come back a day later because of the microphone: there was nothing but the page for that key."""
+    n, p = await page()
+
+    async def closed_and_opened():
+        n.d.app.panel.host.closed()
+        await n.d.until(lambda: n.d.app.panel.page is None)
+        await section(n, "voice")
+        await n.settings.wait_for_selector("[data-key=change]")
+        return n.settings
+    async with StandIn("openrouter", key=KEY, late=0.4) as s:
+        openrouter(s)
+        for typed in ("", "sk-or-v1-wrong"):
+            await p.click("[data-key=change]")
+            await p.click(".ways button >> nth=1")
+            await p.wait_for_selector(".wish input:focus")
+            if typed:
+                await n.d.type(typed)
+                await n.d.key("Return")
+                await p.wait_for_selector(".trouble")
+            p = await closed_and_opened()
+            assert await p.is_visible("text=Turn the microphone off automatically") and not await p.locator(".card, .problem:visible").count(), typed
+        await p.click("[data-key=change]")
+        await p.click(".ways button >> nth=1")
+        await p.fill(".wish input", KEY)
+        await p.press(".wish input", "Enter")
+        await p.wait_for_selector(".loading")
+        p = await closed_and_opened()                                       # what is being tried goes on
+        await p.wait_for_selector(".used:has-text('OpenRouter')")
+
+
+async def test_another_server_with_a_key(page):
+    """From one computer at home to another: only the address is typed, and then the key that this one wants."""
+    n, p = await page()
+    async with StandIn("ollama") as s, StandIn("speaches", key="home-key") as other:
+        for server in (s, other):
+            await p.click("[data-key=change]")
+            await p.click(".ways button >> nth=3")
+            await p.wait_for_selector(".wish input:focus")
+            await p.fill(".wish input >> nth=0", f"127.0.0.1:{server.port}")
+            await p.press(".wish input >> nth=0", "Enter")
+            if server is s:
+                await p.wait_for_selector(".used:has-text('gemma4:e2b')")
+        assert "There is no key for 127.0.0.1" in await p.inner_text(".trouble")
+        await n.d.type("home-key")                                          # the keyboard is there already
+        await n.d.key("Return")
+        await p.wait_for_selector(".used:has-text('Systran/faster-whisper-small')")
+        assert not [a for a in other.asked if a.fields.get("model") == ["gemma4:e2b"]] and host.secret_get(f"speech {other.address}") == "home-key"
+
+
 async def test_a_key_that_is_wrong_a_model_that_is_gone_and_what_it_has_cost(page, openrouter):
     n, p = await page()
     async with StandIn("openrouter", key=KEY, says="open the mail of Anan") as s:
@@ -124,6 +197,23 @@ async def test_a_key_that_is_wrong_a_model_that_is_gone_and_what_it_has_cost(pag
         await p.click(".used .danger")
         await n.d.until(lambda: n.app.settings["hearing"]["way"] == "own")
         await n.d.until(lambda: not host.secret_get(f"speech {base}"))          # a moment later: the store of keys may take its time
+
+
+async def test_whoever_has_paid_connects_again_with_the_key_that_is_there(page, openrouter):
+    """The page said "then connect again", and had no button for it: only one for a new key."""
+    n, p = await page()
+    no_credit = Trouble(402, {"error": {"message": "Insufficient credits. Add more using https://openrouter.ai/credits", "code": 402}})
+    async with StandIn("openrouter", key=KEY, trouble=[no_credit] * 2) as s:
+        host.secret_put(f"service {openrouter(s)}", KEY)
+        n.app.hearing.do({"do": "look"})
+        await p.click("[data-key=change]")
+        await p.click(".ways button:has-text('one click')")
+        for left in (1, 0):
+            await p.wait_for_selector(".trouble:has-text('credit is used up')")
+            await n.d.until(lambda left=left: len(s.trouble) == left and not n.app.hearing._busy)
+            await p.click(".ends .accent:has-text('Connect')")
+        await p.wait_for_selector(".used:has-text('OpenRouter')")
+        assert not await p.locator(".card").count() and not n.pages
 
 
 async def test_the_key_of_the_ai_is_enough_for_one_click(page, openrouter):

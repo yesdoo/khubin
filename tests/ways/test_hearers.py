@@ -13,7 +13,7 @@ from khubin.core.ways.hearers import LEAST, MOST, WHO, connect, key_for, patienc
 from khubin.core.ways.openai_protocol import KNOWN, OPENAI, ServiceError
 from khubin.core.ways.transcribe import KEEP_NOTHING, length, spoken
 from tests.pace import SLOW
-from tests.ways.fake_hearing import KINDS, StandIn, Trouble
+from tests.ways.fake_hearing import KINDS, StandIn, Trouble, raw
 
 KEY = "sk-or-v1-0123456789abcdef"
 
@@ -48,7 +48,7 @@ async def test_with_a_key(far, way_):
         who, steps = far(way_, s), []
         t = await connect(who, {"key": f" {s.key}\n"}, {}, True, steps.append)
         assert t.kept and t.about["model"] == who.models[0] and set(t.about) == {"model", "seconds"} and 0.1 <= t.about["seconds"] < 1
-        assert t.says[0] == f"ใช้ได้แล้ว ได้ยินประโยคทดสอบว่า “ล้าง cache ใน Chrome” ใน {t.about['seconds']:.1f} วินาที"
+        assert t.says[0] == f"ใช้ได้แล้ว ได้ยินประโยคทดสอบว่า “ล้าง cache ใน Chrome” ใช้เวลา {t.about['seconds']:.1f} วินาที"
         assert t.says[1] == f"It works. It heard the test sentence as “ล้าง cache ใน Chrome”, in {t.about['seconds']:.1f} seconds"
         assert host.secret_get(f"speech {base(who)}") == s.key and host.secret_get(f"service {base(who)}") is host.secret_get("openai") is None
         assert [x.says[1] for x in steps] == ["It is listening to a test sentence"]
@@ -61,7 +61,7 @@ async def test_no_key_and_one_of_another_company(far):
     async with StandIn("openrouter", key=KEY) as s:
         who = far("openrouter", s)
         t = await connect(who, {}, {}, True, nothing)
-        assert (t.kept, t.code, t.says[1], t.fix[1]) == (False, "no_key", "There is no API key for OpenRouter yet", "Enter it first")
+        assert (t.kept, t.code, t.says[1], t.fix[1]) == (False, "no_key", "There is no key for OpenRouter", "Enter it first")
         for key, whose in (("sk-proj-x", "OpenAI"), ("gsk_x", "Groq"), ("pxa_x", "Paxa Labs")):
             t = await connect(who, {"key": key}, {}, True, nothing)
             assert not t.kept and f"a key for {whose}, not for OpenRouter" in t.says[1]
@@ -136,6 +136,42 @@ async def test_several_models_to_choose_from(home, monkeypatch):
         assert (await connect(WHO["other"], given | {"model": ""}, t.about, True, nothing)).code == "model", "whoever leaves the field empty wants to see the list"
 
 
+async def test_a_server_that_wants_a_key_is_not_said_to_refuse_one_that_nobody_has_typed(home):
+    async with StandIn("speaches", key="home") as s:
+        t = await connect(WHO["other"], {"address": s.address, "key": "", "model": ""}, {}, True, nothing)
+        assert (t.kept, t.code, t.says[1], t.fix[1]) == (False, "no_key", f"There is no key for 127.0.0.1:{s.port}", "Enter it first")
+        t = await connect(WHO["other"], {"address": s.address, "key": "wrong", "model": ""}, {}, True, nothing)
+        assert (t.kept, t.code) == (False, "bad_key") and "does not accept this key" in t.says[1]
+
+
+ODD = Trouble(200, "<!doctype html><title>Sign in to the Wi-Fi</title>")
+WHAT_TO_DO = {"too many": (Trouble(429, {"error": {"code": 429, "message": "Rate limit reached: new accounts are limited to 5 requests per minute"}}, {"Retry-After": "7"}), "so many requests", "Wait a moment"),
+              "it has trouble itself": (Trouble(502, {"error": {"code": 502, "message": "Provider returned error"}}), "has a problem right now", "Wait a moment"),
+              "a page of somebody in between": (ODD, "has a problem right now", "Wait a moment"),
+              "no credit": (Trouble(402, {"error": {"code": 402, "message": "Insufficient credits"}}), "credit is used up", "then connect again"),
+              "something that nobody has foreseen": (Trouble(400, {"error": "E 4711"}), "did not accept the request", "tell us: menu ⋮ > Report a problem")}
+
+
+@pytest.mark.parametrize("name", WHAT_TO_DO)
+async def test_whoever_connects_reads_what_to_do_next(far, name):
+    """While they talk nothing has to be done about these. On the page nothing goes on by itself."""
+    trouble, says, fix = WHAT_TO_DO[name]
+    async with StandIn("openrouter", key=KEY, trouble=[trouble] * 3) as s:
+        t = await connect(far("openrouter", s), {"key": KEY}, {}, True, nothing)
+        assert not t.kept and says in t.says[1] and fix in t.fix[1] and all(t.fix), "an address that nobody has typed cannot be checked"
+
+
+async def test_without_the_internet_that_is_where_to_look(far, monkeypatch):
+    async with StandIn("openrouter", key=KEY) as s:
+        who = far("openrouter", s)
+    t = await connect(who, {"key": KEY}, {}, True, nothing)
+    assert not t.kept and t.says[1] == "There is no connection to OpenRouter" and "internet connection" in t.fix[1]
+    server, address = await raw()                       # somebody at home who hangs up without a word: there it is the address
+    t = await connect(WHO["other"], {"address": address, "model": "m"}, {}, True, nothing)
+    server.close()
+    assert not t.kept and "no connection to 127.0.0.1" in t.says[1] and "address and the port" in t.fix[1]
+
+
 async def test_a_model_that_cannot_hear(home):
     deaf = Trouble(400, {"error": {"message": "\"gemma3:270m\" does not support audio input", "type": "invalid_request_error"}})
     async with StandIn("ollama", trouble=[deaf]) as s:
@@ -148,7 +184,24 @@ async def test_a_model_that_knows_no_thai(home):
         t = await connect(WHO["other"], {"address": s.address}, {}, True, nothing)
         assert not t.kept and "ฟังภาษาไทยไม่ออก" in t.says[0] and "Lang cash ne chrome" in t.says[1]
         t = await connect(WHO["other"], {"address": s.address}, {}, False, nothing)
-        assert t.kept and "does not know Thai" in t.says[1], "whoever speaks English may want it all the same"
+        assert t.kept and "It works, but does not know Thai" in t.says[1], "whoever speaks English may want it all the same"
+
+
+async def test_whoever_is_told_to_choose_another_model_gets_them_to_choose_from(far, monkeypatch):
+    deaf_to_thai = replace(KINDS["speaches"], heard="Lang cash ne chrome.")
+    two = [{"id": m, "task": "automatic-speech-recognition"} for m in ("english-only", "whisper-large-v3")]
+    for lists, choices, fix in ((two, ["whisper-large-v3"], "Choose another model"), (two[:1], [], "no other model")):
+        monkeypatch.setitem(KINDS, "speaches", replace(deaf_to_thai, lists={"/v1/models": json.dumps({"data": lists}, separators=(",", ":"))}))
+        async with StandIn("speaches") as s:
+            t = await connect(WHO["other"], {"address": s.address, "model": "english-only"}, {}, True, nothing)
+            assert not t.kept and "does not know Thai" in t.says[1] and t.choices == choices and fix in t.fix[1]
+    # OpenAI has only one, and nobody has seen yet whether it knows Thai
+    monkeypatch.setitem(KINDS, "openai", replace(KINDS["openai"], heard="Lancash, Necrone."))
+    gone = Trouble(404, {"error": {"message": "The model `gpt-transcribe` does not exist or you do not have access to it.", "code": "model_not_found"}})
+    for trouble in ([], [gone]):
+        async with StandIn("openai", key="sk-1", trouble=trouble) as s:
+            t = await connect(far("openai", s), {"key": "sk-1"}, {}, True, nothing)
+            assert not t.kept and t.choices == [] and "no other model" in t.fix[1] and "Khubin's own" in t.fix[1]
 
 
 async def test_a_server_that_still_loads_its_model(home, monkeypatch):
@@ -166,7 +219,9 @@ async def test_the_time_is_that_of_a_model_that_is_awake_and_nobody_is_taken_for
         assert t.kept and 0.1 <= t.about["seconds"] < 0.4 and t.fix == ""
     for took, kept, says in ((3.0, True, "slow for talking"), (6.0, False, "a smaller model")):
         t = hearers.judged("m", "ล้างแคชในโครม", took, True)
-        assert t.kept is kept and says in t.fix[1]
+        assert t.kept is kept and says in t.fix[1] and "graphics card" in t.fix[1]
+        far = hearers.judged("m", "ล้างแคชในโครม", took, True, home=False)
+        assert far.says == t.says and "internet" in far.fix[1] and "graphics card" not in far.fix[1], "nobody can give OpenRouter a graphics card"
     assert hearers.judged("m", "", 0.5, True).says[1] == "It heard nothing in the test sentence"
     assert "6 seconds" in t.says[1] and patience(length(spoken()), 5.0) == MOST, "for this one every sentence would come too late"
 

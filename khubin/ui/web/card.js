@@ -15,7 +15,7 @@ const cardParts = (p, act, box, head) => [
   p.examples && [{ examples: p.examples }, () => practice(p, act, box)],
   p.trouble && !p.request && [{ trouble: p.trouble }, () => [el("p.trouble", { role: "alert", lines: p.trouble })]],        // above what has to be done about it
   p.ways && [{ ways: p.ways, more: p.more }, () => [ways(p, act)]],
-  p.offers && [{ offers: p.offers }, () => [el("p.choose", { text: p.offered }), few(p.offers, (id) => act("go", id))]],
+  p.offers && [{ offers: p.offers }, () => [el("p.choose", { text: p.offered }), few(p.offers, (id) => act("go", id), p.offered)]],
   p.field && [{ field: p.field, way: p.way, send: p.send }, () => [secret(p, act, box)]],
   p.fields && [{ fields: p.fields, way: p.way, send: p.send }, () => fields(p, act, box)],
   p.choices?.length && [{ choices: p.choices, choose: p.choose }, () => choices(p, act, box)],
@@ -27,7 +27,7 @@ const cardParts = (p, act, box, head) => [
   p.browser && [{ browser: p.browser }, () => [browser(p.browser, act)]],
   p.report && [{ report: p.report }, () => [told(p)]],
   p.note && [{ note: p.note }, () => [el("p.small", { lines: p.note })]],
-  p.privacy && [{ privacy: p.privacy }, () => [el("button.link", { type: "button", text: p.privacy, on: { click: () => act("privacy") } })]],
+  ...["privacy", "recipe"].map((to) => p[to] && [{ [to]: p[to] }, () => [el("button.link", { type: "button", text: p[to], on: { click: () => act(to) } })]]),
 ].filter(Boolean);
 
 /** Put a page into its box, below a title: head is "h1" or "h2". What shows the same as before is not touched: the core has news at any time, and somebody may
@@ -79,7 +79,7 @@ function practice(p, act, card) {
 
 let all = false;                    // also the ways that few people need
 function ways(p, act) {
-  const box = el("div.ways");
+  const box = el("div.ways", { role: "group", "aria-label": p.title });
   const draw = () => box.replaceChildren(...p.ways.filter((w) => all || !w.more).map((w) =>
     el(`button${w.best ? ".best" : ""}`, { type: "button", on: { click: () => act("way", w.id) } }, el("b", { text: w.name }), el("small", { lines: w.sub }), icon("down"))),
     ...(p.ways.some((w) => w.more) && !all ? [el("button.rest", { type: "button", text: p.more, on: { click: () => { all = true; draw(); } } })] : []));
@@ -115,17 +115,22 @@ function fields(p, act, card) {
     box.dispatchEvent(new Event("input"));
     send.act();
   } };
-  const wrong = p.trouble && boxes.find(([f]) => f.id === wrote);                           // what they have written last is what they will want to change
+  const [model, its] = boxes.find(([f]) => f.id === "model");
+  boxes.find(([f]) => f.id === "address")[1].addEventListener("input", () => {             // another computer: the model of the one before is none of its own
+    if (model.value && its.value === model.value) typed.set(`${p.step} ${p.way} model`, its.value = "");
+  });
+  // the key that it wants and nobody has typed, or else what they have written last: that is what they will want to change
+  const wrong = p.trouble && (boxes.find(([f, box]) => f.wanted && !box.value) ?? boxes.find(([f]) => f.id === wrote));
   card.begin = () => (wrong || (boxes.find(([, box]) => !box.value) ?? boxes[0]))[1].focus({ preventScroll: true });
   return boxes.map(([, box]) => el("div.wish", {}, box));
 }
 
 /** Names, one click each. */
-const few = (names, does) => el("div.ways.few", {}, ...names.map((c) => el("button", { type: "button", on: { click: () => does(c.id) } }, el("b", { text: c.text }), icon("down"))));
+const few = (names, does, title) => el("div.ways.few", { role: "group", "aria-label": title }, ...names.map((c) => el("button", { type: "button", on: { click: () => does(c.id) } }, el("b", { text: c.text }), icon("down"))));
 
 /** Models. Below the fields of an address or a key they are what is asked for now. */
 function choices(p, act, card) {
-  const list = few(p.choices, (id) => (entry ? entry.pick(id) : act("go", id)));
+  const list = few(p.choices, (id) => (entry ? entry.pick(id) : act("go", id)), p.choose);
   if (entry) card.begin = () => list.firstChild.focus();
   return [p.choose ? el("p.choose", { text: p.choose }) : null, list].filter(Boolean);
 }

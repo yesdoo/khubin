@@ -3,8 +3,8 @@
 **Say or type what you want, and watch it done on your own screen.** For Mac, Windows and Ubuntu, in Thai and English. *Khubin* (คู่บิน) is Thai for the one who flies beside you.
 
 > **This is a first preview.** Stay beside it while it works, and tell us what goes wrong.
-> Tried so far on test computers with Ubuntu 24.04, macOS 15, 26 and 27.0, Windows 11 and Windows Server. Not tried yet: Windows 10 itself, macOS 27.3, several monitors on a Mac or on Windows, and most of the AI
-> services with a real account.
+> Tried so far on test computers with Ubuntu 24.04, macOS 15, 26 and 27.0, Windows 11 and Windows Server. Not tried yet: Windows 10 itself, macOS 27.3, several monitors on a Mac or on Windows, and with a real
+> account most of the AI services and all of the speech services.
 
 [ภาษาไทย](README.th.md) · [Download](#download) · [What leaves your computer](PRIVACY.md) · [Security](SECURITY.md)
 
@@ -72,7 +72,9 @@ Khubin is new, so Windows does not know it yet.
 4. **Let it do something:** "Open the calculator and work out 15% of 1,290." On a Mac you first allow it to click and type. From macOS 27.3 on that takes about nine clicks, five red warnings and
    the password of an administrator. Apple shows the same ones for every program that works in other programs, and Khubin tells you what to press.
 5. **Talk instead of typing.** Speech becomes text on your computer. The first time this needs a download of 680 MB, which runs in the background.
-   If you want another speech recognition, choose a service or a computer in your own network in Settings > Voice; then the sound [goes there](PRIVACY.md#if-you-choose-another-speech-recognition).
+   In Settings > Voice you set how much silence turns the microphone off, and how sensitive it is, for instance while a television is on. You can also choose another speech recognition there, a service or [a computer in your own network](docs/speech-at-home.md); then the sound [goes there](PRIVACY.md#if-you-choose-another-speech-recognition).
+
+**From your phone, or another Mac:** Settings > Use from a phone or Mac. You see this screen there and talk into that device, through [Tailscale](https://tailscale.com). While Khubin listens to it, the bar on your computer shows a telephone.
 
 ## What you can say
 

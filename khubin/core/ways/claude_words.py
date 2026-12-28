@@ -6,7 +6,7 @@ WORDS: dict[str, tuple[str, str]] = {
     "consent": ("โหมดมาตรฐานและโหมดรอบคอบใช้ Opus 5.6 ซึ่ง Anthropic เก็บภาพหน้าจอที่ส่งไปอย่างน้อย 30 วันแล้วลบ ถ้าไม่ต้องการ ให้เลือกโหมดประหยัด",
                 "The standard and the careful mode use Opus 5.6. Anthropic keeps the pictures of your screen that it sees for at least 30 days, then deletes them. "
                 "If you do not want that, choose the light mode"),
-    "no_key.": ("ยังไม่ได้ใส่ API key ของ Claude", "There is no Claude API key yet"),
+    "no_key.": ("ยังไม่ได้ใส่คีย์ของ Claude", "There is no Claude key yet"),
     "overloaded.": ("ตอนนี้มีคนใช้ Claude เยอะ รอสักครู่แล้วลองใหม่", "Claude is very busy. Try again in a moment"),
     "bad_key.key": ("คีย์ Claude นี้ใช้ไม่ได้", "This Claude key does not work"),
     "bad_key.key_sub": ("คีย์อาจหมดอายุหรือถูกลบไปแล้ว สร้างคีย์ใหม่แล้ววางในการตั้งค่า", "It may have expired or been deleted. Create a new one and paste it in Settings"),
@@ -31,7 +31,7 @@ WORDS: dict[str, tuple[str, str]] = {
     "network.silent": ("Claude ยังไม่ตอบ ลองใหม่อีกครั้ง", "Claude does not answer. Please try again"),
     "network.broken_off": ("การเชื่อมต่อหลุด ลองใหม่อีกครั้ง", "The connection was lost. Please try again"),
     "unknown.cut_off": ("คำตอบยาวเกินไปจนถูกตัด ลองใหม่อีกครั้ง", "The answer was too long and was cut off. Please try again"),
-    "unknown.model": ("บัญชีนี้ใช้โมเดลที่เลือกไม่ได้", "This account cannot use the chosen model"),
+    "unknown.model": ("บัญชีนี้ใช้รุ่นที่เลือกไม่ได้", "This account cannot use the chosen model"),
     "unknown.model_sub": ("เลือกโหมด AI อื่นในการตั้งค่า", "Choose another AI mode in Settings"),
     "unknown.retention": ("บัญชีนี้ใช้ Opus 5.6 ไม่ได้ เพราะตั้งไว้ไม่ให้เก็บข้อมูล", "This account cannot use Opus 5.6, because it is set to keep no data"),
     "unknown.retention_sub": ("เลือกโหมดประหยัดในการตั้งค่า", "Choose the light mode in Settings"),

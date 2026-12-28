@@ -188,7 +188,8 @@ How the driver works (all proven on a virtual copy of the target desktop):
 
 Events to the ui: `state {state, text, sub}` with state one of `idle listening thinking acting paused confirm ask done
 error`; `transcript {text, final, wait}` (`wait`: they have finished, but a slower recogniser is still at work on the sentence, so
-other words may come with `final`; an empty text with `final`: what is shown was called off); `level {v}`; `say {text}`;
+other words may come with `final`; an empty text with `final`: what is shown was called off); `level {v}`; `say {text, until}` (`until:"mic"`: it says why nobody listens, and is
+over as soon as somebody does);
 `confirm {id, title, detail, note, kind, seconds|null, offer_all:bool}`; `ask {id, text}`; `mic {on, available,
 from:""|"phone"|"laptop"}` (`available`: this computer has one that can be used; `from`: the open one is that of a paired phone or
 computer); `history {items:[{asked, result, text, seconds, at, steps:[{line,
