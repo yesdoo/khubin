@@ -490,6 +490,13 @@ async def test_a_line_that_goes_dead_in_the_middle_of_an_answer(speaks, monkeypa
         await b.close()
 
 
+async def test_a_password_in_an_address_is_neither_shown_nor_logged():
+    for address in ("http://me:se@cret@127.0.0.1:1/v1", "http://me:se@cret@nobody-has-this-name.invalid.local/v1"):
+        with pytest.raises(ServiceError) as e:
+            await check(service_for(address))
+        assert e.value.says and "cret" not in str(e.value) + str(e.value.says) + str(e.value.fix)
+
+
 async def test_a_computer_at_home_that_is_switched_off():
     e = O._line_error(aiohttp.ConnectionTimeoutError("Connection timeout to host http://192.168.1.20:11434"), service_for("192.168.1.20:11434"))
     assert (e.code, e.about) == ("network", "not_running")

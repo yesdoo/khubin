@@ -115,7 +115,7 @@ class ServiceError(BrainError):
         says, fix = words.get(self.about, (None, None))
         if self.about == "credit" and service.name == "OpenAI":
             fix = f"เติมเงินที่ {BILLING}", f"Add credit at {BILLING}"
-        about = service.name or service.base, model or "?", service.base
+        about = service.name or service.place, model or "?", service.place
         self.says = (says[0].format(*about), says[1].format(*about)) if says else None
         self.fix = (fix[0].format(*about), fix[1].format(*about)) if fix else None
         return self
@@ -156,6 +156,11 @@ class Service:
     keep: int = 1                       # ... only so many of the earlier ones stay
     patience: float = 20.0              # seconds until the service at least says that it has heard us
     second_ask: float = 4.0             # for Mind: seconds of silence before the spare session is asked too. give_up is at least as long
+
+    @property
+    def place(self) -> str:
+        """Its address for the person and for the log: without the password that some have in it."""
+        return re.sub(r"//[^/]*@", "//", self.base)
 
 
 # image.context_compression is said to depend on the model and the line when it is not given. Every place has to be exact, so: never.
@@ -546,10 +551,10 @@ def _line_error(e: BaseException, service: Service) -> ServiceError:
     if at_home(urlsplit(service.base).hostname or "") and isinstance(e, aiohttp.ClientConnectorError | aiohttp.ConnectionTimeoutError):
         # In the text: a name with several addresses has several errors. wait: the first try after an update is refused although it is allowed.
         if f"[Errno {host.LAN_REFUSED}]" in str(getattr(e, "os_error", "")):
-            return ServiceError("network", f"the system does not let us reach {service.base}", "lan", wait=1.0)
+            return ServiceError("network", f"the system does not let us reach {service.place}", "lan", wait=1.0)
         if isinstance(e, aiohttp.ClientConnectorDNSError):
-            return ServiceError("network", f"nobody has the name in {service.base}", "name")
-        return ServiceError("network", f"{service.name} does not answer at {service.base}", "not_running")
+            return ServiceError("network", f"nobody has the name in {service.place}", "name")
+        return ServiceError("network", f"{service.name} does not answer at {service.place}", "not_running")
     if isinstance(e, asyncio.TimeoutError):
         return ServiceError("network", f"no sign of life from {service.name}", "line")
     # A connection that the other side had closed long ago shows that only when it is used again. A new one will do.
