@@ -395,6 +395,7 @@ class App:
         elif event == "level":
             self.ui.cast("level", v=p.get("v", 0))
         elif event == "speech_start":
+            self.hearing.wake()                         # the microphone may have been open for hours, and the laptop have been carried elsewhere
             self.second.hear("start")
         elif event in ("partial", "pause", "final"):
             if event == "pause" and here and self.welcome.listens:           # those words are for the window: nothing may begin with them

@@ -936,7 +936,7 @@ async def test_nothing_that_was_said_waits_for_a_service_that_nobody_listens_to_
     assert running.session.log[-1]["asked"] == "open the male" and not running.second.waiting
 
 
-async def test_whoever_listens_is_woken_when_a_microphone_opens(service, running):
+async def test_whoever_listens_is_woken_when_a_microphone_opens_or_a_voice_begins(service, running):
     """A server at home puts its model away when it has nothing to do, and needs seconds to load it."""
     before = running.hearing.woken
     running.mics, running.ears_ready = [{"id": "m1", "name": "Stub"}], True
@@ -945,6 +945,8 @@ async def test_whoever_listens_is_woken_when_a_microphone_opens(service, running
     running.listen_here(False)
     A.RemoteHub(running).listen(True)
     await until(lambda: running.hearing.woken == before + 2)
+    running._on_ears("speech_start", {}, None)
+    assert running.hearing.woken == before + 3, "they may have chosen that it never closes"
 
 
 class Page:

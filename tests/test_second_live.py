@@ -11,11 +11,12 @@ pytest.importorskip("khubin.core.ways.hearers", reason="the branches of 0.9.0 ar
 
 from khubin.core import app as A  # noqa: E402
 from khubin.core.ways import hearers  # noqa: E402
+from khubin.core.ways.transcribe import begun  # noqa: E402
 from tests.pace import SLOW  # noqa: E402
 from tests.test_app import running, seen, until  # noqa: E402, F401  (running is a fixture)
 from tests.test_ears_live import pytestmark, room  # noqa: E402, F401  (skips without the model)
 from tests.test_ears_sounds import CLEAR_THE_CACHE, STOP_FIRST  # noqa: E402
-from tests.ways.fake_hearing import StandIn  # noqa: E402
+from tests.ways.fake_hearing import StandIn, Trouble  # noqa: E402
 
 THEIRS = "ช่วยล้าง cache ของ Chrome ให้หน่อย"
 
@@ -95,3 +96,17 @@ async def test_a_sentence_that_waits_is_stopped_with_all_that_was_said(running, 
         assert not running.session.busy and running.session.log[-1]["result"] == "stopped"
         await asyncio.sleep(2.5)
         assert len(running.session.log) == 1, "the answer came afterwards, and changes nothing"
+
+
+async def test_a_stranger_who_has_that_address_by_now_hears_nothing_of_them(running, monkeypatch):  # noqa: F811
+    """Their microphone never closes by itself, and the laptop was carried into another network meanwhile."""
+    async with StandIn("speaches", says=THEIRS) as service:
+        me = Speaker(running, service)
+        await me.begins(monkeypatch, late=0)
+        now = time.time
+        monkeypatch.setattr(time, "time", lambda: now() + 3 * 3600)
+        service.trouble = [Trouble(404, "<h1>Not Found</h1>")] * 9
+        running.answers[:] = ['done "ok"\n'] * 9
+        await me.says(room(0.5), CLEAR_THE_CACHE, room(1.5))
+        await until(lambda: running.session.log, 5 * SLOW)
+        assert running.session.log[-1]["asked"] and service.asked and all(x.sound == begun() for x in service.asked), "it was asked for two words of ours first"

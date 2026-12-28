@@ -375,6 +375,7 @@ event came later, earlier or was another one. With a service:
 - A yes to a card has to be heard by ours. When only the service has heard one, the bar asks for the clear word or the button. A "no" or a
   "stop" counts from either. And what only the service takes for a plain command presses no key: it goes to the AI, whose steps the guard sees.
 - When the ears are started again, the microphone is lost or another service is chosen, whatever waits goes on with our words.
+- `Hearing.wake()` is called when a microphone opens, and when a voice begins: one that never closes by itself may have been open for hours.
 
 `tests/test_second.py` plays all of this at random, with ears that mishear and die, a service that is slow, silent or wrong, and somebody who
 types, presses, talks on and changes their mind.
