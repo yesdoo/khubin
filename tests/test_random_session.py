@@ -557,7 +557,7 @@ class Judge:
     def words(self, text, call, began=None):
         """A whole sentence, typed or (then began is set) spoken: it must have an effect, and only the one it can mean."""
         s, card, was, gen = self.w.s, self.w.s._card, self.w.s.busy, self.w.s.gen
-        opened = card and not card.answer.done()
+        opened = was and card and not card.answer.done()        # was: after a stop in this very moment it is still there, and about to close
         if began is not None:
             self.half_heard = self.speaking = None
         call()
