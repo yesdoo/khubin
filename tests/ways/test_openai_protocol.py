@@ -4,11 +4,13 @@ from __future__ import annotations
 import asyncio
 import datetime
 import json
+import socket
 import ssl
 import sys
 import time
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import aiohttp
 import pytest
@@ -20,8 +22,11 @@ from tests.pace import SLOW
 from tests.ways.fake_openai import Answer, StandIn, Trouble
 from khubin.core.actions import LineReader, parse_line
 from khubin.core.brain import BrainError
+from khubin import host
 from khubin.core.mind import Mind
+from khubin.core.texts import TEXTS
 from khubin.core.ways.purse import Purse
+from khubin.host import linux, mac
 
 pytestmark = pytest.mark.asyncio
 PIC = b"\xff\xd8\xffpicture"
@@ -450,6 +455,72 @@ async def test_a_line_that_goes_dead_in_the_middle_of_an_answer(speaks, monkeypa
 async def test_a_computer_at_home_that_is_switched_off():
     e = O._line_error(aiohttp.ConnectionTimeoutError("Connection timeout to host http://192.168.1.20:11434"), service_for("192.168.1.20:11434"))
     assert (e.code, e.about) == ("network", "not_running")
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="only Linux leaves a caller waiting when too many are at the door")
+async def test_the_settings_say_so_too_and_do_not_speak_of_the_internet(monkeypatch):
+    monkeypatch.setattr(O, "CONNECT", 0.2)
+    with socket.create_server(("127.0.0.1", 0), backlog=0) as door, socket.create_connection(door.getsockname()):
+        with pytest.raises(ServiceError) as e:
+            await check(service_for("%s:%d" % door.getsockname()))
+        assert e.value.about == "not_running"
+
+
+async def test_a_name_that_a_mac_holds_back_while_it_asks_the_person(monkeypatch):
+    monkeypatch.setattr(O, "LIST", 0.2)
+    loop = asyncio.get_running_loop()
+    look_up = loop.getaddrinfo
+
+    async def late(*a, **more):
+        await asyncio.sleep(0.5)
+        return await look_up(*a, **more)
+    monkeypatch.setattr(loop, "getaddrinfo", late)
+    async with StandIn(models=[{"id": "a"}], key="") as s:
+        assert await check(service_for(s.address.replace("127.0.0.1", "localhost"))) == ["a"]
+
+
+def no_way_to(address, why, kind=aiohttp.ClientConnectorError):
+    """What it becomes for us when aiohttp cannot connect."""
+    return O._line_error(kind(SimpleNamespace(host=address, port=8000, ssl=True), why), service_for(address)).worded(service_for(address))
+
+
+async def test_a_mac_that_keeps_us_out_of_the_local_network(monkeypatch):
+    """The errors are those of macOS 15.8 and 26.7: refused by the system, switched off, nobody at this port, two addresses for one name."""
+    refused, off, closed = OSError(65, "No route to host"), OSError(64, "Host is down"), OSError(61, "Connection refused")
+    two = OSError("Multiple exceptions: [Errno 51] Network is unreachable, [Errno 65] No route to host")
+    monkeypatch.setattr(host, "LAN_REFUSED", mac.LAN_REFUSED)
+    for address, why in (("192.168.1.20:11434", refused), ("http://10.0.0.7:8000/v1", refused), ("mini.local:8000", two)):
+        e = no_way_to(address, why)
+        assert (e.code, e.about, e.final) == ("network", "lan", True) and e.says == TEXTS["lan_refused"] and e.fix == TEXTS["lan_refused_sub"]
+        assert e.wait, "the first try after an update is refused although the person has allowed it"
+    assert [no_way_to("192.168.1.20:11434", why).about for why in (off, closed)] == ["not_running"] * 2
+    assert no_way_to("https://api.example.com/v1", refused).about == "line", "the way into the internet needs no permission"
+    monkeypatch.setattr(host, "LAN_REFUSED", linux.LAN_REFUSED)
+    assert no_way_to("192.168.1.20:11434", refused).about == "not_running"
+
+
+async def test_a_name_that_nobody_has():
+    why = socket.gaierror(8, "nodename nor servname provided, or not known")
+    e = no_way_to("mini.local:8000", why, aiohttp.ClientConnectorDNSError)
+    assert e.about == "name" and "mini.local" in e.says[0] and "mini.local" in e.says[1] and e.fix == TEXTS["lan_name_sub"]
+    assert no_way_to("https://api.example.com/v1", why, aiohttp.ClientConnectorDNSError).about == "line"
+
+
+async def test_the_first_try_after_an_update_is_refused_and_the_next_is_not(monkeypatch):
+    monkeypatch.setattr(host, "LAN_REFUSED", mac.LAN_REFUSED)
+    async with StandIn([Answer("done\n")], key="") as s:
+        b = OpenAIBrain("s", "m", service=service_for(s.address), warm_up=False)
+        await b.start()
+        ask, tries = b._post, []
+
+        async def refused_once(body):
+            tries.append(body)
+            if len(tries) == 1:
+                raise aiohttp.ClientConnectorError(SimpleNamespace(host="x", port=1, ssl=True), OSError(65, "No route to host"))
+            return await ask(body)
+        monkeypatch.setattr(b, "_post", refused_once)
+        assert "".join([p async for p in b.ask("go", [PIC])]) == "done\n" and len(tries) == 2
+        await b.close()
 
 
 async def test_whom_we_trust(tmp_path, monkeypatch):

@@ -32,6 +32,7 @@ except ImportError:
     except ImportError:
         zstd = None                             # type: ignore[assignment]
 
+from ... import host
 from ..brain import BrainError, Usage
 from ..texts import TEXTS
 from .net import at_home, tidy, trusted, way_out
@@ -46,6 +47,8 @@ LONGEST_ANSWER = 6000           # tokens, thinking included; ordinary answers ha
 ROOM_TO_THINK = 25_000          # the same for a model that thinks more than a little: OpenAI advises to leave at least so much
 IDLE = 50                       # seconds; a connection unused for longer is not trusted any more (a new one takes 0.05 s)
 SILENCE = 60                    # seconds without a single byte in the middle of an answer: the line is dead, and nobody will ever tell us
+CONNECT = 6                     # seconds until a computer takes our connection. One at home that is off never does, and a Mac would wait for more than a minute
+LIST, LIST_AT_HOME = 15, 45     # seconds for the list of models. While a Mac asks whether we may go into the local network it holds names back, for up to 35
 SHORT_WAIT = 3.0                # seconds that the person can wait for a service that says "in a moment"
 GRACE = 0.25                    # seconds for the last bytes, when the reader has gone after a whole line: they say what the answer has cost
 STALE = {"prewarm": 1500, "ask": 240}   # seconds: OpenAI forgets the instructions after 30 minutes, Ollama puts the model away after 5
@@ -79,18 +82,21 @@ WORDS: dict[str, tuple[tuple[str, str], tuple[str, str] | None]] = {
                     ("มักเกิดจากโปรแกรมป้องกันไวรัส เครือข่ายบริษัท หรือวันที่ในเครื่องไม่ถูกต้อง",
                      "Often the cause is a virus scanner, a company network or a wrong date on this computer")),
     "not_running": (("ไม่พบ {0} ที่ {2}", "{0} does not answer at {2}"), ("เปิดโปรแกรมนั้นก่อน แล้วลองใหม่", "Start it first, then try again")),
+    "lan": (TEXTS["lan_refused"], TEXTS["lan_refused_sub"]),
+    "name": (("ไม่พบเครื่องในเครือข่ายของคุณที่ชื่อตรงกับ {2}", "No computer in your network has the name in {2}"), TEXTS["lan_name_sub"]),
     "address": (("ที่อยู่ของ {0} ใช้ไม่ได้", "The address of {0} does not work"), ("ตรวจดูว่าลงท้ายด้วย /v1 หรือไม่", "Does it end in /v1?")),
     "request": (("{0} ไม่รับคำขอนี้", "{0} did not accept the request"), None),
 }
 # Asking once more, or the spare session, would end the same way.
-HOPELESS = {"no_key", "key", "credit", "budget", "own_budget", "model", "pictures", "privacy", "policy", "region", "verify", "certificate", "not_running", "address"}
+HOPELESS = {"no_key", "key", "credit", "budget", "own_budget", "model", "pictures", "privacy", "policy", "region", "verify", "certificate", "not_running",
+            "lan", "name", "address"}
 
 
 class ServiceError(BrainError):
     """A BrainError that also knows what to tell the person.
 
     about: no_key | key | verify | credit | budget | own_budget | rate | model | privacy | pictures | policy | region | size | server | line | certificate |
-           not_running | address | request
+           not_running | lan (the system keeps us out of the local network) | name (nobody there is called so) | address | request
     wait: after so many seconds the same question may work; None: asking again is of no use
     """
 
@@ -520,6 +526,11 @@ def _line_error(e: BaseException, service: Service) -> ServiceError:
     if isinstance(e, aiohttp.InvalidURL):
         return ServiceError("unknown", say, "address")
     if at_home(urlsplit(service.base).hostname or "") and isinstance(e, aiohttp.ClientConnectorError | aiohttp.ConnectionTimeoutError):
+        # In the text: a name with several addresses has several errors. wait: the first try after an update is refused although it is allowed.
+        if f"[Errno {host.LAN_REFUSED}]" in str(getattr(e, "os_error", "")):
+            return ServiceError("network", f"the system does not let us reach {service.base}", "lan", wait=1.0)
+        if isinstance(e, aiohttp.ClientConnectorDNSError):
+            return ServiceError("network", f"nobody has the name in {service.base}", "name")
         return ServiceError("network", f"{service.name} does not answer at {service.base}", "not_running")
     if isinstance(e, asyncio.TimeoutError):
         return ServiceError("network", f"no sign of life from {service.name}", "line")
@@ -625,7 +636,7 @@ class OpenAIBrain:
         self._used_at, self._open = now, False
         self._session = aiohttp.ClientSession(
             connector=aiohttp.TCPConnector(limit=8, keepalive_timeout=IDLE, ssl=trusted()),
-            timeout=aiohttp.ClientTimeout(total=None, sock_connect=6, sock_read=max(SILENCE, self.service.patience)),
+            timeout=aiohttp.ClientTimeout(total=None, sock_connect=CONNECT, sock_read=max(SILENCE, self.service.patience)),
             headers={"User-Agent": "khubin/1.0", "Accept-Encoding": "identity"})     # packed answers would come in lumps
         if old:
             self._chore(old.close(), "brain-old-line")
@@ -1053,8 +1064,8 @@ async def check(service: Service, key: str = "") -> list[str]:
     """Is the key right, and which models does it open? Costs nothing. Raises ServiceError when something is wrong.
 
     It cannot tell whether there is money on the account: that shows only with a question that is paid for."""
-    async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=trusted()), timeout=aiohttp.ClientTimeout(total=15),
-                                     headers={"User-Agent": "khubin/1.0"}) as session:
+    limit = aiohttp.ClientTimeout(total=LIST_AT_HOME if at_home(urlsplit(service.base).hostname or "") else LIST, sock_connect=CONNECT, sock_read=LIST)
+    async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=trusted()), timeout=limit, headers={"User-Agent": "khubin/1.0"}) as session:
         try:
             if service.check != "/models":              # OpenRouter shows its models to everybody, with a wrong key too
                 await _get(session, service, tidy(key), service.check)

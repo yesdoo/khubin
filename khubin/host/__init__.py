@@ -20,6 +20,8 @@ Words and habits:
     KEYS                dict: keys that are not the same everywhere, as the AI and people write them, see `KEYS` below
     SHELL               "bash", "zsh" or "windows" (PowerShell and cmd): whose commands core/commands.py finds harmless in a terminal
     MIC_SETTINGS        the address, for open_page, of the settings in which somebody lets programs use the microphone; "" where there are none
+    LAN_REFUSED         int: the error with which the system ends every connection to another computer in the local network at once, as long as the person has
+                        not allowed it (macOS). 0 where nobody has to
     machine()           -> str: system, version and processor as people call them, "Windows 11, build 26200, AMD64". For reports
     version()           -> (int, int): of macOS, whose settings change their names from version to version. (0, 0) elsewhere
     language()          -> str: "th" or "en", the language of this desktop: for the very first page that somebody sees
@@ -81,7 +83,7 @@ from pathlib import Path
 
 NAMES = """config_dir state_dir cache_dir models_dir runtime_dir NAME DEFAULTS TEXTS PROMPT COMMAND KEYS SHELL MIC_SETTINGS machine version language prepare trouble away guarded our_age desktop_is_gone on_end
     raised give_back_memory fast_processors spawn kill_tree python serve connect notify open_page open_folder tailscale login_is_on login_switch secret_get secret_put
-    secret_delete SECRET_PLACE check_in""".split()
+    secret_delete SECRET_PLACE check_in LAN_REFUSED""".split()
 
 # What stands in KEYS. For the plain commands (core/quick.py) and the prompt: the word for COMMAND, and one combination each.
 WAYS = ("command", "top", "bottom", "back", "forward", "reload", "full_screen")

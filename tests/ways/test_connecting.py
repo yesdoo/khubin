@@ -8,7 +8,8 @@ import pytest
 from khubin import host
 from khubin.core import ways
 from khubin.core.brain import BrainError, load
-from khubin.core.ways import chatgpt, claude, gemini, keys, openai_key, openai_protocol, other
+from khubin.core.texts import TEXTS
+from khubin.core.ways import chatgpt, claude, gemini, keys, openai_key, openai_protocol, other, way
 from khubin.host.kept_file import KeptFile, folder
 from tests.ways import fake_chatgpt, fake_gemini
 from tests.ways.fake_claude import GOOD_KEY, FakeClaude
@@ -89,6 +90,40 @@ async def test_another_service_step_by_step(acme):
     assert w.connected(t.about)
     await w.disconnect(t.about)
     assert not w.connected(t.about) and host.secret_get(f"service {acme.address}") is None
+
+
+@pytest.fixture
+def macos(monkeypatch):
+    """Says for each try to reach another computer what comes of it; after that everything works."""
+    monkeypatch.setattr(way, "AGAIN", 0.01)
+    get, answers = openai_protocol._get, []
+
+    async def _get(session, service, *more):
+        if about := answers.pop(0) if answers else "":
+            raise openai_protocol.ServiceError("network", about, about)
+        return await get(session, service, *more)
+    monkeypatch.setattr(openai_protocol, "_get", _get)
+    return answers
+
+
+async def test_it_goes_on_by_itself_when_they_have_allowed_the_local_network(home, macos):
+    async with StandIn(models=[{"id": "a"}], key="") as s:
+        macos += ["lan", "lan", "name", "lan"]                              # until they have allowed it macOS finds no names either
+        told = []
+        t = await other.WAY.connect({"address": s.address}, told.append)
+        assert (t.code, t.choices) == ("model", ["a"]) and not macos
+        assert len(told) == 5 and all(TEXTS[key][i] in told[-1].says[i] for key in ("lan_refused", "lan_refused_sub") for i in (0, 1)), "and what to press"
+        macos += ["lan", "not_running"]                                     # allowed, but the program over there does not run
+        assert "does not answer" in (await other.WAY.connect({"address": s.address}, nothing)).says[1] and not macos
+        macos += ["name"]
+        assert "has the name in" in (await other.WAY.connect({"address": s.address}, nothing)).says[1] and not macos, "nothing to wait for"
+
+
+async def test_they_never_allow_the_local_network(home, macos, monkeypatch):
+    monkeypatch.setattr(way, "THEY_DECIDE", 0.05)
+    macos += ["lan"] * 5 + ["name"] * 500
+    t = await other.WAY.connect({"address": "192.168.1.20:8000"}, nothing)
+    assert (t.kept, t.says, t.fix) == (False, TEXTS["lan_refused"], TEXTS["lan_refused_sub"]) and len(macos) > 400
 
 
 def test_what_is_missing_is_no_key_and_not_a_crash(home):

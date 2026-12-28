@@ -448,6 +448,11 @@ Before the first picture goes out `load()` raises `BrainError("consent")` when t
 at the pictures, and Anthropic keeps what Opus 5.6 sees for 30 days. Anthropic does not let other programs offer the sign-in with a Claude subscription, so
 there is none here, neither in the program nor in its documentation.
 
+**Another computer in the local network** needs a permission of its own on a Mac (Apple's TN3179; tried on 15.8, 26.7 and 27.0). macOS asks at the first connection, and
+refuses that one and all others at once, with `host.LAN_REFUSED`, until the person has said yes, there or in System Settings > Privacy & Security > Local Network. So
+`once_allowed` in `way.py` goes on trying while somebody connects something. The internet, this computer, addresses behind the router and those of Tailscale need no
+permission. A `.local` name is held back while macOS asks, for up to 35 seconds, and not found after a no.
+
 A new way is a file with a class `Way` (name, costs, privacy, `connect` with a real test question, `disconnect`, `consent`, `brain`) and a class that keeps the interface
 `Brain`; `ways()` in `ways/__init__.py` lists it, and `tests/ways/test_whole.py` wants a stand-in for it: a click has to arrive at the right pixel. Every sentence that is the same
 for every AI names none (`core/texts.py`); a way brings along those that name its own.

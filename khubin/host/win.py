@@ -28,6 +28,7 @@ NAME = "win"
 COMMAND = "ctrl"
 SHELL = "windows"
 MIC_SETTINGS = "ms-settings:privacy-microphone"
+LAN_REFUSED = 0
 SECRET_PLACE = ("ตัวจัดการข้อมูลประจำตัวของ Windows", "the Credential Manager of Windows")
 APP = "KhubinDesktop.Khubin"          # by this name Windows knows us in the taskbar: the installer has it too
 OLDEST = 19045                  # the build of Windows 10 22H2
