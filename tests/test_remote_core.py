@@ -163,6 +163,18 @@ async def test_the_button_on_the_bar_ends_the_listening_to_a_phone(running, phon
     assert not seen(running, "ears", "pcm")
 
 
+async def test_stop_on_the_phone_is_over_a_sentence_whose_first_words_are_still_on_their_way(running, phone):       # noqa: F811
+    """The ears had told of them just before they heard that nobody listens any more: "delete everything" began after Stop."""
+    await phone.send("listen", on=True)
+    await until(lambda: running.session.mic_on)
+    running._on_ears("speech_start", {}, None)
+    await phone.send("stop")
+    await phone.next("stopped")
+    running._on_ears("pause", {"text": "delete everything", "n": 1}, None)
+    running._on_ears("final", {"text": "delete everything", "n": 1, "cut": True}, None)
+    assert not running.session.busy and not running.session.mic_on
+
+
 async def test_whoever_speaks_at_the_computer_takes_the_microphone_from_the_phone(running, phone):       # noqa: F811
     """The phone went on saying that it was listened to, and when it was put away the computer went deaf."""
     await phone.send("listen", on=True)
