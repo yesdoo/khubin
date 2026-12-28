@@ -476,8 +476,8 @@ class Judge:
 
     def closes(self):
         """The microphone, by itself."""
-        quiet, most = now() - max((x.t1 for x in self.w.said if x.words and x.what != "noise" and x.t0 < now() - .3), default=0), self.w.app.settings["mic_off_s"]
-        if quiet < most - 1:
+        quiet = now() - max((x.t1 for x in self.w.said if x.words and x.what != "noise" and x.t0 < now() - .3), default=0)
+        if quiet < self.w.app.settings["mic_off_s"] - 1:
             self.fault("the microphone closes:", f"{quiet:.1f} s after they have spoken")
 
     def in_the_end(self):

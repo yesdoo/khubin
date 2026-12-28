@@ -551,7 +551,7 @@ class Session:
     # ================================================================ a request, from its first word to its end
 
     def _run(self, t: Task, plain: str = "") -> None:
-        self.task, self.trouble_code = t, ""
+        self.task, self.trouble_code, self.agreed = t, "", ""
         self._runner = asyncio.create_task(self._work(t, plain), name=f"request-{t.n}")
         # As a callback and not inside _work: a request that is stopped before it has begun must end properly too.
         self._runner.add_done_callback(lambda _: self._finish(t))
