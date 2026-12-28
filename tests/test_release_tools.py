@@ -112,6 +112,13 @@ def test_the_page_of_a_release_tells_about_this_one(project):
     assert not release.exists() or "--notes-file packaging/notes.md" in release.read_text("utf-8")
 
 
+def test_who_sees_only_the_page_of_a_release_learns_what_it_needs_and_what_leaves_the_computer():
+    halves = (PROJECT / "packaging/notes.md").read_text("utf-8").split("\n---\n")
+    for half, readme in zip(halves, ("README.th.md", "README.md"), strict=True):
+        needs = re.search(r"Khubin-mac\.dmg\)\*\* \|.*\| (.+) \|", (PROJECT / readme).read_text("utf-8"))[1]
+        assert f"({needs})" in half and "/blob/main/PRIVACY.md)" in half, readme
+
+
 def test_how_to_open_it_the_first_time_stands_where_the_page_of_a_release_leads():
     """The link led to the table with the downloads, and what to press when a Mac or Windows refuses stood three screens of a phone below."""
     from tools.check_release import slug
