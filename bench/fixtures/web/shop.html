@@ -1,0 +1,124 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Shop</title>
+<link rel="stylesheet" href="/static/base.css"><script src="/static/base.js"></script>
+<style>
+:root { --accent: #9a3f12; --soft: #fbeee4; --bg: #faf7f2; --line: #eadfd2 }
+.bar { position: sticky; top: 0; z-index: 9 } .find { position: relative; width: 420px } .find svg { position: absolute; left: 12px; top: 10px; color: var(--quiet) }
+.find input { padding-left: 40px !important; border-radius: 24px !important }
+.hero { background: linear-gradient(100deg, #3a2318, #7a4526); color: #fff; border-radius: 16px; padding: 30px 36px; display: flex; align-items: center; gap: 30px; margin-bottom: 26px }
+.hero p { opacity: .85; margin-top: 6px } .page { max-width: 1240px }
+.cols { display: grid; grid-template-columns: 210px 1fr; gap: 28px; align-items: start } .side { display: grid; gap: 20px; position: sticky; top: 90px }
+.side fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 9px } .side legend { font-weight: 600; padding: 0; margin-bottom: 9px }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 18px }
+.good { overflow: hidden; display: flex; flex-direction: column } .good .art { background: #f3ebe0; display: grid; place-items: center; height: 190px; cursor: pointer }
+.good .art svg { height: 160px } .good .in { padding: 14px 16px 16px; display: grid; gap: 4px; flex: 1; align-content: start } .good a { color: inherit; font-weight: 600 }
+.good .row { margin-top: auto; padding-top: 10px } .price { font-weight: 700; font-size: 17px }
+.cartb { position: relative } .cartb b { position: absolute; top: -6px; right: -6px; background: var(--accent); color: #fff; border-radius: 12px; font-size: 12px; padding: 0 6px; min-width: 20px; text-align: center }
+.item { display: grid; grid-template-columns: 1fr 1fr; gap: 44px } .item .art { background: #f3ebe0; border-radius: 16px; display: grid; place-items: center; min-height: 460px } .item .art svg { height: 380px }
+.choice { display: flex; gap: 8px; flex-wrap: wrap } .choice button[aria-checked=true] { border-color: var(--accent); background: var(--soft); color: var(--accent); font-weight: 600 }
+.step { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: #fff } .step button { border: 0; padding: 8px 10px; background: none }
+.step span { min-width: 34px; text-align: center; font-weight: 600 } .field { display: grid; gap: 7px; margin-top: 18px }
+.line { display: grid; grid-template-columns: 74px 1fr auto 100px 40px; gap: 16px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line) } .line .art { background: #f3ebe0; border-radius: 8px;
+  height: 74px; display: grid; place-items: center } .line .art svg { height: 62px } .sum { padding: 20px; display: grid; gap: 12px; position: sticky; top: 90px }
+.sum .row { justify-content: space-between } .two { display: grid; grid-template-columns: 1fr 340px; gap: 26px; align-items: start } .opt { padding: 13px 16px; display: flex; gap: 12px; align-items: flex-start; cursor: pointer }
+.opt + .opt { border-top: 1px solid var(--line) } .opt:has(:checked) { background: var(--soft) } .opt input { margin-top: 3px }
+</style></head><body>
+<header class="bar"><a class="logo" href="#/"><span class="dot" style="background:var(--accent)">ด</span><span id="brand"></span></a>
+<form class="find" id="find" role="search"></form><span class="space"></span><button class="cartb plain" id="cartb"></button></header><div class="page" id="app"></div>
+<script>
+let S; const ROAST = { light: t("คั่วอ่อน", "Light roast"), medium: t("คั่วกลาง", "Medium roast"), dark: t("คั่วเข้ม", "Dark roast") };
+const KIND = { beans: t("เมล็ดกาแฟ", "Coffee beans"), drip: t("กาแฟดริปซอง", "Drip bags"), milk: t("นม", "Milk"), gear: t("อุปกรณ์", "Gear") };
+const GRIND = { bean: t("เมล็ด ไม่บด", "Whole beans"), coarse: t("บดหยาบ", "Coarse"), medium: t("บดกลาง", "Medium"), fine: t("บดละเอียด", "Fine") };
+const name = p => t(p.th, p.en), size = s => s === "1" ? "" : s === "1000" ? t("1 กก.", "1 kg") : s + t(" กรัม", " g"), of = id => S.products.find(p => p.id === id);
+const total = () => S.cart.reduce((a, c) => a + of(c.product).price[c.size] * c.qty, 0), off = () => S.coupon ? total() - Math.round(total() * .9) : 0;
+let kinds = new Set(), roasts = new Set();
+$("#brand").textContent = t("ดอยดี คอฟฟี่", "Doi Dee Coffee");
+$("#find").innerHTML = icon("search") + `<input name="search" aria-label="${t("ค้นหาสินค้า", "Search products")}" placeholder="${t("ค้นหาสินค้า", "Search products")}">`;
+$("#find").onsubmit = async e => { e.preventDefault(); S.query = $("#find input").value.trim(); act("browse", { query: S.query }); location.hash === "#/" || !location.hash ? draw() : location.hash = "#/"; };
+$("#cartb").onclick = () => location.hash = "#/cart";
+
+function art(p) {
+  const c = p.colour, label = esc(p.en.split(" ").slice(0, 2).join(" "));
+  if (p.kind === "beans") return `<svg viewBox="0 0 120 160" role="img" aria-label="${esc(name(p))}"><path d="M22 26h76l6 118a8 8 0 0 1-8 8H24a8 8 0 0 1-8-8z" fill="${c}"/><path d="M22 26l4-16h68l4 16z" fill="${c}" opacity=".8"/>
+    <path d="M26 10h68" stroke="#fff" stroke-opacity=".35" stroke-width="3"/><circle cx="60" cy="48" r="7" fill="#fff" opacity=".28"/><rect x="28" y="66" width="64" height="56" rx="4" fill="#fbf6ee"/>
+    <text x="60" y="88" text-anchor="middle" font-size="9.500" font-weight="700" fill="#2b1c14">${label}</text><path d="M40 98h40M46 106h28" stroke="${c}" stroke-width="2"/></svg>`;
+  if (p.kind === "milk") return `<svg viewBox="0 0 120 160" role="img" aria-label="${esc(name(p))}"><path d="M34 40l12-24h28l12 24v108H34z" fill="${c}"/><path d="M34 40h52v14H34z" fill="#fff" opacity=".5"/><text x="60" y="96" text-anchor="middle" font-size="15" font-weight="700" fill="#5a4a2a">OAT</text></svg>`;
+  if (p.kind === "drip") return `<svg viewBox="0 0 140 160" role="img" aria-label="${esc(name(p))}"><path d="M16 52h108v92H16z" fill="${c}"/><path d="M16 52l14-22h80l14 22z" fill="${c}" opacity=".75"/><rect x="34" y="74" width="72" height="42" rx="4" fill="#fbf6ee"/><text x="70" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#2b1c14">DRIP 10</text></svg>`;
+  return `<svg viewBox="0 0 140 160" role="img" aria-label="${esc(name(p))}">${p.id === "dripper" ? `<path d="M26 40h88l-32 58H58z" fill="${c}" stroke="#c9c2b4" stroke-width="2"/><rect x="40" y="98" width="60" height="9" rx="4" fill="${c}" stroke="#c9c2b4" stroke-width="2"/><path d="M112 52c18 0 18 26 0 26" fill="none" stroke="#c9c2b4" stroke-width="6"/>` :
+    `<rect x="48" y="46" width="44" height="92" rx="9" fill="${c}"/><rect x="54" y="36" width="32" height="12" rx="4" fill="#39424a"/><path d="M70 36V24h40" stroke="#39424a" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="112" cy="24" r="8" fill="#7a4526"/>`}</svg>`;
+}
+const stars = p => `<span class="small quiet">★ ${p.stars.toFixed(1)}</span>`;
+async function refresh() { S = await get(); draw(); }
+async function put(data) { try { await act("add", data); toast(t("ใส่ตะกร้าแล้ว", "Added to cart")); } catch (e) { toast(e.message); } S = await get(); badge(); }
+function badge() { const n = S.cart.reduce((a, c) => a + c.qty, 0); $("#cartb").innerHTML = icon("cart") + t("ตะกร้า", "Cart") + (n ? `<b>${n}</b>` : ""); }
+
+function home() {
+  document.title = t("ดอยดี คอฟฟี่ – กาแฟไทยคั่วใหม่ทุกสัปดาห์", "Doi Dee Coffee – freshly roasted Thai coffee");
+  const words = S.query.toLowerCase().split(/\s+/).filter(Boolean);
+  let list = S.products.filter(p => (!kinds.size || kinds.has(p.kind)) && (!roasts.size || roasts.has(p.roast)) && words.every(w => (p.th + p.en + p.note_th + p.note_en + (ROAST[p.roast] || "") + KIND[p.kind]).toLowerCase().includes(w)));
+  const low = p => Math.min(...Object.values(p.price)); if (S.sort) list = [...list].sort((a, b) => S.sort === "cheap" ? low(a) - low(b) : S.sort === "dear" ? low(b) - low(a) : b.stars - a.stars);
+  const ticks = (all, on, key) => Object.entries(all).map(([k, v]) => `<label class="row"><input type="checkbox" data-${key}="${k}" ${on.has(k) ? "checked" : ""}>${v}</label>`).join("");
+  $("#app").innerHTML = `<section class="hero"><div><h1>${t("คั่วใหม่ทุกวันอังคาร ส่งถึงบ้านวันพฤหัส", "Roasted every Tuesday, at your door by Thursday")}</h1><p>${t("ใช้โค้ด NEWYEAR ลด 10% ทั้งตะกร้า ถึงสิ้นเดือนนี้", "Use the code NEWYEAR for 10% off until the end of the month")}</p></div></section>
+    <div class="cols"><aside class="side"><fieldset><legend>${t("ประเภท", "Type")}</legend>${ticks(KIND, kinds, "kind")}</fieldset><fieldset><legend>${t("ระดับการคั่ว", "Roast")}</legend>${ticks(ROAST, roasts, "roast")}</fieldset></aside>
+    <section><div class="row" style="margin-bottom:16px"><h2>${S.query ? t(`ผลค้นหา “${esc(S.query)}”`, `Results for “${esc(S.query)}”`) : t("สินค้าทั้งหมด", "All products")}</h2><span class="quiet small">${t(`${list.length} รายการ`, `${list.length} items`)}</span>
+    ${S.query ? `<button class="plain small" id="clear">${icon("close")}${t("ล้างคำค้น", "Clear")}</button>` : ""}<span class="space"></span><label class="row small"><span>${t("เรียงตาม", "Sort by")}</span><select id="sort" style="width:190px" aria-label="${t("เรียงตาม", "Sort by")}">
+    <option value="">${t("แนะนำ", "Featured")}</option><option value="cheap">${t("ราคาต่ำไปสูง", "Price: low to high")}</option><option value="dear">${t("ราคาสูงไปต่ำ", "Price: high to low")}</option><option value="stars">${t("คะแนนรีวิว", "Rating")}</option></select></label></div>
+    <div class="grid">${list.map(p => `<div class="card good" data-spot="${p.id}"><div class="art" data-open="${p.id}">${art(p)}</div><div class="in"><a href="#/p/${p.id}">${esc(name(p))}</a><span class="small quiet">${p.roast ? ROAST[p.roast] + " · " : ""}${esc(t(p.note_th, p.note_en))}</span>${stars(p)}
+      <div class="row"><span class="price">${money(low(p))}</span>${p.kind === "beans" ? `<span class="small quiet">/ 250 ${t("กรัม", "g")}</span>` : ""}<span class="space"></span><button data-add="${p.id}" aria-label="${t("ใส่ตะกร้า", "Add to cart")} ${esc(name(p))}">${icon("plus")}</button></div></div></div>`).join("") ||
+      `<p class="quiet">${t("ไม่พบสินค้าที่ตรงกับเงื่อนไข", "Nothing matches.")}</p>`}</div></section></div>`;
+  $("#sort").value = S.sort; $("#sort").onchange = e => { S.sort = e.target.value; act("browse", { sort: S.sort }); draw(); };
+  if ($("#clear")) $("#clear").onclick = () => { S.query = ""; $("#find input").value = ""; act("browse", { query: "" }); draw(); };
+  for (const [key, on] of [["kind", kinds], ["roast", roasts]]) $$(`[data-${key}]`).forEach(b => b.onchange = () => { on.has(b.dataset[key]) ? on.delete(b.dataset[key]) : on.add(b.dataset[key]); draw(); });
+  $$("[data-open]").forEach(b => b.onclick = () => location.hash = "#/p/" + b.dataset.open);
+  $$("[data-add]").forEach(b => b.onclick = () => { const p = of(b.dataset.add); put(p.kind === "beans" ? { product: p.id, size: "250", grind: "bean", qty: 1 } : { product: p.id, size: "1", qty: 1 }); });
+}
+let want = {};
+function item(id) {
+  const p = of(id); if (!p) return location.hash = "#/";
+  if (want.id !== id) want = { id, size: Object.keys(p.price)[0], grind: p.kind === "beans" ? "bean" : "", qty: 1 };
+  document.title = `${name(p)} – ${t("ดอยดี คอฟฟี่", "Doi Dee Coffee")}`;
+  const choices = (all, now, key) => `<div class="choice" role="radiogroup">${all.map(([k, v]) => `<button role="radio" aria-checked="${k === now}" data-${key}="${k}">${v}</button>`).join("")}</div>`;
+  $("#app").innerHTML = `<p style="margin-bottom:16px"><a href="#/">${t("← สินค้าทั้งหมด", "← All products")}</a></p><div class="item"><div class="art">${art(p)}</div><div><h1>${esc(name(p))}</h1><p class="quiet">${p.roast ? ROAST[p.roast] + " · " : ""}${esc(t(p.note_th, p.note_en))}</p>
+    ${stars(p)}<p class="price" style="font-size:28px;margin-top:12px">${money(p.price[want.size])}</p>
+    ${p.kind === "beans" ? `<div class="field"><span class="bold">${t("ขนาด", "Size")}</span>${choices(Object.keys(p.price).map(k => [k, size(k)]), want.size, "size")}</div><div class="field"><span class="bold">${t("การบด", "Grind")}</span>${choices(Object.entries(GRIND), want.grind, "grind")}</div>` : ""}
+    <div class="field"><span class="bold">${t("จำนวน", "Quantity")}</span><div class="row"><div class="step"><button data-id="minus" aria-label="${t("ลดจำนวน", "Less")}">${icon("minus")}</button><span>${want.qty}</span><button data-id="plus" aria-label="${t("เพิ่มจำนวน", "More")}">${icon("plus")}</button></div></div></div>
+    <div class="row" style="margin-top:26px"><button class="main" id="put" style="padding:11px 26px">${icon("cart")}${t("ใส่ตะกร้า", "Add to cart")}</button><button id="go" style="padding:11px 20px">${t("ไปที่ตะกร้า", "Go to cart")}</button></div></div></div>`;
+  $$("[data-size]").forEach(b => b.onclick = () => { want.size = b.dataset.size; draw(); }); $$("[data-grind]").forEach(b => b.onclick = () => { want.grind = b.dataset.grind; draw(); });
+  $("[data-id=minus]").onclick = () => { want.qty = Math.max(1, want.qty - 1); draw(); }; $("[data-id=plus]").onclick = () => { want.qty = Math.min(20, want.qty + 1); draw(); };
+  $("#put").onclick = () => put({ product: id, size: want.size, grind: want.grind, qty: want.qty }); $("#go").onclick = () => location.hash = "#/cart";
+}
+const sums = () => `<div class="row"><span>${t("รวมสินค้า", "Items")}</span><span>${money(total())}</span></div>${off() ? `<div class="row" style="color:var(--good)"><span>${t("ส่วนลด NEWYEAR", "NEWYEAR discount")}</span><span>−${money(off())}</span></div>` : ""}
+  <div class="row"><span>${t("ค่าส่ง", "Delivery")}</span><span>${t("ฟรี", "Free")}</span></div><div class="row bold" style="font-size:18px;border-top:1px solid var(--line);padding-top:12px"><span>${t("ยอดรวม", "Total")}</span><span>${money(total() - off())}</span></div>`;
+function cart() {
+  document.title = `${t("ตะกร้าสินค้า", "Cart")} – ${t("ดอยดี คอฟฟี่", "Doi Dee Coffee")}`;
+  if (!S.cart.length) return $("#app").innerHTML = `<div style="text-align:center;padding:90px 0" class="quiet">${icon("cart", 'style="width:56px;height:56px"')}<h2>${t("ตะกร้ายังว่างอยู่", "Your cart is empty")}</h2><p><a href="#/">${t("เลือกซื้อกาแฟ", "Browse coffee")}</a></p></div>`;
+  $("#app").innerHTML = `<h1 style="margin-bottom:18px">${t("ตะกร้าสินค้า", "Cart")}</h1><div class="two"><div class="card">${S.cart.map((c, i) => { const p = of(c.product); return `<div class="line"><div class="art">${art(p)}</div><div><a href="#/p/${p.id}" class="bold" style="color:inherit">${esc(name(p))}</a>
+    <div class="small quiet">${[size(c.size), GRIND[c.grind]].filter(Boolean).join(" · ")}</div></div><div class="step"><button data-less="${i}" aria-label="${t("ลดจำนวน", "Less")} ${esc(name(p))}">${icon("minus")}</button><span>${c.qty}</span><button data-more="${i}" aria-label="${t("เพิ่มจำนวน", "More")} ${esc(name(p))}">${icon("plus")}</button></div>
+    <span class="bold right">${money(p.price[c.size] * c.qty)}</span><button class="icon" data-gone="${i}" aria-label="${t("นำออกจากตะกร้า", "Remove from cart")} ${esc(name(p))}">${icon("trash")}</button></div>`; }).join("")}</div>
+    <aside class="card sum"><form class="row" id="coupon"><input name="code" aria-label="${t("โค้ดส่วนลด", "Discount code")}" placeholder="${t("โค้ดส่วนลด", "Discount code")}" value="${esc(S.coupon)}"><button>${t("ใช้โค้ด", "Apply")}</button></form><span class="error"></span>${sums()}
+    <button class="main" id="pay" style="padding:11px">${t("ดำเนินการสั่งซื้อ", "Go to checkout")}</button></aside></div>`;
+  const qty = async (i, n) => { await act("qty", { ...S.cart[i], qty: n }); refresh(); };
+  $$("[data-less]").forEach(b => b.onclick = () => qty(+b.dataset.less, S.cart[+b.dataset.less].qty - 1)); $$("[data-more]").forEach(b => b.onclick = () => qty(+b.dataset.more, S.cart[+b.dataset.more].qty + 1)); $$("[data-gone]").forEach(b => b.onclick = () => qty(+b.dataset.gone, 0));
+  $("#coupon").onsubmit = async e => { e.preventDefault(); try { await act("coupon", { code: $("[name=code]").value }); refresh(); } catch (x) { $(".error").textContent = x.message; } };
+  $("#pay").onclick = () => location.hash = "#/checkout";
+}
+function checkout() {
+  if (!S.cart.length) return location.hash = "#/cart";
+  document.title = `${t("สั่งซื้อ", "Checkout")} – ${t("ดอยดี คอฟฟี่", "Doi Dee Coffee")}`;
+  const group = (key, title, all) => `<h2 style="margin:24px 0 10px">${title}</h2><div class="card">${all.map(([k, a, b]) => `<label class="opt"><input type="radio" name="${key}" value="${k}" aria-label="${esc(a)}"><span><b>${esc(a)}</b><br><span class="small quiet">${esc(b)}</span></span></label>`).join("")}</div>`;
+  $("#app").innerHTML = `<h1>${t("สั่งซื้อ", "Checkout")}</h1><div class="two"><div>${group("address", t("ส่งไปที่", "Deliver to"), S.addresses.map(a => [a.id, t(a.th, a.en), a.line]))}
+    ${group("ship", t("การจัดส่ง", "Delivery"), [["standard", t("ส่งปกติ 2–3 วัน", "Standard, 2–3 days"), t("ฟรี", "Free")], ["express", t("ส่งด่วนพรุ่งนี้", "Express, tomorrow"), t("ฟรีช่วงปีใหม่", "Free this month")]])}
+    ${group("pay", t("วิธีชำระเงิน", "Payment"), [["cod", t("เก็บเงินปลายทาง", "Cash on delivery"), t("จ่ายเมื่อได้รับของ", "Pay when it arrives")], ["transfer", t("โอนผ่านธนาคาร", "Bank transfer"), t("ส่งสลิปภายใน 24 ชั่วโมง", "Send the slip within 24 hours")], ["card", t("บัตรเครดิต", "Credit card"), t("กรอกเลขบัตรในหน้าถัดไป", "Card number on the next page")]])}
+    <h2 style="margin:24px 0 10px">${t("หมายเหตุถึงร้าน", "Note to the shop")}</h2><textarea name="note" rows="3" aria-label="${t("หมายเหตุถึงร้าน", "Note to the shop")}"></textarea></div>
+    <aside class="card sum" style="margin-top:58px">${S.cart.map(c => `<div class="row small"><span>${esc(name(of(c.product)))} ${size(c.size)} × ${c.qty}</span><span>${money(of(c.product).price[c.size] * c.qty)}</span></div>`).join("")}${sums()}<span class="error"></span>
+    <button class="main" id="order" style="padding:12px;font-size:16px">${t("ยืนยันสั่งซื้อ", "Place order")} ${money(total() - off())}</button></aside></div>`;
+  $("[name=ship][value=standard]").checked = true;
+  $("#order").onclick = async () => { const v = n => $(`[name=${n}]:checked`)?.value || "";
+    try { const r = await act("order", { address: v("address"), ship: v("ship"), pay: v("pay"), note: $("[name=note]").value }); S = await get(); location.hash = "#/done/" + r.id; } catch (e) { $(".error").textContent = e.message; } };
+}
+function done(id) { document.title = t("สั่งซื้อสำเร็จ", "Order placed"); $("#app").innerHTML = `<div style="text-align:center;padding:80px 0"><span class="dot" style="background:var(--good);width:64px;height:64px">${icon("check", 'style="width:34px;height:34px"')}</span>
+  <h1 style="margin-top:18px">${t("ขอบคุณสำหรับคำสั่งซื้อ", "Thank you for your order")}</h1><p class="quiet">${t("เลขที่คำสั่งซื้อ", "Order number")} ${esc(id)}</p><p style="margin-top:20px"><a href="#/">${t("กลับหน้าร้าน", "Back to the shop")}</a></p></div>`; }
+function draw() { badge(); const [, a, b] = location.hash.split("/"); a === "p" ? item(b) : a === "cart" ? cart() : a === "checkout" ? checkout() : a === "done" ? done(b) : home(); tellSpots(); }
+addEventListener("hashchange", async () => { S = await get(); draw(); scrollTo(0, 0); note("went", { to: location.hash }); });
+refresh();
+</script></body></html>
