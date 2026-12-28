@@ -28,7 +28,7 @@
 ## ถ้าต่อไม่ได้
 
 - ทั้งสองเครื่องต้องอยู่ในเครือข่ายเดียวกัน และไฟร์วอลล์ของเครื่องที่ช่วยฟังต้องยอมให้เครื่องอื่นเข้า
-- ช้าเกินไป: ใช้รุ่นที่เล็กกว่า เปลี่ยน `1.7B` ในบรรทัดข้างบนเป็น `0.6B` แล้วโหลดแค่ 1 GB
+- ช้าเกินไป: ใช้รุ่นที่เล็กกว่า เปลี่ยน `1.7B` ในบรรทัดข้างบนเป็น `0.6B` แล้วโหลดแค่ 1 GB ส่วน Ollama ใช้ `gemma4:e2b`
 - ใช้ Whisper: เลือก large-v3 และต้องมีการ์ดจอ รุ่นที่เล็กกว่านั้นฟังไทยผิดมากกว่าของคู่บินเองสองถึงสี่เท่า
 - LM Studio แปลงเสียงเป็นข้อความไม่ได้
 
@@ -68,7 +68,7 @@ Khubin lets it listen to one sentence, and tells you what it has heard and how l
 ## If it does not connect
 
 - Both computers have to be in the same network, and the firewall of the one that listens has to let others in.
-- It is too slow: take the smaller model, with `0.6B` instead of `1.7B` in the line above. That one fetches 1 GB.
+- It is too slow: take the smaller model, with `0.6B` instead of `1.7B` in the line above. That one fetches 1 GB. With Ollama it is `gemma4:e2b`.
 - For Whisper take large-v3, with a graphics card. The smaller ones make two to four times as many mistakes in Thai as Khubin's own.
 - LM Studio cannot turn speech into text.
 
