@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import tempfile
+from contextlib import suppress
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -53,6 +54,7 @@ class Purse:
         v["today"], v["month"] = v["today"] + usd, v["month"] + usd
         if self.path is None:
             return
+        tmp = ""
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True, mode=host.PRIVATE)
             fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".spent-")
@@ -61,6 +63,9 @@ class Purse:
             os.replace(tmp, self.path)
         except OSError as e:
             log.error("what was spent could not be written down: %s", e)
+            if tmp:                                     # a full disk, or on Windows somebody who just reads the old one: one more would stay each time
+                with suppress(OSError):
+                    os.unlink(tmp)
 
     def show(self, u: Usage) -> None:
         """How much of the budget is gone, in the words in which the bar hears of a limit."""
