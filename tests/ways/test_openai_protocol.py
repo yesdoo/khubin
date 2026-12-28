@@ -376,6 +376,23 @@ async def test_what_only_the_headers_say():
     assert explain(429, slow, {"x-ratelimit-limit-req-minute": "0"}).about == "credit", "Mistral, before anybody has paid: that does not pass by itself"
 
 
+@pytest.mark.parametrize("after", ["nan", "inf", "-inf", "1e999", "-5", "1" + "0" * 400, "soon", "Fri, 31 Dec 99999 23:59:59 GMT"])
+@pytest.mark.parametrize("field", ["retry-after", "retry-after-ms"])
+async def test_a_wait_that_makes_no_sense_is_none(field, after):
+    for body in ('{"message": "Rate limit exceeded"}', '{"error": {"code": "spend_limit"}}'):
+        e = explain(429, body, {field: after})
+        assert (e.about, e.wait) in (("rate", 1.0), ("budget", None)) and (e.resets_at or 0) < time.time() + 60
+
+
+@pytest.mark.parametrize("body", ["<" * 60_000, "< a" * 20_000, json.dumps({"error": {"message": "x", "metadata": {"raw": "<" * 60_000}}}),
+                                  '{"error":{"metadata":{"raw":' * 600 + '"' + "x" * 200_000 + '"' + "}}}" * 600, json.dumps({"error": {"code": "image " * 100_000}})])
+async def test_no_complaint_keeps_us_busy(body):
+    """While we read it nobody hears a stop. The first one took a second and a half, and a megabyte of it six minutes."""
+    t = time.monotonic()
+    e = explain(400, body)
+    assert time.monotonic() - t < 0.3 * SLOW and len(str(e)) < 2000
+
+
 async def test_a_short_wait_is_waited_for_and_a_long_one_is_not():
     busy = {"error": {"message": "Rate limit reached for gpt-6.2-sol", "type": "tokens", "param": None, "code": "rate_limit_exceeded"}}
     async with StandIn([Trouble(429, busy, {"retry-after-ms": "80"}), "look\n", Trouble(429, busy, {"retry-after": "56"}), Trouble(429, busy, {"x-should-retry": "false"})]) as s:
@@ -785,6 +802,9 @@ async def test_the_price_that_a_service_names():
     assert named({"cost": .95, "is_byok": False, "cost_details": {"upstream_inference_cost": 19}}) == .95 and named({"cost": 0}) == 0
     assert named({"cost": .01, "is_byok": True, "cost_details": {"upstream_inference_cost": .2}}) == pytest.approx(.21)
     assert named({"cost": {"input_tokens_cost": .1, "total_cost": .3}}) == .3 and named({"prompt_tokens": 5}) is None, "Perplexity"
+    for odd in ("x", [1], {"upstream_inference_cost": "x"}, None):
+        assert named({"cost": .01, "is_byok": True, "cost_details": odd}) == .01
+    assert named({"cost_in_usd_ticks": 10**400}) > 1e200, "more than fits into a number of dollars"
 
 
 @pytest.mark.parametrize("address,model,dollars", [

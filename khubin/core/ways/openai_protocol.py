@@ -50,6 +50,7 @@ SILENCE = 60                    # seconds without a single byte in the middle of
 CONNECT = 6                     # seconds until a computer takes our connection. One at home that is off never does, and a Mac would wait for more than a minute
 LIST, LIST_AT_HOME = 15, 45     # seconds for the list of models. While a Mac asks whether we may go into the local network it holds names back, for up to 35
 SHORT_WAIT = 3.0                # seconds that the person can wait for a service that says "in a moment"
+A_YEAR = 366 * 86400            # seconds: whoever asks us to wait for longer has made a mistake
 GRACE = 0.25                    # seconds for the last bytes, when the reader has gone after a whole line: they say what the answer has cost
 STALE = {"prewarm": 1500, "ask": 240}   # seconds: OpenAI forgets the instructions after 30 minutes, Ollama puts the model away after 5
 PICTURE = 1436                  # tokens of a picture of 1456x819: 46 x 26 patches of 32 px, times 1.2
@@ -258,14 +259,14 @@ def _sum(p: tuple[float, ...], read: int, cached: int, stored: int, wrote: int) 
 def named_price(u: Mapping[str, Any]) -> float | None:
     """What an answer has cost, when the service says so."""
     if isinstance(ticks := u.get("cost_in_usd_ticks"), (int, float)):           # xAI
-        return ticks / 1e10
+        return min(ticks, 1e300) / 1e10
     cost = u.get("cost")
     if isinstance(cost, dict):                                                  # Perplexity
         cost = cost.get("total_cost")
     if not isinstance(cost, (int, float)):
         return None
-    if u.get("is_byok"):                                                        # OpenRouter with a key of another company: that one sends a bill too
-        cost += (u.get("cost_details") or {}).get("upstream_inference_cost") or 0
+    if u.get("is_byok") and isinstance(more := u.get("cost_details"), dict) and isinstance(theirs := more.get("upstream_inference_cost"), (int, float)):
+        cost += theirs                                                          # OpenRouter with a key of another company: that one sends a bill too
     return cost
 
 
@@ -283,7 +284,7 @@ def _read_error(body: str) -> tuple[str, str, str]:
     try:
         d = json.loads(body)
     except (ValueError, RecursionError):
-        return "", "", re.sub(r"<[^>]*>|\s+", " ", body).strip()[:300]          # the page of some server in between
+        return "", "", re.sub(r"<[^<>]*>|\s+", " ", body).strip()[:300]         # the page of some server in between. [^>]: minutes for a megabyte of "<"
     if isinstance(d, list) and d and isinstance(d[0], dict):                    # Google
         d = d[0]
     if not isinstance(d, dict):
@@ -296,11 +297,11 @@ def _read_error(body: str) -> tuple[str, str, str]:
             text = "; ".join(f"{'.'.join(map(str, x.get('loc', [])))}: {x.get('msg', '')}" for x in det if isinstance(x, dict))
             return "", text, text[:600]
         more = meta if isinstance(meta := e.get("metadata"), dict) else {}      # OpenRouter
-        kind = " ".join(str(x) for x in (e.get("code"), e.get("type"), more.get("error_type"), more.get("provider_code"), more.get("limit_source")) if x)
+        kind = " ".join(str(x)[:100] for x in (e.get("code"), e.get("type"), more.get("error_type"), more.get("provider_code"), more.get("limit_source")) if x)
         text, param = e.get("message") or e.get("msg") or det or e.get("title") or "", str(e.get("param") or "")         # title: Paxa Labs, and RFC 9457
         text = text if isinstance(text, str) else json.dumps(text)
         if raw := more.get("raw"):                                              # what the company behind it has said: there stands the reason
-            inner = _read_error(raw if isinstance(raw, str) else json.dumps(raw))
+            inner = _read_error((raw if isinstance(raw, str) else json.dumps(raw))[:10_000])        # there may be one in this one too, and so on
             kind, param, text = f"{kind} {inner[0]}".strip(), param or inner[1], f"{text}: {inner[2]}"
         return kind, param, text[:600]
     return "", "", body[:300]
@@ -310,14 +311,12 @@ def _pause(headers: Mapping[str, str]) -> float | None:
     """How long the service asks us to wait, in seconds."""
     if headers.get("x-should-retry") == "false":
         return None
+    wait, after = None, headers.get("retry-after", "")
+    with suppress(ValueError, TypeError, OverflowError):
+        wait = max(0.0, parsedate_to_datetime(after).timestamp() - time.time())
     with suppress(ValueError):
-        if "retry-after-ms" in headers:
-            return float(headers["retry-after-ms"]) / 1000
-        if "retry-after" in headers:
-            return float(headers["retry-after"])
-    with suppress(ValueError, TypeError):
-        return max(0.0, parsedate_to_datetime(headers.get("retry-after", "")).timestamp() - time.time())
-    return None
+        wait = float(headers["retry-after-ms"]) / 1000 if "retry-after-ms" in headers else float(after)
+    return wait if wait is not None and 0 <= wait < A_YEAR else None            # "nan" and "inf" are numbers too
 
 
 def explain(status: int, body: str, headers: Mapping[str, str] = {}, key: str = "") -> ServiceError:
