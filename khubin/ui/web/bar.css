@@ -69,6 +69,7 @@ body { --anchor: .5; --edge: 12px; }
    "visible" at once, because the keyboard cannot be given to a hidden field. */
 #field, #line { opacity: 0; visibility: hidden; transition: opacity .07s linear, visibility 0s .07s; }
 .field #field, .line #line { opacity: 1; visibility: visible; transition: opacity .1s linear .07s, visibility 0s; }
+.typing #field { visibility: visible; }                         /* what is heard may take its place for a while, but not the keyboard */
 
 /* ---- what is going on, in words */
 

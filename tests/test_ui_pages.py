@@ -435,6 +435,39 @@ async def test_the_small_badge_shows_the_phone_in_a_corner_of_its_own(bar):
     await bar.until("getComputedStyle($('#sign .laptop')).opacity === '0'")
 
 
+async def test_whoever_opens_the_bar_and_speaks_sees_what_is_heard(bar):
+    """It opens ready to type and the microphone opens by itself. The field, although it was empty, covered every word."""
+    await bar.js("useField()")
+    listens(bar)
+    bar.send("transcript", text="เปิดเมล", final=False)
+    await bar.until("document.body.classList.contains('line') && $('#words').textContent === 'เปิดเมล' && it.see($('#words'))")
+    await asyncio.sleep(0.3)
+    assert await bar.js("document.activeElement === field.box") and not bar.got("drop_focus"), "what they type still goes to the bar"
+    await bar.js("it.write(field.box, 'ไม่ใช่')")
+    await bar.until("document.body.classList.contains('field') && it.see(buttons.send)")
+    bar.send("transcript", text="เปิดเมลจาก", final=False)
+    await asyncio.sleep(0.1)
+    assert await bar.js("document.body.classList.contains('field') && field.text") == "ไม่ใช่", "and then it is theirs"
+
+
+async def test_a_spoken_request_is_followed_although_the_bar_has_the_keyboard(bar):
+    """The empty field came back and said "add something" as long as the request ran. What is written meanwhile still arrives in it."""
+    await bar.js("useField()")
+    bar.send("focused", on=True)
+    listens(bar, "phone")
+    bar.send("transcript", text="เปิดเมล", final=True)
+    bar.send("state", state="thinking", text=TH["looking"], sub="")
+    await bar.until(f"document.body.classList.contains('line') && {reads(TH['looking'])}")
+    assert not bar.got("drop_focus") and await bar.js("S.focused")
+    await bar.js("it.key(document.body, 'ก')")
+    await bar.until("document.body.classList.contains('field') && document.activeElement === field.box")
+    await bar.js("it.write(field.box, 'กด')")
+    bar.send("state", state="idle")
+    bar.send("state", state="thinking", text=TH["looking"], sub="")                      # the next one begins while they write
+    await asyncio.sleep(0.1)
+    assert await bar.js("[document.body.classList.contains('field'), field.text]") == [True, "กด"]
+
+
 async def test_only_what_can_be_seen_takes_the_mouse(bar):
     bar.send("say", text="สวัสดี")
     await bar.until("$('#bubble').classList.contains('on')")

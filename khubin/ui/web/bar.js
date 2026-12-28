@@ -28,10 +28,12 @@ const running = () => BUSY.has(S.state) || S.mic;
 const wordOnly = () => !S.text || S.text === t("done") || S.text === t("stopped");
 /** It is the person's turn: to answer, to go on, or to click the spot that has a circle around it. */
 const theirs = () => WAITING.has(S.state) || S.sub === t("waiting_you");
+/** Their words are shown, and not ours. When it is their turn ours say so. */
+const quoting = () => S.heard !== null && !WAITING.has(S.state);
 
 function view() {
   if (!S.open) return running() || S.bubble ? "badge" : "away";
-  if (S.typing) return "field";
+  if (S.typing && (field.text || !quoting())) return "field";   // as long as nothing is written, the place is for what they say
   if (S.heard || S.mic || BUSY.has(S.state) || (S.state === "done" && wordOnly())) return "line";
   return "field";
 }
@@ -367,6 +369,7 @@ T.on("state", ({ state, text = "", sub = "" }) => {
   Object.assign(S, { state, text, sub: String(sub ?? "") });
   if (state === "listening") S.mic = true;
   if (state === "idle") Object.assign(S, { mic: false, from: "" });
+  if (begins && !field.text) S.typing = false;        // they do not write, but have said it, here or into a phone. The keyboard stays: a letter is enough
   if (begins || state === "error" || (state === "done" && text === t("stopped"))) S.bubble = "";
   if (S.heard && BUSY.has(state)) forget(1200);       // time to see what was understood, before the steps take its place
   else if (state !== "listening") S.heard = null;

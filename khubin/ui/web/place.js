@@ -74,7 +74,7 @@ function place(now, side) {
 
 /** Put the words into the capsule. Returns their width and the second line. */
 function write() {
-  if (S.heard && !WAITING.has(S.state)) {
+  if (quoting()) {
     const { text, settled } = S.heard, width = widthOf(text) + 1;
     const room = WIDEST - 60 - parseInt(capsule.style.getPropertyValue("--buttons"));
     words.replaceChildren(el(`span.tail${width <= room ? ".short" : ""}`, {}, el("bdi", { text: text.slice(0, settled) }), el("bdi.open", { text: text.slice(settled) })));
