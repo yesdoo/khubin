@@ -6,18 +6,27 @@ let ids = 0;
 
 /** One setting: what it is on the left, its control on the right or, when it needs the space, below. */
 function row(label, hint, control, { wide = false } = {}) {
-  const id = `label-${++ids}`, problem = el("div.problem", { role: "alert" });
-  const name = el("div.name", {}, el("div.label", { id, text: label }), hint ? el("div.hint", { lines: hint }) : null);
-  control?.box.setAttribute("aria-labelledby", id);
+  const id = `label-${++ids}`, problem = el("div.problem", { role: "alert" }), words = hint ? el("div.hint", { lines: hint }) : null;
+  const name = el("div.name", {}, el("div.label", { id, text: label }), words);
+  for (const e of control ? [control.box, ...control.box.querySelectorAll(".stepper input, [role=switch]")] : []) e.setAttribute("aria-labelledby", id);
   const box = el(`div.row${wide ? ".wide" : ""}`, {}, name, control ? el("div.how", {}, control.box) : null, problem);
   const explain = (text, calm = false) => {                     // calm: only good to know, nothing is wrong
     problem.textContent = text;
     problem.classList.toggle("calm", calm);
   };
-  return { box, explain };
+  return { box, explain, say: (text) => lay(words, text) };
 }
 
 const group = (...rows) => el("section.group", {}, ...rows.map((r) => r?.box ?? r));
+
+/** How long that is, the way people say it: 90 -> "1½ minutes". core/texts.py does the same. */
+function lasting(seconds) {
+  if (seconds < 60) return seconds === 1 ? t("time_1s") : t("time_s", seconds);
+  const minutes = Math.floor(seconds / 60), rest = seconds % 60;
+  if (minutes >= 60) return t("time_hour");
+  if (rest) return rest === 30 ? t("time_half", minutes) : t("time_min_s", minutes, rest);
+  return minutes === 1 ? t("time_1min") : t("time_min", minutes);
+}
 
 function toggle(change) {
   let on = false;
@@ -30,13 +39,13 @@ function toggle(change) {
   return { box, show };
 }
 
-/** One of a few, all visible. options: [{value, text, picture, hint}]. look: "bar" side by side, "list" one per line. */
+/** One of a few, all visible. options: [{value, text, picture, hint}]. look: "bar" side by side, "list" one per line, "list.some" of which only some are seen at once. */
 function choice(options, change, look = "bar") {
   let now;
   const box = el(`div.choice.${look}`, { role: "radiogroup" });
   const pick = (value) => { show(value); change(value); };
   const all = options.map(({ value, text, hint, picture }) => {
-    const b = el("button", { type: "button", role: "radio", on: { click: () => value !== now && pick(value) } }, look === "list" ? el("i") : null, picture,
+    const b = el("button", { type: "button", role: "radio", on: { click: () => value !== now && pick(value) } }, look.startsWith("list") ? el("i") : null, picture,
       el("span", {}, el("span", { text }), hint ? el("small", { text: hint }) : null));
     return { value, b };
   });
@@ -60,42 +69,80 @@ function choice(options, change, look = "bar") {
   return { box, show };
 }
 
-/** A whole number between two limits. A number outside is explained and not taken over. */
-function stepper(least, most, unit, change, explain) {
+/** A number between two limits. One outside is explained and not taken over. step: 1, or 0.1 for tenths. stops: where the buttons lead when it is a long way
+ *  from one limit to the other. named(value): the limits in words. say(value): tells what this number means. late: it counts when they leave the field, not at
+ *  every digit: on the way to 500 lies a 5, and that would close the microphone. */
+function stepper(least, most, unit, change, explain, { step = 1, stops = null, named = String, say = () => {}, late = false } = {}) {
+  const places = step < 1 ? 1 : 0, written = (value) => value.toFixed(places), good = (value) => value >= least && value <= most;
   let now = least, before = least;                              // before: when the person began to write
-  const field = el("input", { ...PLAIN, type: "text", inputmode: "numeric", maxlength: 3 });
-  const less = el("button", { type: "button", tip: t("less"), on: { click: () => take(now - 1) } }, icon("minus"));
-  const more = el("button", { type: "button", tip: t("more"), on: { click: () => take(now + 1) } }, icon("plus"));
+  const field = el("input", { ...PLAIN, type: "text", inputmode: places ? "decimal" : "numeric", maxlength: written(most).length + 1 });
+  const less = el("button", { type: "button", tip: t("less"), on: { click: () => go(-1) } }, icon("minus"));
+  const more = el("button", { type: "button", tip: t("more"), on: { click: () => go(1) } }, icon("plus"));
+  const read = () => {
+    const text = field.value.trim().replace(",", ".");
+    return (places ? /^(\d+\.?\d*|\.\d+)$/ : /^\d+$/).test(text) ? Number(Number(text).toFixed(places)) : NaN;
+  };
+  const put = (value) => { field.value = written(value); say(value); };
   const show = (value) => {
     now = value;
-    if (document.activeElement !== field) field.value = value;
     less.disabled = now <= least;
     more.disabled = now >= most;
+    if (document.activeElement !== field) put(value);           // else they are writing
   };
   const take = (value) => {
-    const good = Number.isInteger(value) && value >= least && value <= most;
-    explain(good ? "" : t("countdown_range", least, most));
-    if (!good || value === now) return;
+    explain(good(value) ? "" : t("number_range", named(least), named(most)));
+    if (!good(value) || value === now) return;
     show(value);
-    field.value = value;
+    put(value);
     change(value);
+  };
+  const go = (way) => {
+    const from = late && good(read()) ? read() : now, all = stops ?? [Number((from + way * step).toFixed(places))];
+    const to = way > 0 ? all.find((s) => s > from) : all.findLast((s) => s < from);
+    if (good(to)) take(to);
+  };
+  const save = () => {
+    if (field.value !== written(now)) take(read());
+    put(now);                                                   // also when it was no good: then the one before stands there again
   };
   field.addEventListener("focus", () => { before = now; });
   field.addEventListener("input", () => {
-    const typed = field.value.trim();
-    take(/^\d+$/.test(typed) ? Number(typed) : NaN);
-    if (now !== before && typed !== String(now) && typed.startsWith(now)) {        // the 9 on the way to 99 was no wish
+    if (late) {
+      explain("");
+      if (good(read())) say(read());
+      return;
+    }
+    take(read());
+    if (now !== before && field.value.trim() !== String(now) && field.value.trim().startsWith(now)) {      // the 9 on the way to 99 was no wish
       show(before);
       change(before);
     }
   });
-  field.addEventListener("blur", () => { field.value = now; explain(""); });
+  field.addEventListener("blur", late ? save : () => { put(now); explain(""); });
   field.addEventListener("keydown", (e) => {
-    const step = { ArrowUp: 1, ArrowDown: -1 }[e.key];
-    if (step && now + step >= least && now + step <= most) take(now + step);
-    if (step) e.preventDefault();
+    const way = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+    if (late && e.key === "Enter") take(read());
+    if (way) go(way);
+    if (way) e.preventDefault();
   });
-  return { box: el("div.stepper", { role: "group" }, less, field, more, el("span", { text: unit })), show };
+  return { box: el("div.stepper", { role: "group" }, less, field, more, el("span", { text: unit })), show, save: late ? save : () => {} };
+}
+
+/** Seconds, a few or an hour. The buttons lead to those that people have words for: half a minute, a minute and a half, a quarter of an hour. */
+const TIMES = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 450, 600, 900, 1200, 1800, 2700, 3600];
+const duration = (least, most, change, explain, say, more = {}) => stepper(least, most, t("seconds"), change, explain, { stops: TIMES, named: lasting, say, late: true, ...more });
+
+/** A number that can also be switched off: then it is 0. usual: where it begins when it has never been on. */
+function orNever(usual, change, say, make) {
+  let last = usual;
+  const on = toggle((is) => { show(is ? last : 0); change(is ? last : 0); }), number = make((value) => change(last = value));
+  const show = (value) => {
+    on.show(value > 0);
+    number.box.classList.toggle("away", !value);
+    if (value) number.show(last = value);
+    else say(0);
+  };
+  return { box: el("div.both", { role: "group" }, number.box, on.box), show, save: number.save };
 }
 
 /** A text of several lines. It is saved when the person leaves it, not at every letter. */

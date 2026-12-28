@@ -11,12 +11,12 @@
 | สิ่งที่คุณพิมพ์หรือพูดกับคู่บิน | ที่เดียวกัน | ทันทีที่สั่ง |
 | คำที่ไมโครโฟนได้ยิน รวมถึงที่คุยกับคนข้าง ๆ | ที่เดียวกัน เป็นข้อความ | ตอนไมโครโฟนเปิดอยู่ |
 | ชื่อหน้าต่างที่เปิดอยู่ แม้ถูกบังอยู่ และชื่อปุ่มในหน้าต่างที่อยู่หน้าสุด | ที่เดียวกัน | พร้อมกับภาพ |
-| เสียงของคุณ | ไม่ออกจากเครื่อง | |
+| เสียงของคุณ | ไม่ออกจากเครื่อง เว้นแต่คุณเลือก[บริการฟังเสียงอื่น](#ถ้าคุณเลือกบริการฟังเสียงอื่น)เอง | |
 | ภาพ เสียง และสิ่งที่สั่ง | ไม่เก็บลงดิสก์ อยู่ในหน่วยความจำจนปิดคู่บิน | |
-| การตั้งค่า บันทึกเวลากับรหัสข้อผิดพลาด และคีย์หรือการล็อกอินของ AI | ในเครื่องนี้เท่านั้น | |
+| การตั้งค่า บันทึกเวลากับรหัสข้อผิดพลาด และคีย์หรือการล็อกอินของ AI และของบริการฟังเสียง | ในเครื่องนี้เท่านั้น | |
 
 - **ภาพคือทุกอย่างที่เห็นบนจอตอนนั้น** รวมถึงแชต อีเมล และรหัสผ่านที่เปิดค้างไว้ ปิดสิ่งที่ไม่อยากให้เห็นก่อนสั่งงาน
-- **ถ้าใช้ AI ในเครื่องของคุณเอง** ไม่มีอะไรในตารางนี้ออกจากเครื่อง
+- **ถ้าใช้ AI ในเครื่องของคุณเอง** และให้คู่บินฟังเสียงเอง ไม่มีอะไรในตารางนี้ออกจากเครื่อง
 - **ถ้าเปิด “บันทึกละเอียด”** ในการตั้งค่า บันทึกจะมีสิ่งที่คุณสั่งและทุกขั้นที่ทำด้วย เปิดเฉพาะตอนหาสาเหตุปัญหา
 - **คนอื่นที่อยู่บนจอ** ลูกค้า เพื่อนร่วมงาน คนไข้ ไม่ได้เลือก AI นี้เอง ในที่ทำงาน ถามคนที่ดูแลเรื่องข้อมูลก่อน
 
@@ -33,6 +33,19 @@
 | **คีย์ของ Claude** (Anthropic) | ไม่ ถ้าคุณไม่อนุญาต | โหมดมาตรฐานและโหมดรอบคอบ (Opus) อย่างน้อย 30 วัน โหมดประหยัด (Haiku) ปกติไม่เก็บ ([ดูเพิ่ม](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)) |
 | **AI ในเครื่องนี้** | ไม่มีใครได้รับ | |
 | **บริการอื่น** | ถามเจ้าของบริการ | |
+
+## ถ้าคุณเลือกบริการฟังเสียงอื่น
+
+คู่บินฟังเสียงเองในเครื่องของคุณเสมอ ในการตั้งค่า > เสียง คุณเลือกให้บริการอื่นฟังซ้ำด้วยได้ จากนั้นเสียงของทุกประโยคที่คู่บินได้ยินตอนไมโครโฟนเปิดอยู่จะส่งตรงจากเครื่องของคุณไปที่นั่น รวมถึงที่คุณคุยกับคนข้าง ๆ
+ความเงียบและคำสั่งสั้น ๆ ที่คู่บินเข้าใจเอง เช่น “หยุด” ไม่ถูกส่งไป เราอ่านจากหน้าของบริษัทเมื่อ 28 ธันวาคม 2026
+
+| ที่คุณเลือก | เสียงไปที่ไหน | เก็บหรือนำไปพัฒนา AI ไหม |
+|---|---|---|
+| **ของคู่บินเอง** (ค่าตั้งต้น) | ไม่ออกจากเครื่อง | |
+| **OpenRouter** | OpenRouter ซึ่งส่งต่อให้ Microsoft หรือ ElevenLabs แล้วแต่รุ่นที่คุณเลือก | ไม่ทั้งสองอย่าง คู่บินระบุทุกครั้งว่าให้ส่งต่อเฉพาะบริษัทที่ไม่เก็บและไม่นำไปฝึก AI (ดูเพิ่มที่ [OpenRouter](https://openrouter.ai/docs/faq) และ [Microsoft](https://learn.microsoft.com/azure/foundry/responsible-ai/speech-service/speech-to-text/data-privacy-security)) |
+| **OpenAI** | OpenAI | ไม่ทั้งสองอย่าง ([ดูเพิ่ม](https://developers.openai.com/api/docs/guides/your-data)) |
+| **คอมพิวเตอร์ในวงแลนของคุณ** | เครื่องนั้น ไม่ออกจากเครือข่ายของคุณ แต่ระหว่างทางไม่ได้เข้ารหัส เว้นแต่ที่อยู่ขึ้นต้นด้วย https | แล้วแต่โปรแกรมในเครื่องนั้น |
+| **บริการอื่น** | ที่อยู่ที่คุณใส่ไว้ | ถามเจ้าของบริการ |
 
 ## คู่บินต่ออินเทอร์เน็ตเมื่อไรอีก
 
@@ -57,12 +70,12 @@ So this goes straight from your computer to the AI company that you have chosen,
 | What you type or say to Khubin | the same | at once |
 | Whatever the microphone hears, also what you say to people beside you | the same, as text | while the microphone is on |
 | The titles of open windows, also of those that lie behind others, and the names of the buttons in the one in front | the same | together with a picture |
-| Your voice | stays on this computer | |
+| Your voice | stays on this computer, unless you choose [another speech recognition](#if-you-choose-another-speech-recognition) | |
 | Pictures, sound and requests | are not written to the disk. They are in memory until Khubin closes | |
-| Settings, a log of times and error codes, and the key or the sign-in for the AI | this computer only | |
+| Settings, a log of times and error codes, and the key or the sign-in for the AI and for a speech recognition | this computer only | |
 
 - **A picture holds everything that can be seen at that moment**, a chat, a mail, a password left open. Close first what nobody should see.
-- **With an AI on your own computer** nothing in this table leaves it.
+- **With an AI on your own computer** and Khubin's own speech recognition nothing in this table leaves it.
 - **With "Detailed log" switched on** the log also holds what you asked for and every step. Use it only to find the cause of a problem.
 - **Other people on your screen**, customers, colleagues, patients, have not chosen this AI. At work, ask whoever looks after data protection first.
 
@@ -79,6 +92,19 @@ Each company decides that, and may change it. We read their pages on 26 December
 | **Claude key** (Anthropic) | not unless you allow it | standard and careful mode (Opus) at least 30 days, light mode (Haiku) normally not at all ([more](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)) |
 | **An AI on this computer** | nobody gets it | |
 | **Another service** | ask whoever runs it | |
+
+## If you choose another speech recognition
+
+Khubin always listens itself, on your computer. In Settings > Voice you can choose somebody else to hear it once more. Then the sound of every sentence that Khubin hears while the microphone is on goes there, straight
+from your computer, also what you say to people beside you. Silence is not sent, and neither are short commands that Khubin understands by itself, such as "stop". We read the pages of these companies on 28 December 2026:
+
+| Your choice | Where the sound goes | Is it kept, or used to improve an AI? |
+|---|---|---|
+| **Khubin's own** (the usual one) | stays on this computer | |
+| **OpenRouter** | to OpenRouter, which passes it to Microsoft or ElevenLabs, depending on the model you choose | neither. With every sentence Khubin asks that it goes only to companies that do not keep it and train no AI with it (more from [OpenRouter](https://openrouter.ai/docs/faq) and [Microsoft](https://learn.microsoft.com/azure/foundry/responsible-ai/speech-service/speech-to-text/data-privacy-security)) |
+| **OpenAI** | to OpenAI | neither ([more](https://developers.openai.com/api/docs/guides/your-data)) |
+| **A computer in your network** | to that computer. It stays in your network, but is not encrypted on the way, unless the address begins with https | depends on the program that runs there |
+| **Another service** | to the address that you enter | ask whoever runs it |
 
 ## When else Khubin uses the internet
 

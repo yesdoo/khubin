@@ -22,22 +22,18 @@ function foot(instead = null) {
     main ? el("button.word.accent", { type: "button", text: main.text, on: { click: main.act ?? (() => press(main.do)) } }) : el("span"));
 }
 
+const news = (p) => JSON.stringify([p?.title, p?.choices, p?.trouble]);
+
 T.on("words", ({ words, language, keys }) => setWords(words, language, keys));
 T.on("welcome", (now) => {
   if (!now.step) return;                                        // all done: the window is about to close
   const before = page;
   page = now;
   document.documentElement.lang = page.language;
-  if (sameCard(before, page)) {
-    if (page.progress) $(".loading").replaceWith(loading(page.progress));
-    return;
-  }
-  heading();
-  if (before?.examples && page.examples && before.title === page.title) return;          // do not take the field away from somebody who writes in it
-  $("#card").replaceChildren(el("h1", { lines: page.title }), ...cardParts(page, press, foot));
-  foot();
+  if (!before || ["n", "of", "language"].some((x) => before[x] !== page[x])) heading();
+  showCard($("#card"), page, press, foot, "h1");
   if (before?.title !== page.title) $("#page").scrollTop = 0;
-  $(".card .few, .card .trouble")?.scrollIntoView({ block: "nearest" });        // the news: in a small window it may lie below the edge
+  if (news(before) !== news(page)) $(".card .few, .card .trouble")?.scrollIntoView({ block: "nearest" });        // in a small window it may lie below the edge
 });
 
 /** The plain command was understood. */

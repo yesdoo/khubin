@@ -553,7 +553,8 @@ class App:
 
     def _facts(self) -> dict[str, Any]:
         m = self.models
-        return {**self.ai.facts(), "ears": m.state, "share": round(m.share, 2), "ears_why": m.why, "hotkey": tuple(self.settings["hotkey"].split("+")), "report": self._report[0]}
+        return {**self.ai.facts(), "ears": m.state, "share": round(m.share, 2), "ears_why": m.why, "hearing": self.settings["hearing"], "mic_off_s": self.settings["mic_off_s"],
+                "hotkey": tuple(self.settings["hotkey"].split("+")), "report": self._report[0]}
 
     def arrive(self, age: float = 0) -> None:
         """The person has started Khubin."""

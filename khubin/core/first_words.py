@@ -1,4 +1,4 @@
-"""The words of the first five minutes, Thai and English, for first_run.py.
+"""The words of the first five minutes, and of choosing an AI or a speech recognition later, Thai and English, for first_run.py.
 
 Names of buttons and lists of macOS and Windows stand in quotes, exactly as the system writes them. When a system changes one of them,
 it changes here and nowhere else. \\u2060 keeps two halves of a Thai word on one line, where a browser would part them.
@@ -28,10 +28,11 @@ class Words:
 
 @dataclass(frozen=True)
 class Way:
-    """One way to an AI, for the page that lets the person choose."""
+    """One way to an AI, or to somebody who turns speech into words, for the page that lets the person choose."""
     id: str                             # what the host knows it by
     name: Pair
-    sub: Pair                           # what one needs for it, and who sees the pictures
+    sub: Pair                           # what one needs for it, and who sees the pictures or gets the sound
+    once: Pair | None = None            # said in its place when it only needs a click, because it is connected or has its key
     best: bool = False
     more: bool = False                  # only behind "More ways"
     # only for a way that needs a key:
@@ -49,12 +50,17 @@ class Way:
 
 
 PRIVACY = "https://github.com/yesdoo/khubin/blob/main/PRIVACY.md"
+OWN = "own"                             # the speech recognition that comes with the program
 
 LATER: Button = ("skip", ("ไว้ทีหลัง", "Not now"))
 TYPE: Button = ("skip", ("พิมพ์อย่างเดียวก่อน", "I'll type for now"))
 # Left out when the AI runs on this computer.
 BESIDE: Pair = ("ตอนไมโครโฟนเปิดอยู่ คำที่คุณคุยกับคนข้าง ๆ ก็กลายเป็นข้อความ และส่งไปให้ {ai}",
                 "While the microphone is on, what you say to people beside you becomes text too and goes to {ai}.")
+# Where the sound goes: the first one is only true for our own speech recognition, the second one takes its place when they have chosen another.
+HERE: Pair = ("เสียงแปลงเป็นข้อความในเครื่องนี้ ไม่มีเสียงถูกส่งออกไป", "Speech becomes text on this computer. No sound leaves it.")
+SENT: Pair = ("เสียงของคุณ รวมถึงที่คุยกับคนข้าง ๆ ส่งไปให้ {hearer} แปลงเป็นข้อความ คุณเลือกไว้ในการตั้งค่า > เสียง",
+              "Your voice, also what you say to people beside you, goes to {hearer} to be turned into text. You have chosen that in Settings > Voice.")
 SETTINGS: Button = ("settings", ("เปิดการตั้งค่า", "Open Settings"))
 
 # What macOS 27.3 warns of is what any program with this permission could do. Say so, and do not talk it away.
@@ -122,6 +128,25 @@ WORDS: dict[str, Words] = {
     "ai_consent": Words(
         ("ก่อนที่ {ai} จะเห็นหน้าจอ", "Before {ai} sees your screen"),
         main=("agree", ("ยอมรับ", "I agree")), other=("elsewhere", ("เลือก AI อื่น", "Choose another AI"))),
+    "hear": Words(                                              # only in the settings
+        ("เลือกระบบฟังเสียง", "Choose the speech recognition"),
+        (("ของคู่บินเองฟังไทยและอังกฤษได้ดีอยู่แล้ว เจ้าอื่นอาจเขียนคำอังกฤษและชื่อได้ถูกกว่า",
+          "Khubin's own is good at Thai and English. Others may write English names better."),
+         ("ถ้าเลือกเจ้าอื่น เสียงของทุกประโยคที่ไมโครโฟนได้ยินจะส่งไปที่นั่น รวมถึงที่คุณคุยกับคนข้าง ๆ ยกเว้นคำสั่งสั้น ๆ อย่าง “หยุด” ซึ่งคู่บินฟังเอง",
+          "If you choose another, the sound of every sentence goes there, also what you say to people beside you. Only short commands like “stop” are heard right here."))),
+    "hear_first": Words(                                        # ours is not here yet, and without it nobody would hear "stop"
+        ("ต้องมีของคู่บินเองก่อน", "Khubin's own comes first"),
+        (("เมื่อมีแล้ว จะเลือกบริการอื่นหรือคอมพิวเตอร์ในวงแลนก็ได้ ต้องมีอันนี้ก่อน เพราะคู่บินฟังคำว่า “หยุด” เองเสมอ",
+          "Once it is here, you can choose a service or a computer in your network. It has to be here first, because Khubin always hears “stop” by itself."),)),
+    "hear_other": Words(
+        ("บริการอื่น หรือคอมพิวเตอร์ในวงแลน", "Another service, or a computer in your network"),
+        (("ใช้ได้กับโปรแกรมและบริการที่รับเสียงแบบเดียวกับ OpenAI เช่น llama.cpp, Ollama, speaches และ LocalAI แต่ LM Studio ยังทำไม่ได้ เสียงของทุกประโยคจะส่งไปที่ที่อยู่นี้",
+          "For programs and services that take sound the way OpenAI does, such as llama.cpp, Ollama, speaches and LocalAI. LM Studio cannot. The sound of every sentence goes to this address."),),
+        note=("ส่วนใหญ่ฟังภาษาไทยได้ไม่ดีกว่าของคู่บินเอง ถ้าเป็นบริการบนอินเทอร์เน็ต ดูก่อนว่าเก็บเสียงไปใช้ต่อหรือไม่",
+              "Most of them hear Thai no better than Khubin's own. For a service on the internet, look up first whether it keeps the sound."),
+        other=("back", ("ย้อนกลับ", "Back"))),
+    "hear_wait": Words(
+        ("กำลังลองระบบฟังเสียง", "Trying the speech recognition"), other=("cancel", ("ยกเลิก", "Cancel"))),
     "see": Words(
         ("ให้คู่บินเห็นหน้าจอ", "Let Khubin see the screen"),
         (("macOS เรียกสิ่งนี้ว่าการบันทึกหน้าจอ แต่คู่บินไม่ได้อัดวิดีโอ แค่ดูภาพระหว่างทำงานที่คุณสั่ง",
@@ -174,29 +199,26 @@ WORDS: dict[str, Words] = {
         main=("ask", ("ลองสั่ง", "Try it")), other=("skip", ("ข้าม", "Skip"))),
     "voice_mac": Words(
         ("พูดแทนพิมพ์", "Talk instead of typing"),
-        (("เสียงแปลงเป็นข้อความในเครื่องนี้ ไม่มีเสียงถูกส่งออกไป", "Speech becomes text on this computer. No sound leaves it."),
-         BESIDE),
+        (HERE, BESIDE),
         note=("macOS จะถาม กด “อนุญาต”", "macOS asks: click “Allow”."),
         main=("allow", ("เปิดไมโครโฟน", "Turn on the microphone")), other=TYPE),
     "voice_other": Words(
         ("พูดแทนพิมพ์", "Talk instead of typing"),
-        (("เสียงแปลงเป็นข้อความในเครื่องนี้ ไม่มีเสียงถูกส่งออกไป", "Speech becomes text on this computer. No sound leaves it."),
-         BESIDE),
+        (HERE, BESIDE),
         main=("allow", ("เปิดไมโครโฟน", "Turn on the microphone")), other=TYPE),
     "voice_wait": Words(                                        # the speech recognition is on its way
         ("พูดแทนพิมพ์", "Talk instead of typing"),
-        (("เสียงแปลงเป็นข้อความในเครื่องนี้ ไม่มีเสียงถูกส่งออกไป", "Speech becomes text on this computer. No sound leaves it."), BESIDE),
+        (HERE, BESIDE),
         main=("later", ("ไปต่อ", "Go on")), other=TYPE),
     "voice_fetch": Words(                                       # it was put off
         ("พูดแทนพิมพ์", "Talk instead of typing"),
-        (("เสียงแปลงเป็นข้อความในเครื่องนี้ ไม่มีเสียงถูกส่งออกไป", "Speech becomes text on this computer. No sound leaves it."), BESIDE,
+        (HERE, BESIDE,
          ("ต้องโหลดระบบฟังเสียงก่อน ราว 670 MB ทำอย่างอื่นไปด้วยได้", "The speech recognition has to be fetched first, about 670 MB. You can go on meanwhile.")),
         main=("fetch", ("โหลดเลย", "Fetch it now")), other=TYPE),
     "voice_try": Words(
         ("พูดว่า “เลื่อนลง”", "Say “scroll down”"),
         (("หรือพูดอะไรก็ได้ สิ่งที่คู่บินได้ยินจะขึ้นที่แถบด้านบน", "Or anything else. What Khubin hears appears in the bar at the top."),
-         ("ปิดไมโครโฟนได้ทุกเมื่อที่แถบ หรือพูดว่า “ปิดไมค์” ถ้าเงียบไป 1 นาทีจะปิดเอง",
-          "Turn the microphone off in the bar, or say “stop listening”. After a minute of silence it goes off by itself.")),
+         ("ปิดไมโครโฟนได้ทุกเมื่อที่แถบ หรือพูดว่า “ปิดไมค์” {quiet}", "Turn the microphone off in the bar, or say “stop listening”. {quiet}")),
         main=("skip", ("ไปต่อ", "Go on"))),
     "voice_off_mac": Words(
         ("ไมโครโฟนถูกปิดไว้", "The microphone is off"),
@@ -242,6 +264,11 @@ WORDS: dict[str, Words] = {
     "choose_model": Words(("เลือกรุ่นที่จะใช้", "Choose one of its models")),
     "own_model": Words(("โหลดมาใหม่ ราว 3.4 GB", "Fetch one, about 3.4 GB")),
     "running": Words(("{model} ใน {program}", "{model} in {program}")),
+    "running_here": Words(("เปิดอยู่ในเครื่องนี้แล้ว กดเพื่อใช้", "Running on this computer already: one click")),
+    "trying_ears": Words(("กำลังให้ลองฟังประโยคทดสอบ", "It is listening to a test sentence")),
+    "some_service": Words(("บริการที่คุณเลือก", "the service that you have chosen")),
+    "goes_off": Words(("ถ้าเงียบไป {time} จะปิดเอง", "After {time} of silence it goes off by itself.")),
+    "stays_on": Words(("ไม่อย่างนั้นจะฟังต่อไปเรื่อย ๆ", "Until then it stays on.")),
     "no_browser": Words(("เบราว์เซอร์ไม่เปิด?", "No browser?")),
     "no_browser_how": Words(("เปิดที่อยู่นี้ในเบราว์เซอร์เครื่องไหนก็ได้ ถ้าใช้เครื่องอื่น หน้าสุดท้ายจะโหลดไม่ขึ้น ให้คัดลอกที่อยู่ของหน้านั้นมาวางข้างล่าง",
                              "Open this address in a browser, on any device. On another one the last page will not load: copy its address and paste it below.")),
@@ -312,6 +339,43 @@ WAYS: tuple[Way, ...] = (
     Way("other", ("บริการอื่น", "Another service"),
         ("สำหรับคนที่มีที่อยู่ คีย์ และชื่อรุ่นอยู่แล้ว เช่น OpenRouter", "For people who already have its address, a key and the name of a model, for example OpenRouter."), more=True,
         fields=(("address", ("ที่อยู่ เช่น https://openrouter.ai/api/v1", "Address, for example https://openrouter.ai/api/v1")),
+                ("key", ("คีย์ (เว้นว่างได้ถ้าไม่ต้องใช้)", "Key (leave it empty if none is needed)")),
+                ("model", ("ชื่อรุ่น (เว้นว่างเพื่อเลือกจากรายการ)", "Name of the model (leave it empty to choose from a list)")))),
+)
+
+# Who can turn speech into words, for the settings. Ours always listens too, and hears "stop" for itself. Prices and what each of them keeps are of 28 December
+# 2026; PRIVACY.md says the same, with the sources. That MAI-Transcribe is better at Thai with English in it, and worse at Isan, is what
+# https://thai-asr-leaderboard.visai.ai has measured; of OpenAI's gpt-transcribe nobody has published a figure for Thai.
+OURS: Pair = ("ฟรี ไม่มีเสียงออกจากเครื่องนี้ และไม่ต้องใช้อินเทอร์เน็ต", "Free. No sound leaves this computer, and it needs no internet.")
+HEARERS: tuple[Way, ...] = (
+    Way(OWN, ("ของคู่บินเอง", "Khubin's own"), OURS, once=OURS, best=True),
+    Way("openrouter", ("OpenRouter", "OpenRouter"),
+        ("ฟังไทยปนอังกฤษแม่นกว่า แต่ฟังอีสานแย่กว่า ราว 4 ถึง 20 บาทต่อ 1,000 ประโยค เติมเงินก่อน เริ่มที่ 5 ดอลลาร์ (ราว 190 บาท) เสียงส่งไปที่ OpenRouter และ Microsoft",
+         "Better at Thai mixed with English, worse at Isan. About 10 to 60 US cents for 1,000 sentences, from 5 dollars in advance. Your voice goes to OpenRouter and Microsoft."),
+        once=("มีคีย์อยู่แล้ว กดเพื่อใช้ได้เลย ฟังไทยปนอังกฤษแม่นกว่า แต่ฟังอีสานแย่กว่า ราว 4 ถึง 20 บาทต่อ 1,000 ประโยค เสียงส่งไปที่ OpenRouter และ Microsoft",
+              "The key is here already: one click. Better at Thai mixed with English, worse at Isan. About 10 to 60 US cents for 1,000 sentences. Your voice goes to OpenRouter and Microsoft."),
+        who="OpenRouter", page="https://openrouter.ai/settings/keys",
+        steps=(("เปิดหน้าสร้างคีย์ แล้วสมัครหรือล็อกอิน", "Open the page for keys, and sign up or sign in"),
+               ("เติมเครดิตในหน้า Credits ด้วยปุ่ม “Add Credits” เริ่มที่ 5 ดอลลาร์ รวมค่าธรรมเนียมแล้วราว 190 บาท และไม่ต้องเปิดเติมเงินอัตโนมัติ",
+                "Buy credit under Credits with “Add Credits”, from 5 dollars plus a fee of 80 cents, and leave automatic refilling off"),
+               ("กด “Create API Key” ตั้งชื่อ แล้วคัดลอกคีย์ ซึ่งแสดงแค่ครั้งเดียว", "Click “Create API Key”, give it a name, and copy the key: it is shown only once"),
+               ("กลับมาวางในช่องข้างล่าง", "Come back and paste it below")),
+        note=("OpenRouter ไม่เก็บเสียง และส่งต่อเฉพาะบริษัทที่ไม่เก็บและไม่นำไปฝึก AI", "OpenRouter does not keep the sound, and passes it only to companies that neither keep it nor train AI with it.")),
+    Way("openai", ("OpenAI", "OpenAI"),
+        ("ราว 10 บาทต่อ 1,000 ประโยค เติมเงินก่อน เริ่มที่ 5 ดอลลาร์ (ราว 170 บาท) เสียงส่งไปที่ OpenAI ยังไม่มีใครวัดว่าฟังไทยดีแค่ไหน",
+         "About 30 US cents for 1,000 sentences, from 5 dollars in advance. Your voice goes to OpenAI. Nobody has measured yet how well it hears Thai."),
+        once=("มีคีย์อยู่แล้ว กดเพื่อใช้ได้เลย ราว 10 บาทต่อ 1,000 ประโยค เสียงส่งไปที่ OpenAI ยังไม่มีใครวัดว่าฟังไทยดีแค่ไหน",
+              "The key is here already: one click. About 30 US cents for 1,000 sentences. Your voice goes to OpenAI. Nobody has measured yet how well it hears Thai."),
+        who="OpenAI", page="https://platform.openai.com/api-keys",
+        steps=(("เปิดหน้าสร้างคีย์ แล้วล็อกอิน แพ็กเกจ ChatGPT Plus หรือ Pro ใช้แทนไม่ได้", "Open the page for keys and sign in. ChatGPT Plus or Pro does not pay for this"),
+               ("เติมเครดิตในหน้า Billing เริ่มที่ 5 ดอลลาร์ และปิด “auto-reload”", "Buy credit under Billing, from 5 dollars, and switch “auto-reload” off"),
+               ("กด “Create new secret key” แล้วคัดลอกคีย์ ซึ่งแสดงแค่ครั้งเดียว", "Click “Create new secret key” and copy the key: it is shown only once"),
+               ("กลับมาวางในช่องข้างล่าง", "Come back and paste it below")),
+        note=("OpenAI ไม่เก็บเสียงที่ส่งไปแปลงเป็นข้อความ และไม่นำไปฝึก AI", "OpenAI does not keep sound that is sent to be turned into text, and does not train its AI with it.")),
+    Way("other", ("บริการอื่น หรือคอมพิวเตอร์ในวงแลน", "Another service, or a computer in your network"),
+        ("มีที่อยู่ก็ใช้ได้ เช่น คอมพิวเตอร์อีกเครื่องที่บ้านหรือที่ทำงาน", "All it needs is an address, for example of a computer at home or at work."),
+        once=("มีที่อยู่ไว้แล้ว กดเพื่อใช้ได้เลย", "Its address is here already: one click."),
+        fields=(("address", ("ที่อยู่ เช่น 192.168.1.20:8080 หรือ https://…/v1", "Address, for example 192.168.1.20:8080 or https://…/v1")),
                 ("key", ("คีย์ (เว้นว่างได้ถ้าไม่ต้องใช้)", "Key (leave it empty if none is needed)")),
                 ("model", ("ชื่อรุ่น (เว้นว่างเพื่อเลือกจากรายการ)", "Name of the model (leave it empty to choose from a list)")))),
 )

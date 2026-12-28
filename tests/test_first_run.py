@@ -2,11 +2,12 @@
 import itertools
 import json
 import re
+from dataclasses import replace
 
 import pytest
 
 from khubin.core.first_run import AGREED, LINUX, MAC, WINDOWS, Facts, First, pane
-from khubin.core.first_words import PRIVACY, WAYS, WORDS
+from khubin.core.first_words import HEARERS, OWN, PRIVACY, WAYS, WORDS
 
 FRESH_MAC = dict(system=MAC, version=(27, 3), screen="no", control="none", mic="unasked", ears="fetching", share=0.0)
 FRESH_WINDOWS = dict(system=WINDOWS, version=(10, 0), mic="unasked", ears="fetching", share=0.0)
@@ -76,8 +77,13 @@ def every_page():
         yield "ai", Facts(system=system, fetching=-1)
         yield "ai", Facts(system=system, consent="ยอมไหม / Do you agree?")
         yield "report", Facts(system=system)
+        yield "hear", Facts(system=system, trouble="ไม่ตอบ / It does not answer")
+        yield "hear", Facts(system=system, fetching=-1)
         for ears in ("off", "failed"):
             yield "voice", Facts(system=system, ears=ears)
+            yield "hear", Facts(system=system, ears=ears)
+        for mic in ("unasked", "yes"):
+            yield "voice", Facts(system=system, mic=mic, hearing={"way": "openrouter", "of": {}}, mic_off_s=0)
         for version in ((15, 8), (26, 7), (27, 2), (27, 3), (28, 0)) if system == MAC else ((10, 0),):
             for step in First().plan(Facts(system=system)):
                 for control, screen, mic, ears in (("none", "no", "unasked", "fetching"), ("some", "asking", "no", "here"), ("all", "yes", "yes", "here"), ("all", "yes", "unasked", "here")):
@@ -87,9 +93,10 @@ def every_page():
 
 def test_every_page_is_there_in_both_languages_and_without_holes():
     pages = [(step, f, "") for step, f in every_page()] + [("ai", Facts(system=WINDOWS), w.id) for w in WAYS if w.own_page]
+    pages += [("hear", Facts(system=WINDOWS, connected=all_), w.id if w.own_page else "") for w in HEARERS for all_ in ((), tuple(h.id for h in HEARERS))]
     for step, f, way in pages:
         for language in ("th", "en"):
-            page = First(language, ways=WAYS, way=way).view(f, step)
+            page = First(language, ways=HEARERS if step == "hear" else WAYS, way=way).view(f, step)
             page["lines"] = [] if f.consent else page["lines"]      # that comes from the way itself
             said = [page["title"], *page["lines"], *page["steps"], page["note"], page.get("request", ""), *page.get("examples", []), page.get("field", ""), page.get("send", "")]
             said += [b["text"] for b in (page["main"], page["other"]) if b] + [w[x] for w in page.get("ways", []) for x in ("name", "sub")]
@@ -98,7 +105,7 @@ def test_every_page_is_there_in_both_languages_and_without_holes():
             if language == "th":
                 assert all(re.search("[ก-ฮ]", x) for x in [page["title"], *page["lines"], *page["steps"]] if x), (step, said)
             else:
-                assert not any(re.search("[ก-ฮ]", x) for x in said), (step, said)
+                assert not any(re.search("[ก-ฮ]", x) for x in said if x != f.trouble), (step, said)
 
 
 def test_a_page_never_speaks_of_another_system():
@@ -192,6 +199,173 @@ def test_a_model_that_runs_here_already_costs_no_gigabytes():
     assert page["choices"][0]["text"] == "qwen3-vl:8b in Ollama" and "3.4 GB" in page["main"]["text"]
     assert given(first.press("go", f, page["choices"][0]["id"])) == {"way": "local", "address": "http://127.0.0.1:11434", "model": "qwen3-vl:8b"}
     assert given(first.press("go", f, '{"address": "http://elsewhere", "model": "x"}')) == {"way": "local"}, "only what was offered"
+
+
+def test_who_can_listen_gets_what_it_needs_and_nothing_before():
+    f = Facts(**{**FRESH_WINDOWS, "ears": "here"})
+    for way in HEARERS:
+        first = First("en", ways=HEARERS)
+        orders = first.press("way", f, way.id, "hear")
+        page = first.view(f, "hear")
+        if way.id == OWN:
+            assert orders == [("choose", OWN)] and "ways" in page, "it is there, and never has to be connected"
+        elif way.fields:
+            assert orders == [("cancel", "")] and [x["id"] for x in page["fields"]] == ["address", "key", "model"] and page["main"] is None
+            assert first.press("key", f, '{"key": "sk-123", "model": "m"}', "hear") == [], "not without an address"
+            sent = given(first.press("key", f, '{"address": " 192.168.1.20:8080 ", "key": "", "model": ""}', "hear"))
+            assert sent == {"way": "other", "address": "192.168.1.20:8080", "key": "", "model": ""}
+            assert [c["id"] for c in first.view(replace(f, choices=("m1", "m2")), "hear")["choices"]] == ["m1", "m2"]
+        else:
+            assert way.who in page["title"] and way.who in page["lines"][0] and page["steps"] and page["field"] and page["send"] == "Connect"
+            assert first.press("page", f, "", "hear") == [("page", way.page)] and way.page.startswith("https://")
+            assert first.press("key", f, "  sk-123 ", "hear") == [("connect", json.dumps({"way": way.id, "key": "sk-123"}))]
+            assert "sk-123" not in str(first.view(f, "hear"))
+        assert first.press("back", f, "", "hear") == [("cancel", "")] and "ways" in first.view(f, "hear")
+        for do in ("agree", "elsewhere", "paste", "over", "skip", "allow", "start", "finish"):
+            assert first.press(do, replace(f, address="https://auth.example/x"), "x", "hear") == [], f"{do}: that belongs to other pages"
+
+
+def test_ours_and_one_whose_key_is_there_are_one_click_away():
+    first, f = First("en", ways=HEARERS), Facts(connected=(OWN, "openrouter"))
+    subs = {w["id"]: w["sub"] for w in first.view(f, "hear")["ways"]}
+    assert "one click" in subs["openrouter"] and "goes to OpenRouter and Microsoft" in subs["openrouter"], "before the click it still says where the sound goes"
+    assert "in advance" in subs["openai"] and "No sound leaves" in subs[OWN]
+    assert first.press("way", f, "openrouter", "hear") == [("choose", "openrouter")] and "ways" in first.view(f, "hear")
+    used = replace(f, hearing={"way": "openrouter", "of": {}})
+    assert first.press("way", used, "openrouter", "hear") == [("cancel", "")] and first.view(used, "hear")["field"], "it is in use: they want to change its key"
+    assert first.press("way", used, OWN, "hear") == [("choose", OWN)] and "ways" in first.view(used, "hear")
+
+
+def came(first, f, **of_it):
+    """The core has tried whoever they have pressed, and tells what came of it."""
+    assert first.view(replace(f, fetching=-1, trouble=""), "hear")["progress"]
+    return first.view(replace(f, **of_it), "hear")
+
+
+OFF = "Nobody answers at 192.168.1.20:8080"
+
+
+@pytest.fixture
+def home():
+    """Their own server listens, and has just been switched off."""
+    of = {"address": "http://192.168.1.20:8080/v1", "model": "m"}
+    return First("en", ways=HEARERS), Facts(connected=(OWN, "other", "openrouter"), hearing={"way": "other", "of": {"other": of}}, trouble=OFF, other=of)
+
+
+def test_trouble_with_one_who_listens_is_no_trouble_with_another(home):
+    """The key for OpenRouter is as good as before, and its page has nothing to do with a server that is off."""
+    first, f = home
+    assert first.view(f, "hear")["trouble"] == OFF and first.press("way", f, OWN, "hear") == [("choose", OWN)], "back to ours is always one click"
+    assert first.press("way", f, "openrouter", "hear") == [("choose", "openrouter")] and "ways" in first.view(f, "hear"), "that server opens no page about its key"
+    page = came(first, f, trouble="OpenRouter has no credit")
+    assert page["field"] and page["trouble"] == "OpenRouter has no credit"
+    first.press("way", f, "openai", "hear")
+    for _ in range(2):                                          # it is refused at once, without a try, and once more with the same words
+        assert first.view(f, "hear")["field"] and "trouble" not in first.view(f, "hear")
+        refused = replace(f, trouble="This key belongs to Anthropic")
+        first.press("key", f, "sk-ant-1", "hear")
+        assert "trouble" not in first.view(f, "hear")
+        assert first.view(refused, "hear")["trouble"] == refused.trouble
+        first.press("key", refused, "sk-ant-1", "hear")
+
+
+def test_the_one_in_use_is_tried_again_with_one_click_when_it_has_trouble(home):
+    """They have switched it on again, or filled up their credit. Their key is as good as before, and was shown only once."""
+    first, f = home
+    assert first.press("way", f, "other", "hear") == [("choose", "other")] and "ways" in first.view(f, "hear")
+    assert "ways" in came(first, f, trouble="")
+    assert first.press("way", f, "other", "hear") == [("choose", "other")]
+    page = came(first, f)                                       # it is still off: now they can change its address
+    assert page["trouble"] == OFF and [x["value"] for x in page["fields"]] == ["http://192.168.1.20:8080/v1", "", "m"], "nobody types it twice"
+    gone = replace(f, connected=(OWN,), hearing={"way": "openrouter", "of": {}}, trouble="There is no key for OpenRouter")
+    assert first.press("way", gone, "openrouter", "hear") == [("cancel", "")] and first.view(gone, "hear")["field"] and first.view(gone, "hear")["trouble"], "nothing to try with"
+
+
+def test_one_that_was_chosen_with_a_click_and_wants_more_gets_its_page():
+    first, f = First("en", ways=HEARERS), Facts(connected=(OWN, "openrouter"), hearing={"way": OWN, "of": {}})
+    first.press("way", f, "openrouter", "hear")
+    assert "ways" in first.view(f, "hear"), "nothing flickers while the store of keys is asked"
+    failed = replace(f, trouble="OpenRouter does not accept this key")
+    for _ in range(2):
+        page = came(first, f, trouble=failed.trouble)
+        assert page["field"] and page["trouble"], "here it can be put right"
+        assert first.press("key", failed, "sk-or-2", "hear") == [("connect", '{"way": "openrouter", "key": "sk-or-2"}')]
+        assert first.view(f, "hear")["field"], "and its page stays until it is tried once more"
+    assert first.press("back", f, "", "hear") == [("cancel", "")] and "ways" in first.view(f, "hear")
+    assert first.press("way", f, "openrouter", "hear") == [("choose", "openrouter")], "and they can try it once more"
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_trouble_that_comes_later_opens_no_page(known):
+    """It was taken, and works. Hours later that computer is switched off: its page opened by itself over whatever they were doing in the settings."""
+    first, f = First("en", ways=HEARERS), Facts(connected=(OWN, "openrouter") if known else (OWN,), hearing={"way": OWN, "of": {}})
+    first.press("way", f, "openrouter", "hear")
+    if not known:
+        first.press("key", f, "sk-or-1", "hear")
+    used = replace(f, hearing={"way": "openrouter", "of": {}})
+    assert "ways" in came(first, f, hearing=used.hearing), "and the page on which they have typed its key is over"
+    later = first.view(replace(used, trouble="OpenRouter does not answer"), "hear")
+    assert "ways" in later and later["trouble"]
+
+
+def test_when_the_model_that_we_ask_for_is_gone_another_one_can_be_taken():
+    """The first one that we offer is a preview of Microsoft. The key was refused together with it, so it goes along once more."""
+    first, f = First("en", ways=HEARERS), Facts(hearing={"way": OWN, "of": {}})
+    first.press("way", f, "openrouter", "hear")
+    first.press("key", f, "sk-or-1", "hear")
+    f = replace(f, trouble="OpenRouter has no model mai-transcribe-2.5", choices=("mai-transcribe-2", "scribe-v3"))
+    page = first.view(f, "hear")
+    assert [c["id"] for c in page["choices"]] == ["mai-transcribe-2", "scribe-v3"] and page["choose"] and page["field"] and page["trouble"] and not page["steps"]
+    assert given(first.press("model", f, '{"key": " sk-or-1 ", "model": "scribe-v3", "address": "x"}', "hear")) == {"way": "openrouter", "key": "sk-or-1", "model": "scribe-v3"}
+    for wrong in ('{"key": "sk-or-1", "model": "another"}', "x", "[]", "{}"):
+        assert first.press("model", f, wrong, "hear") == [], wrong
+
+
+def test_nobody_can_be_chosen_to_listen_before_ours_is_there():
+    """Without ours nobody would hear "stop"."""
+    for ears in ("off", "fetching", "failed"):
+        page = First("en", ways=HEARERS, way="openrouter").view(Facts(ears=ears), "hear")
+        assert page["title"] == "Khubin's own comes first" and "stop" in page["lines"][0] and not {"ways", "field", "fields"} & set(page), ears
+
+
+def test_a_server_for_speech_that_runs_here_already_is_one_click():
+    f = Facts(offers=(("http://127.0.0.1:8000/v1", "speaches", "whisper-large-v3"),))
+    first = First("en", ways=HEARERS)
+    first.press("way", f, "other", "hear")
+    page = first.view(f, "hear")
+    assert page["offers"][0]["text"] == "whisper-large-v3 in speaches" and page["offered"]
+    assert given(first.press("go", f, page["offers"][0]["id"], "hear")) == {"way": "other", "address": "http://127.0.0.1:8000/v1", "model": "whisper-large-v3"}
+    assert first.press("go", f, '{"address": "http://elsewhere", "model": "x"}', "hear") == [], "only what was offered"
+    assert "offers" not in first.view(replace(f, choices=("m1",)), "hear"), "now it is about the models of the address that they have typed"
+
+
+def test_while_a_test_sentence_is_listened_to():
+    first = First("en", ways=HEARERS)
+    page = first.view(Facts(fetching=-1), "hear")
+    assert page["progress"] == {"text": "It is listening to a test sentence", "share": -1} and page["other"]["do"] == "cancel" and page["main"] is None
+    assert first.view(Facts(fetching=-1, ai_says="Connecting to 192.168.1.20"), "hear")["progress"]["text"] == "Connecting to 192.168.1.20"
+    assert "browser" not in first.view(Facts(fetching=-1, address="https://auth.example/x"), "hear"), "that is the sign-in of the AI"
+
+
+@pytest.mark.parametrize("hearing, name", [({"way": "openrouter", "of": {}}, "OpenRouter"), ({"way": "openai", "of": {"openai": {"address": "https://api.openai.com/v1"}}}, "OpenAI"),
+                                           ({"way": "other", "of": {"other": {"address": "http://192.168.1.20:8000/v1"}}}, "192.168.1.20"),
+                                           ({"way": "other", "of": {}}, "the service that you have chosen"), ({"way": "newer", "of": {}}, "the service that you have chosen")])
+def test_the_page_about_talking_says_where_the_sound_goes(hearing, name):
+    """It promised that no sound leaves this computer, also to whoever had chosen a service in the settings."""
+    for system, ears in itertools.product((MAC, WINDOWS), ("here", "fetching", "off")):
+        f = Facts(system=system, mic="unasked", ears=ears, ai=True, ai_name="Anthropic")
+        for own in ({}, {"way": OWN, "of": {}}):
+            assert "No sound leaves it" in First("en").view(replace(f, hearing=own), "voice")["lines"][0]
+        said = First("en").view(replace(f, hearing=hearing), "voice")["lines"]
+        assert f"goes to {name} to be turned" in said[0] and "No sound" not in " ".join(said) and "beside you" in said[0], said
+
+
+def test_what_is_said_about_silence_is_what_the_setting_says():
+    f = Facts(system=WINDOWS, mic="yes")
+    for seconds, th, en in ((60, "ถ้าเงียบไป 1 นาทีจะปิดเอง", "After 1 minute of silence"), (5, "5 วินาที", "After 5 seconds"), (90, "1 นาทีครึ่ง", "1½ minutes"), (3600, "1 ชั่วโมง", "1 hour")):
+        assert th in First("th").view(replace(f, mic_off_s=seconds), "voice")["lines"][1].replace(" จะ", "จะ") and en in First("en").view(replace(f, mic_off_s=seconds), "voice")["lines"][1]
+    never = First("en").view(replace(f, mic_off_s=0), "voice")["lines"][1]
+    assert "Until then it stays on" in never and "by itself" not in never
 
 
 def test_what_has_to_be_agreed_to_stands_alone_and_there_is_a_way_around():
@@ -326,14 +500,19 @@ def test_nobody_pays_by_accident():
         assert plan in ways["chatgpt"].sub[i] and free in ways["chatgpt"].sub[i]
         for id in ("claude", "openai"):
             assert ahead in ways[id].sub[i] and "5 " in ways[id].sub[i], id
-    assert not [w.id for w in WAYS if re.search("เซนต์|US cent", " ".join([w.sub[0], *(s[0] for s in w.steps), *(w.note or ("",))[:1]]))], "nobody in Thailand counts in cents"
+        for id in ("openrouter", "openai"):
+            sub = next(w for w in HEARERS if w.id == id).sub[i]
+            assert ahead in sub and "5 " in sub and ("เสียงส่งไปที่", "Your voice goes to")[i] in sub, id
+    for w in (*WAYS, *HEARERS):
+        assert not re.search("เซนต์|US cent", " ".join([w.sub[0], *(w.once or ("",))[:1], *(s[0] for s in w.steps), *(w.note or ("",))[:1]])), f"{w.id}: nobody in Thailand counts in cents"
     assert "ChatGPT" in ways["openai"].steps[0][0] and "Claude Pro" in ways["claude"].steps[1][0], "a subscription is no key"
 
 
 def test_all_words_are_used():
     used = {"watch", "next", "not_worked", "fetching_ai", "fetching_ears", "no_ears", "pane_screen", "pane_273", "pane_27", "pane_26",
             "ai_key", "ai_other", "ai_local", "privacy", "paste", "connect", "agree", "more_ways", "some_ai", "connected", "own_model", "running", "no_browser",
-            "no_browser_how", "paste_address", "start_over", "wrong_address", "collecting", "copy", "copy_again", "choose_model", "no_ears_network", "no_ears_no_room", "has_voice_soon"}
+            "no_browser_how", "paste_address", "start_over", "wrong_address", "collecting", "copy", "copy_again", "choose_model", "no_ears_network", "no_ears_no_room", "has_voice_soon",
+            "hear_other", "running_here", "trying_ears", "some_service", "goes_off", "stays_on"}
     used |= {f"has_{no}{x}" for no in ("", "no_") for x in ("ai", "screen", "control", "voice")}
     for step, f in every_page():
         used.add(First()._which(step, f))

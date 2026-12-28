@@ -61,10 +61,10 @@ NOT_FROM_PACKAGES = (
 NOT_FROM_US = ("__pycache__", ".pytest_cache", "*.pyc")
 
 TEXTS = {       # shown by macOS itself, in the person's language, below its own question
-    "en": {"NSMicrophoneUsageDescription": "Khubin listens while the microphone button is on. Your voice is turned into text on this Mac.",
-           "NSLocalNetworkUsageDescription": "Only needed when your AI runs on another computer in your network."},
-    "th": {"NSMicrophoneUsageDescription": "คู่บินฟังเฉพาะตอนที่เปิดปุ่มไมโครโฟน เสียงของคุณถูกแปลงเป็นข้อความใน Mac เครื่องนี้",
-           "NSLocalNetworkUsageDescription": "ใช้เฉพาะเมื่อ AI ของคุณอยู่ในคอมพิวเตอร์เครื่องอื่นในเครือข่ายเดียวกัน"},
+    "en": {"NSMicrophoneUsageDescription": "Khubin listens while the microphone button is on. Your voice is turned into text on this Mac, unless you choose a service for that.",
+           "NSLocalNetworkUsageDescription": "Only needed when your AI or your speech recognition runs on another computer in your network."},
+    "th": {"NSMicrophoneUsageDescription": "คู่บินฟังเฉพาะตอนที่เปิดปุ่มไมโครโฟน เสียงของคุณถูกแปลงเป็นข้อความใน Mac เครื่องนี้ เว้นแต่คุณเลือกใช้บริการอื่นเอง",
+           "NSLocalNetworkUsageDescription": "ใช้เฉพาะเมื่อ AI หรือระบบฟังเสียงของคุณอยู่ในคอมพิวเตอร์เครื่องอื่นในเครือข่ายเดียวกัน"},
 }
 
 

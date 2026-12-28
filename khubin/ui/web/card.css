@@ -58,10 +58,11 @@
 
 /* ---- in the settings: smaller, and its buttons right below it */
 #sheet .card { max-width: 560px; }
-#sheet .card > p:first-child { margin-top: 0; }
+#sheet .ends, #sheet .trouble { scroll-margin: 24px; }
 #sheet .ends { max-width: 560px; margin-top: 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 #sheet .ends .accent { margin-left: auto; }
 .how.two { display: flex; flex-wrap: wrap; gap: 8px; }
+.how.pile { display: grid; gap: 8px; }
 .row > .loading { flex: 1 1 100%; margin-top: 6px; }
 .money { width: 140px; height: 38px; padding: 0 14px; border-radius: 12px; display: flex; align-items: center; gap: 6px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
 .money:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
