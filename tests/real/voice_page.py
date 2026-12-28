@@ -74,7 +74,8 @@ class Thing(NamedTuple):
 
 
 class OnAMac:
-    KINDS = {"AXWindow": "window", "AXStaticText": "text", "AXHeading": "text", "AXTextField": "field", **dict.fromkeys((*U.BUTTONS, "AXDisclosureTriangle"), "button")} if MAC else {}
+    KINDS = {"AXWindow": "window", "AXStaticText": "text", "AXHeading": "text", "AXTextField": "field", "AXIncrementor": "field",
+             **dict.fromkeys((*U.BUTTONS, "AXDisclosureTriangle"), "button")} if MAC else {}
 
     def __init__(self) -> None:
         self.quit()                     # the walk before us leaves it running, and then "open" only brings that one to the front
@@ -134,7 +135,7 @@ class OnWindows:
             W.PROGRAM = [str(there)]
         begin()
         self._uia = Client(3000, 5000)
-        self.kinds = {T.TEXT: "text", T.EDIT: "field", **dict.fromkeys((T.BUTTON, T.RADIO, T.CHECK_BOX, T.LINK, T.MENU_ITEM), "button")}
+        self.kinds = {T.TEXT: "text", T.EDIT: "field", T.SPINNER: "field", **dict.fromkeys((T.BUTTON, T.RADIO, T.CHECK_BOX, T.LINK, T.MENU_ITEM), "button")}
 
     def start(self, language: str) -> None:
         (W.HOME / "config/settings.json").write_text(json.dumps({**NOT_NEW, "language": language}), "utf-8")
