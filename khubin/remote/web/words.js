@@ -107,7 +107,7 @@ const WORDS = {
   guide_done: ["คลิกแล้ว ไปต่อ", "Done, go on"],
 
   // short notes
-  too_late: ["ไม่มีคำตอบใน 60 วินาที จึงไม่ได้ทำ", "No answer within 60 seconds, so it was not done"],
+  too_late: ["ไม่มีคำตอบ จึงไม่ได้ทำ", "Nobody answered, so it was not done"],
   refused: ["ยืนยันไม่ได้ว่าคำตอบนี้มาจากคุณ จึงไม่ได้ทำ", "It could not be verified that this answer came from you, so it was not done"],
   use_button: ["แตะปุ่ม “ทำเลย” เพื่อยืนยัน", "Tap “Go ahead” to confirm"],
   trouble: ["คอมพิวเตอร์รับคำขอนี้ไม่ได้ ลองอีกครั้ง", "The computer could not take this. Try again"],

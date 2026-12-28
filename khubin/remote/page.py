@@ -381,8 +381,8 @@ class Page:
         if card.seconds is not None:    # it goes ahead by itself: the core does the counting
             left = max(0.0, card.seconds - (time.monotonic() - card.since))
             self._until = float("inf")
-        elif card.what == "confirm":
-            left = self.remote.limits.card_s
+        elif card.what == "confirm":    # the core may be set to give up sooner than we do
+            left = max(0.0, min(self.remote.limits.card_s, card.since + self.remote.now().get("answer_wait_s", 3600) - time.monotonic()))
             self._until = time.monotonic() + left
             self._late = asyncio.get_running_loop().call_later(left, self._too_late, card.id)
         self._put(card.message(left))

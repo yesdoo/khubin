@@ -394,7 +394,8 @@ app only looks whether it is there (`tailscale serve status --json`) and shows t
         def shown(self, id: str) -> None: ...        # only now is this question on the phone's screen: what was said before
                                                      # is no answer to it
         def watch_screen(self, on: bool, fps: int = 10) -> None: ...   # then Remote.frame(jpeg, size) is called
-        def now(self) -> dict: ...                   # state, text, sub, card, transcript, mic: for a page that just joined
+        def now(self) -> dict: ...                   # state, text, sub, card, transcript, mic: for a page that just joined;
+                                                     # answer_wait_s: how long the core waits for an answer
         def changed(self) -> None: ...               # devices or connections changed: save settings, tell the bar
 
     class Remote:
@@ -418,8 +419,8 @@ oldest one from the busiest address has to go, so that nobody can keep the perso
 
 Stop is in view in every arrangement, also above the phone's keyboard. A question that does not fit there, or on a small
 phone, gets the room of the capsule and the picture; its yes counts only after all of what it is about was on the screen. A
-countdown ends too when somebody touches the question, or is writing when it comes. After 60 s without an answer the request
-ends as if nobody had been there, not as if they had said no.
+countdown ends too when somebody touches the question, or is writing when it comes. After 60 s without an answer (sooner, when
+`answer_wait_s` is less) the request ends as if nobody had been there, not as if they had said no.
 
 The voice waits in the page and not in the line, so that Stop, answers and typed words overtake it. It travels as 8 bit
 µ-law, and as 4 bit ADPCM once more than 0.6 s of it is waiting (short commands are understood a little worse then).

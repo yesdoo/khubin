@@ -977,7 +977,8 @@ class RemoteHub:
 
     def now(self) -> dict:
         s = self.app.session
-        return {"state": s.state, "text": s.text, "sub": s.sub, "mic": s.mic_on, "card": s.card_info, "language": self.app.settings["language"]}
+        return {"state": s.state, "text": s.text, "sub": s.sub, "mic": s.mic_on, "card": s.card_info, "language": self.app.settings["language"],
+                "answer_wait_s": self.app.settings["answer_wait_s"]}
 
     def changed(self) -> None:
         a = self.app
