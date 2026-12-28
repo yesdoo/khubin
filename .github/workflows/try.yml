@@ -1,0 +1,15 @@
+name: try speech at home
+on: { push: { branches: [try-speech-home] } }
+permissions: { contents: read }
+jobs:
+  large:
+    runs-on: ubuntu-latest
+    timeout-minutes: 17
+    strategy: { fail-fast: false, matrix: { model: [Systran/faster-whisper-large-v3, deepdml/faster-whisper-large-v3-turbo-ct2] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q numpy faster-whisper; lscpu | grep -E "Model name|^CPU\(s\)"; echo "N=$(basename ${{ matrix.model }})" >> $GITHUB_ENV
+      - name: as many sentences as eleven minutes allow
+        timeout-minutes: 14
+        run: python large.py ${{ matrix.model }} fw-$N
+      - { uses: actions/upload-artifact@v4, if: always(), with: { name: "fw-${{ env.N }}", path: out } }
