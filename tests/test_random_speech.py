@@ -353,8 +353,8 @@ class Judge:
             and not any(x.t0 - .1 < at < x.t1 + .4 for at in self.w.changed)
 
     def was_heard(self, x):
-        """From its beginning to its end, by the same ears and with the same microphone."""
-        return x.heard and not x.lost and not (x.words and any(x.t0 - .1 < at < x.t1 + .3 for at in self.w.changed))
+        """From its beginning to its end, by the same ears and with the same microphone: a phone that goes away has cut it off."""
+        return x.heard and not x.lost and not (x.words and any(x.t0 - .1 < at < self.finished(x) for at in self.w.changed))
 
     def known_at(self, x):
         """From when on everybody has to know of it."""
@@ -701,7 +701,8 @@ class World:
                     self.refused.add(self.judge.cards[card["id"]]["n"])
             elif card and card["is"] == "ask" and x < .3 and not any(x.what == "typed" and x.t1 > now() - .4 for x in self.said):
                 n = next(self.numbers)
-                self.deed("typed", f"take a{n}", n)
+                there = app.session.card_info                       # a stop, or what was said, may have closed it just now
+                self.deed("typed", f"take a{n}", n).lost = not there or there["id"] != card["id"]
                 app._on_ui("reply", {"id": card["id"], "text": f"take a{n}"}, None)
             elif self.bar.state in ("paused", "error") and x < .2:
                 self.deed("go on")
