@@ -694,3 +694,47 @@ def test_settings_that_make_no_sense(home, value):
     """Above all: a key has no place in there."""
     with pytest.raises(ValueError):
         Settings().set("hearing", value)
+
+
+# ---------------------------------------------------------------- everything at random
+
+
+@pytest.mark.parametrize("seed", range(40))
+async def test_to_whom_a_sentence_goes_whatever_they_press(window, far, monkeypatch, seed):
+    """Somebody talks and meanwhile presses everything in the settings, in any order. A sentence goes only to whom the test sentence has come back from, with
+    that key and that model; a key only to whom it was typed for; and none into the settings."""
+    r = random.Random(seed)
+    monkeypatch.setattr(H, "REST", 0.02)
+    monkeypatch.setattr(H, "LONG_REST", 0.05)
+    troubles = [NO_CREDIT, Trouble(429, {"error": {"code": 429, "message": "Rate limit reached"}}), Trouble(404, "<h1>Not Found</h1>"), Trouble(200, {"text": ""})]
+    models = {"speaches": ["Systran/faster-whisper-small", "nope", ""], "localai": ["small-q5", "nope", ""], "openrouter": list(WHO["openrouter"].models), "openai": ["gpt-transcribe"]}
+    there = {name: StandIn(name, key=key, says=WORDS) for name, key in (("speaches", "key-a"), ("localai", "key-b"), ("openrouter", KEY), ("openai", "sk-proj-1"))}
+    good, typed, connect = set(), {name: {""} for name in there}, hearers.connect
+
+    async def noted(who, *a):
+        if (taken := await connect(who, *a)).kept:
+            base = taken.about.get("address") or who.service.base
+            good.add((base.replace("localhost", "127.0.0.1"), hearers.key_for(base)[0], taken.about["model"]))
+        return taken
+    monkeypatch.setattr(hearers, "connect", noted)
+    async with there["speaches"], there["localai"], there["openrouter"], there["openai"]:
+        far("openrouter", there["openrouter"]), far("openai", there["openai"])
+        for _ in range(60):
+            name, s = r.choice(list(there.items()))
+            s.trouble = [r.choice(troubles)] * r.randint(1, 3) if r.random() < .45 else []
+            what, way, key = r.choice(["connect"] * 3 + ["ask"] * 3 + ["choose", "model", "disconnect", "cancel", "look", "own"]), name if name in WHO else "other", r.choice([s.key, s.key, "", "wrong"])
+            if what == "ask":
+                assert await window.ask() in (None, WORDS)
+            elif what == "own":
+                window.hearing.do({"do": "choose", "way": "own"})
+            else:
+                typed[name].add(key if what == "connect" else "")
+                window.hearing.do({"do": what, "way": way} | {"connect": {"key": key, "model": r.choice(models[name]), "address": s.address}, "model": {"model": r.choice(models[name])}}.get(what, {}))
+            await (window.done() if r.random() < .7 else asyncio.sleep(r.choice([0, .001, .01])))
+            for name, s in there.items():
+                for x in s.asked:
+                    key, model = x.headers.get("Authorization", "").removeprefix("Bearer "), x.fields.get("model", [""])[0]
+                    assert key in typed[name] and (x.sound != SOUND or (s.address, key, model) in good), (name, key, model)
+                s.asked.clear()
+            assert not any(k in (host.config_dir() / "settings.json").read_text("utf-8") for keys in typed.values() for k in keys if k)
+        await window.done()
