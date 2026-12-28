@@ -77,6 +77,7 @@ class OnAMac:
     KINDS = {"AXWindow": "window", "AXStaticText": "text", "AXHeading": "text", "AXTextField": "field", **dict.fromkeys((*U.BUTTONS, "AXDisclosureTriangle"), "button")} if MAC else {}
 
     def __init__(self) -> None:
+        self.quit()                     # the walk before us leaves it running, and then "open" only brings that one to the front
         self.home = Path.home() / "Library/Application Support/Khubin"
         (self.home / "models").mkdir(parents=True, exist_ok=True)
         if not (self.home / "models/ears").exists():
