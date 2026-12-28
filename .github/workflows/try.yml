@@ -1,0 +1,41 @@
+name: The installed program and the voice page
+on: { push: { branches: [try-real-winapp22] } }
+permissions: { contents: read, actions: read }
+defaults: { run: { shell: bash } }
+env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", KHUBIN_MODELS: "${{ github.workspace }}/models" }
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix: { include: [ { system: windows-2022, setup: Khubin-Setup.exe } ] }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.14" }
+      - run: python -m pip install --disable-pip-version-check -q pillow==13.0.0 aiohttp==3.14.5 psutil==7.2.2
+        timeout-minutes: 4
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: models, key: "models-${{ hashFiles('tools/fetch_*.py', 'khubin/core/eyes.py') }}", enableCrossOsArchive: true }
+      - run: python tools/fetch_ears_model.py | tail -1
+        timeout-minutes: 6
+      - name: Install it, with the code of today
+        timeout-minutes: 6
+        env: { GH_TOKEN: "${{ github.token }}" }
+        shell: pwsh
+        run: |
+          gh run download 52160508783 -R yesdoo/khubin -n windows -D dl
+          Start-Process -Wait "dl/${{ matrix.setup }}" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          $app = "$env:LOCALAPPDATA\Programs\Khubin"
+          & "$app\bin\khubin.exe" quit
+          Get-ChildItem $app | Select-Object Name
+          Copy-Item -Recurse -Force khubin/* "$app\app\khubin"
+          Get-ChildItem "$app\app\khubin" -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+          exit 0
+      - name: Settings > Voice in the installed program, three times
+        timeout-minutes: 9
+        run: n=0; for i in 1 2 3; do python -u -m tests.real.voice_page out/$i || n=$((n+1)); done; echo "$n of 3 have failed"; exit $n
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "app-${{ matrix.system }}", path: out, if-no-files-found: ignore, retention-days: 7 }
