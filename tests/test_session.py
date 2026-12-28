@@ -1,5 +1,6 @@
 import asyncio
 import time
+import types
 
 import pytest
 
@@ -809,6 +810,17 @@ async def test_and_so_does_the_computer_of_somebody_who_has_left_a_paused_reques
     w.s.resume()
     assert w.s.at_work, "it goes on, and is done also when nobody is there"
     w.s.stop()
+
+
+async def test_that_the_computer_has_just_been_started_is_no_sign_of_anybody(tmp_path, monkeypatch):
+    """Its clock begins at 0, and 0 stood for "never": in the first minutes that counted as a moment ago."""
+    started = time.monotonic() - 120
+    monkeypatch.setattr(S, "time", types.SimpleNamespace(time=time.time, monotonic=lambda: time.monotonic() - started))
+    w = World(tmp_path, [])
+    w.s.mic(True)
+    assert w.s.at_work
+    w.s._voice_at -= 400
+    assert not w.s.at_work
 
 
 async def test_a_microphone_does_not_stay_open_for_a_request_that_is_paused(tmp_path):

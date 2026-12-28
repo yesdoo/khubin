@@ -38,6 +38,7 @@ DRAFT_HOLD = 4.0                # while the person types into our bar, keep our 
 SENTENCE_LOST = 5               # seconds without a sound from the ears before half a sentence counts as a whole one
 TO_FINISH = 30                  # seconds from the last word or letter of somebody who has begun to answer, however short they have set the time for it
 LEFT = 330                      # seconds without a voice, a hand or an answer after which nobody seems to be there any more
+NEVER = float("-inf")           # not 0: that was when the computer was started, which may be a minute ago
 # Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
 OFFER_ALL = {"send", "delete", "publish", "cancel", "answer"}
@@ -78,11 +79,11 @@ class Session:
         self._allowing: asyncio.Task | None = None      # the system is asked to let the person allow us something
         self._resumed = asyncio.Event()
         self._ids = itertools.count(1)
-        self._hand_at = 0.0                             # when the person last touched mouse or keyboard
+        self._hand_at = NEVER                           # when the person last touched mouse or keyboard
         self._soft_pause = False
         self._draft_at = 0.0
         self._submitted_at = 0.0
-        self._voice_at = 0.0                            # the last sound of a voice
+        self._voice_at = NEVER                          # the last sound of a voice
         self._behind = time.time() - time.monotonic()   # how far our clock is behind the one on the wall: more after a sleep of the computer
         self._answered_at = 0.0                         # when a question of ours was answered last
         self._sentence_at = 0.0                         # when the sentence that is being spoken began, 0 between two
@@ -105,7 +106,7 @@ class Session:
         microphone open for ever, and the computer of somebody who has left has to lock itself all the same."""
         if self.busy and not (self._card or self.paused):
             return True
-        there = max(self._voice_at, self._hand_at, self._card.opened if self._card else 0.0)
+        there = max(self._voice_at, self._hand_at, self._card.opened if self._card else NEVER)
         return (self.busy or self.mic_on) and time.monotonic() - there < LEFT
 
     @property
