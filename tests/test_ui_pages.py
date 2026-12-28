@@ -572,6 +572,23 @@ async def test_quick_steps_are_not_covered_by_the_words_that_asked_for_them(bar)
     assert await bar.js("$('#words').textContent") == "คลิก 8"
 
 
+async def test_what_was_said_a_moment_ago_can_be_read_although_a_request_begins(bar):
+    """That a service does not listen is found out just when the sentence goes on without it. The bar had said so for a fifth of a second, and then not again for an hour."""
+    on = "$('#bubble').classList.contains('on')"
+    for rest, stays in ((0, True), (1.2, False)):
+        bar.send("state", state="listening", text=TH["listening"], sub="")
+        bar.send("say", text="ไม่มีใครตอบที่ 192.168.1.20:8080 ตอนนี้คู่บินฟังเองแทน")
+        await bar.until(on)
+        await asyncio.sleep(rest)
+        bar.send("transcript", text="เปิดเมล", final=True)
+        bar.send("state", state="thinking", text=TH["looking"], sub="")
+        await bar.until("S.state === 'thinking'")
+        await asyncio.sleep(0.5)
+        assert await bar.js(on) is stays, "what was said earlier goes when something new begins"
+        bar.send("state", state="idle", text="", sub="")
+        await bar.until("S.state === 'idle'")
+
+
 async def test_only_what_can_be_seen_takes_the_mouse(bar):
     bar.send("say", text="สวัสดี")
     await bar.until("$('#bubble').classList.contains('on')")

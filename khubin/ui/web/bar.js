@@ -291,7 +291,7 @@ function toggleMenu(on) {
 
 // ---------------------------------------------------------------- bubble and cards
 
-let folding = 0;
+let folding = 0, saidAt = -Infinity;    // when Python has said something that is no answer
 
 /** Long enough to read: six seconds, and more for a text of many words. */
 const readingTime = (text) => Math.min(25000, Math.max(6000, 2000 + 60 * text.length));
@@ -373,7 +373,8 @@ T.on("state", ({ state, text = "", sub = "" }) => {
   if (state === "idle") Object.assign(S, { mic: false, from: "" });
   if (begins) S.aside = !field.text;                  // said here or into a phone. The keyboard stays with the field, so that a letter brings it back
   else if (!BUSY.has(state) && state !== "done") S.aside = false;
-  if (begins || state === "error" || (state === "done" && text === t("stopped"))) S.bubble = "";
+  // Not what was said a moment ago: that somebody whom they have chosen does not listen is found out just when the sentence goes on without them
+  if (begins && performance.now() - saidAt > 1000 || state === "error" || (state === "done" && text === t("stopped"))) S.bubble = "";
   if (begins && S.heard) forget(1200);                // time to see what was understood, before the steps take its place
   else if (WAITING.has(state) || (!BUSY.has(state) && state !== "listening")) S.heard = null;
   if (S.card && (S.card.id === "error" ? state !== "error" : !BUSY.has(state))) cardIsOver();
@@ -426,7 +427,7 @@ T.on("transcript", ({ text, final, wait = false }) => {
   render();
 });
 
-T.on("say", ({ text }) => { tell(text); render(); });
+T.on("say", ({ text }) => { saidAt = performance.now(); tell(text); render(); });
 T.on("confirm", (p) => { openCard(confirmCard(p, { answer: answerWith("answer") })); comeBack(); render(); });
 T.on("ask", (p) => { openCard(askCard(p, { reply: answerWith("reply"), leave, layout: () => { drafting(S.card.field.text !== ""); renderSoon(); } })); comeBack(); render(); });
 T.on("close_card", ({ id }) => {
