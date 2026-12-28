@@ -62,6 +62,7 @@ LM_STUDIO = ("LM Studio แปลงเสียงเป็นข้อคว�
 NO_MODEL = (("โปรแกรมที่นั่นยังไม่มีรุ่นที่ฟังเสียงได้", "The program there has no model that can hear yet"),
             ("โหลดรุ่นไว้ในโปรแกรมนั้นก่อน เช่น Ollama ให้พิมพ์ ollama pull gemma4:e2b", "Fetch one for it first. For Ollama type: ollama pull gemma4:e2b"))
 CHOOSE = ("เลือกรุ่นที่จะใช้", "Choose a model")
+WHEN_LOADED = ("รอให้โหลดเสร็จ แล้วลองอีกครั้ง ครั้งแรกอาจต้องดาวน์โหลดหลาย GB", "Wait until it is done, then try again. The first time it may fetch some GB")
 LISTENS = ("กำลังให้ลองฟังประโยคทดสอบ", "It is listening to a test sentence")
 LISTENS_AT_HOME = ("กำลังให้ลองฟังประโยคทดสอบ ถ้าต้องโหลดรุ่นก่อน อาจใช้เวลาถึงหนึ่งนาที",
                    "It is listening to a test sentence. If it has to load its model first, this may take up to a minute")
@@ -129,6 +130,8 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
             taken.says, taken.fix = NO_MODEL            # its list is empty, or nobody in it hears, and without a name it does nothing
         elif e.about in ("model", "deaf", "privacy", "verify"):
             taken.choices = await _others(who, line, key)
+        elif e.about == "loading":
+            taken.fix = WHEN_LOADED
         elif e.about == "address" and line.at_home and urlsplit(s.base).port == 1234:
             taken.fix = LM_STUDIO
         elif e.about == "not_running" and not urlsplit(s.base).port:
@@ -184,16 +187,23 @@ async def awake(line: Line, key: str) -> None:
 
 
 async def _ready(line: Line, work: Callable[[], Awaitable[T]], seconds: float) -> T:
-    """What somebody answers who may still be loading a model."""
+    """What somebody answers who may still be loading a model. When that takes too long the person hears that, and not that it is slow."""
+    loads: ServiceError | None = None
+
     async def go_on() -> T:
+        nonlocal loads
         while True:
             try:
                 return await work()
             except ServiceError as e:
                 if e.about != "loading":
                     raise
+                loads = e
             await asyncio.sleep(1)
-    return await within(seconds, go_on(), line)
+    try:
+        return await within(seconds, go_on(), line)
+    except ServiceError as e:
+        raise loads if loads and e.about == "slow" else e
 
 
 async def within(seconds: float, work: Awaitable[T], line: Line) -> T:

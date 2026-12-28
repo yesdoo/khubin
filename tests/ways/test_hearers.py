@@ -171,6 +171,16 @@ async def test_a_server_that_still_loads_its_model(home, monkeypatch):
         slept.clear()
 
 
+async def test_a_server_that_still_fetches_its_model_is_not_called_slow(home, monkeypatch):
+    """llama.cpp says so while it downloads, for minutes. With the address alone, and with a model."""
+    monkeypatch.setattr(hearers, "LIST_AT_HOME", 0.2)
+    monkeypatch.setattr(hearers, "TRY_AT_HOME", 0.2)
+    for given in ({}, {"model": "m"}):
+        async with StandIn("llamacpp", loading=1000) as s:
+            t = await connect(WHO["other"], {"address": s.address, **given}, {}, True, nothing)
+            assert not t.kept and t.says[1] == f"127.0.0.1:{s.port} is still loading its model" and "then try again" in t.fix[1]
+
+
 async def test_the_time_is_that_of_a_model_that_is_awake_and_nobody_is_taken_for_whom_nobody_waits(home, monkeypatch):
     async with StandIn("ollama", late=[0.5, 0.1]) as s:
         t = await connect(WHO["other"], {"address": s.address}, {}, True, nothing)
