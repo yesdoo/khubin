@@ -475,7 +475,7 @@ class Judge:
         """Has nobody said or done anything for so long that it closes by itself?"""
         s, most = self.w.app.session, self.w.app.settings["mic_off_s"]
         self.surely &= now() - self.woke_at > 1.2 or not most           # whatever they do in the first second after a sleep may count as before it
-        if most and (s.paused or not s.busy) and not s.card_info:
+        if most and not (s.busy and (not s.paused or s._soft_pause)) and not s.card_info:       # after a mere nudge of the mouse it goes on by itself
             self.surely &= now() - self.sign_at[True] < most - .3
             self.perhaps &= now() - self.sign_at[False] < most + 2.5 or s.second.waiting or now() - self.woke_at < 1.2
         if (self.w.app._listens_here or s.mic_waits) and now() - max(self.asked_at, self.sign_at[True]) > 4.5:
@@ -996,6 +996,7 @@ def scene(seed, folder, monkeypatch, seconds=40, **fixed):
         await asyncio.sleep(World.now.rng.uniform(.1, 3))
         about, good = {"address": given["address"], "model": "m"}, World.now.rng.random() < .5
         World.now.good |= {urlsplit(given["address"]).port} if good else set()
+        World.now.breaks.append(now())                  # another one listens from here on
         return Taken(good, ("ok", "ok"), about=about | {"seconds": .5} if good else about, code="" if good else "network")
 
     async def at_leisure(what, *a):
