@@ -1,0 +1,29 @@
+/* One page, no fonts and no scripts from anywhere else. */
+:root { color-scheme: dark; --solid: #12151C; --text: #F4F5F7; --quiet: #9BA3B2; --accent: #FF7A1A; --line: rgb(244 245 247 / .12); }
+* { box-sizing: border-box; }
+body { margin: 0; font: 400 17px/1.65 "Noto Sans Thai", "Leelawadee UI", Thonburi, system-ui, sans-serif; background: var(--solid); color: var(--text); }
+header, main, footer { width: min(760px, 100% - 40px); margin: 0 auto; }
+header { display: flex; align-items: center; gap: 10px; padding: 20px 0; font-size: 20px; }
+header .front { fill: var(--text); }
+header .back { fill: var(--accent); }
+.languages { margin-left: auto; font-size: 15px; }
+.languages button { padding: 6px 12px; border: 0; border-radius: 16px; background: none; color: var(--quiet); font: inherit; cursor: pointer; }
+.languages [aria-pressed="true"] { background: var(--text); color: var(--solid); }
+h1 { margin: 36px 0 8px; font-size: clamp(30px, 6vw, 44px); line-height: 1.35; }
+h2 { margin: 44px 0 10px; font-size: 21px; }
+.lead { margin: 0 0 24px; font-size: 19px; }
+#demo { display: block; width: 100%; height: auto; border-radius: 16px; background: #1E222C; }
+#get { margin-top: 28px; text-align: center; }
+.button { display: inline-block; padding: 14px 34px; border: 0; border-radius: 28px; background: var(--accent); color: var(--solid); font: inherit; font-weight: 600; font-size: 19px; text-decoration: none; cursor: pointer; }
+.button:hover { filter: brightness(1.12); }
+.button[hidden] { display: none; }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.quiet { color: var(--quiet); font-size: 15px; margin: 12px 0 0; }
+a { color: inherit; }
+#next { margin-top: 28px; padding: 4px 26px 24px; border-radius: 16px; background: rgb(244 245 247 / .05); }
+#next h2 { margin-top: 20px; }
+ol, ul { margin: 0; padding-left: 26px; }
+li { padding: 5px 0; }
+li::marker { color: var(--accent); font-weight: 600; }
+footer { margin-top: 56px; padding: 22px 0 48px; border-top: 1px solid var(--line); font-size: 15px; }
+footer a { margin-right: 22px; }

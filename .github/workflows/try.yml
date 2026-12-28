@@ -1,0 +1,31 @@
+name: Real windows of the voice page
+on: { push: { branches: [try-real-winui] } }
+permissions: { contents: read }
+defaults: { run: { shell: bash } }
+env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", KHUBIN_MODELS: "${{ github.workspace }}/models" }
+jobs:
+  windows:
+    strategy: { fail-fast: false, matrix: { system: [windows-2022, windows-2025, windows-11-arm] } }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.14" }
+      - name: Packages
+        timeout-minutes: 8
+        run: python -m pip install --disable-pip-version-check -q -r requirements-dev.txt -r packaging/win/requirements.in psutil==7.2.2 && python tools/fetch_webview2.py
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: models, key: "models-${{ hashFiles('tools/fetch_*.py', 'khubin/core/eyes.py') }}", enableCrossOsArchive: true }
+      - run: python tools/fetch_ears_model.py | tail -1
+        timeout-minutes: 6
+      - name: Settings > Voice
+        timeout-minutes: 7
+        run: python -u -m tests.real.voice_page out
+      - name: The bar
+        if: always()
+        timeout-minutes: 6
+        run: KHUBIN_PICTURES=out/bar python -u -m tests.real.win_ui the_bar_is_there_and_only_where_it_shows_something whose_microphone_it_is
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "seen-${{ matrix.system }}", path: out, if-no-files-found: ignore, retention-days: 7 }
