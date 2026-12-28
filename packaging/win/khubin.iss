@@ -117,8 +117,8 @@ en.WebView=Getting the part of Windows that shows Khubin (WebView2 by Microsoft)
 th.WebView=กำลังติดตั้งส่วนของ Windows ที่ใช้แสดงคู่บิน (WebView2 ของ Microsoft) ...
 en.StillRunning=Khubin is still running and does not close. Restart Windows, then try again.
 th.StillRunning=คู่บินยังทำงานอยู่และปิดไม่ลง เปิด Windows ใหม่ แล้วลองอีกครั้ง
-en.AlsoSettings=Khubin is being removed.%n%nAlso delete your settings, the key for the AI and the list of your phones?
-th.AlsoSettings=กำลังลบคู่บินออก%n%nลบการตั้งค่า คีย์ของ AI และรายชื่อมือถือที่จับคู่ไว้ด้วยไหม?
+en.AlsoSettings=Khubin is being removed.%n%nAlso delete your settings, the keys you have given Khubin and the list of your phones?
+th.AlsoSettings=กำลังลบคู่บินออก%n%nลบการตั้งค่า คีย์ที่ให้คู่บินไว้ และรายชื่อมือถือที่จับคู่ไว้ด้วยไหม?
 
 [InstallDelete]
 ; What an older version has left must not mix with the new one: Python would load it.
@@ -333,7 +333,7 @@ begin
     RegDeleteValue(HKCU, RunKey, 'Khubin');
     RegDeleteValue(HKCU, ApprovedKey, 'Khubin');
     RegDeleteKeyIncludingSubkeys(HKCU, ToastKey);
-    // The key for the AI lies in the Credential Manager, and only our program can take it out: so the question comes before it goes.
+    // The keys lie in the Credential Manager, and only our program can take them out: so the question comes before it goes.
     if not UninstallSilent then
       if MsgBox(CustomMessage('AlsoSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then begin
         Exec(ExpandConstant('{app}\khubinw.exe'), '--forget-keys', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
