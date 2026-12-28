@@ -115,6 +115,7 @@ kbd { display: inline-block; min-width: 30px; padding: 0 9px; border-radius: 8px
 .fold > summary:hover { background: rgb(var(--ink) / .05); }
 .fold > summary .icon { color: var(--quiet); transform: rotate(-90deg); transition: transform .16s var(--ease); }
 .fold[open] > summary .icon { transform: none; }
+.fold > summary span { flex: none; }
 .fold > summary small { min-width: 0; font-size: 13px; line-height: 20px; color: var(--quiet); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 .word { height: 40px; padding: 0 20px; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--fill); white-space: nowrap; transition: background-color .1s linear; }

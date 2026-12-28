@@ -678,6 +678,13 @@ async def test_the_page_about_the_voice_in_every_state(engine, language):
                     assert said["trouble"] in seen and (w["hear_meanwhile"] in seen) is (state == "silent") and ("$0.21" in seen) is (said["chosen"] == "openrouter") and (w["hear_took"].split("{")[0] in seen) is (said["chosen"] != "own")
                 if state == "good" and not change:
                     assert said["said"]["says"] in seen
+                await p.js("[...document.querySelectorAll('.fold')].forEach((e) => { e.open = true; })")
+                if isinstance(p, InChrome):                     # as small as Panel.SMALLEST lets them make it
+                    await p.page.set_viewport_size({"width": 520, "height": 420})
+                assert not await p.js(SPILLS), (state, change, "with everything unfolded, and in the smallest window")
+                assert (await p.js("$('.fold > summary').offsetHeight") or 0) <= 44, "its name stays in one line"
+                if isinstance(p, InChrome):
+                    await p.page.set_viewport_size({"width": 900, "height": 680})
         assert not p.got("problem"), p.log
     finally:
         await p.stop()
