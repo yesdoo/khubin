@@ -51,6 +51,15 @@ def test_the_way_to_a_page_is_written_as_its_buttons_are_called():
         assert all(f"{ALL['settings'][i]} > {ALL[key][i]}" in text for key in ("sec_voice", "set_remote")), name
 
 
+def test_whoever_removes_it_hears_first_what_deletes_their_keys():
+    """On Ubuntu the script leaves them in the keyring, also with --all, and the page with its command did not say so."""
+    for name in ("PRIVACY.md", "docs/linux.md"):
+        text = (ROOT / name).read_text("utf-8")
+        for i in (0, 1):
+            line = next((x for x in text.splitlines() if f"**{ALL['ai_leave'][i]}**" in x), "")
+            assert all(f"{ALL['settings'][i]} > {ALL[key][i]}" in line for key in ("sec_ai", "sec_voice")), name
+
+
 def test_what_the_program_says_is_only_shown_where_it_is_true():
     pairs = [p for w in WORDS.values() for p in (w.title, *w.lines, *w.steps, w.note) if p] + [p for w in (*WAYS, *HEARERS) for p in (w.sub, w.once, *w.steps, w.note) if p] + list(MORE.values())
     promises = {p for p in pairs if any(STAYS.search(text) and not UNLESS.search(text) for text in p)}
