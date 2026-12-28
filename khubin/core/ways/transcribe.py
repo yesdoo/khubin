@@ -35,6 +35,7 @@ KEEP_AT_HOME = 4                # seconds: most programs at home hang up after 5
 LONGEST = 1_000_000             # bytes of an answer; the list of everything that OpenRouter has takes half of it
 MOST_MODELS = 500               # among more nobody finds one, and the page would take seconds to show them
 DOLLARS_A_MINUTE = {("OpenAI", "gpt-transcribe"): 0.0045}       # for those who do not name it: developers.openai.com/api/docs/pricing, 28 December 2026
+UNKNOWN = 0.006 / 60            # dollars a second, when nobody names a price and there is a budget to be kept: rather too much than too little
 # Whoever offers these through OpenRouter keeps no sound (openrouter.ai/api/v1/endpoints/zdr), and that is what we tell the person.
 KEEP_NOTHING = ("microsoft/mai-transcribe-2.5", "microsoft/mai-transcribe-2", "elevenlabs/scribe-v3")
 

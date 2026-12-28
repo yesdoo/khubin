@@ -805,6 +805,9 @@ async def test_the_price_that_a_service_names():
     for odd in ("x", [1], {"upstream_inference_cost": "x"}, None):
         assert named({"cost": .01, "is_byok": True, "cost_details": odd}) == .01
     assert named({"cost_in_usd_ticks": 10**400}) > 1e200, "more than fits into a number of dollars"
+    for odd in json.loads("[NaN, Infinity, -Infinity, -1]"):
+        assert named({"cost": odd}) is None and named({"cost_in_usd_ticks": odd if odd != float("inf") else -1}) is None
+        assert named({"cost": .01, "is_byok": True, "cost_details": {"upstream_inference_cost": odd}}) == .01
 
 
 @pytest.mark.parametrize("address,model,dollars", [

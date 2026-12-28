@@ -311,6 +311,19 @@ async def test_the_budget_of_a_key_counts_for_both(window, far):
         assert await window.ask() == WORDS, "with a key of its own that budget is none of our business"
 
 
+async def test_a_budget_is_kept_when_nobody_names_a_price(window, far, monkeypatch):
+    """Groq says nothing of money, and nor did we: a television could spend all that is on the key."""
+    monkeypatch.setattr(transcribe, "DOLLARS_A_MINUTE", {})
+    async with StandIn("openai", key="sk-1", says=WORDS) as s:
+        far("openai", s)
+        host.secret_put("openai", "sk-1")
+        await window.do(do="choose", way="openai")
+        purse = ways.ways()["openai"].purse
+        assert await window.ask() == WORDS and purse.month == 0 and not purse.guessed, "without a budget nothing is made up"
+        window.settings.set("ai", {"way": "openai", "of": {"openai": {"budget": 0.01}}, "agreed": []})
+        assert [bool(await window.ask()) for _ in range(40)] == [True] * 34 + [False] * 6 and purse.month >= 0.01 and purse.guessed
+
+
 # ---------------------------------------------------------------- when it does not answer
 
 

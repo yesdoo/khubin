@@ -13,6 +13,7 @@ import asyncio
 import base64
 import io
 import json
+import math
 import re
 import time
 import uuid
@@ -257,16 +258,16 @@ def _sum(p: tuple[float, ...], read: int, cached: int, stored: int, wrote: int) 
 
 
 def named_price(u: Mapping[str, Any]) -> float | None:
-    """What an answer has cost, when the service says so."""
-    if isinstance(ticks := u.get("cost_in_usd_ticks"), (int, float)):           # xAI
-        return min(ticks, 1e300) / 1e10
+    """What an answer has cost, when the service says so. NaN is none: with it no sum is ever more than a budget, and no page can read it."""
     cost = u.get("cost")
+    if isinstance(ticks := u.get("cost_in_usd_ticks"), (int, float)):           # xAI
+        cost = min(ticks, 1e300) / 1e10
     if isinstance(cost, dict):                                                  # Perplexity
         cost = cost.get("total_cost")
-    if not isinstance(cost, (int, float)):
+    if not isinstance(cost, (int, float)) or not 0 <= cost < math.inf:
         return None
     if u.get("is_byok") and isinstance(more := u.get("cost_details"), dict) and isinstance(theirs := more.get("upstream_inference_cost"), (int, float)):
-        cost += theirs                                                          # OpenRouter with a key of another company: that one sends a bill too
+        cost += theirs if 0 <= theirs < math.inf else 0                         # OpenRouter with a key of another company: that one sends a bill too
     return cost
 
 

@@ -31,7 +31,7 @@ from .ways.hearers import LEAST, WHO, Who, key_for, patience
 from .ways.net import at_home
 from .ways.openai_protocol import LIST, ServiceError
 from .ways.purse import Purse
-from .ways.transcribe import THAI, WORDS, Line, believed, length, service_at
+from .ways.transcribe import THAI, UNKNOWN, WORDS, Line, believed, length, service_at
 from .ways.way import GONE, NOT_GONE, Step, Taken
 
 log = logging.getLogger("khubin")
@@ -108,6 +108,7 @@ class Hearing:
         finally:
             for purse in purses if cost else ():
                 purse.add(cost)
+                purse.guessed = purse.guessed or use.line.price == UNKNOWN
         return words
 
     def wake(self) -> None:
@@ -202,6 +203,8 @@ class Hearing:
             if 0 < of.get("budget", 0) <= purse.month:
                 raise ServiceError("limit", "", "own_budget")
             purses.append(purse)
+            if of.get("budget", 0) and use.line.service.needs_key:
+                use.line.price = use.line.price or UNKNOWN
         return key, purses
 
     def _purse(self, way: str) -> Purse:
