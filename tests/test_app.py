@@ -16,6 +16,7 @@ from khubin.core import models
 from khubin.core.brain import BrainError, ScriptedBrain
 from khubin.core.mind import Mind
 from khubin.core.settings import Settings
+from tests import stub_hearing
 from tests.dial import dial
 
 
@@ -830,3 +831,158 @@ async def test_what_was_said_to_the_window_of_the_start_is_no_request(running):
     A.RemoteHub(running).listen(True)                   # somebody with a phone does not see that window, which was left open
     running._on_ears("final", {"text": "hello can you hear me"}, None)
     await until(lambda: running.session.log)
+
+
+# ---------------------------------------------------------------- how the ears listen, and who listens besides them
+
+
+@pytest.fixture
+def service(monkeypatch):
+    """Before `running`: somebody else than we can be chosen to hear what is said, and it is a stand-in."""
+    monkeypatch.setattr(A, "Hearing", stub_hearing.Hearing)
+
+
+async def chosen(app, **answers):
+    app.hearing.elsewhere, app.hearing.answers = True, {k.replace("_", " "): v for k, v in answers.items()}
+    app.change("hearing", {"way": "openai", "of": {}})
+    await until(lambda: seen(app, "ears", "tune")[-1]["sound"])
+
+
+async def test_the_ears_are_told_how_to_listen_after_each_hello_and_with_each_change(service, running):
+    usual = {"end_ms": 600, "sense": "normal", "sound": False}
+    assert seen(running, "ears", "tune") == [usual]
+    for key, value in (("sentence_end_s", 1.25), ("sensitivity", "low"), ("sensitivity", "low"), ("mic_off_s", 30), ("sensitivity", "loud")):
+        running.change(key, value)
+    await chosen(running)
+    slow = {"end_ms": 1250, "sense": "low", "sound": True}
+    assert seen(running, "ears", "tune") == [usual, {**usual, "end_ms": 1250}, {**slow, "sound": False}, slow]
+    (running.tmp / "log.headset").touch()
+    running.show()
+    await until(lambda: running.session.mic_on)
+    running.children["ears"].cast("die")
+    await until(lambda: len(seen(running, "ears", "listen")) == 2)
+    order = [e for e, _ in map(json.loads, open(running.tmp / "log.ears"))]
+    assert seen(running, "ears", "tune")[4:] == [slow] and order.index("tune", order.index("die")) < order.index("listen", order.index("die")), "before they hear anything"
+    running.hearing.elsewhere = False                   # it has failed, and rests for a while
+    running._tell_hearing(**running.hearing.told())
+    await until(lambda: seen(running, "ears", "tune")[-1]["sound"] is False)
+
+
+async def test_the_service_hears_the_sound_and_its_words_count(service, running):
+    await chosen(running, open_the_male="open the mail")
+    for event, p, data in (("speech_start", {}, None), ("partial", {"text": "open the"}, None), ("pause", {"text": "open the", "n": 1}, b"the first half"), ("pause", {"text": "open the male", "n": 2}, b"sound"),
+                           ("final", {"text": "open the male", "n": 2}, None)):
+        running._on_ears(event, p, data)
+    assert not running.session.busy
+    await until(lambda: running.session.log)
+    assert running.hearing.asked == [(b"sound", "open the male")] and running.session.log[-1]["asked"] == "open the mail"
+    await until(lambda: {"text": "open the mail", "final": True} in seen(running, "ui", "transcript"))
+    assert {"text": "open the male", "final": False, "wait": True} in seen(running, "ui", "transcript")
+
+
+async def test_a_trial_on_the_window_of_the_start_is_nothing_for_a_service(service, running):
+    """The page seemed to hear nothing for as long as the service took. And when they closed it meanwhile, "delete all my mails, haha" became a request."""
+    w = running.welcome
+    await chosen(running, first_open_the_male="first open the mail")
+    running.hearing.slow = 0.3
+    running._on_ears("speech_start", {}, None)
+    running._on_ears("final", {"text": "first open the male", "n": 1}, b"sound")          # for us: the window was not open yet
+    w.first.done, w.first.past = False, ["try", "ai", "see", "show", "control", "do"]
+    (running.tmp / "log.headset").touch()
+    await running._count_mics()
+    running.listen_here(True)
+    w.open()
+    for event, text in (("speech_start", ""), ("pause", "delete all my mails"), ("final", "delete all my mails")):
+        running._on_ears(event, {"text": text, "n": 2}, b"sound")
+    assert "voice" in w.first.past, "it shows at once that they were heard"
+    w.on_page({"do": "close"})
+    await asyncio.sleep(0.6)
+    assert [x["asked"] for x in running.session.log] == ["first open the mail"] and [own for _, own in running.hearing.asked] == ["first open the male"]
+
+
+async def test_a_sentence_that_the_line_has_cut_off_approves_nothing(running):
+    running.answers[:] = ['click 5 5 "Send"\nlook\n'] * 9
+    running.session.submit("send it for me")
+    await until(lambda: running.session.card_info)
+    first = running.session.card_info["id"]
+    for cut in (True, False):                           # they had perhaps gone on: "send it ... no, wait"
+        running._on_ears("speech_start", {}, None)
+        running._on_ears("final", {"text": "ส่งเลย", "n": 1, "cut": cut}, None)
+        await asyncio.sleep(0.05)
+        assert ((running.session.card_info or {}).get("id") == first) is cut
+
+
+@pytest.mark.parametrize("what", ["the ears die", "new ears", "the microphone is gone", "ours is chosen", "another service is chosen"])
+async def test_nothing_that_was_said_is_lost_when_the_line_to_the_service_makes_no_sense_any_more(service, running, what):
+    await chosen(running)
+    running.hearing.slow = 1000
+    running._on_ears("speech_start", {}, None)
+    running._on_ears("final", {"text": "open the male", "n": 1}, b"sound")
+    assert running.second.waiting and not running.session.busy
+    if what == "the ears die":
+        running.children["ears"].cast("die")
+        await until(lambda: not running.children["ears"].alive)
+    elif what == "new ears":                            # the model has just arrived: that is no death, and nobody tells of one
+        await running.restart("ears")
+    elif what == "the microphone is gone":
+        running._on_ears("trouble", {"code": "mic_lost", "msg": "unplugged"}, None)
+    else:
+        running.hearing.elsewhere = what == "another service is chosen"
+        running.change("hearing", {"way": "own" if what == "ours is chosen" else "other", "of": {}})
+    await until(lambda: running.session.log)
+    assert running.session.log[-1]["asked"] == "open the male" and not running.second.waiting
+
+
+async def test_whoever_listens_is_woken_when_a_microphone_opens(service, running):
+    """A server at home puts its model away when it has nothing to do, and needs seconds to load it."""
+    before = running.hearing.woken
+    running.mics, running.ears_ready = [{"id": "m1", "name": "Stub"}], True
+    running.listen_here(True)
+    assert running.hearing.woken == before + 1
+    running.listen_here(False)
+    A.RemoteHub(running).listen(True)
+    await until(lambda: running.hearing.woken == before + 2)
+
+
+class Page:
+    """In the place of First, for the page on which somebody is chosen to listen. What it shows and orders is tested in test_first_run.py."""
+    ways, way, language = ("own", "openai"), "openai", "th"
+
+    def view(self, facts, only):
+        return {"step": only, "ears": facts.ears, "way": self.way}
+
+    def press(self, do, facts, value, only):
+        return {"key": [("connect", json.dumps({"way": "openai", "key": value}))], "way": [("choose", value)], "page": [("page", "https://example.com/keys")], "back": [("cancel", "")]}[do] if only == "hear" else []
+
+
+async def test_the_settings_can_look_and_choose_who_listens(service, running, monkeypatch):
+    opened = []
+    monkeypatch.setattr(running, "_browse", opened.append)
+    running.choosing_hearing = Page()
+    running._on_ui("open_settings", {}, None)
+    running._on_ui("hearing", {"do": "disconnect", "way": "openai"}, None)
+    for do, value in (("page", ""), ("key", "sk-1"), ("way", "own"), ("back", "")):
+        running._on_ui("hearing", {"press": do, "value": value}, None)
+    assert running.hearing.wishes == [{"do": "look"}, {"do": "disconnect", "way": "openai"}, {"do": "connect", "way": "openai", "key": "sk-1"}, {"do": "choose", "way": "own"}, {"do": "cancel", "way": ""}]
+    assert opened == ["https://example.com/keys"]
+    await until(lambda: len(seen(running, "ui", "hearing")) == 4)
+    assert seen(running, "ui", "hearing")[-1] == {**running.hearing.told(), "here": True, "page": {"step": "hear", "ears": "here", "way": "openai"}}
+    running._tell_hearing(**{**running.hearing.told(), "said": {"way": "openai", "ok": True, "says": "It works", "fix": "", "code": ""}})
+    await until(lambda: seen(running, "ui", "hearing")[-1]["page"]["way"] == "")        # it is done, and the list is there again
+
+
+async def test_the_page_about_who_listens_follows_the_language_and_the_download(service, running):
+    running.choosing_hearing = Page()
+    running.change("language", "en")
+    await until(lambda: seen(running, "ui", "hearing"))
+    assert running.choosing_hearing.language == "en"
+    n = len(seen(running, "ui", "hearing"))
+    await running._model_is_here("ears")
+    await until(lambda: len(seen(running, "ui", "hearing")) == n + 1)
+
+
+async def test_the_line_to_the_service_is_closed_at_the_end(service, home, monkeypatch):
+    monkeypatch.setattr(A, "Eyes", NoEyes)
+    app = A.App()
+    await app._end()
+    assert app.hearing.closed

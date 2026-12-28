@@ -224,6 +224,8 @@ class Turn:
             if a and a.ends_reply:
                 break
         self.s.arm(moves=False)
+        if remarks and not written and not failed:
+            await self.t.committed.wait()               # an answer in plain words ends the request, as `done` does: not before they have finished speaking
         self._judge(written, remarks, failed)
         return failed
 

@@ -366,7 +366,7 @@ class Ears:
         if kind == "final":
             self.w.judge.words(text, lambda: self.w.s.speech(kind, text), began)
         else:
-            self.w.judge.half_a_sentence(kind, text, began)
+            self.w.judge.half_a_sentence(text, lambda: self.w.s.speech(kind, text), began)
 
     async def utter(self, text):
         if not self.listening or self.speaking:
@@ -543,12 +543,11 @@ class Judge:
             if yes and all_:
                 self.allowed.add((c["kind"], self.w.s.task.n))
 
-    def half_a_sentence(self, kind, text, began):
+    def half_a_sentence(self, text, call, began):
         s, was = self.w.s, self.w.s.busy
         self.speaking = began
-        if text:
-            self.half_heard = began
-        s.speech(kind, text)
+        self.half_heard = began if text else None
+        call()
         if was and not s.busy:
             self.stopped()
 
@@ -653,6 +652,8 @@ class Judge:
 
 
 class World(Weather):
+    Judge, Ears = Judge, Ears                           # test_second.py has others
+
     def __init__(self, seed, folder):
         super().__init__(seed)
         r = self.rng
@@ -662,8 +663,8 @@ class World(Weather):
         self.keep_going_after, self.answer_time = r.choice([40, 40, 3]), r.choice([300, 300, 20])
         self.terminal = r.random() < .2                 # everything happens in a terminal
         self.mic_was_on = self.over = self.calm = False
-        self.judge = Judge(self)
-        self.driver, self.bar, self.ears = Driver(self), Bar(self), Ears(self)
+        self.judge = self.Judge(self)
+        self.driver, self.bar, self.ears = Driver(self), Bar(self), self.Ears(self)
         settings = Settings(folder / "settings.json")
         for key, value in (("language", "en"), ("start_early", r.random() < .9), ("confirm", r.choice(["ask", "ask", "countdown"])), ("countdown_s", 3)):
             settings.set(key, value)
