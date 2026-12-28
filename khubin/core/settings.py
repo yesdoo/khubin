@@ -8,6 +8,7 @@ import re
 import tempfile
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 from .. import host
 
@@ -73,10 +74,19 @@ def _ai(v: Any) -> bool:
             and isinstance(v["of"], dict) and len(v["of"]) <= 20 and all(isinstance(about, dict) and _about(about) for about in v["of"].values()))
 
 
+def _address(v: str) -> bool:
+    """Whoever asks one like "http://[::1" for its host gets an error: with it Khubin would not start."""
+    try:
+        return bool(urlsplit(v))
+    except ValueError:
+        return False
+
+
 def _about(v: dict) -> bool:
     texts = {k: x for k, x in v.items() if k in ("address", "model", "kind")}
     budget = v.get("budget", 0)
-    return (all(isinstance(x, str) and len(x) <= 500 for x in texts.values()) and set(v) <= {*texts, "budget", "free", "grid"}
+    return (all(isinstance(x, str) and len(x) <= 500 for x in texts.values()) and _address(v.get("address", ""))
+            and set(v) <= {*texts, "budget", "free", "grid"}
             and all(isinstance(v.get(k, True), bool) for k in ("free", "grid")) and isinstance(budget, (int, float)) and not isinstance(budget, bool) and 0 <= budget <= 10_000)
 
 
@@ -87,7 +97,7 @@ def _hearing(v: Any) -> bool:
 
 def _heard_by(v: dict) -> bool:
     return (set(v) <= {"address", "model", "seconds"} and all(isinstance(v.get(k, ""), str) and len(v.get(k, "")) <= 500 for k in ("address", "model"))
-            and _between(0, 600, whole=False)(v.get("seconds", 0)))
+            and _address(v.get("address", "")) and _between(0, 600, whole=False)(v.get("seconds", 0)))
 
 
 _hearer = _one_of("own", "openrouter", "openai", "other")

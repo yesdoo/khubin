@@ -743,7 +743,8 @@ async def test_leaving_hangs_up(window, used, recwarn):
 
 @pytest.mark.parametrize("value", [
     None, {}, {"way": "own"}, {"way": "nobody", "of": {}}, {"way": "own", "of": {"x": {}}}, {"way": "own", "of": {}, "key": "sk-1"},
-    *({"way": "own", "of": {"other": about}} for about in ({"key": "sk-1"}, {"address": 5}, {"model": "x" * 501}, {"seconds": True}, {"seconds": -1}))])
+    *({"way": "own", "of": {"other": about}} for about in ({"key": "sk-1"}, {"address": 5}, {"address": "http://[::1"}, {"model": "x" * 501}, {"seconds": True},
+                                                                {"seconds": -1}))])
 def test_settings_that_make_no_sense(home, value):
     """Above all: a key has no place in there."""
     with pytest.raises(ValueError):
