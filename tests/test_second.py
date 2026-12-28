@@ -291,6 +291,23 @@ def test_the_hand_that_takes_over_comes_after_what_was_said(tmp_path, hand):
     scene(tmp_path, script, lambda text: CLICKS, slow=8.0, per_line=.01)
 
 
+def test_a_mere_movement_of_the_mouse_changes_nothing_about_what_was_said(tmp_path):
+    """It waits for the service, and then the AI goes on with its words, although the mouse has been touched meanwhile."""
+    async def script(w):
+        w.driver.act_time = .25
+        w.s.submit("tick them all")
+        await w.until(lambda: len(w.driver.acts) > 1, 10)
+        await w.say("take the glue ones first", "take the blue ones first")
+        await asyncio.sleep(1)
+        w.s.takeover("move")
+        did = len(w.driver.acts)
+        await asyncio.sleep(1)
+        assert w.s.paused and w.s.second.waiting and len(w.driver.acts) == did
+        await asyncio.sleep(4)
+        assert not w.s.paused and w.told[-1] == "take the blue ones first" and len(w.driver.acts) > did
+    scene(tmp_path, script, lambda text: CLICKS, slow=4.0, per_line=.01)
+
+
 def test_no_step_is_taken_while_the_service_still_listens(tmp_path):
     """"Not that one, not that one there, the one below": the hands went on with the wrong ones."""
     async def script(w):
@@ -422,6 +439,25 @@ def test_a_hand_that_takes_over_before_keep_going_is_asked_stays_in_charge(tmp_p
         await asyncio.sleep(5)
         assert w.s.state == S.PAUSED and not w.cards
     scene(tmp_path, script, lambda text: "look\n", slow=5.0, first_delay=1.0)
+
+
+@pytest.mark.parametrize("how", ["said", "said to a service", "typed"])
+def test_who_has_just_said_what_to_do_is_not_asked_whether_to_go_on(tmp_path, how):
+    """The question came up right behind their words, and the "no" with which the next sentence began ended all of it."""
+    async def script(w):
+        w.elsewhere = how == "said to a service"
+        w.settings._v["go_on_after"] = 5
+        w.s.submit("sort all files")
+        await w.until(lambda: w.s.task.turns == 5, 10)
+        if how == "typed":
+            w.s.submit("the old ones too")
+        else:
+            await w.say("the old ones too", pace=.1)
+        await w.until(lambda: len(w.told) == 2, 9)
+        since = w.s.task.turns
+        await w.until(lambda: w.cards, 20)
+        assert w.s.task.turns == since + 5
+    scene(tmp_path, script, lambda text: "look\n", slow=3.0, first_delay=1.2)
 
 
 @pytest.mark.parametrize("by", ["itself", "the button"])
@@ -704,7 +740,7 @@ def test_a_noise_is_no_rest_of_a_sentence(tmp_path):
             await asyncio.sleep(.8)
             w.tell("start")                             # a cough: no word comes
         await w.until(lambda: w.s.task.committed.is_set(), 9)
-        assert 2.3 < w.t - said < 2.7
+        assert 2.3 < w.t - said < 3.2
         await asyncio.sleep(1)
         await w.say("close the mail")
         w.tell("start")

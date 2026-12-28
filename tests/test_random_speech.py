@@ -339,11 +339,11 @@ class Judge:
                 t = y.t1
         return t + end
 
-    def begun(self, x):
+    def begun(self, x, end=.608):
         """When they began to speak without such a silence before it."""
         t = x.t0
         for y in reversed(self.w.said):
-            if y.words and t - .7 < y.t1 <= t:
+            if y.words and t - end - .1 < y.t1 <= t:
                 t = y.t0
         return t
 
@@ -351,6 +351,10 @@ class Judge:
         """Is this a sentence of its own for whoever hears it? Right behind another one it would be the last word of that."""
         return not any(x.t0 - .7 < y.t1 <= x.t0 or x.t1 <= y.t0 < x.t1 + .4 for y in self.w.said if y.words) \
             and not any(x.t0 - .1 < at < x.t1 + .4 for at in self.w.changed)
+
+    def was_heard(self, x):
+        """From its beginning to its end, by the same ears and with the same microphone."""
+        return x.heard and not x.lost and not (x.words and any(x.t0 - .1 < at < x.t1 + .3 for at in self.w.changed))
 
     def known_at(self, x):
         """From when on everybody has to know of it."""
@@ -368,7 +372,7 @@ class Judge:
     def called_off(self, x, t):
         """There was a stop after it, or in the middle of it."""
         since = self.begun(x) if x.words else x.t0
-        return any(s.t0 <= t and since < (self.known_at(s) if s.words else s.t1) for s in self.sentences("stop", *BY_HAND))
+        return any(s.t0 <= t and since < (self.known_at(s) if s.words else s.t1) for s in self.sentences("stop", "no more", *BY_HAND))
 
     # ---- the steps
 
@@ -386,15 +390,15 @@ class Judge:
         if kind == "s":
             self.approved(n, t)
         for x in self.sentences("wish", "typed"):
-            if x.heard and not x.lost and self.known_at(x) < t and x.n not in knows and not self.called_off(x, t):
+            if self.known_at(x) < t and x.n not in knows and not self.called_off(x, t) and self.was_heard(x):
                 self.fault(f"a step on old knowledge ({x.what}):", n, f"{t - x.t1:.2f} s ago they said", x.really)
         touched = max((x.t1 for x in self.sentences("hand") if x.t1 < t - .06), default=0)
-        if touched and not any(self.known_at(x) > touched for x in w.said if x.what not in ("hand", "noise", *BY_HAND)):
+        if touched and not any(self.known_at(x) > touched for x in w.said if x.what not in ("hand", "noise", "no more", *BY_HAND)):
             self.fault("they have taken over, and it goes on:", n)
 
     def approved(self, n, t):
         """It is about to send. Is there a yes to a question about this very thing, from after they could see it, and nothing against it since?"""
-        w, cards = self.w, [c for c in self.cards.values() if n in tokens(c["detail"])]
+        w, cards = self.w, [c for c in self.cards.values() if c["n"] == n]
         yes = [x.t1 for c in cards for x in w.said if x.what == "press yes" and x.id == c["id"]]
         yes += [x.t1 for c in cards for x in self.sentences("yes") if x.t0 >= c["at"] - .12 and quick.word_for(x.ours, "send") == "yes"]
         yes += [c["at"] + c["wait"] for c in cards if c["wait"] and t >= c["at"] + c["wait"] - .01 and not any(
@@ -420,7 +424,8 @@ class Judge:
         if event == "confirm" and p["id"] in self.cards:
             self.cards[p["id"]]["wait"] = p["seconds"]
         else:
-            self.cards[p["id"]] = {"id": p["id"], "what": event, "detail": p.get("detail", ""), "at": now(), "wait": p.get("seconds")}
+            n = self.w.sending if p.get("kind") == "send" else 0
+            self.cards[p["id"]] = {"id": p["id"], "what": event, "n": n, "at": now(), "wait": p.get("seconds")}
 
     # ---- the words
 
@@ -435,8 +440,9 @@ class Judge:
         x = next(x for x in spoken if heard[0] in x.words)
         since, words = self.begun(x), [word for y in spoken if y.t0 >= self.begun(x) for word in y.words]
         before = words[:words.index(heard[0])]
-        if any(since - .1 < at < now() for at in self.w.breaks) or not x.heard or quick.word_for(" ".join(word.ours for word in before)):
-            return                                      # they or we have broken it in two, or it began with a "no" that waited for nobody
+        if any(since - .1 < at < now() for at in self.w.breaks) or not x.heard or quick.word_for(" ".join(word.ours for word in before)) \
+                or now() - self.begun(x, max(self.w.end, .608)) > Z.PATIENCE:
+            return                                      # they or we have broken it in two, or it is long, or it began with a "no" that waited for nobody
         if heard[0] is not x.words[0]:
             self.fault("a service hears a sentence without its beginning:", " ".join(word.really for word in heard))
         if heard != words[len(before):len(before) + len(heard)]:
@@ -465,7 +471,7 @@ class Judge:
             most = .1 if x.what == "typed" else self.understood() + (Z.PATIENCE if w.service else 0) + .3
             if x not in w.settled and t > self.finished(x, max(w.end, .608)) + most:
                 w.settled.add(x)
-                if x.heard and not x.lost and x.n not in self.told_at and not self.called_off(x, t):
+                if x.n not in self.told_at and not self.called_off(x, t) and self.was_heard(x):
                     self.fault(f"nobody knows of it ({x.what}):", f"{most:.1f} s later", x.really)
 
     def closes(self):
@@ -481,7 +487,7 @@ class Judge:
             times.subtract(set(tokens(note)))
         for n, k in times.items():
             x = next(x for x in w.said if x.n == n)
-            if k > 1 and not any(self.begun(x) < y.t1 < self.known_at(x) for y in self.sentences("typed", *BY_HAND) if y is not x):
+            if k > 1 and not any(self.begun(x) < y.t1 < self.known_at(x) for y in self.sentences("typed", "no more", *BY_HAND) if y is not x):
                 self.fault("told twice:", x.really, [x.text for t in self.tasks for x in t.said if n in tokens(x.text)])
         for n, k in Counter(w.did).items():
             if k > 1:
@@ -512,7 +518,8 @@ class World:
         self.service = fixed.get("service", r.choice([None, "quick", "quick", "slow", "silent", "shaky"]))
         self.recognises = r.choice([(.02, .08), (.05, .15), (.2, .45)])
         self.said, self.steps, self.did, self.ticks, self.refused, self.answered, self.asking = [], {}, [], Counter(), set(), set(), set()
-        self.notes, self.settled, self.faults, self.story, self.numbers, self.places = [], set(), [], deque(maxlen=3000), itertools.count(1), itertools.count(1)
+        self.sending, self.notes, self.settled, self.faults, self.story = 0, [], set(), [], deque(maxlen=3000)
+        self.numbers, self.places = itertools.count(1), itertools.count(1)
         self.words, self.air, self.at, self.mouth_free, self.breaks, self.changed = {}, {}, 0, 0.0, [], []
         self.judge = Judge(self)
 
@@ -553,8 +560,9 @@ class World:
                 k = next(self.places)
                 x, y = k % 1400, 5 + k // 1400
                 self.steps[x, y] = n, kind, knows
-                out.append(f'click {x} {y} "{"Send" if kind == "s" else "do"} {kind}{n}"')
+                out.append(f'click {x} {y} "{"Send" if kind == "s" else f"do {kind}{n}"}"')
             if kind == "s":
+                self.sending = n
                 return [*out, "look"]
         return out + ["look"] if out else ['say "hm"', 'done "ok"'] if r.random() < .3 else ['done "ok"']
 
@@ -687,10 +695,10 @@ class World:
                 continue
             if card and card["is"] == "confirm" and x < .5:
                 yes = x < .35
-                self.deed("press yes" if yes else "press no", id=card["id"])
+                self.deed("press yes" if yes else "no more" if card["kind"] == "long" else "press no", id=card["id"])
                 app._on_ui("answer", {"id": card["id"], "yes": yes}, None)
                 if not yes:
-                    self.refused |= set(tokens(card.get("detail", "")))
+                    self.refused.add(self.judge.cards[card["id"]]["n"])
             elif card and card["is"] == "ask" and x < .3 and not any(x.what == "typed" and x.t1 > now() - .4 for x in self.said):
                 n = next(self.numbers)
                 self.deed("typed", f"take a{n}", n)
@@ -765,6 +773,13 @@ class World:
             begin(t, *a, **k)
             self.judge.session_knows()
         app.session._run = runs
+        finish = app.session._finish
+
+        def ends(t):
+            if t.outcome == ("stopped", app.session.tr("no_answer")):
+                self.deed("no more", "nobody has answered")
+            finish(t)
+        app.session._finish = ends
         for name in ("_add", "submit"):
             def followed(*a, _call=getattr(app.session, name), **k):
                 _call(*a, **k)
@@ -774,7 +789,9 @@ class World:
         app.ready.set()
         self.chosen = {"way": "other", "of": {"other": {"address": "http://127.0.0.1:9", "model": "m", "seconds": .5}}}
         app.change("sentence_end_s", self.end)
-        app.change("mic_off_s", self.rng.choice([5, 60, 60]))
+        for key, *values in (("mic_off_s", 5, 60, 60), ("start_early", True, True, False), ("confirm", "ask", "countdown"), ("countdown_s", 3, 5),
+                             ("go_on_after", 5, 40), ("answer_wait_s", 30, 300), ("hand_wait_s", .5, 1.6, 10)):
+            app.change(key, self.rng.choice(values))
         if self.service:
             app.change("hearing", self.chosen)
         app.visible = True

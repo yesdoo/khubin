@@ -287,6 +287,7 @@ class Session:
         elif self._question_kind == "ask" and not self._card.answer.done():
             t.notes.append("They had begun to say this before they could see your question. If it is no answer to it, ask again.")
         self.guard.new_instruction()
+        t.asked_at = t.turns                            # nobody has to ask whether to go on: they have just said how
         t.said.append(said)
         t.committed.set()
         self._unpause()
@@ -770,7 +771,8 @@ class Session:
         placed = a is not None and a.x is not None
         if placed:
             await self.hands.remember(a, frame, t.gen)
-        await self.hands_off(writing=False)             # what they had said before the question was there is no answer to it
+        if a:                                           # whether to go on is only asked when nothing waits, see _work
+            await self.hands_off(writing=False)         # what they had said before the question was there is no answer to it
         wait = None
         if self.settings["confirm"] == "countdown" and ask.kind == "send" and (not placed or MESSAGE.fullmatch(clean(ask.name))):
             wait = self.settings["countdown_s"]         # only for messages; the rest always needs a word

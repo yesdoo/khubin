@@ -31,7 +31,7 @@ PATIENCE = 8.0                  # seconds that a request which runs waits at mos
 LONG = 15 * 32_000              # bytes: a longer piece is asked about at its end only, and not at every short silence
 AT_ONCE = {"stop", "pause", "no", "mute"}       # words of ours that wait for nothing
 USUAL = 0.6                     # seconds of silence after which the ears end a sentence, at the latest
-WORDS_COME = 1.0                # seconds from the first sound of a voice until its words are there
+WORDS_COME = 1.5                # seconds from the first sound of a voice until its words are there, also on a slow computer
 ENDLESS = 60                    # seconds after which nobody waits for a late end any more: so long only a television goes on
 SILENCE = bytes(8000)           # stands for the silence between two parts of a sentence, for the service
 
