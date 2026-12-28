@@ -61,6 +61,7 @@ LET_US_IN = ("เปิดโปรแกรมบนเครื่องนั
 LM_STUDIO = ("LM Studio แปลงเสียงเป็นข้อความไม่ได้ ใช้ llama.cpp หรือ Ollama แทน", "LM Studio cannot turn speech into text. Use llama.cpp or Ollama instead")
 ONLINE = ("ดูว่าเครื่องนี้ต่ออินเทอร์เน็ตอยู่ แล้วลองใหม่", "Check the internet connection of this computer, then try again")
 LATER = ("รอสักครู่แล้วลองใหม่", "Wait a moment, then try again")
+TELL_US = ("ใช้เจ้าอื่นไปก่อน แล้วบอกเราที่เมนู ⋮ > แจ้งปัญหา", "Use another one for now, and tell us: menu ⋮ > Report a problem")
 CHOOSE = ("เลือกรุ่นที่จะใช้", "Choose a model")
 LISTENS = ("กำลังให้ลองฟังประโยคทดสอบ", "It is listening to a test sentence")
 LISTENS_AT_HOME = ("กำลังให้ลองฟังประโยคทดสอบ ถ้าต้องโหลดรุ่นนี้ก่อน อาจใช้เวลาถึงหนึ่งนาที",
@@ -147,6 +148,8 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
             taken.fix = WORDS["address"][1] if line.at_home else ONLINE
         elif e.about in ("rate", "server", "slow"):     # while they talk nobody has to do anything about it, but here nothing goes on by itself
             taken.fix = LATER
+        elif e.about == "request":                      # nobody has seen what they say to a right key, see docs/RELEASE.md
+            taken.fix = TELL_US
         if e.about in KEEPS_THE_KEY:
             taken.about = {"model": line.model}         # nobody has to type it again
     finally:

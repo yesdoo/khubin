@@ -148,7 +148,8 @@ ODD = Trouble(200, "<!doctype html><title>Sign in to the Wi-Fi</title>")
 WHAT_TO_DO = {"too many": (Trouble(429, {"error": {"code": 429, "message": "Rate limit reached: new accounts are limited to 5 requests per minute"}}, {"Retry-After": "7"}), "so many requests", "Wait a moment"),
               "it has trouble itself": (Trouble(502, {"error": {"code": 502, "message": "Provider returned error"}}), "has a problem right now", "Wait a moment"),
               "a page of somebody in between": (ODD, "has a problem right now", "Wait a moment"),
-              "no credit": (Trouble(402, {"error": {"code": 402, "message": "Insufficient credits"}}), "credit is used up", "then connect again")}
+              "no credit": (Trouble(402, {"error": {"code": 402, "message": "Insufficient credits"}}), "credit is used up", "then connect again"),
+              "something that nobody has foreseen": (Trouble(400, {"error": "E 4711"}), "did not accept the request", "tell us: menu ⋮ > Report a problem")}
 
 
 @pytest.mark.parametrize("name", WHAT_TO_DO)
