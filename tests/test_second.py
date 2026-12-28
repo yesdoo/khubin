@@ -364,7 +364,8 @@ def test_only_the_service_has_heard_that_nothing_is_to_be_kept(tmp_path, ours, c
         await w.say(ours, "close it without saving")
         await w.until(lambda: w.cards or w.driver.acts, 20)
         assert len(w.cards) == cards and w.told[-1].endswith("close it without saving") and (not cards or w.cards[0]["kind"] == "discard")
-    scene(tmp_path, script, lambda text: 'click 5 5 "Don\'t Save"\ndone\n' if "saving" in text else 'ask "And your changes?"\n' if "first" in text else "wait 30000\ndone\n")
+    scene(tmp_path, script, lambda text: 'click 5 5 "Don\'t Save"\ndone\n' if "saving" in text
+          else 'ask "And your changes?"\n' if "first" in text else "wait 30000\ndone\n")
 
 
 @pytest.mark.parametrize("ours, theirs, below", [

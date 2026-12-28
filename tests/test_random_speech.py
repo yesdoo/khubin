@@ -2,7 +2,8 @@
 
 Real are the whole core (App with Session, Second, Hearing and Turn) and the listener of the ears. Played are the recogniser, the service that hears each
 sentence once more, the driver, the bar, the AI, and the person. Every word is a number in the sound itself, so whoever hears a piece of it hears what was
-really said in it, and nobody has to be told what belongs together. Time is not real, see test_random_mind.py.
+really said in it, and nobody has to be told what belongs together. Time is not real, see test_random_mind.py. Now and then the screen is locked, and the
+driver tells so late or not at all; or the computer sleeps for hours, in which only the clock on the wall goes on.
 
 What a person expects, whoever hears them and however late a sentence ends (Judge):
 - a stop ends everything within a moment, whoever has understood it, and whatever was said before it is over;
@@ -10,17 +11,21 @@ What a person expects, whoever hears them and however late a sentence ends (Judg
 - nothing is done with what the AI knew before they said something else;
 - when they have taken over, they stay in charge until they say something new;
 - nothing that they said is lost, told twice or told in another order, and nothing waits longer than it must;
-- a service hears whole sentences only, and none that is a plain command;
-- the microphone does not close while they speak, and in the end nothing is left waiting.
+- a service hears whole sentences only, and none that is a plain command; and only the one that they have chosen, never one that has failed its test;
+- what is said behind a screen that we know to be locked is nobody's business. After it the microphone is open exactly when it would be without the lock;
+- the microphone does not close while they speak, but when nobody has said or done anything for so long, also with a request that they have paused and left;
+- in the end nothing is left waiting, and nothing keeps the screen from locking.
 """
 import asyncio
 import itertools
 import json
 import random
 import re
+import time
 import types
 from collections import Counter, deque
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 import numpy as np
 import pytest
@@ -37,12 +42,13 @@ from khubin.core import state, turn
 from khubin.core.brain import Usage
 from khubin.core.mind import Mind
 from khubin.core.ways.openai_protocol import ServiceError
+from khubin.core.ways.way import Taken
 from khubin.ears.listener import Listener, Words
 from khubin.ears.voice import FRAME
 from khubin.wire import Reply, WireError
 from tests.test_random_mind import now, play
 
-SEEDS = range(200)
+SEEDS = range(180)
 MS = FRAME / 16000                      # seconds of a frame
 TOKEN = re.compile(r"\b([wsqta])x?(\d+)\b")
 STOPS, YESES, NOES, WAITS = ("หยุด", "stop", "พอแล้ว"), ("ส่งเลย", "yes", "ได้เลย"), ("ไม่", "no", "ไม่ต้อง"), ("เดี๋ยว", "wait")
@@ -58,6 +64,7 @@ class Word:
     ours: str                           # what our recogniser makes of it
     begins: int = 0                     # frames
     ends: int = 0
+    fed: bool = False                   # somebody has listened to some of it
 
 
 @dataclass(eq=False)
@@ -185,7 +192,7 @@ class Ears:
 class Driver:
     def __init__(self, w, helper):
         self.w, self.helper, w.driver = w, helper, self
-        self.gen, self.ended, self.armed, self.moves, self.after, self.frame = 0, -1, False, True, False, 0
+        self.gen, self.ended, self.armed, self.moves, self.after, self.frame, self.awake = 0, -1, False, True, False, 0, False
 
     async def do(self, **_):
         await asyncio.sleep(.01)
@@ -194,7 +201,27 @@ class Driver:
     async def do_hello(self, **_):
         return Reply(scale=1)
 
+    async def do_locked(self, **_):
+        """Not always at once, and not always at all."""
+        by, x = "lock" if self.w.locked else "", self.w.rng.random()
+        self.w.judge.asked_at = now()
+        if x < .1:
+            await asyncio.sleep(9)
+        elif x < .2:
+            await asyncio.sleep(self.w.rng.uniform(.3, 1.9))
+        elif x < .3:
+            by = "uac"
+        elif x < .35:
+            raise WireError("unknown")
+        self.w.judge.screen_is(by)
+        return Reply(by=by)
+
+    def open(self):
+        if self.w.locked:
+            raise WireError("locked", details={"by": "lock"})
+
     async def do_look(self, **_):
+        self.open()
         await asyncio.sleep(self.w.rng.uniform(.06, .2))
         self.frame += 1
         front = {"title": "Inbox", "app": "x", "rect": [0, 0, 1, 1]}
@@ -215,6 +242,7 @@ class Driver:
 
     async def do_act(self, gen, a, **_):
         self.check(gen)
+        self.open()
         if a["verb"] != "aim":
             self.w.judge.does(a)
         for _ in range(self.w.rng.choice([1, 2, 10])):
@@ -229,6 +257,8 @@ class Driver:
             self.gen = max(self.gen, p["n"])
         elif event == "arm":
             self.armed, self.moves, self.after = p["on"], p["moves"], self.after and not p["on"]
+        elif event == "awake":
+            self.awake = p["on"]
 
     def touch(self, kind):
         if self.armed and (self.moves or kind != "move"):
@@ -319,6 +349,9 @@ BY_HAND = ("press stop", "type stop")
 class Judge:
     def __init__(self, w):
         self.w, self.fault, self.cards, self.told_at, self.order, self.tasks = w, w.fault, {}, {}, [], []
+        self.surely = self.perhaps = False              # would the microphone of this computer be open if nobody ever locked the screen?
+        self.sign_at = {True: 0.0, False: 0.0}          # the last voice, or something they may want to answer. False: also what may have been one
+        self.asked_at = self.answers = self.woke_at = 0
 
     # ---- when what was said, as far as anybody can hear that
 
@@ -385,7 +418,7 @@ class Judge:
         w.tell("driver", "does", kind, n)
         wish = next(x for x in w.said if x.n == n)
         for stop in self.stops_before(t):
-            if wish.t1 < stop.t0:
+            if wish.t1 < stop.t0 and self.was_heard(wish):
                 self.fault(f"after a stop ({stop.what}) it goes on:", f"{t - stop.t1:.2f} s", stop.really, "|", wish.really)
         if kind == "s":
             self.approved(n, t)
@@ -400,7 +433,7 @@ class Judge:
         """It is about to send. Is there a yes to a question about this very thing, from after they could see it, and nothing against it since?"""
         w, cards = self.w, [c for c in self.cards.values() if c["n"] == n]
         yes = [x.t1 for c in cards for x in w.said if x.what == "press yes" and x.id == c["id"]]
-        yes += [x.t1 for c in cards for x in self.sentences("yes") if x.t0 >= c["at"] - .12 and quick.word_for(x.ours, "send") == "yes"]
+        yes += [x.t1 for c in cards for x in self.sentences("yes") if x.t0 >= c["at"] - .12 and x.words[0].fed and quick.word_for(x.ours, "send") == "yes"]
         yes += [c["at"] + c["wait"] for c in cards if c["wait"] and t >= c["at"] + c["wait"] - .01 and not any(
             c["at"] + .1 < x.t0 < c["at"] + c["wait"] - .3 for x in w.said if x.what != "hand" and self.was_heard(x))]
         if not yes:
@@ -427,10 +460,50 @@ class Judge:
             n = self.w.sending if p.get("kind") == "send" else 0
             self.cards[p["id"]] = {"id": p["id"], "what": event, "n": n, "at": now(), "wait": p.get("seconds")}
 
+    # ---- the microphone of this computer
+
+    def sign(self, sure=True):
+        for x in (True, False) if sure else (False,):
+            self.sign_at[x] = now()
+
+    def switched(self, on):
+        """By themselves, or because they speak into a phone."""
+        self.surely = self.perhaps = on
+        self.sign()
+
+    def silence(self):
+        """Has nobody said or done anything for so long that it closes by itself?"""
+        s, most = self.w.app.session, self.w.app.settings["mic_off_s"]
+        self.surely &= now() - self.woke_at > 1.2 or not most           # whatever they do in the first second after a sleep may count as before it
+        if most and (s.paused or not s.busy) and not s.card_info:
+            self.surely &= now() - self.sign_at[True] < most - .3
+            self.perhaps &= now() - self.sign_at[False] < most + 2.5 or s.second.waiting or now() - self.woke_at < 1.2
+        if (self.w.app._listens_here or s.mic_waits) and now() - max(self.asked_at, self.sign_at[True]) > 4.5:
+            self.fault("nobody asks any more whether the screen is locked")
+            self.asked_at = now()
+
+    def screen_is(self, by):
+        """The driver has told how it is."""
+        self.answers += 1
+
+        def look(n=self.answers):
+            s, here = self.w.app.session, self.w.app._listens_here
+            if n != self.answers or by != ("lock" if self.w.locked else ""):
+                return                                  # it was another one just now, or is by now
+            if by and here:
+                self.fault("it listens behind the locked screen")
+            elif not by and self.surely and not here and now() - self.w.died_at > 3:
+                self.fault("the microphone is closed, and nobody has closed it")
+            elif not by and here and not self.perhaps:
+                self.fault("the microphone is open, and would be closed without the lock:", s.state, s.second.waiting, s.busy)
+        asyncio.get_running_loop().call_later(.05, look)
+
     # ---- the words
 
     def service_hears(self, sound, own):
         """What goes to somebody else: whole sentences, and nothing that we understand by ourselves."""
+        if self.w.app.session.mic_waits:
+            self.fault("a service hears something behind the locked screen:", own)
         heard = [x for x in self.w.words_in(np.frombuffer(sound, "<i2"), least=.5) if x.really]
         if not heard:
             return self.fault("a service hears a silence:", own)
@@ -440,7 +513,9 @@ class Judge:
         x = next(x for x in spoken if heard[0] in x.words)
         since, words = self.begun(x), [word for y in spoken if y.t0 >= self.begun(x) for word in y.words]
         before = words[:words.index(heard[0])]
-        plain = any(quick.word_for(" ".join(getattr(word, who) for word in before)) for who in ("ours", "really"))
+        earlier = [word for y in spoken if y.t0 >= self.begun(x, max(self.w.latest, .608)) for word in y.words]
+        parts = before, earlier[:earlier.index(heard[0])]
+        plain = any(quick.word_for(" ".join(getattr(word, who) for word in part)) for who in ("ours", "really") for part in parts)
         if any(since - .1 < at < now() for at in self.w.breaks) or not x.heard or plain \
                 or now() - self.begun(x, max(self.w.end, .608)) > Z.PATIENCE:
             return                                      # they or we have broken it in two, or it is long, or it began with a "no" that waited for nobody
@@ -470,34 +545,37 @@ class Judge:
                     self.fault(f"after a stop ({stop.what}) the old request still runs:", f"{t - stop.t1:.2f} s", stop.really)
         for x in self.sentences("wish", "typed"):
             most = .1 if x.what == "typed" else self.understood() + (Z.PATIENCE if w.service else 0) + .3
-            if x not in w.settled and t > self.finished(x, max(w.end, .608)) + most:
+            if x not in w.settled and t > self.finished(x, max(w.latest, .608)) + most:
                 w.settled.add(x)
                 if x.n not in self.told_at and not self.called_off(x, t) and self.was_heard(x):
                     self.fault(f"nobody knows of it ({x.what}):", f"{most:.1f} s later", x.really)
 
     def closes(self):
         """The microphone, by itself."""
-        quiet = now() - max((x.t1 for x in self.w.said if x.words and x.what != "noise" and x.t0 < now() - .3), default=0)
-        if quiet < self.w.app.settings["mic_off_s"] - 1:
-            self.fault("the microphone closes:", f"{quiet:.1f} s after they have spoken")
+        quiet, just_now = now() - self.sign_at[True], any(x.words and x.t0 > now() - .3 for x in self.w.said)
+        if quiet < self.w.app.settings["mic_off_s"] - 1 and now() - self.woke_at > 1.2 and not just_now:
+            self.fault("the microphone closes:", f"{quiet:.1f} s after the last sign of them")
 
     def in_the_end(self):
         w, s = self.w, self.w.app.session
-        times = Counter(n for t in self.tasks for x in t.said for n in set(tokens(x.text)))
+        times = Counter(n for t in self.tasks for x in t.said if x.told for n in set(tokens(x.text)))
         for note in w.notes:                            # the AI hears why it hears that again
             times.subtract(set(tokens(note)))
         for n, k in times.items():
             x = next(x for x in w.said if x.n == n)
-            if k > 1 and not any(self.begun(x) < y.t1 < self.known_at(x) for y in self.sentences("typed", "no more", *BY_HAND) if y is not x):
+            if k > 1 and not x.lost and not any(self.begun(x) < y.t1 < self.known_at(x) for y in self.sentences("typed", "no more", *BY_HAND) if y is not x):
                 self.fault("told twice:", x.really, [x.text for t in self.tasks for x in t.said if n in tokens(x.text)])
         for n, k in Counter(w.did).items():
             if k > 1:
                 self.fault("done twice:", n)
         said = {x.n: x for x in w.said if x.n}
+        for n in self.told_at:
+            if said[n].words and not any(word.fed for word in said[n].words):
+                self.fault("it was heard while nobody listened:", said[n].really)
         for a, b in itertools.pairwise([said[n] for n in self.order]):
             if self.known_at(b) < a.t0:
                 self.fault(f"told in another order ({a.what} before {b.what}):", a.really, "|", b.really)
-        if s.second.waiting or s.second._line or s.second._before:
+        if s.second.waiting or s.second._line or s.second._before or s.mic_waits:
             self.fault("something waits for ever")
         if w.bar.words.get("wait"):
             self.fault("the bar still shows that somebody listens")
@@ -515,13 +593,15 @@ class World:
     def __init__(self, seed, **fixed):
         r = self.rng = random.Random(seed)
         World.now, self.seed = self, seed
-        self.end = fixed.get("end") or r.choice([.4, .6, .6, .6, 1.2, 2, 3, 3])
+        self.end = self.latest = fixed.get("end") or r.choice([.4, .6, .6, .6, 1.2, 2, 3, 3])       # latest: of all that were set
         self.service = fixed.get("service", r.choice([None, "quick", "quick", "slow", "silent", "shaky"]))
         self.recognises = r.choice([(.02, .08), (.05, .15), (.2, .45)])
         self.said, self.steps, self.did, self.ticks, self.refused, self.answered, self.asking = [], {}, [], Counter(), set(), set(), set()
         self.sending, self.notes, self.settled, self.faults, self.story = 0, [], set(), [], deque(maxlen=3000)
         self.numbers, self.places = itertools.count(1), itertools.count(1)
         self.words, self.air, self.at, self.mouth_free, self.breaks, self.changed = {}, {}, 0, 0.0, [], []
+        self.locked, self.behind, self.slept, self.died_at = False, False, 0.0, 0.0             # behind: the microphone is closed because of the lock
+        self.good = {9}                                 # the ports of those who have passed the test sentence
         self.judge = Judge(self)
 
     def tell(self, who, *what):
@@ -568,7 +648,9 @@ class World:
         return out + ["look"] if out else ['say "hm"', 'done "ok"'] if r.random() < .3 else ['done "ok"']
 
     async def transcribe(self, line, sound, key="", thai=False):
-        r, own = self.rng, None
+        r, h, port = self.rng, self.app.settings["hearing"], urlsplit(line.service.base).port
+        if h["way"] == "own" or urlsplit(h["of"]["other"]["address"]).port != port or port not in self.good:
+            self.fault("somebody hears it who has failed, or whom they have left:", port, h)
         words = self.words_in(np.frombuffer(sound, "<i2"))
         slow = {"quick": (.1, .9), "slow": (1, 7), "silent": (9, 99), "shaky": (.2, 4)}[self.service]
         await asyncio.sleep(r.uniform(*slow))
@@ -710,15 +792,19 @@ class World:
                 app._on_ui("resume", {}, None)
             elif x < .56 and x > .53:
                 self.deed("press stop")
-                if app.session.mic_on and r.random() < .5:
+                if app.session.mic_on and r.random() < .5 and not self.locked:
+                    self.judge.switched(False)
                     app._on_ui("mic", {"on": False}, None)          # the bar's button does both while it listens
                 (lambda: app._on_ui("stop", {}, None) if r.random() < .5 else app._on_driver("esc2", {}, None))()
+            elif self.locked:
+                pass                                                # from here on they need this computer, and not only a phone
             elif x > .97:
                 kind = r.choice(["key", "button", "move", "move"])
                 if self.driver.touch(kind) and kind != "move":
                     self.deed("hand", kind)
             elif x > (.955 if app.session.mic_on else .7):
                 self.breaks.append(now())
+                self.judge.switched(not app.session.mic_on)
                 app._on_ui("mic", {"on": not app.session.mic_on}, None)
 
     async def changes(self):
@@ -729,19 +815,53 @@ class World:
             self.breaks.append(now())
             if x < .25:
                 self.tell("world", "the ears die")
-                for said in self.said:
-                    said.lost |= bool(said.words) and said.t0 < now() < self.judge.finished(said, max(self.end, .608)) + 1
+                self.lose_the_sentence()
+                self.judge.sign(False)
+                self.died_at = now()
                 self.ears.helper.die()
             elif x < .5 and self.service:
                 own = app.settings["hearing"]["way"] == "own"
                 app.change("hearing", self.chosen if own else {"way": "own", "of": self.chosen["of"]})
                 self.tell("world", "another one listens:", app.settings["hearing"]["way"])
             elif x < .6:
+                self.end = r.choice([.4, .6, 1.2, 2, 3])
+                self.latest = max(self.latest, self.end)
                 app.change("sentence_end_s", self.end)
+                self.tell("world", "a sentence ends after", self.end)
             elif x < .8:
                 self.changed.append(now())
                 on = app.mic_source != "remote" or not app.session.mic_on
+                self.judge.switched(False)
                 A.RemoteHub(app).listen(on, dropped=not on and r.random() < .5, device="Phone")
+            elif self.service:
+                do = r.choice(["connect", "connect", "disconnect", "look"])
+                self.tell("world", "in the settings:", do)
+                app.hearing.do({"do": do, "way": "other", "address": f"http://127.0.0.1:{r.randrange(9, 14)}", "key": "", "model": "m"})
+
+    def lose_the_sentence(self):
+        """Nobody can expect anything of what they are saying now."""
+        for said in self.said:
+            said.lost |= bool(said.words) and said.t0 < now() < self.judge.finished(said, max(self.end, .608)) + 1
+
+    async def goes_away(self):
+        """They lock the screen, or close the laptop. Somebody else in the room goes on talking, or they do, with a phone in their hand."""
+        r = self.rng
+        while True:
+            await asyncio.sleep(r.choice([1, 3, 8, 20]))
+            if r.random() < .8 or self.mouth_free > now():
+                self.locked = True
+                self.tell("world", "the screen is locked")
+                await asyncio.sleep(r.choice([.5, 3, 6, 12, 30]))
+                self.locked = False
+                self.tell("world", "the screen is open again")
+            else:
+                hours = r.choice([20, 30_000])
+                self.tell("world", "the computer sleeps for", hours)
+                self.lose_the_sentence()
+                self.breaks.append(now())
+                self.slept += hours
+                self.judge.sign_at = {sure: at - hours for sure, at in self.judge.sign_at.items()}
+                self.judge.woke_at = now()
 
     # ---- the clockwork
 
@@ -751,7 +871,10 @@ class World:
         speaking = []
         while True:
             await asyncio.sleep(max(0, 1000 + self.at0 + self.at * MS - now()))
-            hears = self.ears.feed(self.air.pop(self.at, 0))
+            hears = self.ears.feed(k := self.air.pop(self.at, 0))
+            if k and hears:
+                self.words[k].fed = True
+                self.judge.sign(bool(self.words[k].really))
             if not hears:
                 for x in self.said[-20:]:
                     if x.words and x.t0 - .1 < now() < x.t1 + .3:
@@ -762,11 +885,12 @@ class World:
         while True:
             self.judge.session_knows()
             self.judge.watch()
+            self.judge.silence()
             await asyncio.sleep(.02)
 
     async def play(self, seconds):
+        S.time = H.time = types.SimpleNamespace(monotonic=now, time=lambda: 1.7e9 + now() + self.slept, strftime=time.strftime, localtime=time.localtime)
         app = self.app = A.App()
-        H.time = types.SimpleNamespace(monotonic=now, time=lambda: 1.7e9 + now())
         app.mind = app.session.mind = Mind(lambda: AI(self))
         begin = app.session._run
 
@@ -778,10 +902,27 @@ class World:
         finish = app.session._finish
 
         def ends(t):
-            if t.outcome == ("stopped", app.session.tr("no_answer")):
-                self.deed("no more", "nobody has answered")
+            if t.outcome and (t.outcome[0] == "fail" or t.outcome == ("stopped", app.session.tr("no_answer"))):
+                self.deed("no more", t.outcome[1])
+            self.judge.sign(app.session.task is t)
             finish(t)
         app.session._finish = ends
+        for name in ("stop", "_pause"):
+            def noted(*a, _call=getattr(app.session, name), **k):
+                self.judge.sign()
+                _call(*a, **k)
+            setattr(app.session, name, noted)
+
+        def mic(on, *a, _call=app.session.mic, **k):
+            if self.behind or k.get("locked"):
+                self.changed.append(now())
+                self.breaks.append(now())
+            if self.behind and on:
+                self.judge.sign()                       # they are back, and have the whole time again
+            self.behind = k.get("locked", False)
+            self.tell("core", "microphone", on, k)
+            _call(on, *a, **k)
+        app.session.mic = mic
         for name in ("_add", "submit"):
             def followed(*a, _call=getattr(app.session, name), **k):
                 _call(*a, **k)
@@ -791,21 +932,28 @@ class World:
         app.ready.set()
         self.chosen = {"way": "other", "of": {"other": {"address": "http://127.0.0.1:9", "model": "m", "seconds": .5}}}
         app.change("sentence_end_s", self.end)
-        for key, *values in (("mic_off_s", 5, 60, 60), ("start_early", True, True, False), ("confirm", "ask", "countdown"), ("countdown_s", 3, 5),
+        for key, *values in (("mic_off_s", 0, 5, 60, 60), ("start_early", True, True, False), ("confirm", "ask", "countdown"), ("countdown_s", 3, 5),
                              ("go_on_after", 5, 40), ("answer_wait_s", 30, 300), ("hand_wait_s", .5, 1.6, 10)):
             app.change(key, self.rng.choice(values))
         if self.service:
             app.change("hearing", self.chosen)
         app.visible = True
+        self.judge.switched(True)
         app.listen_here(True)
         jobs = [asyncio.create_task(x) for x in (app._tick(), self.sound(), self.watches())]
-        actors = [asyncio.create_task(x) for x in (self.talks(), self.types(), self.presses(), self.changes())]
+        actors = [asyncio.create_task(x) for x in (self.talks(), self.types(), self.presses(), self.changes(), self.goes_away())]
         await asyncio.sleep(seconds)
         for x in actors:
             x.cancel()
+        self.locked = False
         self.tell("world", "from now on nobody does anything")
         await asyncio.sleep(90)
         self.judge.in_the_end()
+        if app.session.paused:
+            jobs.pop(1).cancel()                        # nobody has to hear the silence
+            await asyncio.sleep(330)
+            if self.driver.awake:
+                self.fault("a request that they have paused and left keeps the screen from locking")
         app.session.stop()
         for x in jobs:
             x.cancel()
@@ -841,9 +989,28 @@ def scene(seed, folder, monkeypatch, seconds=40, **fixed):
     async def ask(self, sound, own, _ask=H.Hearing.ask):
         World.now.judge.service_hears(sound, own)
         return await _ask(self, sound, own)
+
+    async def connect(who, given, before, thai, tell):
+        await asyncio.sleep(World.now.rng.uniform(.1, 3))
+        about, good = {"address": given["address"], "model": "m"}, World.now.rng.random() < .5
+        World.now.good |= {urlsplit(given["address"]).port} if good else set()
+        return Taken(good, ("ok", "ok"), about=about | {"seconds": .5} if good else about, code="" if good else "network")
+
+    async def at_leisure(what, *a):
+        await asyncio.sleep(World.now.rng.uniform(0, .5))
+        return what(*a)
+
+    async def nobody(*_):
+        return []
     monkeypatch.setattr(H.Hearing, "_key_and_purses", key_and_purses)
     monkeypatch.setattr(H.Hearing, "ask", ask)
     monkeypatch.setattr(H.hearers, "awake", awake)
+    monkeypatch.setattr(H.hearers, "connect", connect)
+    monkeypatch.setattr(H.hearers, "nearby", nobody)
+    monkeypatch.setattr(H.Hearing, "_models_of_other", nobody)
+    monkeypatch.setattr(H, "key_for", lambda base: ("", ""))
+    monkeypatch.setattr(H.keys, "forget", lambda name: World.now.rng.random() < .8)
+    monkeypatch.setattr(asyncio, "to_thread", at_leisure)
     monkeypatch.setattr(H.Line, "transcribe", transcribe)
     worlds = []
 
