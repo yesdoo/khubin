@@ -870,6 +870,24 @@ async def test_a_microphone_does_not_stay_open_for_a_request_that_is_paused(tmp_
     w.s.stop()
 
 
+async def test_a_microphone_stays_open_while_their_hand_is_on_the_mouse(tmp_path):
+    """The request goes on by itself when the hand rests. Whoever had chosen 5 s and moved the mouse for so long could not say stop any more."""
+    w = World(tmp_path, ['click 1 1 "a"\nlook\n'] * 99, per_line=0.02)
+    w.settings.set("mic_off_s", 5)
+    w.settings.set("hand_wait_s", 0.5)
+    w.s.mic(True)
+    w.s.submit("clean up")
+    await w.until(lambda: w.driver.acts)
+    w.s.takeover("move")
+    w.s._voice_at -= 6
+    w.s.hand("move")
+    w.s.tick()
+    assert w.s.paused and w.s.mic_on
+    await w.until(lambda: not w.s.paused)
+    assert w.s.busy and w.s.mic_on
+    w.s.stop()
+
+
 async def test_typing_into_the_bar_in_the_middle_holds_the_next_step(tmp_path, monkeypatch):
     monkeypatch.setattr(S, "DRAFT_HOLD", 0.2)
     w = World(tmp_path, ['click 1 1 "a"\nclick 2 2 "b"\nclick 3 3 "c"\ndone\n'], per_line=0.04)

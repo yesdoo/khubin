@@ -446,7 +446,8 @@ class Session:
         if self.second.waiting:
             return
         quiet, most = time.monotonic() - self._voice_at, self.settings["mic_off_s"]
-        if most and (self.mic_on or self.mic_waits) and (self.paused or not self.busy) and not self._card and quiet > most:
+        works = self.busy and (not self.paused or self._soft_pause)     # after a mere nudge of the mouse it goes on by itself, and somebody may want to say stop
+        if most and (self.mic_on or self.mic_waits) and not works and not self._card and quiet > most:
             listened = self.mic_on
             self.mic(False)
             if listened:                                # behind a locked screen it was off already, and nobody has to hear of it
