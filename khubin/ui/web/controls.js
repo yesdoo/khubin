@@ -11,7 +11,8 @@ function row(label, hint, control, { wide = false } = {}) {
   const inside = control ? [...control.box.querySelectorAll(".stepper input, [role=switch]")] : [];
   for (const e of control ? [control.box, ...inside] : []) {
     e.setAttribute("aria-labelledby", id);
-    if (words && !(inside.length && e === control.box)) e.setAttribute("aria-describedby", `${e.getAttribute("aria-describedby") ?? ""} ${words.id}`.trim());      // read out once, not also for the group
+    if (!words || inside.length && e === control.box) continue;                         // the hint is read out once, not also for the group
+    e.setAttribute("aria-describedby", [e.getAttribute("aria-describedby"), words.id].filter(Boolean).join(" "));
   }
   const box = el(`div.row${wide ? ".wide" : ""}`, {}, name, control ? el("div.how", {}, control.box) : null, problem);
   const explain = (text, calm = false) => {                     // calm: only good to know, nothing is wrong

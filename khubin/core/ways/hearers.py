@@ -63,7 +63,7 @@ ONLINE = ("ดูว่าเครื่องนี้ต่ออินเท
 LATER = ("รอสักครู่แล้วลองใหม่", "Wait a moment, then try again")
 CHOOSE = ("เลือกรุ่นที่จะใช้", "Choose a model")
 LISTENS = ("กำลังให้ลองฟังประโยคทดสอบ", "It is listening to a test sentence")
-LISTENS_AT_HOME = ("กำลังให้ลองฟังประโยคทดสอบ ถ้าต้องโหลดรุ่นก่อน อาจใช้เวลาถึงหนึ่งนาที",
+LISTENS_AT_HOME = ("กำลังให้ลองฟังประโยคทดสอบ ถ้าต้องโหลดรุ่นนี้ก่อน อาจใช้เวลาถึงหนึ่งนาที",
                    "It is listening to a test sentence. If it has to load its model first, this may take up to a minute")
 HEARD = ("ใช้ได้แล้ว ได้ยินประโยคทดสอบว่า “{0}” ใช้เวลา {1:.1f} วินาที", "It works. It heard the test sentence as “{0}”, in {1:.1f} seconds")
 HEARD_NOTHING = ("ไม่ได้ยินอะไรในประโยคทดสอบ", "It heard nothing in the test sentence")
@@ -159,7 +159,7 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
 
 
 def judged(model: str, text: str, took: float, thai: bool, home: bool = True) -> Taken:
-    """What the test sentence tells of a model: does it know Thai, and can anybody wait for it? Not whether it is good. home: it runs on a computer of theirs."""
+    """What the test sentence tells of a model: does it know Thai, and can anybody wait for it? Not whether it is good. home: on a computer of theirs."""
     def says(both: Both) -> Both:
         return both[0].format(text[:60], took), both[1].format(text[:60], took)
     if not text:

@@ -116,7 +116,7 @@ function chooser(event, { name = (w) => w.name, title = (words) => words, hints,
     if (a.said?.ok && said.textContent !== words || plain && wanted && wanted === a.chosen && !a.page.trouble) [wide, wanted] = [false, ""];        // it is connected, or chosen
     const opened = wide || !w || !plain, all = a.ways.filter((x) => x.connected && x.id !== a.chosen && (!brief || opened) && listed(x));
     said.textContent = a.said?.ok ? (a.trouble ? "" : words) : brief && !opened && a.said?.code ? words : "";       // another model did not work, and no page is open that could say so
-    said.className = !said.textContent ? "" : a.said?.ok ? "hint good" : "problem";                     // never hidden: a screen reader only tells what changes in something that it knows
+    said.className = !said.textContent ? "" : a.said?.ok ? "hint good" : "problem";                    // never hidden, or a screen reader would not tell it
     const trouble = opened && a.page.trouble ? "" : a.trouble;                                         // it stands on the page already
     refresh(top, [a.chosen, a.own, w && [name(w), hints(w), w.models, Boolean(w.spent)], trouble, brief && opened, leaving], () => {
       details = [];
