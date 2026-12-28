@@ -266,12 +266,54 @@ the last requests, kept in memory only).
 `hello` -> `{ready, engine, mics:[{id,name}], denied, error|null, msg}`; it may be asked again to see which microphones there are
 now. Without an `error` they can listen at once, and keep the sound while the model still loads (`ready:false`). Events to
 it: `listen {on, source:"mic"|"remote", mic, dropped}` (`dropped`: nobody has pressed the button, the phone has gone away),
-`pcm` + bytes (16 kHz mono s16le, from the browser page), `cancel {}`.
+`pcm` + bytes (16 kHz mono s16le, from the browser page), `cancel {}`, `tune {end_ms, sense:"low|normal|high", sound}` (after every
+`hello`, and whenever one of the three has changed; it opens and closes nothing, and counts at once).
 Events from it: `ready {}`, `mic {id, name, missing}` (which one is listened to; `missing`: the chosen one that is not
 there), `level {v}` (about 15 per second), `speech_start {}`, `partial {text}`,
-`pause {text}` (about 0.25 s of silence: the core may start on it), `final {text, cut}` (about 0.6 s of silence: committed;
-`cut:true`: the sound broke off and they may have said more, so it approves nothing),
+`pause {text, n}` (about 0.25 s of silence: the core may start on it), `final {text, cut, n}` (as much silence as `end_ms` says, 0.4 to 3 s, or
+0.6 s when nobody has said anything: committed; `cut:true`: the sound broke off and they may have said more, so it approves nothing),
 `trouble {code:"no_mic|mic_denied|mic_lost|engine", msg}` (`denied`, `mic_denied`: the system does not let us use one)
+
+**The sound.** `n` is the number of a silence. No other silence has it as long as the ears live, and a `final` that ends the silence of the
+`pause` before has the same one. With `sound:true` the first event that names an `n` carries bytes: everything that was said in this
+sentence, 16 kHz mono s16le, bit by bit as it came in, from 0.4 s before the first word to 0.26 s after the last. There are none
+
+- with a `final` without words: it was cancelled, or cut off, or turned out to be nothing;
+- when it is not whole: some of it had been put away already when the sound was asked for (after 8 s at the earliest), or it goes on for more
+  than two minutes without a pause, as only a radio does. Half a sentence would become other words.
+
+Noise from before the first word is not in it, as far as the ears have thrown it away themselves: whatever they have listened to for 4 s
+without finding a word.
+
+**The sense.** The voice detector only says whether something is a voice, and a television is one: with a threshold of 0.95 it still took
+92 % of what a television said for speech, but no longer noticed a third of all spoken "stop". Whoever speaks to us can only be told by how
+loud they are. `low`, for a room with a television or with other people, notices voices as `normal` does, and then compares:
+
+- who is 14 dB quieter than whoever speaks does not keep that sentence open;
+- who is 7 dB louder, all of a sudden, than everything before begins a sentence of their own. Otherwise a "stop" would only be a word in the
+  sentence of the television. What was said before is told as `final` with `cut:true`, because it may also have been a bang in the middle of their own words
+  (then their sentence comes in two parts: of sentences with one bang, 12 to 17 dB louder than the voice, one in three);
+- after a whole sentence of somebody, only a "stop" counts from a voice that is 14 dB quieter. Of everything else not even
+  `speech_start` is told, so that the microphone can switch itself off while the television goes on.
+
+`high`, for a quiet voice or one from the other end of the room, is content with a detector that is much less sure: 0.12 instead of 0.35.
+`normal` does frame by frame what the ears did before there was a choice.
+
+Measured with the real detector and recogniser, on voices made by a computer that say 50 orders and 50 times stop, now louder and now
+softer, while others talk all the time (real voices, with the echo of a room):
+
+| the others | orders understood, `normal` / `low` | stops | sentences of others taken for orders, a minute |
+|---|---|---|---|
+| nobody | 41 / 41 | 47 / 47 | |
+| a television, 15 dB quieter | 6 / 28 | 4 / 33 | 10.2 / 10.9 |
+| a television, 20 dB quieter | 10 / 34 | 7 / 40 | 10.2 / 5.3 |
+| one far away, 25 dB quieter | 32 / 36 | 28 / 40 | 10.3 / 3.3 |
+| a crowd, 10 dB quieter | 6 / 23 | 4 / 20 | 2.7 / 3.7 |
+| a crowd, 15 dB quieter | 9 / 42 | 10 / 37 | 2.5 / 2.3 |
+
+`high` understands 76 % of quiet stops (45 dB below the loudest that a microphone can take) where `normal` understands 67 %, from 3 m away in
+noise 43 % instead of 32 %, from 5 m away 17 % instead of 9 %, and has 54 % instead of 71 % of the letters wrong there. In 44 minutes of 22 kinds of
+noise it found three words that nobody had said; `normal` and `low` found one.
 
 ## Core
 

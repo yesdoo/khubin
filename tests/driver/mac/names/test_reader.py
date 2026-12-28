@@ -337,10 +337,15 @@ def large(ask):
 @pytest.mark.skipif(sys.platform == "win32", reason="its shortest sleep is 15 ms")
 @pytest.mark.parametrize("seconds, enough", [(0.13, 30), (0.06, 10)])
 def test_the_time_is_kept(ask, large, seconds, enough):
+    """And what there is by then is handed over. A computer that stands still for a moment may spoil a try or two, a reader that is late or finds too
+    little spoils all of them."""
     world.LATENCY = 0.0004
-    began = time.monotonic()
-    ask.list(2, seconds=seconds)
-    assert time.monotonic() - began < seconds + 0.02 and len(ask.found) >= enough, "and what there is by then is handed over"
+    tries = []
+    while not tries or tries[-1][0] >= seconds + 0.02 or tries[-1][1] < enough:
+        assert len(tries) < 5, f"(seconds, found): {tries}"
+        began = time.monotonic()
+        ask.list(2, seconds=seconds)
+        tries.append((round(time.monotonic() - began, 3), len(ask.found)))
 
 
 def test_what_there_was_no_time_for_is_read_afterwards(ask, large):

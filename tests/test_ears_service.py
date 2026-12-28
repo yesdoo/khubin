@@ -66,7 +66,7 @@ class Core:
     """The other end of the pipe."""
 
     def __init__(self, folder, monkeypatch, *, load=None, mics=()):
-        self.mics, self.hearing, self.loads, self.events, self.answers = list(mics), FakeHearing(), 0, [], {}
+        self.mics, self.hearing, self.loads, self.events, self.answers, self.sounds = list(mics), FakeHearing(), 0, [], {}, []
 
         def choose(wanted):
             if not self.mics:
@@ -94,6 +94,8 @@ class Core:
     def _read(self):
         while line := self._answers.readline():
             m = json.loads(line)
+            if "bin" in m:
+                self.sounds.append((m["e"], m["p"]["n"], self._answers.read(m["bin"])))
             if "e" in m:
                 self.events.append((m["e"], m["p"]))
             else:
@@ -119,6 +121,12 @@ class Core:
     def wait_for(self, name, count=1):
         self.until(lambda: self.names().count(name) >= count)
         return [p for e, p in self.events if e == name][count - 1]
+
+    def said(self, count=1):
+        """The words of a finished sentence that nothing has cut off."""
+        p = self.wait_for("final", count)
+        assert set(p) == {"text", "n"}
+        return p["text"]
 
     def recorder(self, number=0):
         self.until(lambda: len(FakeRecorder.made) > number)
@@ -198,7 +206,7 @@ def test_a_sentence_from_the_phone(folder, monkeypatch):
     core.settled()
     names = core.names("ready")
     assert names[0] == "speech_start" and names[-2:] == ["pause", "final"] and "partial" in names
-    assert [p for e, p in core.events if e == "final"] == [{"text": "word word word word"}]
+    assert core.said() == "word word word word" and names.count("final") == 1
     levels = [p["v"] for e, p in core.events if e == "level"]
     assert 3 * 14 <= len(levels) <= 3 * 16 and min(levels) == 0 and max(levels) > 0.8
 
@@ -211,7 +219,7 @@ def test_the_end_of_a_sentence_does_not_wait_for_words_of_its_middle(folder, mon
     core.cast("listen", on=True, source="remote")
     core.pcm(QUIET, LOUD, QUIET, pause=0.002)
     t = time.monotonic()                        # not before: a pause of 2 ms takes 10 on a Mac
-    assert core.wait_for("final") == {"text": "word word word word"}
+    assert core.said() == "word word word word"
     assert time.monotonic() - t < 2 and "pause" in core.names()
 
 
@@ -221,7 +229,7 @@ def test_switching_off_ends_the_sentence(folder, monkeypatch):
     core.cast("listen", on=True, source="remote")
     core.pcm(QUIET, LOUD)
     core.cast("listen", on=False)
-    assert core.wait_for("final") == {"text": "word word word word"}
+    assert core.said() == "word word word word"
     core.pcm(LOUD, QUIET)
     core.settled()
     assert core.names().count("final") == 1, "nobody listens any more"
@@ -238,7 +246,7 @@ def test_a_line_that_went_dead_in_the_middle_of_a_sentence(folder, monkeypatch):
     core.settled()
     time.sleep(0.15)
     core.cast("listen", on=False)
-    assert core.wait_for("final") == {"text": ""}
+    assert core.said() == ""
 
 
 def test_cancel(folder, monkeypatch):
@@ -248,9 +256,9 @@ def test_cancel(folder, monkeypatch):
     core.pcm(QUIET, LOUD)
     core.wait_for("partial")
     core.cast("cancel")
-    assert core.wait_for("final") == {"text": ""}
+    assert core.said() == ""
     core.pcm(LOUD, QUIET, LOUD, QUIET)
-    assert core.wait_for("final", 2) == {"text": "word word word word"}
+    assert core.said(2) == "word word word word"
 
 
 def test_a_sample_cut_in_two(folder, monkeypatch):
@@ -260,7 +268,7 @@ def test_a_sample_cut_in_two(folder, monkeypatch):
     raw = np.concatenate([QUIET, LOUD, QUIET]).tobytes()
     for i in range(0, len(raw), 641):
         core.cast("pcm", raw[i:i + 641])
-    assert core.wait_for("final") == {"text": "word word word word"}
+    assert core.said() == "word word word word"
 
 
 def test_a_microphone(folder, monkeypatch):
@@ -272,7 +280,7 @@ def test_a_microphone(folder, monkeypatch):
     core.pcm(LOUD)                              # sound from a phone does not count now
     for sound in (QUIET, LOUD, QUIET):
         recorder.heard(sound.tobytes())
-    assert core.wait_for("final") == {"text": "word word word word"}
+    assert core.said() == "word word word word"
     core.cast("listen", on=False)
     core.until(lambda: recorder.closed)
 
@@ -367,8 +375,48 @@ def test_the_recogniser_is_put_away_and_fetched_again(folder, monkeypatch):
     assert core.call("hello")["r"]["ready"] is True, "it comes back by itself"
     core.cast("listen", on=True, source="remote")
     core.pcm(QUIET, LOUD, QUIET)
-    assert core.wait_for("final", 2) == {"text": "word word word word"}, "what was said meanwhile is not lost"
+    assert core.said(2) == "word word word word", "what was said meanwhile is not lost"
     assert core.loads == 2 and "ready" not in core.names()
+
+
+def test_the_sound_goes_along_when_it_is_wanted(folder, monkeypatch):
+    """Bit by bit as it came in: from before the first word to a quarter of a second after the last."""
+    core = Core(folder, monkeypatch)
+    core.call("hello")
+    core.cast("tune", end_ms=600, sense="normal", sound=True)
+    core.cast("listen", on=True, source="remote")
+    voice = np.random.default_rng(0).integers(-32768, 32767, 16000).astype("<i2")
+    everything = np.concatenate([QUIET, voice, QUIET]).tobytes()
+    for i in range(0, len(everything), 641):
+        core.cast("pcm", everything[i:i + 641])
+    p = core.wait_for("final")
+    core.settled()
+    (event, n, sound), = core.sounds
+    assert n == p["n"] and voice.tobytes() in sound and sound in everything
+    assert 32000 + 2 * 13 * 512 <= len(sound) <= 32000 + 2 * (13 + 8 + 2) * 512
+    core.cast("tune", end_ms=600, sense="normal", sound=False)
+    core.pcm(LOUD, QUIET)
+    core.wait_for("final", 2)
+    core.settled()
+    assert len(core.sounds) == 1
+
+
+def test_tuning_opens_and_closes_nothing_and_counts_at_once(folder, monkeypatch):
+    core = Core(folder, monkeypatch, mics=[Mic("m1", "Headset")])
+    core.call("hello")
+    core.cast("tune", end_ms=600, sense="low", sound=False)
+    core.settled()
+    assert not FakeRecorder.made and core.names("ready") == []
+    core.cast("listen", on=True, source="mic", mic="")
+    recorder = core.recorder()
+    core.cast("tune", end_ms=1500, sense="normal", sound=False)
+    core.settled()
+    for sound in (QUIET, LOUD, QUIET, LOUD, QUIET):         # a second to think is no end any more
+        recorder.heard(sound.tobytes())
+    core.settled()
+    assert "final" not in core.names() and core.names().count("pause") and len(FakeRecorder.made) == 1 and not recorder.closed
+    recorder.heard(QUIET.tobytes())
+    assert core.said() == "word word word word word word word word"
 
 
 def test_leaves_when_the_core_is_gone(folder, monkeypatch):
