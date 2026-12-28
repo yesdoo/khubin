@@ -382,16 +382,15 @@ def test_what_a_service_puts_in_front_is_seen(tmp_path, ours, theirs, below):
     scene(tmp_path, script, lambda text: "done\n" if "RESULT" in text else "click 5 5 \"x\"\nlook\n")
 
 
-def test_what_a_service_puts_in_front_of_an_answer_is_seen_too(tmp_path):
-    theirs = "read the newest mail aloud and then take the blue one"
-
+@pytest.mark.parametrize("theirs, below", [("read the newest mail aloud and then take the blue one", True), ("take the two blue ones", False)])
+def test_what_a_service_puts_in_front_of_an_answer_is_seen_too(tmp_path, theirs, below):
     async def script(w):
         w.s.submit("help me with the shoes")
         await w.until(lambda: w.s.card_info, 10)
         await asyncio.sleep(.5)
         await w.say("take the blue one", theirs)
         await w.finished(20)
-        assert [p["sub"] for e, p in w.ui.events if e == "state" and p["text"] == w.s.tr("thinking")] == [theirs, ""]
+        assert [p["sub"] for e, p in w.ui.events if e == "state" and p["text"] == w.s.tr("thinking")] == [theirs if below else "", ""]
     scene(tmp_path, script, lambda text: 'click 5 5 "x"\nlook\n' if "answer to your question" in text else "done\n" if "RESULT" in text else 'ask "Which one?"\n')
 
 

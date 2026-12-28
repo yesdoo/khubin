@@ -76,7 +76,7 @@ class Task:
     def unseen(self) -> str:
         """Words that only a service has heard, until the AI has begun with them, when they are longer than what the bar shows of them: their end. So the
         beginning stands below while the AI thinks. Otherwise nobody would notice that a service has put a wish of its own in front."""
-        return next((s.text.removeprefix(ANSWER) for s in self.said if s.own and not s.told and len(s.text) > SHOWN), "")
+        return next((text for s in self.said if s.own and not s.told and len(text := s.text.removeprefix(ANSWER)) > SHOWN), "")
 
 
 @dataclass
