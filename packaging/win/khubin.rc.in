@@ -1,0 +1,34 @@
+// What Windows shows about khubinw.exe and khubin.exe. build.py fills in @...@ (rc.exe itself cannot turn a number into text).
+#include <winver.h>
+
+1 ICON "@ICON@"
+1 24 "@MANIFEST@"          // CREATEPROCESS_MANIFEST_RESOURCE_ID, RT_MANIFEST
+
+1 VERSIONINFO
+FILEVERSION     @COMMAS@
+PRODUCTVERSION  @COMMAS@
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"            // English (United States), Unicode
+    BEGIN
+      VALUE "CompanyName",      "The Khubin project"
+      VALUE "FileDescription",  "Khubin"                // the name in the task manager and on the page about microphones
+      VALUE "FileVersion",      "@VERSION@"
+      VALUE "InternalName",     "Khubin"
+      VALUE "LegalCopyright",   "MIT License. For the parts by others see the folder licences"
+      VALUE "OriginalFilename", "@NAME@"
+      VALUE "ProductName",      "Khubin"
+      VALUE "ProductVersion",   "@VERSION@"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 1200
+  END
+END

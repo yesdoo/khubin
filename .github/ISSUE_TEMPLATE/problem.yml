@@ -1,0 +1,49 @@
+name: ใช้งานไม่ได้ / Something does not work
+description: พิมพ์ภาษาไทยได้เลย / Any language is fine
+labels: ["problem"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **ทุกคนในอินเทอร์เน็ตเห็นหน้านี้ อย่าใส่ภาพหน้าจอ วิดีโอ รหัสผ่าน หรือคีย์** ภาพหน้าจอมักมีมากกว่าที่คิด ถ้าจำเป็นต้องใช้ภาพ เราจะถามและบอกวิธีปิดส่วนที่ไม่ควรเห็น
+        **Everybody on the internet can read this. Please no screenshots, videos, passwords or keys.** A picture of a screen usually shows more than one thinks. If we really need one, we ask, and tell you how to cover the rest.
+
+        เราจะไม่ขอให้คุณรันคำสั่งหรือดาวน์โหลดอะไรจากที่อื่น ถ้ามีใครโพสต์แบบนั้นไว้ที่นี่ อย่าทำตาม
+        We never ask you to run a command or to download something from another place. If somebody posts that here, do not follow it.
+
+        ถ้าเรื่องนี้ทำให้คนอื่นถูกโจมตีได้ [แจ้งแบบส่วนตัว](https://github.com/yesdoo/khubin/security/advisories/new) / If somebody could be attacked with it, [tell us privately](https://github.com/yesdoo/khubin/security/advisories/new).
+  - type: dropdown
+    id: where
+    attributes:
+      label: ติดตรงไหน / Where did it go wrong?
+      options:
+        - ดาวน์โหลดหรือติดตั้ง / Download or installation
+        - เปิดครั้งแรกหรือให้สิทธิ์ / First start or permissions
+        - เชื่อมต่อ AI / Connecting the AI
+        - ไมโครโฟน หรือฟังผิด / Microphone, or it misheard
+        - คลิกหรือพิมพ์ผิดที่ / It clicked or typed in the wrong place
+        - ควรถามก่อนแต่ไม่ถาม / It should have asked first and did not
+        - โปรแกรมกันไวรัสหรือ Windows บล็อก / An antivirus program or Windows blocked it
+        - อื่น ๆ / Something else
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: เครื่องที่ใช้ / Your computer
+      placeholder: macOS 27.3, arm64
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: สั่งว่าอะไร แล้วเกิดอะไรขึ้น / What did you ask for, and what happened?
+      description: ใช้ชื่อสมมติแทนชื่อจริงของคนและบริษัท / Use made-up names instead of those of real people and companies.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: รายงานจากคู่บิน / The report of Khubin
+      description: ในเมนู ⋮ ของแถบ กด “แจ้งปัญหา” แล้ววางที่นี่ มีแค่รุ่น เวลา และรหัสข้อผิดพลาด ไม่มีสิ่งที่คุณสั่งหรือสิ่งที่อยู่บนหน้าจอ / In the menu ⋮ of the bar press “Report a problem” and paste it here. It holds versions, times and error codes, not what you asked for or what was on the screen.
+      render: text

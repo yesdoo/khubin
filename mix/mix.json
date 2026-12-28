@@ -1,0 +1,332 @@
+[
+{
+"id": "mix_000",
+"text": "เปิด Chrome แล้วไปที่ Gmail",
+"names": [
+"Chrome",
+"Gmail"
+],
+"seconds": 1.6
+},
+{
+"id": "mix_001",
+"text": "ช่วยเซฟไฟล์นี้เป็น PDF ให้หน่อย",
+"names": [
+"PDF"
+],
+"seconds": 1.92
+},
+{
+"id": "mix_002",
+"text": "เปิด VS Code แล้วรันเทสให้หน่อย",
+"names": [
+"VS Code"
+],
+"seconds": 2.4
+},
+{
+"id": "mix_003",
+"text": "เปิด Terminal แล้วพิมพ์คำสั่งอัปเดตเครื่อง",
+"names": [
+"Terminal"
+],
+"seconds": 3.84
+},
+{
+"id": "mix_004",
+"text": "ส่งข้อความใน Slack ว่าประชุมเลื่อนไปบ่ายสอง",
+"names": [
+"Slack"
+],
+"seconds": 2.72
+},
+{
+"id": "mix_005",
+"text": "เปิด YouTube แล้วหาเพลงเก่าๆ ให้ฟังหน่อย",
+"names": [
+"YouTube"
+],
+"seconds": 2.4
+},
+{
+"id": "mix_006",
+"text": "ตอบ LINE ลูกค้าว่าพรุ่งนี้ส่งของ",
+"names": [
+"LINE"
+],
+"seconds": 2.24
+},
+{
+"id": "mix_007",
+"text": "เอาตัวเลขในตารางนี้ไปใส่ใน Excel",
+"names": [
+"Excel"
+],
+"seconds": 2.56
+},
+{
+"id": "mix_008",
+"text": "อัปโหลดรูปนี้ขึ้น Google Drive",
+"names": [
+"Google Drive"
+],
+"seconds": 2.24
+},
+{
+"id": "mix_009",
+"text": "หาร้านกาแฟใกล้ๆ ใน Google Maps",
+"names": [
+"Google Maps"
+],
+"seconds": 1.92
+},
+{
+"id": "mix_010",
+"text": "เข้า GitHub แล้วเปิดหน้า pull request ล่าสุด",
+"names": [
+"GitHub"
+],
+"seconds": 2.88
+},
+{
+"id": "mix_011",
+"text": "จดโน้ตนี้ลง Notion ให้ที",
+"names": [
+"Notion"
+],
+"seconds": 1.92
+},
+{
+"id": "mix_012",
+"text": "เปิด Zoom แล้วเข้าห้องประชุมสิบโมง",
+"names": [
+"Zoom"
+],
+"seconds": 4.64
+},
+{
+"id": "mix_013",
+"text": "ปิด Firefox ทุก tab ยกเว้นอันนี้",
+"names": [
+"Firefox",
+"tab"
+],
+"seconds": 1.76
+},
+{
+"id": "mix_014",
+"text": "เข้า Settings แล้วเปิด Bluetooth",
+"names": [
+"Settings",
+"Bluetooth"
+],
+"seconds": 1.92
+},
+{
+"id": "mix_015",
+"text": "ลบไฟล์ใน Downloads ที่เก่ากว่าสามเดือน",
+"names": [
+"Downloads"
+],
+"seconds": 3.68
+},
+{
+"id": "mix_016",
+"text": "เปิดเพลงใน Spotify แล้วลดเสียงลงหน่อย",
+"names": [
+"Spotify"
+],
+"seconds": 2.4
+},
+{
+"id": "mix_017",
+"text": "เปิดรูปนี้ใน Photoshop แล้วตัดพื้นหลังออก",
+"names": [
+"Photoshop"
+],
+"seconds": 3.2
+},
+{
+"id": "mix_018",
+"text": "ไปที่ Figma แล้ว copy กรอบสีฟ้า",
+"names": [
+"Figma",
+"copy"
+],
+"seconds": 1.92
+},
+{
+"id": "mix_019",
+"text": "ต่อ Wi-Fi ของออฟฟิศให้หน่อย",
+"names": [
+"Wi-Fi"
+],
+"seconds": 1.92
+},
+{
+"id": "mix_020",
+"text": "โพสต์รูปนี้ลง Facebook แต่ยังไม่ต้องกดแชร์",
+"names": [
+"Facebook"
+],
+"seconds": 2.56
+},
+{
+"id": "mix_021",
+"text": "เปิดเอกสาร Word ที่แก้ล่าสุด",
+"names": [
+"Word"
+],
+"seconds": 1.92
+},
+{
+"id": "mix_022",
+"text": "ทำสไลด์ PowerPoint ห้าหน้าจากไฟล์นี้",
+"names": [
+"PowerPoint"
+],
+"seconds": 2.24
+},
+{
+"id": "mix_023",
+"text": "เพิ่มนัดใน Google Calendar วันศุกร์บ่ายสามโมง",
+"names": [
+"Calendar"
+],
+"seconds": 3.04
+},
+{
+"id": "mix_024",
+"text": "เปิด Odoo แล้วดูใบเสนอราคาที่รออนุมัติ",
+"names": [
+"Odoo"
+],
+"seconds": 3.04
+},
+{
+"id": "mix_025",
+"text": "ถาม Claude ว่าโค้ดตรงนี้ผิดตรงไหน",
+"names": [
+"Claude"
+],
+"seconds": 3.04
+},
+{
+"id": "mix_026",
+"text": "ปิด ChatGPT แล้วกลับไปหน้าเดิม",
+"names": [
+"ChatGPT"
+],
+"seconds": 2.4
+},
+{
+"id": "mix_027",
+"text": "แชร์ link จาก Dropbox ให้ทีมงาน",
+"names": [
+"Dropbox",
+"link"
+],
+"seconds": 2.4
+},
+{
+"id": "mix_028",
+"text": "กด refresh หน้านี้อีกทีซิ",
+"names": [
+"refresh"
+],
+"seconds": 2.24
+},
+{
+"id": "mix_029",
+"text": "ถ่าย screenshot แล้วส่งเข้า email",
+"names": [
+"screenshot",
+"email"
+],
+"seconds": 2.08
+},
+{
+"id": "mix_030",
+"text": "สร้าง folder ใหม่บน Desktop ชื่อว่างานเดือนนี้",
+"names": [
+"folder",
+"Desktop"
+],
+"seconds": 2.72
+},
+{
+"id": "mix_031",
+"text": "เลือกข้อความทั้งหมด copy แล้วไป paste ในช่องค้นหา",
+"names": [
+"copy",
+"paste"
+],
+"seconds": 5.12
+},
+{
+"id": "mix_032",
+"text": "ไม่ใช่อันนั้น กด undo ก่อน",
+"names": [
+"undo"
+],
+"seconds": 1.92
+},
+{
+"id": "mix_033",
+"text": "หยุดก่อน อย่าเพิ่งกด enter",
+"names": [
+"enter"
+],
+"seconds": 1.44
+},
+{
+"id": "mix_034",
+"text": "scroll ลงไปล่างสุดแล้วกดปุ่มสีเขียว",
+"names": [
+"scroll"
+],
+"seconds": 2.4
+},
+{
+"id": "mix_035",
+"text": "เปิด tab ใหม่แล้วค้นหา Python tutorial",
+"names": [
+"tab",
+"Python"
+],
+"seconds": 3.04
+},
+{
+"id": "mix_036",
+"text": "login เข้า Shopee แล้วเช็กออเดอร์วันนี้",
+"names": [
+"login",
+"Shopee"
+],
+"seconds": 2.72
+},
+{
+"id": "mix_037",
+"text": "ย้าย window นี้ไปทางขวาครึ่งจอ",
+"names": [
+"window"
+],
+"seconds": 2.08
+},
+{
+"id": "mix_038",
+"text": "เปิด Discord แล้วปิดเสียงไมค์",
+"names": [
+"Discord"
+],
+"seconds": 1.76
+},
+{
+"id": "mix_039",
+"text": "อัปคลิปนี้ลง TikTok ตอนหกโมงเย็น",
+"names": [
+"TikTok"
+],
+"seconds": 2.72
+}
+]
