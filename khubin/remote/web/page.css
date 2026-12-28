@@ -1,0 +1,222 @@
+/* Where everything is. Three arrangements (see layout.js): .tall, .wide and .flat. Nothing ever lies on top of the dock,
+   because Stop is in it. */
+
+#app {
+  --up: env(safe-area-inset-top, 0px); --down: env(safe-area-inset-bottom, 0px); --left: env(safe-area-inset-left, 0px); --right: env(safe-area-inset-right, 0px);
+  position: fixed; left: 0; top: var(--top, 0px); width: 100%; height: var(--h, 100dvh);
+  /* A question takes its room from the conversation, then from the picture: that gets smaller, but nothing covers it. On a
+     very small phone hardly anything of it is left then: Stop and the answers come first. */
+  --least: clamp(24px, calc(var(--h, 100dvh) - 456px), 96px);
+  display: grid; grid-template: "now" auto "stage" minmax(var(--least), min(var(--w, 100vw) / var(--ratio, 1.7778), 52dvh)) "story" minmax(0, 1fr) "card" max-content "dock" auto / minmax(0, 1fr);
+  background: var(--ground); overflow: hidden;
+}
+#app.large, #app.keyboard { grid-template: "now" auto "stage" minmax(0, 1fr) "card" max-content "dock" auto / minmax(0, 1fr); }
+#app.keyboard { --down: 0px; }
+#app.shut { grid-template: "now" auto "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr); }
+#app.wide { grid-template: "stage now" auto "stage story" minmax(0, 1fr) "stage card" max-content "stage dock" auto / minmax(0, 1fr) clamp(350px, 30%, 430px); }
+#app.flat { grid-template: "stage dock" minmax(0, 1fr) / minmax(0, 1fr) auto; }
+/* Turned by us: a quarter to the right, so the top of the phone is on our left. */
+#app.turned {
+  width: var(--h); height: var(--w); top: 0; transform-origin: 0 0; transform: translateX(var(--w)) rotate(90deg);
+  --left: env(safe-area-inset-top, 0px); --right: env(safe-area-inset-bottom, 0px); --up: env(safe-area-inset-right, 0px); --down: env(safe-area-inset-left, 0px);
+}
+
+/* ---------------------------------------------------------------- the capsule */
+
+#now {
+  grid-area: now; z-index: 4; min-height: 48px; margin: calc(var(--up) + 8px) calc(var(--right) + 10px) 8px calc(var(--left) + 10px); padding: 0 4px 0 10px;
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
+  border-radius: 24px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line);
+}
+.tall #now { justify-self: center; width: calc(100% - var(--left) - var(--right) - 20px); max-width: 660px; }
+.wide #now { margin: calc(var(--up) + 16px) calc(var(--right) + 16px) 4px 16px; }
+.flat #now { grid-area: stage; justify-self: center; align-self: start; max-width: min(460px, 86%); margin: calc(var(--up) + 8px) 8px 0; box-shadow: inset 0 0 0 1px var(--line), var(--shade); }
+
+#now .sign { position: relative; isolation: isolate; width: 28px; height: 28px; display: grid; place-items: center; }
+#now .sign > * { grid-area: 1 / 1; }
+#now .halo { z-index: -1; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); opacity: 0; transform: scale(var(--level, 1)); transition: transform .09s linear, opacity .2s linear; }
+#now.hearing .halo { opacity: .34; }
+#now .line { min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+/* The padding is taken back by the margin: marks above and below the letters may stick out without being cut. */
+#now b { min-width: 0; font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-block: 4px; margin-block: -4px; }
+#now .step { flex: none; font-variant-numeric: tabular-nums; }
+#now .step:empty { display: none; }
+#more { color: var(--quiet); }
+
+#now.done .icon.check { color: var(--good); }
+#now.error .sign { color: var(--stop-text); }
+#now.weak .step, #now.offline .sign, #now.retrying .sign, #now.asleep .sign, #now.closed .sign { color: var(--warn); }
+.off #more, .flat.asking #more { visibility: hidden; }       /* on its side a question may lie on half of it */
+
+.mark .front, .mark .back { transition: transform .2s var(--ease); }
+#now.busy .front { animation: sway 1.1s ease-in-out infinite alternate; }
+#now.busy .back { animation: sway 1.1s ease-in-out -.45s infinite alternate; }
+@keyframes sway { from { transform: translate(-1.1px, -1.1px); } to { transform: translate(1.3px, 1.3px); } }
+/* It waits for the person: the AI's arrowhead is only an outline. */
+.waiting .mark .back path { fill: transparent; }
+
+/* ---------------------------------------------------------------- the picture */
+
+#stage { grid-area: stage; position: relative; overflow: hidden; touch-action: none; background: #05060A; color: #F4F5F7; }
+.wide #stage { margin: calc(var(--up) + 16px) 0 calc(var(--down) + 16px) calc(var(--left) + 16px); background: none; }
+.flat #stage { margin-left: var(--left); }      /* there is the camera of the phone */
+.zoomed #stage { cursor: grab; }
+.zoomed #stage:active { cursor: grabbing; }
+#film { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: filter .2s linear, opacity .2s linear; }
+.wide #film { border-radius: 20px; box-shadow: 0 0 0 2px var(--line); }
+/* An old picture must not pass for a live one, nor get in the way of the words on it. */
+.off #film { opacity: .3; filter: grayscale(1) blur(14px); }
+
+#spot { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+#spot i { position: absolute; width: 52px; height: 52px; margin: -26px; border-radius: 50%; border: 3px solid var(--accent); box-shadow: 0 0 0 1.5px rgb(255 255 255 / .85), inset 0 0 0 1.5px rgb(255 255 255 / .85); }
+
+#cover { position: absolute; inset: 0; padding: 16px 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; pointer-events: none; }
+#cover:empty { display: none; }
+#cover > * { max-width: 420px; text-wrap: balance; }
+#cover .icon { width: 30px; height: 30px; margin-bottom: 4px; color: #FFC247; }     /* the picture is dark in both themes */
+.shut #stage { background: none; color: var(--text); }
+.shut #film { display: none; }
+.shut #cover .icon { width: 44px; height: 44px; margin-bottom: 10px; color: var(--quiet); stroke-width: 1.3; }
+.shut #cover h2 { font-size: 22px; }
+.shut #cover p { color: var(--quiet); }
+/* Short interruptions should not flash a message. */
+#cover.soon > * { animation: arrive .2s var(--ease) 1.2s both; }
+.wide #cover { color: var(--text); }
+.wide:not(.shut) #cover .icon { color: var(--warn); }
+.wide #cover p { color: var(--quiet); }
+@keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
+
+#subtitle {
+  position: absolute; left: 50%; bottom: 14px; width: max-content; max-width: min(620px, calc(100% - 28px)); transform: translateX(-50%); padding: 0 16px; border: solid transparent; border-width: 6px 0;
+  border-radius: 18px; background: rgb(18 21 28 / .92); color: #F4F5F7; font-size: 16px; line-height: 1.7; text-align: center; text-wrap: balance; overflow-wrap: anywhere; pointer-events: none;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;     /* the rest stands in the conversation */
+}
+.tall:not(.large) #subtitle, .wide #subtitle, .keyboard #subtitle, .asking #subtitle { display: none; }
+.large.tall #subtitle { bottom: 62px; }
+.flat #subtitle { bottom: calc(var(--down) + 14px); max-width: max(46%, calc(100% - 250px)); }
+
+#tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 10px; }
+#tools .round { background: rgb(18 21 28 / .78); color: #F4F5F7; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); }
+#tools [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+#app:not(.zoomed) #fit, .tall:not(.large) #follow, .tall:not(.large) #turn, .wide #large, .flat #large, .keyboard #tools, .off #tools, .tall.asking #tools { display: none; }
+.flat #tools { bottom: calc(var(--down) + 8px); }
+/* With so much room the buttons can say what they do. */
+.wide #tools { right: auto; left: 50%; bottom: 8px; transform: translateX(-50%); }
+.wide #tools .round:not(#large, #fit), .wide.zoomed #fit { width: auto; padding: 0 16px 0 12px; border-radius: 20px; display: flex; align-items: center; gap: 8px; background: var(--solid); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; }
+.wide #tools .round::before { order: 1; content: attr(aria-label); }
+.wide #tools [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+/* ---------------------------------------------------------------- the conversation */
+
+#story {
+  grid-area: story; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 calc(var(--right) + 16px) 0 calc(var(--left) + 16px);
+  -webkit-mask-image: linear-gradient(transparent, #000 20px); mask-image: linear-gradient(transparent, #000 20px);   /* no line cut in half below the picture */
+}
+.large.tall #story, .keyboard #story, .flat #story, .shut #story, .large.tall #latest, .keyboard #latest, .flat #latest { display: none; }
+#story > ol { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; max-width: 648px; margin: 0 auto; padding: 20px 0 4px; }
+#story li { overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+
+.you { align-self: flex-end; max-width: 84%; padding: 8px 14px; border-radius: 20px 20px 6px 20px; background: var(--fill-more); white-space: pre-wrap; margin-top: 6px; }
+.you.waiting { opacity: .55; }
+.you.live { background: none; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.you .open { color: var(--quiet); }
+/* Something is still coming. With a quick recogniser it is there before anybody sees the dots. */
+.you .more { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; animation: fade .16s linear .3s backwards; }
+.you .more i { width: 4px; height: 4px; border-radius: 50%; background: var(--quiet); animation: beat .7s ease-in-out infinite alternate; }
+.you .more i + i { animation-delay: -.93s; }                    /* a third of the way to and fro behind each other: one is always bright */
+.you .more i + i + i { animation-delay: -.47s; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes beat { from { opacity: .35; } }
+.ai { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; max-width: 94%; }
+.ai p { white-space: pre-line; }
+.ai .head { margin-top: 6px; }
+.ai > .icon { margin-top: 4px; color: var(--accent-text); }
+.ai .detail { color: var(--quiet); font-size: 14px; }
+
+.steps { margin-left: 26px; font-size: 15px; color: var(--quiet); }
+.steps ol { border-left: 2px solid var(--line); padding-left: 12px; }
+.steps ol li { padding: 1px 0; }
+.steps .not { text-decoration: line-through 1px; }
+.steps button { min-height: 32px; margin: -4px 0; display: flex; align-items: center; gap: 6px; position: relative; }
+.steps button::after { content: ""; position: absolute; inset: -8px -16px; }
+.steps button .icon { transition: transform var(--morph); }
+.steps.all button .icon { transform: rotate(180deg); }
+/* While it works, the last two steps can be read; afterwards one line stands for all, unless there were only two. */
+.steps.now:not(.all) ol li:nth-last-child(n + 3), .steps:not(.now, .all, .few) ol { display: none; }
+
+.end { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 15px; color: var(--quiet); }
+.end.done .icon { color: var(--good); }
+.end.fail .icon { color: var(--stop-text); }
+.time { align-self: center; padding: 6px 0 0; font-size: 13px; color: var(--quiet); }
+
+.examples { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 0; }
+.examples h2 { font-size: 14px; font-weight: 400; color: var(--quiet); }
+.examples button { min-height: 48px; padding: 8px 18px; border-radius: 24px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); text-align: left; line-height: 1.4; }
+
+#latest { grid-area: story; z-index: 1; justify-self: center; align-self: end; margin-bottom: 8px; padding: 5px 16px; border-radius: 18px; background: var(--text); color: var(--ground); font-size: 14px; position: relative; }
+#latest::after { content: ""; position: absolute; inset: -8px; }
+
+/* ---------------------------------------------------------------- the dock: write, talk, stop */
+
+#dock {
+  grid-area: dock; z-index: 6; width: 100%; max-width: 680px; justify-self: center; padding: 8px calc(var(--right) + 10px) calc(var(--down) + 10px) calc(var(--left) + 10px);
+  display: grid; grid-template: "field field" auto "talk stop" 64px / minmax(0, 1fr) 64px; gap: 10px; background: var(--ground);
+}
+.wide #dock { padding: 8px calc(var(--right) + 16px) calc(var(--down) + 16px) 16px; }
+.keyboard #dock { grid-template: "field stop" auto / minmax(0, 1fr) 48px; align-items: end; padding-bottom: 8px; }
+/* On its side with the keyboard open only a strip is left: for what is being written, and Stop beside it. */
+#app.flat.keyboard { grid-template: "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr); }
+.flat.keyboard #dock { max-width: none; }
+.flat.keyboard #now { min-height: 38px; margin-top: calc(var(--up) + 2px); padding-right: 16px; }
+.flat.keyboard #more { display: none; }
+.flat:not(.keyboard) #dock { padding: calc(var(--up) + 10px) calc(var(--right) + 12px) calc(var(--down) + 12px) 12px; grid-template: "." minmax(0, 1fr) "write" auto "talk" 84px "stop" 64px / 84px; justify-items: center; gap: 14px; }
+
+#field { grid-area: field; min-height: 48px; display: flex; align-items: flex-end; border-radius: 24px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); padding: 4px; }
+#field:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+#text { flex: 1; min-width: 0; max-height: 122px; margin: 0; padding: 8px 6px 7px 14px; border: 0; background: none; resize: none; line-height: 25px; overflow-y: auto; }
+.flat:not(.keyboard) #field { display: none; }
+.flat.writing:not(.keyboard) #field { display: flex; position: absolute; z-index: 5; left: calc(var(--left) + 12px); right: calc(var(--right) + 120px); top: calc(var(--up) + 8px); }
+#write { grid-area: write; display: none; background: var(--fill); }
+.flat:not(.keyboard) #write { display: grid; }
+.keyboard #text { max-height: min(122px, calc(var(--h) - 100px)); }
+/* A question above the keyboard needs the room more than what is being written. */
+.keyboard.asking #text, .flat.keyboard #text { max-height: 65px; }
+.keyboard.asking:not(.answering) #text { max-height: 40px; }
+
+#talk {
+  grid-area: talk; position: relative; overflow: hidden; isolation: isolate; height: 100%; padding: 0 22px 0 20px; border-radius: 32px; display: flex; align-items: center; gap: 14px; text-align: left;
+  background: var(--accent); color: var(--on-accent); touch-action: none; -webkit-touch-callout: none; transition: background-color .16s linear, color .16s linear, box-shadow .16s linear, transform .16s var(--ease);
+}
+#talk:active { transform: scale(.985); }
+#talk .words { display: grid; min-width: 0; line-height: 1.35; }
+#talk b { font-size: 18px; }
+@media (max-width: 350px) { #talk { padding: 0 14px; gap: 10px; } #talk b { font-size: 16px; } }
+#talk small { font-size: 13px; line-height: 1.35; color: inherit; opacity: .82; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#talk small:empty { display: none; }
+#talk .wave { flex: none; width: 30px; height: 30px; display: grid; place-items: center; }
+#talk .wave i { grid-area: 1 / 1; width: 4px; height: 30px; border-radius: 2px; background: currentColor; transform: translateX(calc((var(--i) - 2) * 7px)) scaleY(var(--v, .14)); transition: transform .08s linear; }
+/* While something runs or waits for an answer, another button is the important one. */
+:is(.busy, .asking):not(.answering) #talk, #app #talk.opening { background: var(--accent-fill); color: var(--text); }
+:is(.busy, .asking):not(.answering) #talk .wave { color: var(--accent-text); }
+#app #talk.on { background: linear-gradient(var(--accent-fill), var(--accent-fill)) var(--solid); color: var(--text); box-shadow: inset 0 0 0 2px var(--accent); }
+#app #talk.on .wave { color: var(--accent-text); }
+.keyboard #talk, .keyboard #again { display: none; }
+.flat #talk { width: 84px; padding: 0; border-radius: 50%; justify-content: center; }
+.flat #talk .words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+#again { grid-area: talk; height: 100%; border-radius: 32px; background: var(--text); color: var(--ground); font-size: 18px; }
+.flat #again { width: 84px; padding: 0 6px; border-radius: 26px; font-size: 14px; }
+.off #talk { opacity: .4; }
+.shut #field, .shut #write { display: none; }
+.shut:not(.flat) #dock { grid-template: "talk stop" 64px / minmax(0, 1fr) 64px; }
+
+#stop {
+  grid-area: stop; position: relative; width: 100%; height: 100%; border-radius: 32px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  background: var(--stop-fill); color: var(--stop-text); touch-action: none; transition: background-color .12s linear, color .12s linear, transform .16s var(--ease);
+}
+#stop small { color: inherit; font-size: 13px; line-height: 1.3; font-weight: 600; }
+#stop:active, #stop.pressed { transform: scale(.94); }
+#stop.hot { background: var(--stop); color: #12151C; }
+.flat:not(.keyboard) #stop { width: 64px; }
+.keyboard #stop { height: 48px; border-radius: 24px; }
+.keyboard #stop small { display: none; }
