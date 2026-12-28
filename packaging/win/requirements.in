@@ -1,0 +1,25 @@
+# What Khubin needs on Windows on top of the standard library. The exact versions and checksums of these and of all that they need stand in
+# requirements.lock, made by build.py --lock.
+#
+# av is left out: its wheel brings the GPL libraries x264 and x265; remote/video.py then sends JPEG.
+# comtypes is left out: nothing of ours uses it, and it writes into its own folder as soon as it is imported.
+numpy==2.5.5
+aiohttp==3.14.5
+cryptography==51.0.1
+onnxruntime==1.32.0
+pillow==13.0.0
+# Downloads judge certificates as Windows does: Python's own check knows only those that Windows has fetched already.
+truststore==0.10.5
+# Pictures of the screen: Windows.Graphics.Capture, made from Microsoft's own description of Windows
+winrt-runtime==4.2.1
+winrt-Windows.Foundation==4!10.0.28000.3231
+winrt-Windows.Foundation.Collections==4!10.0.28000.3231
+winrt-Windows.Graphics==4!10.0.28000.3231
+winrt-Windows.Graphics.Capture==4!10.0.28000.3231
+winrt-Windows.Graphics.Capture.Interop==4.0.0
+winrt-Windows.Graphics.DirectX==4!10.0.28000.3231
+winrt-Windows.Graphics.DirectX.Direct3D11==4!10.0.28000.3231
+winrt-Windows.Graphics.DirectX.Direct3D11.Interop==4.1.0
+winrt-Windows.UI==4!10.0.28000.3231
+# Microsoft's C++ runtime. Only msvcp140.dll and msvcp140_1.dll of it are passed on, for onnxruntime.
+msvc-runtime==14.51.36231
