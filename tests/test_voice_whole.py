@@ -124,7 +124,7 @@ async def test_whoever_has_just_chosen_somebody_reads_so_on_the_last_page(page):
         await p.click("[data-section=about]")
         said = await p.inner_text("#sheet")
         await p.click("[data-section=voice]")
-        assert ("no sound leaves it" in said) is not (sent := "Your voice goes to 127.0.0.1" in said)
+        assert ("no sound leaves it" in said) is not (sent := "Your voice, though, goes to 127.0.0.1" in said)
         return not sent
     assert await promised()
     async with StandIn("localai") as s:
