@@ -438,8 +438,9 @@ types, presses, talks on and changes their mind.
 computer in their network, that one hears each piece of speech once more (`Hearing.ask`): only what ours has heard words in,
 as `POST {base}/audio/transcriptions`, a form with the model, `response_format=json`, the language and a WAV of 16 kHz. No
 answer is trusted. It becomes one line, and it does not count when it is longer than anybody speaks, says one thing without
-end, is one of the sentences that recognisers make up in silence, or has only a "yes" where ours has heard a sentence. Then,
-and whenever something goes wrong, ours counts.
+end, is one of the sentences that recognisers make up in silence, or has only a "yes" where ours has heard a sentence, or less
+than 60 % of its letters: a small Whisper often ends at a short silence, and half of what was asked for would be lost. Then, and
+whenever something goes wrong, ours counts.
 
 A sentence waits for 2.5 s, and as long again as this service needs for it by the test sentence, but never for more than
 7.5 s. The person hears of a trouble once. After two sentences in vain nobody asks the service for 30 s, then for a minute and
