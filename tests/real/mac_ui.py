@@ -32,6 +32,7 @@ from Quartz import (CGEventCreateKeyboardEvent, CGEventCreateMouseEvent, CGEvent
                     kCGEventLeftMouseDragged, kCGEventLeftMouseUp, kCGEventMouseMoved, kCGHIDEventTap, kCGMouseButtonLeft, kCGMouseEventClickState,
                     kCGNullWindowID, kCGWindowListOptionAll, kCGWindowListOptionOnScreenOnly)
 
+from khubin.ui.words import say  # noqa: E402
 from khubin.wire import Child  # noqa: E402
 
 HERE = Path(__file__).resolve()
@@ -394,6 +395,39 @@ async def buttons_leave_the_keyboard_alone(b):
     await keys("abc")
     await b.until(lambda: b.last("text") == "abc")
     report("buttons_leave_the_keyboard_alone", b.last("text") == "abc" and b.said("mic"), text=b.last("text"), from_the_bar=[e for e, _ in b.events], state=b.last("state"))
+
+
+@check
+async def whose_microphone_it_is(b):
+    """A phone or another computer: its picture is on the button, which ends it. And words that somebody else still listens to have dots behind them."""
+    from tests.real.mac_use import things
+    wrong, look = [], []
+    for language in ("en", "th"):
+        b.ui.cast("language", code=language)
+        for device in ("phone", "laptop"):
+            await b.bar()
+            b.ui.cast("mic", on=True, available=True, **{"from": device})
+            b.ui.cast("state", state="listening", text=say(language, "listening"), sub="")
+            await asyncio.sleep(0.8)
+            look += [picture(f"listening-to-a-{device}-{language}"), await b.snapshot("bar", f"listening-to-a-{device}-{language}-page")]
+            there = {t["name"]: t for t in things(b.ui.proc.pid)}
+            button, line = there.get(say(language, f"mic_off_{device}")), there.get(say(language, f"listening_{device}"))
+            if not button or not line or line["x"] + line["w"] > button["x"]:
+                wrong.append([language, device, list(there)])
+                continue
+            b.events.clear()
+            await click(button["x"] + button["w"] / 2, button["y"] + button["h"] / 2)
+            if b.said("mic") != [{"on": False}]:
+                wrong.append([language, device, b.events[:]])
+        b.ui.cast("mic", on=True, available=True, **{"from": ""})
+        b.ui.cast("transcript", text="เปิดเมลจากคุณสมชาย" if language == "th" else "Open the mail from Somchai", final=False, wait=True)
+        await asyncio.sleep(0.8)
+        look += [picture(f"still-listened-to-{language}"), await b.snapshot("bar", f"still-listened-to-{language}-page")]
+        b.ui.cast("transcript", text="", final=True)
+    b.ui.cast("language", code="en")
+    b.ui.cast("mic", on=False, available=True, **{"from": ""})
+    b.ui.cast("state", state="idle", text="", sub="")
+    report("whose_microphone_it_is", not wrong, wrong=wrong, look=look)
 
 
 @check

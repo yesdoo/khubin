@@ -30,6 +30,7 @@ from .win_desk import INK, check, colour, note, picture, screen, shape_of, shown
 
 HOME = Path(tempfile.mkdtemp(prefix="khubin-"))
 QUIET = 0x8000000                                       # CREATE_NO_WINDOW
+PROGRAM = [sys.executable, "-m", "khubin"]
 BRAIN = '''
 from khubin.core.brain import ScriptedBrain
 
@@ -91,7 +92,7 @@ class Running:
 
     def __init__(self, *words: str, flags: int = QUIET):
         self.start = time.monotonic()
-        self.process = subprocess.Popen([sys.executable, "-m", "khubin", *words], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        self.process = subprocess.Popen([*PROGRAM, *words], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                         creationflags=flags)
 
     def ready(self) -> bool:

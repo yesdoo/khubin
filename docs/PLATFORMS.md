@@ -500,6 +500,9 @@ windows are closed. The rest of the prompt is the same.
   `--rest 15` also looks at memory and processor time after a quarter of an hour.
   On a Mac, `python -m tests.real.mac_ui` uses the bar, the drawings and the settings with a real mouse and keyboard over another program, and `python -m tests.real.mac_core` opens
   the core as an app. GitHub's machines with macOS 27 show no web page in any picture, so there WebKit paints the pages into files (`mac_ui_face.py`).
+  `python -m tests.real.voice_page out` walks through Settings > Voice in the real window of Windows or a Mac, in Thai and in English, and chooses another
+  computer for the speech. `python -m tests.real.hearers ollama llamacpp speaches whispercpp localai` puts the real programs in the place of the played ones, on Ubuntu with
+  Docker: it connects, asks, wakes, kills and finds them again. On Windows and on a Mac `python -m tests.real.hearers recipe` installs llama.cpp as we tell people to do it.
 - GitHub runs them for every push and pull request (`.github/workflows/tests.yml`): all that needs no screen on Ubuntu, macOS and Windows (x64 and ARM64), and what needs one on Ubuntu. What is needed for
   it stands in `requirements-dev.txt`. Not every machine there is quick: a test that measures time has to allow for that.
 - `bench/` stays Linux: virtual desktops with real programs and the real AI. `KHUBIN_BRAIN=/path/to/brain.py` gives the Khubin there a brain of one's own.

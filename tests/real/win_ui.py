@@ -24,9 +24,11 @@ from khubin.ui.bar import Bar
 from khubin.ui.system import Rect
 from khubin.ui.win import front, pixels
 from khubin.ui.win import win32 as w
+from khubin.ui.words import say
 
 from . import win_desk as d
 from .win_desk import INK, check, colour, note, picture, screen, shape_of, shown, under, until
+from .win_use import Names
 
 SETTINGS = {"language": "en", "hotkey": "super+shift+j", "position": "center"}
 
@@ -151,6 +153,40 @@ class Look:
         self.program.text = ""
         d.write("b")
         check("and gets what is typed", until(1, lambda: self.program.text == "b"), self.program.text)
+        self.ui.state("idle")
+
+    def whose_microphone_it_is(self) -> None:
+        """A phone or another computer: its picture is on the button, which ends it. And words that somebody else still listens to have moving dots behind them."""
+        names = Names()
+        for language in ("en", "th"):
+            self.ui.tell("language", code=language)
+            for device in ("phone", "laptop"):
+                self.ui.tell("mic", on=True, available=True, **{"from": device})
+                self.ui.state("listening", say(language, "listening"))
+                time.sleep(0.7)
+                picture(f"listening-to-a-{device}-{language}")
+                box = until(3, lambda: dict(names.of(self.ids["bar"])).get(say(language, f"mic_off_{device}")))         # the first look finds nothing in a new page
+                c = self.capsule()
+                if not check(f"the button says that it ends the listening to the {device} ({language})", box, box or names.of(self.ids["bar"])):
+                    continue
+                check("and lies inside the bar", c.x < box[0] and box[0] + box[2] < c.x + c.w and c.y <= box[1] and box[1] + box[3] <= c.y + c.h, f"{box}, {c}")
+                self.ui.heard.clear()
+                d.click(box[0] + box[2] / 2, box[1] + box[3] / 2)
+                check("a click on it ends that", (self.ui.wait("mic", 2) or {}).get("on") is False)
+            self.ui.tell("mic", on=True, available=True, **{"from": ""})
+            self.ui.tell("transcript", text="เปิดเมลจากคุณสมชาย" if language == "th" else "Open the mail from Somchai", final=False, wait=True)
+            time.sleep(0.8)
+            picture(f"still-listened-to-{language}")
+            c = self.capsule()
+            words = Rect(c.x + px(50), c.y + px(8), c.w - px(130), px(28))             # without our mark, which sways too
+            looks = []
+            for _ in range(8):
+                looks.append(tuple(pixels.look(words, words.w, words.h)))
+                time.sleep(0.12)
+            check(f"three dots move behind words that are still listened to ({language})", len(set(looks)) > 2, f"{len(set(looks))} different pictures of 8")
+            self.ui.tell("transcript", text="", final=True)
+        self.ui.tell("language", code="en")
+        self.ui.tell("mic", on=False, available=True, **{"from": ""})
         self.ui.state("idle")
 
     def the_shortcut_opens_it_ready_to_type(self) -> None:
@@ -562,7 +598,7 @@ def main() -> int:
     look = Look(program, ui, ready)
     check("one can see through the drawings", until(15, lambda: any("see through the drawings" in line for line in ui.log)))
     parts = (look.the_bar_is_there_and_only_where_it_shows_something, look.its_buttons_take_no_keyboard, look.the_text_field_takes_it_and_gives_it_back,
-             look.the_shortcut_opens_it_ready_to_type, look.nothing_of_a_web_browser, look.a_question, look.dragging,
+             look.whose_microphone_it_is, look.the_shortcut_opens_it_ready_to_type, look.nothing_of_a_web_browser, look.a_question, look.dragging,
              look.a_click_while_it_glides, look.aside, look.drawings, look.above_a_menu, look.the_pointer_of_the_ai, look.the_settings, look.a_new_shortcut,
              look.the_icon, look.on_every_desktop, look.another_resolution, look.it_costs_nothing,
              look.a_page_that_dies_comes_back, look.without_the_browser_it_leaves, leaving)
