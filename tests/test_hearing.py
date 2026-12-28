@@ -556,6 +556,18 @@ async def test_a_store_of_keys_that_asks_the_person_first_holds_nobody_up(window
     assert await window.ask() is None and time.monotonic() - t < 0.9 and not used.asked
 
 
+async def test_a_store_of_keys_that_takes_its_time_leaves_nobody_wondering(window, used, monkeypatch):
+    await window.do(do="choose", way="own")
+    read, waits = host.secret_get, threading.Event()
+    monkeypatch.setattr(host, "secret_get", lambda name: waits.wait(5) and read(name))
+    window.hearing.do({"do": "choose", "way": "openrouter"})
+    await asyncio.sleep(0.05)
+    assert window.hearing.facts()["fetching"] == -1 and window.hearing.facts()["ai_says"] == "Connecting to OpenRouter", "they have pressed it, and see that"
+    waits.set()
+    await window.done()
+    assert window.now["chosen"] == "openrouter"
+
+
 async def test_an_answer_that_nobody_should_believe(window, used):
     for nonsense in ("ขอบคุณที่รับชมครับ", "", "[BLANK_AUDIO]", "ครับ", "ครับ" * 50):
         used.says = nonsense
