@@ -627,6 +627,11 @@ async def settings_voice_address(s: Scene) -> None:
 
 
 @scene(WINDOW)
+async def settings_voice_nobody_there(s: Scene) -> None:
+    await voice(s, "nobody")
+
+
+@scene(WINDOW)
 async def settings_voice_runs_here(s: Scene) -> None:
     await voice(s, "offers")
 

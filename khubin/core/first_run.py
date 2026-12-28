@@ -69,7 +69,9 @@ class First:
     done: bool = False
     ways: tuple[Way, ...] = ()          # the AIs that can be connected, best first; or those who can listen
     way: str = ""                       # the one whose page is open
-    candidate: str = ""                 # of those who can listen: the one that is being tried, or has just been. What went wrong is about that one
+    candidate: str = ""                 # of those who can listen: the one that they want to try, or have tried in vain
+    begun: bool = False                 # the core is at it: what is wrong from now on is about that one,
+    before: set[str] = field(default_factory=set)       # and no longer what was wrong before
     elsewhere: bool = False             # they do not agree, and want to see the others
     asked: str = ""                     # the practice request that runs now
     failed: str = ""                    # and why the last one did not work
@@ -123,6 +125,8 @@ class First:
     def view(self, f: Facts, only: str = "") -> dict[str, Any]:
         """only: this page alone, not as a part of the start."""
         step = only or self.now(f)
+        if step == "hear":
+            self._follow(f)
         plan = [] if only else self.plan(f)
         out: dict[str, Any] = {"step": step, "n": plan.index(step) + 1 if step in plan else 0, "of": len(plan), "language": self.language}
         if not step:
@@ -209,9 +213,18 @@ class First:
         return [{"id": json.dumps({"address": address, "model": model}), "text": self._say("running", model=model, program=program)}
                 for address, program, model in f.offers]
 
+    def _follow(self, f: Facts) -> None:
+        """How it goes with the one that they want to try. When all is well its page is over: what goes wrong hours later opens none."""
+        if f.fetching is not None or f.choices or f.trouble and f.trouble not in self.before:
+            self.begun = bool(self.candidate)
+        elif not self.begun:
+            self.before &= {f.trouble}                          # what is told no longer would be news
+        elif not f.trouble:
+            self.way, self.candidate, self.begun = "", "", False
+
     def _blamed(self, w: Way, f: Facts) -> bool:
         """Is the trouble about this one? It is about the one that they have just tried, or else about the one in use."""
-        return w.id == (self.candidate or f.hearing.get("way"))
+        return w.id == (self.candidate if self.begun else f.hearing.get("way"))
 
     def _hearer(self, f: Facts) -> str:
         """Who gets the sound of what they say. "" as long as it stays on this computer."""
@@ -245,9 +258,8 @@ class First:
         return step
 
     def _way(self, f: Facts) -> Way | None:
-        """The one whose page is open: they have opened it, or it was tried with one click and wants something more. Not when it was taken, and has trouble
-        only now: then nobody has asked for its page."""
-        wants_more = bool(f.trouble or f.choices) and self.candidate != f.hearing.get("way")
+        """The one whose page is open: they have opened it, or it was tried with one click and wants something more."""
+        wants_more = self.begun and bool(f.trouble or f.choices)
         return next((w for w in self.ways if w.id == (self.way or wants_more and self.candidate) and w.own_page), None)
 
     def _has(self, f: Facts) -> list[tuple[str, bool]]:
@@ -293,7 +305,10 @@ class First:
         if step in ("ai", "hear") and (orders := self._press_ways(step, do, value, f)) is not None:
             if step == "hear" and orders and orders[0][0] in ("connect", "choose", "cancel"):
                 what, of = orders[0]
-                self.candidate = json.loads(of)["way"] if what == "connect" else of
+                if what == "connect":
+                    self.way = of = json.loads(of)["way"]       # its page is open, also if nobody has opened it
+                self.candidate, self.begun = of, False
+                self.before.add(f.trouble)
             return orders
         if do == "allow" and step in ("see", "control"):
             return [("ask", "screen" if step == "see" else "control")]
@@ -362,8 +377,9 @@ class First:
         return None
 
     def _press_hearer(self, new: Way, f: Facts) -> list[tuple[str, str]]:
-        """Ours, or one whose key we have, is one click away. For the one in use the page opens, where its key or its address can be changed."""
-        if new.id == OWN or new.id in f.connected and new.id != f.hearing.get("way"):
+        """Ours, or one whose key we have, is one click away. So is another try with the one in use when it has trouble: they have switched that computer on, or
+        paid. Without trouble its page opens, where its key or its address can be changed."""
+        if new.id == OWN or new.id in f.connected and (f.trouble or new.id != f.hearing.get("way")):
             self.way = ""
             return [("choose", new.id)]
         self.way = new.id

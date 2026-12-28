@@ -403,7 +403,9 @@ GOES = {OWN: ("เสียงไม่ออกจากเครื่อง�
         "other": ("เสียงของคุณไม่ออกจากเครือข่ายของคุณ", "Your voice stays in your own network")}
 SAYS = {"wrong": ("OpenRouter ไม่รับคีย์นี้ คัดลอกคีย์ทั้งหมดมาวางใหม่", "OpenRouter does not accept this key. Copy all of the key once more and paste it"),
         "gone": ("OpenRouter ไม่มีรุ่น microsoft/mai-transcribe-2.5 หรือคีย์นี้ใช้รุ่นนี้ไม่ได้ เลือกรุ่นอื่น", "OpenRouter has no model microsoft/mai-transcribe-2.5, or this key may not use it. Choose another model"),
-        "silent": ("ไม่พบ 192.168.1.20 ที่ http://192.168.1.20:8080/v1 เปิดโปรแกรมนั้นก่อน แล้วลองใหม่", "192.168.1.20 does not answer at http://192.168.1.20:8080/v1. Start it first, then try again"),
+        "silent": ("ไม่มีใครตอบที่ 192.168.1.20:8080 เปิดโปรแกรมที่นั่นก่อน", "Nobody answers at 192.168.1.20:8080. Start the program there first"),
+        "nobody": ("ไม่มีใครตอบที่ 192.168.1.20:8080 เปิดโปรแกรมบนเครื่องนั้น และตั้งให้ทั้งโปรแกรมและไฟร์วอลล์รับเครื่องอื่นในวงแลน",
+                   "Nobody answers at 192.168.1.20:8080. Start the program on that computer. The program and the firewall there have to accept other computers in your network"),
         "good": ("ใช้ได้แล้ว ได้ยินประโยคทดสอบว่า “ล้าง cache ใน Chrome” ใน 0.6 วินาที", "It works. It heard the test sentence as “ล้าง cache ใน Chrome”, in 0.6 seconds")}
 
 
@@ -412,18 +414,19 @@ def hearing(state: str = "ours", language: str = "en", **more: Any) -> dict[str,
 
     state: ours | known (ours, and there is a key that the AI uses) | missing (ours has not been fetched)
            service | good (it has just been connected) | home (a computer in the LAN) | silent (which has stopped answering)
-           key | refused | gone (the key is good, but that model is not to be had) | address | offers | models | connecting"""
+           key | refused | gone (the key is good, but that model is not to be had) | address | nobody (is there) | offers | models | connecting"""
     say = lambda pair: pair[language != "th"]  # noqa: E731
     chosen = {"service": "openrouter", "good": "openrouter", "home": "other", "silent": "other"}.get(state, OWN)
     of = {"openrouter": {"openrouter": ROUTER}, "other": {"other": HOME}}.get(chosen, {})
     keys, listed = {OWN, *of} | ({"openrouter"} if state == "known" else set()), {OWN: [], "openrouter": MODELS, "openai": ["gpt-transcribe"], "other": [HOME["model"]]}
     first = First(language, ways=HEARERS)
     f = Facts(ears="fetching" if state == "missing" else "here", connected=tuple(keys), hearing={"way": chosen, "of": of}, other=of.get("other", {}))
-    if way := {"key": "openrouter", "refused": "openrouter", "gone": "openrouter", "address": "other", "offers": "other", "models": "other"}.get(state):
+    if way := {"key": "openrouter", "refused": "openrouter", "gone": "openrouter", "address": "other", "nobody": "other", "offers": "other", "models": "other"}.get(state):
         first.press("way", f, way, "hear")
-    if state in ("refused", "gone", "models"):
-        first.press("key", f, '{"address": "192.168.1.20:8080"}' if state == "models" else "sk-or-1", "hear")
+    if state in ("refused", "gone", "nobody", "models"):
+        first.press("key", f, '{"address": "192.168.1.20:8080"}' if way == "other" else "sk-or-1", "hear")
     now = {"silent": {"trouble": say(SAYS["silent"])}, "refused": {"trouble": say(SAYS["wrong"])}, "gone": {"trouble": say(SAYS["gone"]), "choices": tuple(MODELS[1:])},
+           "nobody": {"trouble": say(SAYS["nobody"]), "other": {"address": HOME["address"]}},
            "models": {"choices": ("whisper-large-v3", "whisper-large-v3-turbo", "qwen3-asr-1.7b"), "other": {"address": HOME["address"]}},
            "offers": {"offers": (("http://127.0.0.1:8000/v1", "speaches", "whisper-large-v3"),)}, "connecting": {"fetching": -1}}
     f = replace(f, **now.get(state, {}))

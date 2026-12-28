@@ -638,7 +638,7 @@ async def test_back_to_the_usual_values(settings):
 # ---- who listens
 
 
-STATES = ("ours", "known", "missing", "service", "good", "home", "silent", "key", "refused", "gone", "address", "offers", "models", "connecting")
+STATES = ("ours", "known", "missing", "service", "good", "home", "silent", "key", "refused", "gone", "address", "nobody", "offers", "models", "connecting")
 SPILLS = """[...document.querySelectorAll('#sheet *')].filter((e) => it.see(e) && e.textContent && !e.matches('svg *, summary small')).filter((e) => {
   const r = e.getBoundingClientRect(), around = (e.closest('.group, .ways button, .word, .wish, .fold') ?? document.querySelector('#sheet')).getBoundingClientRect();
   return r.width && (r.left < around.left - 1 || r.right > around.right + 1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline');
@@ -661,7 +661,7 @@ async def test_the_page_about_the_voice_in_every_state(engine, language):
             who_hears(p, state, language)
             await section(p, "voice")
             said = hearing(state, language)
-            opens = state in ("key", "refused", "gone", "address", "offers", "models", "connecting")
+            opens = state in ("key", "refused", "gone", "address", "nobody", "offers", "models", "connecting")
             for change in (False, True) if not opens and state != "missing" else (False,):
                 if change:
                     await p.js(f"it.press({json.dumps(w['hear_change'])})")

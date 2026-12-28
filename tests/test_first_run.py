@@ -236,38 +236,76 @@ def test_ours_and_one_whose_key_is_there_are_one_click_away():
     assert first.press("way", used, OWN, "hear") == [("choose", OWN)] and "ways" in first.view(used, "hear")
 
 
-def test_trouble_with_one_who_listens_is_no_trouble_with_another():
-    """Their own server is off. The key for OpenRouter is as good as before, and its page has nothing to do with that."""
-    home = {"way": "other", "of": {"other": {"address": "http://192.168.1.20:8080/v1", "model": "m"}}}
-    first, f = First("en", ways=HEARERS), Facts(connected=(OWN, "other", "openrouter"), hearing=home, trouble="192.168.1.20 does not answer", other=home["of"]["other"])
-    assert first.view(f, "hear")["trouble"] and first.press("way", f, OWN, "hear") == [("choose", OWN)], "back to ours is always one click"
-    assert first.press("way", f, "openrouter", "hear") == [("choose", "openrouter")]
+def came(first, f, **of_it):
+    """The core has tried whoever they have pressed, and tells what came of it."""
+    assert first.view(replace(f, fetching=-1, trouble=""), "hear")["progress"]
+    return first.view(replace(f, **of_it), "hear")
+
+
+OFF = "Nobody answers at 192.168.1.20:8080"
+
+
+@pytest.fixture
+def home():
+    """Their own server listens, and has just been switched off."""
+    of = {"address": "http://192.168.1.20:8080/v1", "model": "m"}
+    return First("en", ways=HEARERS), Facts(connected=(OWN, "other", "openrouter"), hearing={"way": "other", "of": {"other": of}}, trouble=OFF, other=of)
+
+
+def test_trouble_with_one_who_listens_is_no_trouble_with_another(home):
+    """The key for OpenRouter is as good as before, and its page has nothing to do with a server that is off."""
+    first, f = home
+    assert first.view(f, "hear")["trouble"] == OFF and first.press("way", f, OWN, "hear") == [("choose", OWN)], "back to ours is always one click"
+    assert first.press("way", f, "openrouter", "hear") == [("choose", "openrouter")] and "ways" in first.view(f, "hear"), "that server opens no page about its key"
+    page = came(first, f, trouble="OpenRouter has no credit")
+    assert page["field"] and page["trouble"] == "OpenRouter has no credit"
     first.press("way", f, "openai", "hear")
-    assert first.view(f, "hear")["field"] and "trouble" not in first.view(f, "hear")
-    first.press("way", f, "other", "hear")
-    page = first.view(f, "hear")
-    assert page["trouble"] and [x["value"] for x in page["fields"]] == ["http://192.168.1.20:8080/v1", "", "m"], "nobody types it twice"
+    for _ in range(2):                                          # it is refused at once, without a try, and once more with the same words
+        assert first.view(f, "hear")["field"] and "trouble" not in first.view(f, "hear")
+        refused = replace(f, trouble="This key belongs to Anthropic")
+        first.press("key", f, "sk-ant-1", "hear")
+        assert "trouble" not in first.view(f, "hear")
+        assert first.view(refused, "hear")["trouble"] == refused.trouble
+        first.press("key", refused, "sk-ant-1", "hear")
+
+
+def test_the_one_in_use_is_tried_again_with_one_click_when_it_has_trouble(home):
+    """They have switched it on again, or filled up their credit. Their key is as good as before, and was shown only once."""
+    first, f = home
+    assert first.press("way", f, "other", "hear") == [("choose", "other")] and "ways" in first.view(f, "hear")
+    assert "ways" in came(first, f, trouble="")
+    assert first.press("way", f, "other", "hear") == [("choose", "other")]
+    page = came(first, f)                                       # it is still off: now they can change its address
+    assert page["trouble"] == OFF and [x["value"] for x in page["fields"]] == ["http://192.168.1.20:8080/v1", "", "m"], "nobody types it twice"
+    gone = replace(f, connected=(OWN,), hearing={"way": "openrouter", "of": {}}, trouble="There is no key for OpenRouter")
+    assert first.press("way", gone, "openrouter", "hear") == [("cancel", "")] and first.view(gone, "hear")["field"] and first.view(gone, "hear")["trouble"], "nothing to try with"
 
 
 def test_one_that_was_chosen_with_a_click_and_wants_more_gets_its_page():
     first, f = First("en", ways=HEARERS), Facts(connected=(OWN, "openrouter"), hearing={"way": OWN, "of": {}})
     first.press("way", f, "openrouter", "hear")
     assert "ways" in first.view(f, "hear"), "nothing flickers while the store of keys is asked"
-    assert first.view(replace(f, fetching=-1), "hear")["progress"]
     failed = replace(f, trouble="OpenRouter does not accept this key")
-    assert first.view(failed, "hear")["field"] and first.view(failed, "hear")["trouble"], "here it can be put right"
-    assert first.press("key", failed, "sk-or-2", "hear") == [("connect", '{"way": "openrouter", "key": "sk-or-2"}')]
-    assert first.view(failed, "hear")["field"] and first.view(failed, "hear")["trouble"], "and once more"
-    assert first.press("back", failed, "", "hear") == [("cancel", "")] and "ways" in first.view(f, "hear")
+    for _ in range(2):
+        page = came(first, f, trouble=failed.trouble)
+        assert page["field"] and page["trouble"], "here it can be put right"
+        assert first.press("key", failed, "sk-or-2", "hear") == [("connect", '{"way": "openrouter", "key": "sk-or-2"}')]
+        assert first.view(f, "hear")["field"], "and its page stays until it is tried once more"
+    assert first.press("back", f, "", "hear") == [("cancel", "")] and "ways" in first.view(f, "hear")
     assert first.press("way", f, "openrouter", "hear") == [("choose", "openrouter")], "and they can try it once more"
 
 
-def test_trouble_that_comes_later_opens_no_page():
+@pytest.mark.parametrize("known", [True, False])
+def test_trouble_that_comes_later_opens_no_page(known):
     """It was taken, and works. Hours later that computer is switched off: its page opened by itself over whatever they were doing in the settings."""
-    first, f = First("en", ways=HEARERS), Facts(connected=(OWN, "openrouter"), hearing={"way": OWN, "of": {}})
+    first, f = First("en", ways=HEARERS), Facts(connected=(OWN, "openrouter") if known else (OWN,), hearing={"way": OWN, "of": {}})
     first.press("way", f, "openrouter", "hear")
-    later = replace(f, hearing={"way": "openrouter", "of": {}}, trouble="OpenRouter does not answer")
-    assert "ways" in first.view(later, "hear") and first.view(later, "hear")["trouble"]
+    if not known:
+        first.press("key", f, "sk-or-1", "hear")
+    used = replace(f, hearing={"way": "openrouter", "of": {}})
+    assert "ways" in came(first, f, hearing=used.hearing), "and the page on which they have typed its key is over"
+    later = first.view(replace(used, trouble="OpenRouter does not answer"), "hear")
+    assert "ways" in later and later["trouble"]
 
 
 def test_when_the_model_that_we_ask_for_is_gone_another_one_can_be_taken():

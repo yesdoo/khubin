@@ -65,14 +65,22 @@ async def test_a_server_at_home_is_found_wanting_and_found_again(page, language)
         assert n.app.settings["hearing"]["way"] == "other" and n.app.settings["hearing"]["of"]["other"]["address"] == s.address
         assert "ล้างแค่ช์ในครม" in await p.inner_text(".hint.good") and not await p.locator(".card").count(), "the page says how it went"
         await kept(n, f"whole-voice-{language}-2-connected")
-    # they switch that computer off, and go on talking
-    for _ in range(3):
-        assert await n.app.hearing.ask(SOUND, "เปิดเมลของอะนัน") is None
-    await p.wait_for_selector(".used .problem")
+
+    async def switched_off():
+        for _ in range(3):                                                  # and they go on talking
+            assert await n.app.hearing.ask(SOUND, "เปิดเมลของอะนัน") is None
+        await p.wait_for_selector(".used .problem")
+        assert not await p.locator(".card").count()
+    await switched_off()
     assert await p.locator(".used .problem.calm").count() == 1 and not await p.is_visible(".hint.good"), "that it once worked is no news any more"
     await kept(n, f"whole-voice-{language}-3-silent")
-    # on again, at the same address
-    async with StandIn("localai") as s:
+    again = await StandIn("localai").start(port=s.port)
+    await p.click("[data-key=renew]")
+    await p.wait_for_selector(".hint.good")
+    assert not await p.locator(".used .problem, .card").count(), "at its old address one click is enough"
+    await again.stop()
+    await switched_off()
+    async with StandIn("localai") as s:                                     # and now it has another one
         await p.click("[data-key=renew]")
         await p.wait_for_selector(".trouble")
         await p.fill(".wish input >> nth=0", f"127.0.0.1:{s.port}")
