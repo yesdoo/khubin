@@ -2,8 +2,11 @@
 
     speech_start          somebody has begun to speak
     partial {text}        the words so far; each replaces the one before
-    pause {text}          a short silence: they may go on
-    final {text}          a long silence: this is what was said
+    pause {text, n}       a short silence: they may go on
+    final {text, n}       a long silence: this is what was said
+
+`n` is the number of that silence, and no other has it: a final that ends the silence of the pause before has the same one. The first
+that is told of a silence brings the sound of the whole utterance along, when somebody wants it (`tune`).
 
 Time is counted in sound, not on the clock: when the network from a phone stutters, nobody has fallen silent.
 
@@ -15,6 +18,7 @@ there when the silence has lasted long enough.
 from __future__ import annotations
 
 import collections
+import itertools
 import threading
 from typing import Callable, NamedTuple, Protocol
 
@@ -47,7 +51,7 @@ class Words(NamedTuple):
 class Job(NamedTuple):
     utterance: Utterance
     still: bool                     # they have stopped speaking, for a moment or for good
-    silence: int                    # which silence of the utterance
+    silence: int                    # the number of that silence, or of the last one
     sound: np.ndarray
     cut: int                        # samples at the beginning that become a settled piece; 0: none
 
@@ -58,14 +62,15 @@ class Voice(Protocol):
 
 
 class Utterance:
-    def __init__(self, before: list[tuple[np.ndarray, float]], shout: bool = False):
+    def __init__(self, before: list[tuple[np.ndarray, float]], silence: int, shout: bool = False):
         self.shout = shout                              # perhaps only a noise: it counts if it is a word for "stop"
         self.frames = [f for f, _ in before]            # the open piece: what is listened to again and again
         self.voiced = [p for _, p in before]            # how much like speech each of its frames is
         self.settled = ""                               # the words of the pieces before it
+        self.away: list[np.ndarray] | None = []         # and their frames, for whoever wants all of the sound; None: they are gone
         self.length = 0                                 # frames since the beginning was noticed
         self.quiet = 0                                  # frames since the last speech
-        self.silence = 0                                # number of the present silence; grows when they go on ...
+        self.silence = silence                          # number of the present silence; a new one when they go on ...
         self.asked = False                              # ... after the words have been asked for
         self.words: str | None = None                   # everything said up to the present silence, once known
         self.want = ""                                  # what the recogniser should do next: "live", "still" or nothing
@@ -90,6 +95,13 @@ class Listener:
         self._shout = Shout()
         self._run = 0                                                   # speech in a row
         self._ignore = 0                                                # after `cancel`: silence still to wait for
+        self._silences = itertools.count(1)
+        self._keep = False                                              # see `tune`
+
+    def tune(self, sound: bool) -> None:
+        """Whether the sound is wanted along with the words."""
+        with self._lock:
+            self._keep = sound
 
     # ---------------------------------------------------------------- sound comes in
 
@@ -116,11 +128,11 @@ class Listener:
                 # In a shouted "หยุดก่อน" the detector may only notice the second word.
                 shout = self._shout.going_on if self._shout.going_on <= Shout.LONGEST else 0
                 back = max(BEFORE + START, BEFORE // 2 + shout)
-                self._now = Utterance(list(self._before)[-back:])
+                self._now = Utterance(list(self._before)[-back:], next(self._silences))
                 self._line.append(self._now)
                 self._advance()
             elif shouted:
-                u = Utterance(list(self._before)[-BEFORE // 2 - shouted:], shout=True)
+                u = Utterance(list(self._before)[-BEFORE // 2 - shouted:], next(self._silences), shout=True)
                 self._line.append(u)
                 self._end(u)
         else:
@@ -138,7 +150,7 @@ class Listener:
 
     def _goes_on(self, u: Utterance) -> None:
         if u.asked:                                     # what was fetched for the silence is out of date
-            u.silence += 1
+            u.silence = next(self._silences)
             u.words, u.want, u.asked = None, "", False
         u.quiet = 0
         if u.length >= u.next_live:
@@ -231,7 +243,7 @@ class Listener:
                 return                                  # cancelled in the meantime
             if job.cut:
                 u.settled = _join(u.settled, words.settled)
-                del u.frames[:job.cut // FRAME], u.voiced[:job.cut // FRAME]
+                self._put_away(u, job.cut // FRAME)
             text = _join(u.settled, words.text)
             if not job.still:
                 self._pace(u, bool(text), seconds)
@@ -250,9 +262,15 @@ class Listener:
         else:
             u.pace = min(RARELY, u.pace * 2)            # music or noise: not worth much work
             if len(u.frames) > SETTLE_FROM // 2:
-                del u.frames[:-3 * BEFORE], u.voiced[:-3 * BEFORE]
+                self._put_away(u, len(u.frames) - 3 * BEFORE)
         # At most half of the time goes into this: a busy computer needs it for the person's own programs.
         u.next_live = max(u.next_live, u.length + round(seconds * 1000 / MS))
+
+    def _put_away(self, u: Utterance, n: int) -> None:
+        """These frames are not listened to again. What comes before the first word is noise, and nobody wants that."""
+        if (u.settled or u.told) and u.away is not None:
+            u.away = u.away + u.frames[:n] if self._keep and len(u.away) < 2 * LONGEST else None        # so long only a radio goes on
+        del u.frames[:n], u.voiced[:n]
 
     # ---------------------------------------------------------------- telling, strictly in order
 
@@ -270,18 +288,26 @@ class Listener:
                 self._line.popleft()
                 if text or u.told:
                     self._begin(u)
-                    self._tell("final", text=text, **({"cut": True} if u.cut and text else {}))
+                    self._tell("final", self._sound(u, text), text=text, n=u.silence, **({"cut": True} if u.cut and text else {}))
                 continue
             if text and u.quiet >= PAUSE and u.paused_in != u.silence:
                 self._begin(u)
+                self._tell("pause", self._sound(u, text), text=text, n=u.silence)
                 u.paused_in, u.told = u.silence, text
-                self._tell("pause", text=text)
             return
 
     def _begin(self, u: Utterance) -> None:
         if not u.begun:
             u.begun = True
             self._tell("speech_start")
+
+    def _sound(self, u: Utterance, text: str) -> np.ndarray | None:
+        """All of it, with as much silence at the end as a pause has. None when nobody wants it, or has it already for this silence."""
+        if not (self._keep and text and u.paused_in != u.silence) or u.away is None:
+            return None
+        sound = np.concatenate([*u.away, *u.frames])
+        silence = u.quiet * FRAME + len(sound) % FRAME
+        return sound[:len(sound) - max(0, silence - PAUSE * FRAME)]
 
 
 def _join(a: str, b: str) -> str:

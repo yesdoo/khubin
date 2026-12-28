@@ -103,6 +103,8 @@ class Service:
                 self._hear(data)
         elif name == "cancel":
             self._listener.cancel()
+        elif name == "tune":
+            self._listener.tune(p["sound"])
         else:
             print(f"unknown event {name}", file=sys.stderr)
 
@@ -228,5 +230,5 @@ class Service:
             if self._greeted:
                 self._conn.event("trouble", code="engine", msg=why)
 
-    def _tell(self, event: str, **p: str | bool) -> None:
-        self._conn.event(event, **p)
+    def _tell(self, event: str, sound: np.ndarray | None = None, **p: str | int | bool) -> None:
+        self._conn.event(event, None if sound is None else (sound * 32768).astype("<i2").tobytes(), **p)

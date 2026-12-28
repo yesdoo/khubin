@@ -266,12 +266,24 @@ the last requests, kept in memory only).
 `hello` -> `{ready, engine, mics:[{id,name}], denied, error|null, msg}`; it may be asked again to see which microphones there are
 now. Without an `error` they can listen at once, and keep the sound while the model still loads (`ready:false`). Events to
 it: `listen {on, source:"mic"|"remote", mic, dropped}` (`dropped`: nobody has pressed the button, the phone has gone away),
-`pcm` + bytes (16 kHz mono s16le, from the browser page), `cancel {}`.
+`pcm` + bytes (16 kHz mono s16le, from the browser page), `cancel {}`, `tune {sound}` (is the sound wanted along with the words?
+It opens and closes nothing, and counts at once).
 Events from it: `ready {}`, `mic {id, name, missing}` (which one is listened to; `missing`: the chosen one that is not
 there), `level {v}` (about 15 per second), `speech_start {}`, `partial {text}`,
-`pause {text}` (about 0.25 s of silence: the core may start on it), `final {text, cut}` (about 0.6 s of silence: committed;
+`pause {text, n}` (about 0.25 s of silence: the core may start on it), `final {text, cut, n}` (about 0.6 s of silence: committed;
 `cut:true`: the sound broke off and they may have said more, so it approves nothing),
 `trouble {code:"no_mic|mic_denied|mic_lost|engine", msg}` (`denied`, `mic_denied`: the system does not let us use one)
+
+**The sound.** `n` is the number of a silence. No other silence has it as long as the ears live, and a `final` that ends the silence of the
+`pause` before has the same one. With `sound:true` the first event that names an `n` carries bytes: everything that was said in this
+sentence, 16 kHz mono s16le, bit by bit as it came in, from 0.4 s before the first word to 0.26 s after the last. There are none
+
+- with a `final` without words: it was cancelled, or cut off, or turned out to be nothing;
+- when it is not whole: some of it had been put away already when the sound was asked for (after 8 s at the earliest), or it goes on for more
+  than two minutes without a pause, as only a radio does. Half a sentence would become other words.
+
+Noise from before the first word is not in it, as far as the ears have thrown it away themselves: whatever they have listened to for 4 s
+without finding a word.
 
 ## Core
 

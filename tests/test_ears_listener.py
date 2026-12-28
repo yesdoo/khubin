@@ -38,13 +38,19 @@ class World:
 
     def __init__(self, slow=False):
         self.events, self.slow, self.jobs, self.at = [], slow, [], 0
+        self.told = []                                      # of each pause and final: the event, its words, its number, its sound
         self.voice = FakeVoice()
-        self.l = Listener(self.voice, lambda e, **p: self.events.append((self.at, e, p.get("text"))))
+        self.l = Listener(self.voice, self.tell)
         self.l._shout = NoShout()
         self.nothing = False
 
+    def tell(self, event, sound=None, *, text=None, n=0, cut=False):
+        self.events.append((self.at, event, text))
+        if event in ("pause", "final"):
+            self.told.append((event, text, n, sound))
+
     def hears(self, sound):
-        speech = sound.reshape(-1, FRAME)[:, 0]
+        speech = sound[::FRAME]
         return "" if self.nothing else " ".join(f"{int(x)}" for x in speech[speech > 0][::10])
 
     def answer(self, job, seconds=0.0):
@@ -314,7 +320,7 @@ class DeafVoice:
 def bang(frames_of_it, words):
     """A loud sound in a quiet room, and what the recogniser makes of it -> events, jobs"""
     events, jobs = [], []
-    ears = Listener(DeafVoice(), lambda e, **p: events.append((e, p.get("text"))))
+    ears = Listener(DeafVoice(), lambda e, *_sound, **p: events.append((e, p.get("text"))))
     rng = np.random.default_rng(0)
     quiet = lambda n: rng.standard_normal(n * FRAME).astype(np.float32) * 1e-3
     loud = rng.standard_normal(frames_of_it * FRAME).astype(np.float32) * 0.2
@@ -342,7 +348,7 @@ def test_a_shout_whose_second_word_is_noticed_is_heard_from_its_beginning():
             self.frame += 1
             return float(self.frame > 64 and abs(f).max() > 0.1)        # the loud part has 30 frames, 24 go unnoticed
 
-    ears = Listener(Late(), lambda e, **p: None)
+    ears = Listener(Late(), lambda e, *_sound, **p: None)
     quiet, loud = np.full(40 * FRAME, 1e-3, np.float32), np.full(30 * FRAME, 0.2, np.float32)
     ears.feed(np.concatenate([quiet, loud, quiet[:6 * FRAME]]))
     assert (ears.job().sound > 0.1).sum() == 30 * FRAME

@@ -38,7 +38,7 @@ def test_the_same_microphone_goes_on(core):
     new.heard(QUIET.tobytes() + LOUD.tobytes() + QUIET.tobytes())
     core.wait_for("final", 2)
     finals = [p for e, p in core.events if e == "final"]
-    assert finals[0] == {"text": ""}, "half a sentence is no request, and approves nothing"
+    assert finals[0]["text"] == "" and "cut" not in finals[0], "half a sentence is no request, and approves nothing"
     assert finals[1]["text"] and "cut" not in finals[1]
     assert core.names().count("mic") == 1 and "trouble" not in core.names()
 
