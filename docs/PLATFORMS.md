@@ -325,7 +325,7 @@ something has arrived, the ears are started anew.
     core/first_run.py    which page comes when, what counts as done, what each button means. Only decisions, on plain facts
     core/first_words.py  every word, Thai and English, also the names that macOS gives to its permissions
     core/welcome.py      connects that with the driver, the ears, the AI and the window
-    ui/start.py, web/welcome.*   the window. web/card.js draws a page; the section "AI" of the settings (web/ai.js) uses it too
+    ui/start.py, web/welcome.*   the window. web/card.js draws a page; the sections "AI" and "Voice" of the settings (web/ai.js, web/voice.js) use it too
 
 It opens when the person starts Khubin and has not finished it, never at the login, and from the menu ⋮. How far they are is in the setting `first`. Nothing
 is fetched or asked before they press Start, and the microphone does not open by itself before the page about it.
@@ -337,7 +337,8 @@ driver is started anew.
 
 - to the ui: `welcome_window {open, aside}` (aside: hidden for as long as a practice request runs), `welcome {step, title, lines, ...}` (all that is on the
   page, see `First.view`), `scroll {direction, next}`, `speech {state, share, why, mb}`.
-- from the ui: `welcome {do, value}`, `start_again {}`, `report {}`, `speech {fetch}`, and `ai {press, value}` for a button on the page of the AI in the settings.
+- from the ui: `welcome {do, value}`, `start_again {}`, `report {}`, `speech {fetch}`, and `ai {press, value}` or `hearing {press, value}` for a button on the page of the
+  AI or of the speech recognition in the settings.
 - `ready` and `hello` have the id of this window too: `start`.
 
 `khubin/report.py` writes what "Report a problem" shows: only what it knows to be harmless. It opens the form on GitHub; nothing is sent by us.

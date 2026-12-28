@@ -195,13 +195,15 @@ is what the person has to run once when `published` is false; `problem` is one o
 {focus:bool, age}` (`age`: they wished for it so many seconds ago, when they started us, and may have used the keyboard
 elsewhere since: then it stays there); `hide {}`; `language {code}`; `screen {id, x, y, w, h, scale}` (the monitor that the driver works on);
 `update {possible, state, version, news:{th, en}, share, why}` (a new version, see `core/updates.py`);
+`hearing {chosen, here, ways, said, trouble, page}` (who turns speech into words, see `core/hearing.py`; `page` is what `First.view` makes of it);
 `aside {n, on}` (let clicks through until `on:false`, where only the ui itself can do that, and answer each with `aside_done {n}`)
 
 Events from the ui: `ready {bar, overlay, settings, others:[], scale}` (window ids); `scale {scale}` when it has changed; `open {}`
 (the bar came back by itself or was clicked open); `wanted {}` (they want it, from our icon: then the core opens it as with the
 shortcut); `keyboard {on}` (the bar has it, or no longer: on a Mac nobody else can see that); `submit {text}`; `mic {on}`; `stop {}`; `resume {}`; `close {}`
 (minimise); `quit {}`; `answer {id, yes, all:bool}`; `want_history {}`; `reply {id, text}`; `set {key, value}`;
-`open_settings {}`; `ai {do, way, ...}` (connecting and choosing an AI, see core/ai.py; back comes `ai {chosen, ways, busy, said, page}`); `drafting {on}`; `recording {on}` (a shortcut is being chosen: its keys are no wish to open the bar);
+`open_settings {}`; `ai {do, way, ...}` (connecting and choosing an AI, see core/ai.py; back comes `ai {chosen, ways, busy, said, page}`);
+`hearing {do, way, ...}` (the same for who turns speech into words), and both with `{press, value}` for a button on their `page`; `drafting {on}`; `recording {on}` (a shortcut is being chosen: its keys are no wish to open the bar);
 `remote_on {on}`; `remote_code {}` (a new pairing code, please); `revoke {device}`; `update {do:"look|install"}`; `aside_done {n}`
 
 ## Look and behaviour of the bar and the drawings
@@ -255,7 +257,7 @@ One bar, top centre, 10 px below the GNOME panel, which changes shape instead of
 - A tray icon is not available on plain GNOME without an extension; do not depend on one.
 
 What people dislike about Skydive, and what we do: it uses quota while silent (we send nothing to the AI unless somebody
-asked for something, and the microphone switches itself off after 60 s without speech); it acts too early (only steps
+asked for something, and the microphone switches itself off after a minute without a voice, or whenever they like); it acts too early (only steps
 that can be undone run before the sentence is finished); it asks again and again (one yes can cover all steps of the same
 kind in one request); it fails to start without saying why (the bar names the part that failed); its circles stay on
 screen after the page has changed (ours go); it leaves no trace of what it did (the settings window lists the steps of
@@ -441,6 +443,13 @@ The voice waits in the page and not in the line, so that Stop, answers and typed
 | `position` | `"center"` | where the bar sits at the top: `left`, `center`, `right` |
 | `remote` | `{"on":false,"devices":[]}` | the page for phone and Mac |
 | `start_early` | `true` | begin with steps that can be undone while the person is still talking |
+| `hearing` | `{"way":"own","of":{}}` | who turns speech into words: `own`, `openrouter`, `openai` or `other`, and what belongs to each of them: address, model, and how many seconds the test sentence took. A key never stands here |
+| `mic_off_s` | `60` | the microphone closes after so many seconds without a voice, 5 to 3600; `0`: never by itself |
+| `sentence_end_s` | `0.6` | so much silence ends a sentence, 0.4 to 3 |
+| `sensitivity` | `"normal"` | how readily a sound is taken for a voice: `low`, `normal`, `high` |
+| `answer_wait_s` | `300` | how long a question waits before the request is given up, 30 to 3600 |
+| `go_on_after` | `40` | pictures for the AI before the person is asked whether to go on, 5 to 500 |
+| `hand_wait_s` | `1.6` | after a movement of the mouse the AI goes on when it has been still for so many seconds, 0.5 to 10 |
 | `blocked_apps` | password managers | programs the AI never clicks or types in |
 | `updates` | `true` | ask GitHub once a day whether there is a new version; installing it is always the person's own click |
 | `debug_log` | `false` | also write what was asked and done to the log |
