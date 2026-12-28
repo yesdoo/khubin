@@ -1,0 +1,36 @@
+name: The real store of keys
+on: { push: { branches: [try-real-key2] } }
+permissions: { contents: read, actions: read }
+env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", PYTHONUNBUFFERED: "1", KHUBIN_MODELS: "${{ github.workspace }}/models" }
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.14" }
+      - run: python -m pip install --disable-pip-version-check -q -r packaging/win/requirements.in; python store.py
+        shell: bash
+        timeout-minutes: 5
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.14" }
+      - run: python -m pip install --disable-pip-version-check -q -r packaging/mac/requirements.in
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: models, key: "models-${{ hashFiles('tools/fetch_*.py', 'khubin/core/eyes.py') }}", enableCrossOsArchive: true }
+      - run: python tools/fetch_ears_model.py | tail -1
+      - run: |
+          gh run download 52160508783 -R yesdoo/khubin -n Khubin-mac -D dl && python -m tests.real.new_dmg dl/Khubin-mac.dmg Khubin-mac.dmg
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/disk Khubin-mac.dmg && ditto /tmp/disk/Khubin.app /Applications/Khubin.app
+        timeout-minutes: 5
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: python -m tests.real.voice_key out
+        timeout-minutes: 6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: key-mac, path: out, if-no-files-found: ignore, retention-days: 7 }

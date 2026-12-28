@@ -1,0 +1,25 @@
+{
+ "packages": {
+  "msvc_runtime": {"terms": "Proprietary", "site": "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution"},
+  "msvc-runtime": {"terms": "Proprietary", "site": "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution"}
+ },
+ "everywhere": [
+  {"name": "IBM Plex Sans Thai", "terms": "OFL-1.1", "site": "https://github.com/IBM/plex", "texts": ["ibm-plex.txt"]},
+  {"name": "OpenSSL (inside cryptography)", "terms": "Apache-2.0", "site": "https://openssl.org", "texts": ["openssl-3.txt"]}
+ ],
+ "mac": [
+  {"name": "Python", "version": "3.12.16", "terms": "Python-2.0", "site": "https://python.org", "texts": ["python-3.12-mac.txt"]},
+  {"name": "OpenSSL (inside Python)", "version": "3.5.10", "terms": "Apache-2.0", "site": "https://openssl.org", "texts": ["openssl-3.txt"]},
+  {"name": "SQLite", "terms": "public domain", "site": "https://sqlite.org", "texts": ["sqlite.txt"]},
+  {"name": "libffi", "terms": "MIT", "site": "https://sourceware.org/libffi", "texts": ["libffi.txt"]},
+  {"name": "liblzma (XZ Utils)", "terms": "0BSD", "site": "https://tukaani.org/xz", "texts": ["liblzma.txt"]},
+  {"name": "bzip2", "terms": "bzip2-1.0.6", "site": "https://sourceware.org/bzip2", "texts": ["bzip2.txt"]},
+  {"name": "Expat", "terms": "MIT", "site": "https://libexpat.github.io", "texts": ["expat.txt"]},
+  {"name": "mpdecimal", "terms": "BSD-2-Clause", "site": "https://www.bytereef.org/mpdecimal", "texts": ["mpdecimal.txt"]},
+  {"name": "libuuid", "terms": "BSD-3-Clause", "site": "https://sourceforge.net/projects/libuuid", "texts": ["libuuid.txt"]}
+ ],
+ "windows": [
+  {"name": "Python, with OpenSSL, SQLite, libffi, bzip2, Zstandard and others", "version": "3.14.11", "terms": "Python-2.0", "site": "https://python.org", "texts": ["python-3.14-windows.txt"]},
+  {"name": "WebView2Loader.dll", "terms": "BSD-3-Clause", "site": "https://www.nuget.org/packages/Microsoft.Web.WebView2", "texts": ["webview2.txt"]}
+ ]
+}
