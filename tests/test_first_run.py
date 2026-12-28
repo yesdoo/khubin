@@ -401,6 +401,17 @@ def test_where_the_data_goes_can_be_read_before_anything_is_chosen():
         assert first.view(f)["privacy"] and first.press("privacy", f) == [("page", PRIVACY)]
 
 
+def test_the_key_page_has_a_way_to_try_the_same_key_again():
+    first, f = First("en", ways=HEARERS), Facts(**{**FRESH_MAC, "ears": "here"}, connected=(OWN, "openrouter"), hearing={"way": OWN})
+    first.press("way", f, "openrouter", "hear")
+    first.view(replace(f, fetching=-1), "hear")
+    unpaid = replace(f, trouble="Your credit is used up", again=True)
+    assert first.view(unpaid, "hear")["main"]["do"] == "again" and first.press("again", unpaid, "", "hear") == [("choose", "openrouter")]
+    first.view(replace(f, fetching=-1), "hear")
+    refused = replace(f, trouble="It does not accept this key")
+    assert first.view(refused, "hear")["main"]["do"] == "page", "the same key once more would be of no use"
+
+
 def test_how_a_computer_of_ones_own_learns_to_listen_stands_where_its_address_is_asked_for():
     first, f = First("en", ways=HEARERS), Facts(**{**FRESH_MAC, "ears": "here"})
     assert "recipe" not in first.view(f, "hear")

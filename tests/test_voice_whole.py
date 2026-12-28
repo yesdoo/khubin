@@ -199,6 +199,23 @@ async def test_a_key_that_is_wrong_a_model_that_is_gone_and_what_it_has_cost(pag
         assert not host.secret_get(f"speech {base}")
 
 
+async def test_whoever_has_paid_connects_again_with_the_key_that_is_there(page, openrouter):
+    """The page said "then connect again", and had no button for it: only one for a new key."""
+    n, p = await page()
+    no_credit = Trouble(402, {"error": {"message": "Insufficient credits. Add more using https://openrouter.ai/credits", "code": 402}})
+    async with StandIn("openrouter", key=KEY, trouble=[no_credit] * 2) as s:
+        host.secret_put(f"service {openrouter(s)}", KEY)
+        n.app.hearing.do({"do": "look"})
+        await p.click("[data-key=change]")
+        await p.click(".ways button:has-text('one click')")
+        for left in (1, 0):
+            await p.wait_for_selector(".trouble:has-text('credit is used up')")
+            await n.d.until(lambda left=left: len(s.trouble) == left and not n.app.hearing._busy)
+            await p.click(".ends .accent:has-text('Connect')")
+        await p.wait_for_selector(".used:has-text('OpenRouter')")
+        assert not await p.locator(".card").count() and not n.pages
+
+
 async def test_the_key_of_the_ai_is_enough_for_one_click(page, openrouter):
     n, p = await page()
     async with StandIn("openrouter", key=KEY) as s:

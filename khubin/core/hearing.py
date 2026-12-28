@@ -242,7 +242,8 @@ class Hearing:
         trouble = _both(t.says, t.fix) if t and t.code not in ("", "model") else self._trouble()
         return {"consent": "", "address": "", "connected": tuple(filter(self._connected, WHO)), "other": {k: v for k, v in of.items() if k in ("address", "model")},
                 "fetching": -1 if busy else None, "ai_says": self._in_words(busy[1].says) if busy else "", "trouble": "" if busy else self._in_words(trouble),
-                "choices": tuple(t.choices) if t else (), "offers": tuple(self._offers), "wants_key": bool(t) and t.code == "no_key"}
+                "choices": tuple(t.choices) if t else (), "offers": tuple(self._offers), "wants_key": bool(t) and t.code == "no_key",
+                "again": bool(t) and t.code in ("limit", "overloaded", "network")}
 
     def _connected(self, way: str) -> bool:
         return way == "own" or self._keys.get(way, False)
