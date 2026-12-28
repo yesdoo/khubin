@@ -537,7 +537,8 @@ class Judge:
             self.fault("stop did not stop")
 
     def stopped(self):
-        self.stopped_at, self.called_off = now(), self.half_heard or (None if self.w.s.mic_on else self.speaking)
+        begun = self.speaking and (not self.w.s.mic_on or S.FIRST_WORDS[0] < now() - self.speaking < S.FIRST_WORDS[1])
+        self.stopped_at, self.called_off = now(), self.half_heard or (self.speaking if begun else None)
 
     def answer(self, id_, yes, all_=False):
         c, info = self.cards.get(id_), self.w.s.card_info

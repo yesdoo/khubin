@@ -37,7 +37,7 @@ PICTURE = (1456, 819)
 DRAFT_HOLD = 4.0                # while the person types into our bar, keep our hands still for this long after each letter
 SENTENCE_LOST = 5               # seconds without a sound from the ears before half a sentence counts as a whole one
 TO_FINISH = 30                  # seconds from the last word or letter of somebody who has begun to answer, however short they have set the time for it
-FIRST_WORDS = 0.5, 5            # seconds between which a slow computer may not know yet what they have begun to say. Later it is music, or a machine
+FIRST_WORDS = 0.25, 5           # seconds between which a slow computer may not know yet what they have begun to say. Later it is music, or a machine
 LEFT = 330                      # seconds without a voice or an answer after which nobody seems to be there any more
 # Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
