@@ -266,8 +266,10 @@ class Hearing:
         """They are in the settings: whoever had been given up gets another chance. And what may have changed: keys, and what runs on this computer."""
         self._told_at.clear()
         if use := self._in_use():
-            use.failed, use.doubted = 0, False
+            use.failed, use.doubted = 0, use.doubted and use.line.at_home
             self._rested(use)
+            if use.doubted:                             # somebody else may have that address by now: two words first, as in wake()
+                self._rouse(use)
         await self._look_for_keys()
         self.tell()
         self._offers, self._models = await asyncio.gather(hearers.nearby(), self._models_of_other())

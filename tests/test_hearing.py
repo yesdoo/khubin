@@ -518,6 +518,18 @@ async def test_a_model_that_does_not_wake_up_holds_nobody_up(window, at_home, mo
     assert window.said == [f"127.0.0.1:{at_home.port} takes too long to answer. {FOR_NOW}"] and window.hearing.elsewhere and await window.quickly()
 
 
+async def test_who_was_given_up_hears_two_words_first_when_they_open_the_settings(window, at_home):
+    """Somebody else may have that address by now. One look at why it does not work, and the next sentence went there."""
+    at_home.trouble = [Trouble(404, "<h1>Not Found</h1>")] * 9
+    assert await window.ask() is None and not window.hearing.elsewhere
+    at_home.asked.clear()
+    await window.do(do="look")
+    assert await window.ask() is None and at_home.asked and all(x.sound == transcribe.begun() for x in at_home.asked) and window.now["trouble"]
+    at_home.trouble = []
+    await window.do(do="look")
+    assert window.now["trouble"] == "" and window.hearing.elsewhere and await window.ask() == WORDS, "it has another chance, and they see at once how it goes"
+
+
 async def test_a_service_on_the_internet_needs_no_waking(window, used):
     window.hearing.wake()
     assert not window.jobs and not used.asked
