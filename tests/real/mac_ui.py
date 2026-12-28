@@ -410,8 +410,12 @@ async def whose_microphone_it_is(b):
             b.ui.cast("state", state="listening", text=say(language, "listening"), sub="")
             await asyncio.sleep(0.8)
             look += [picture(f"listening-to-a-{device}-{language}"), await b.snapshot("bar", f"listening-to-a-{device}-{language}-page")]
-            there = {t["name"]: t for t in things(b.ui.proc.pid)}
-            button, line = there.get(say(language, f"mic_off_{device}")), there.get(say(language, f"listening_{device}"))
+            for _ in range(10):                 # macOS 26 says nothing about a page when it is asked for the first time
+                there = {t["name"]: t for t in things(b.ui.proc.pid)}
+                button, line = there.get(say(language, f"mic_off_{device}")), there.get(say(language, f"listening_{device}"))
+                if button:
+                    break
+                await asyncio.sleep(0.3)
             if not button or not line or line["x"] + line["w"] > button["x"]:
                 wrong.append([language, device, list(there)])
                 continue
