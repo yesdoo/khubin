@@ -1,0 +1,9 @@
+name: Is there a Mac
+on: { push: { branches: [try-probe] }, workflow_dispatch: {} }
+permissions: {}
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 2
+    steps:
+      - run: sw_vers -productVersion
