@@ -418,8 +418,9 @@ the five minutes that everybody gets who has changed nothing.
 **A second hearing.** Our recogniser always listens: it cuts the sound into sentences, finds the words that are shown meanwhile, and
 understands plain commands. When the person has chosen a service as well (the setting `hearing`), that one hears each sentence once more
 as soon as they fall silent, and its words count. Everything that the ears report goes through `second.py`, in order. While ours is
-chosen it goes on at once: 2,000 random sessions were played with the code from before there was a choice and with this one, and not one
-event came later, earlier or was another one. With a service:
+chosen it goes on at once: 600 random sessions, from the sound to the deed, were played with the code from before there was a choice and with this
+one, and not one event came later, earlier or was another one (what "Speech" says of "stop", of "no" and of what was begun before a question came
+afterwards, on purpose). With a service:
 
 - What ours understands by itself is asked of nobody. "Stop", "wait", "no" and "stop listening" wait for nothing, and take along what was
   said before them, with our words.

@@ -393,6 +393,7 @@ class App:
         here = self.mic_source == "mic"                 # who speaks into a phone does not see the window of the start
         if event == "final" and here and self.welcome.heard(p.get("text", "")):
             self.ui.cast("transcript", text=p.get("text", ""), final=True)
+            self.second.hear("final")                   # for the session that sentence is over too, and there was nothing in it
         elif event == "level":
             self.ui.cast("level", v=p.get("v", 0))
         elif event == "speech_start":
