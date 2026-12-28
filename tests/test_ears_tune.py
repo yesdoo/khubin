@@ -1,4 +1,4 @@
-"""The number of each silence, and the sound that comes along with the words when somebody wants it."""
+"""What `tune` changes: how much silence ends a sentence, and the sound that comes along with the words."""
 import hashlib
 import random
 
@@ -98,7 +98,7 @@ def test_the_ears_do_what_they_always_did(tuned):
     def ears(*a):
         l = Listener(*a)
         if tuned:
-            l.tune(True)
+            l.tune(600, True)
         return l
     assert [mark(everything(ears, *life(n), n)) for n in range(24)] == ALWAYS
     said, l = [], ears(Told(int(n) / 100 for n in ODDS.split()), lambda event, *_sound, **p: event != "partial" and said.append(f"{at} {event}"))
@@ -109,6 +109,69 @@ def test_the_ears_do_what_they_always_did(tuned):
             said.append(f"{at}>{len(job.sound) // FRAME}{'.' * job.still}")
             l.done(job, Words("words"))
     assert " ".join(said) == " ".join(SPOKEN.split())
+
+
+# ------------------------------------------------------------------ how much silence ends a sentence
+
+
+def tuned(end_ms=600, sound=False, slow=False):
+    w = World(slow=slow)
+    w.l.tune(end_ms, sound)
+    return w
+
+
+@pytest.mark.parametrize("end_ms, frames", [(400, 13), (600, 19), (1500, 47), (3000, 94)])
+def test_so_much_silence_ends_a_sentence(end_ms, frames):
+    w = tuned(end_ms)
+    w.say(".20 s40 .100")
+    at = {e: a - 60 for a, e, _ in w.events}
+    assert at["pause"] == L.PAUSE == 8 and at["final"] == frames and frames * L.MS >= end_ms, "never before the time is over, and the pause stays where it is"
+
+
+def test_who_thinks_for_almost_three_seconds_goes_on_with_the_same_sentence():
+    w = tuned(3000)
+    w.say(".20 s20 .93 s20 .93 s20 .100")
+    assert w.names().count("speech_start") == w.names().count("final") == 1 and w.names().count("pause") == 3
+    assert w.last("final") == "21 31 134 144 247 257"
+
+
+def test_the_next_sentence_after_a_long_end_has_nothing_of_the_one_before():
+    w = tuned(3000)
+    w.say(".20 s30 .94 s30 .94")
+    heard = np.abs(w.jobs[-1].sound[::FRAME])
+    assert heard[0] == 145 - L.BEFORE and w.last("final") == "145 155 165"
+
+
+def test_also_with_a_long_end_a_short_silence_ends_it_after_a_minute():
+    w = tuned(3000)
+    w.say(".20 " + "s60 .6 " * 30)
+    assert [a for a, e, _ in w.events if e == "final"] == [20 + 29 * 66 - 6 + L.GAP]
+
+
+@pytest.mark.parametrize("speech", [15, 270])
+def test_however_long_the_end_is_the_recogniser_gets_a_short_silence(speech):
+    """It is busy, or still being loaded. "หยุด" with three seconds of silence behind it is no command to it any more, but a sentence like others."""
+    w = tuned(3000, slow=True)
+    w.say(f".20 s{speech} .90")
+    w.work()
+    job = w.jobs[-1]
+    assert job.still and np.abs(job.sound[-FRAME]) == 20 + speech + L.FINAL and job.cut < len(job.sound) - FRAME
+    w.say(".4")
+    assert w.names()[-1] == "final" and w.last("final").split()[-1] == f"{21 + (speech - 1) // 10 * 10}"
+
+
+def test_a_word_after_much_noise_is_not_thrown_away_with_it():
+    """The recogniser is still busy with the noise, and says that it was nothing, when a word has been said and a long silence has begun."""
+    for end_ms, silence in ((600, 18), (3000, 90)):
+        w = tuned(end_ms, slow=True)
+        w.nothing = True
+        w.say(".20 s200")
+        job = w.l.job()
+        w.say(f"s20 .{silence}")
+        w.answer(job)
+        w.nothing = False
+        w.work()
+        assert w.names()[-1] == "pause" and len([x for x in w.last("pause").split() if 221 <= int(x) <= 240]) == 2, end_ms
 
 
 # ------------------------------------------------------------------ the number of a silence
@@ -133,12 +196,6 @@ def test_who_switches_off_in_a_pause_ends_that_silence_and_in_a_word_another():
 
 
 # ------------------------------------------------------------------ the sound that goes along
-
-
-def tuned(sound=False, slow=False):
-    w = World(slow=slow)
-    w.l.tune(sound)
-    return w
 
 
 def frames_of(sound):
@@ -169,8 +226,8 @@ def test_who_goes_on_after_a_pause_gives_all_of_it_again():
 
 
 def test_a_final_whose_pause_came_too_late_brings_the_sound_itself():
-    w = tuned(sound=True, slow=True)
-    w.say(".20 s30 .30")
+    w = tuned(3000, sound=True, slow=True)
+    w.say(".20 s30 .94")
     w.work()
     (event, _, _, sound), = w.told
     assert event == "final" and frames_of(sound) == list(range(8, 59)), "and no more silence than a pause would have"
@@ -224,7 +281,7 @@ def test_two_sentences_in_the_line_have_a_sound_each():
 def test_a_shout_brings_its_sound():
     told, r = [], np.random.default_rng(0)
     ears = Listener(Told([0.0] * 62), lambda e, sound=None, **p: told.append((e, p.get("text"), p.get("n"), sound)))
-    ears.tune(True)
+    ears.tune(600, True)
     room, loud = r.standard_normal(62 * FRAME).astype(np.float32) * 1e-3, slice(40 * FRAME, 52 * FRAME)
     room[loud] *= 200
     ears.feed(room)
@@ -236,18 +293,18 @@ def test_a_shout_brings_its_sound():
 def test_switched_over_in_the_middle_of_a_sentence():
     w = World()
     w.say(".20 s30")
-    w.l.tune(True)
+    w.l.tune(600, True)
     w.say(".30")
     assert frames_of(w.told[0][3])[0] == 8, "nothing of it had been put away"
     w = World()
     w.say(".20 s150 .7 s150")
     assert w.l._now.settled
-    w.l.tune(True)
+    w.l.tune(600, True)
     w.say(".30 s30 .30")
     assert [s is None for *_, s in w.told] == [True, True, False, True], "half a sentence would become other words; the next one is whole"
     w = tuned(sound=True)
     w.say(".20 s150 .7 s150")
-    w.l.tune(False)
+    w.l.tune(600, False)
     w.say(".30")
     assert all(s is None for *_, s in w.told), "from this moment on nothing is given away"
 
@@ -262,7 +319,7 @@ def test_a_radio_does_not_fill_the_memory():
 def test_any_order_of_things_with_the_sound(seed):
     """As in test_ears_listener.py. Whatever happens, each silence has one number and one sound, with every word of it and nothing of other sentences."""
     r = np.random.default_rng(seed)
-    w = tuned(sound=True, slow=True)
+    w = tuned(int(r.integers(400, 3001)), sound=True, slow=True)
     waiting = None
     for _ in range(80):
         what = r.random()

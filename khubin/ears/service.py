@@ -104,7 +104,7 @@ class Service:
         elif name == "cancel":
             self._listener.cancel()
         elif name == "tune":
-            self._listener.tune(p["sound"])
+            self._listener.tune(p["end_ms"], p["sound"])
         else:
             print(f"unknown event {name}", file=sys.stderr)
 

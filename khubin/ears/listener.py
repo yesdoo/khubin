@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import collections
 import itertools
+import math
 import threading
 from typing import Callable, NamedTuple, Protocol
 
@@ -36,7 +37,7 @@ OFTEN, OFTEN_UNTIL = 5, 32          # in the first second again after so many ("
 EVERY, RARELY = 8, 32               # ... later, and at most while nothing but noise comes out
 LOOK_AHEAD, HUSH = 2, 0.15          # silence after which the words for the pause and the end are fetched; one frame ...
                                     # ... is enough when it is as silent as this
-PAUSE, FINAL = 8, 19                # 256 ms and 608 ms
+PAUSE, FINAL = 8, 19                # 256 ms and 608 ms; `tune` can change the second one
 SETTLE_FROM, SETTLE_AT = 250, 500   # an open piece longer than 8 s is cut at a silence, at 16 s where it is quietest
 GAP = 5                             # what counts as such a silence
 LONGEST = 1900                      # after a minute without a long silence, a short one ends the utterance
@@ -82,6 +83,11 @@ class Utterance:
         self.over = self.void = False                   # nothing more is said; and nothing of it counts
         self.cut = False                                # the sound broke off: nobody knows what else they said
 
+    @property
+    def idle(self) -> int:
+        """Silence at its end that the recogniser does not get: with more than FINAL behind it, a short word is no command to it any more."""
+        return max(0, self.quiet - FINAL)
+
 
 class Listener:
     def __init__(self, voice: Voice, tell: Callable[..., None], wake: Callable[[bool], None] = lambda _urgent: None):
@@ -96,12 +102,12 @@ class Listener:
         self._run = 0                                                   # speech in a row
         self._ignore = 0                                                # after `cancel`: silence still to wait for
         self._silences = itertools.count(1)
-        self._keep = False                                              # see `tune`
+        self._final, self._keep = FINAL, False                          # see `tune`
 
-    def tune(self, sound: bool) -> None:
-        """Whether the sound is wanted along with the words."""
+    def tune(self, end_ms: float, sound: bool) -> None:
+        """How much silence ends a sentence, and whether the sound is wanted along with the words."""
         with self._lock:
-            self._keep = sound
+            self._final, self._keep = math.ceil(end_ms / MS), sound
 
     # ---------------------------------------------------------------- sound comes in
 
@@ -161,7 +167,7 @@ class Listener:
         u.quiet += 1
         if not u.asked and (hush or u.quiet >= LOOK_AHEAD):
             self._ask(u)
-        if u.quiet >= FINAL or u.length > LONGEST and u.quiet >= GAP:
+        if u.quiet >= self._final or u.length > LONGEST and u.quiet >= GAP:
             self._end(u)
         elif u.quiet == PAUSE:
             self._advance()
@@ -233,7 +239,8 @@ class Listener:
             if u is None:
                 return None
             still, u.want = u.want == "still", ""
-            return Job(u, still, u.silence, np.concatenate(u.frames), _where_to_cut(u) * FRAME)
+            n = len(u.frames) - u.idle
+            return Job(u, still, u.silence, np.concatenate(u.frames[:n]), _where_to_cut(u, n) * FRAME)
 
     def done(self, job: Job, words: Words, seconds: float = 0.0) -> None:
         """The words for `job`, and how long it took to find them."""
@@ -262,7 +269,7 @@ class Listener:
         else:
             u.pace = min(RARELY, u.pace * 2)            # music or noise: not worth much work
             if len(u.frames) > SETTLE_FROM // 2:
-                self._put_away(u, len(u.frames) - 3 * BEFORE)
+                self._put_away(u, len(u.frames) - u.idle - 3 * BEFORE)
         # At most half of the time goes into this: a busy computer needs it for the person's own programs.
         u.next_live = max(u.next_live, u.length + round(seconds * 1000 / MS))
 
@@ -314,10 +321,9 @@ def _join(a: str, b: str) -> str:
     return f"{a} {b}" if a and b else a or b
 
 
-def _where_to_cut(u: Utterance) -> int:
-    """A long open piece takes too long to listen to again and again. Returns after how many frames it can be cut in
+def _where_to_cut(u: Utterance, n: int) -> int:
+    """A long open piece takes too long to listen to again and again. Returns after how many of its n frames it can be cut in
     two: in the middle of its longest silence, so that no word is hurt. 0: it stays whole."""
-    n = len(u.frames)
     if n <= SETTLE_FROM:
         return 0
     first, last = SETTLE_FROM // 3, n - SETTLE_FROM // 5

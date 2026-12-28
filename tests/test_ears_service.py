@@ -383,7 +383,7 @@ def test_the_sound_goes_along_when_it_is_wanted(folder, monkeypatch):
     """Bit by bit as it came in: from before the first word to a quarter of a second after the last."""
     core = Core(folder, monkeypatch)
     core.call("hello")
-    core.cast("tune", sound=True)
+    core.cast("tune", end_ms=600, sound=True)
     core.cast("listen", on=True, source="remote")
     voice = np.random.default_rng(0).integers(-32768, 32767, 16000).astype("<i2")
     everything = np.concatenate([QUIET, voice, QUIET]).tobytes()
@@ -394,11 +394,29 @@ def test_the_sound_goes_along_when_it_is_wanted(folder, monkeypatch):
     (event, n, sound), = core.sounds
     assert n == p["n"] and voice.tobytes() in sound and sound in everything
     assert 32000 + 2 * 13 * 512 <= len(sound) <= 32000 + 2 * (13 + 8 + 2) * 512
-    core.cast("tune", sound=False)
+    core.cast("tune", end_ms=600, sound=False)
     core.pcm(LOUD, QUIET)
     core.wait_for("final", 2)
     core.settled()
     assert len(core.sounds) == 1
+
+
+def test_tuning_opens_and_closes_nothing_and_counts_at_once(folder, monkeypatch):
+    core = Core(folder, monkeypatch, mics=[Mic("m1", "Headset")])
+    core.call("hello")
+    core.cast("tune", end_ms=600, sound=False)
+    core.settled()
+    assert not FakeRecorder.made and core.names("ready") == []
+    core.cast("listen", on=True, source="mic", mic="")
+    recorder = core.recorder()
+    core.cast("tune", end_ms=1500, sound=False)
+    core.settled()
+    for sound in (QUIET, LOUD, QUIET, LOUD, QUIET):         # a second to think is no end any more
+        recorder.heard(sound.tobytes())
+    core.settled()
+    assert "final" not in core.names() and core.names().count("pause") and len(FakeRecorder.made) == 1 and not recorder.closed
+    recorder.heard(QUIET.tobytes())
+    assert core.said() == "word word word word word word word word"
 
 
 def test_leaves_when_the_core_is_gone(folder, monkeypatch):

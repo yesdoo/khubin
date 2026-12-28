@@ -266,12 +266,12 @@ the last requests, kept in memory only).
 `hello` -> `{ready, engine, mics:[{id,name}], denied, error|null, msg}`; it may be asked again to see which microphones there are
 now. Without an `error` they can listen at once, and keep the sound while the model still loads (`ready:false`). Events to
 it: `listen {on, source:"mic"|"remote", mic, dropped}` (`dropped`: nobody has pressed the button, the phone has gone away),
-`pcm` + bytes (16 kHz mono s16le, from the browser page), `cancel {}`, `tune {sound}` (is the sound wanted along with the words?
-It opens and closes nothing, and counts at once).
+`pcm` + bytes (16 kHz mono s16le, from the browser page), `cancel {}`, `tune {end_ms, sound}` (after every
+`hello`, and whenever one of the two has changed; it opens and closes nothing, and counts at once).
 Events from it: `ready {}`, `mic {id, name, missing}` (which one is listened to; `missing`: the chosen one that is not
 there), `level {v}` (about 15 per second), `speech_start {}`, `partial {text}`,
-`pause {text, n}` (about 0.25 s of silence: the core may start on it), `final {text, cut, n}` (about 0.6 s of silence: committed;
-`cut:true`: the sound broke off and they may have said more, so it approves nothing),
+`pause {text, n}` (about 0.25 s of silence: the core may start on it), `final {text, cut, n}` (as much silence as `end_ms` says, 0.4 to 3 s, or
+0.6 s when nobody has said anything: committed; `cut:true`: the sound broke off and they may have said more, so it approves nothing),
 `trouble {code:"no_mic|mic_denied|mic_lost|engine", msg}` (`denied`, `mic_denied`: the system does not let us use one)
 
 **The sound.** `n` is the number of a silence. No other silence has it as long as the ears live, and a `final` that ends the silence of the
