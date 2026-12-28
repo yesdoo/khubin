@@ -7,7 +7,7 @@ const WAITING = new Set(["paused", "confirm", "ask"]);
 const S = {
   open: false,                          // the person wants to see the bar, not just the small badge
   state: "idle", text: "", sub: "",
-  mic: false, ears: true, focused: false,   // ears: there is a microphone that can be used
+  mic: false, from: "", ears: true, focused: false,     // from: a "phone" or a "laptop", when it is their microphone. ears: there is one here that can be used
   typing: false,                        // the field is in use, whatever else is going on
   heard: null,                          // what was said last: {text, settled}
   bubble: "", card: null, menu: false, hover: false,
@@ -17,7 +17,7 @@ const S = {
 const { body } = document;
 const capsule = $("#capsule"), words = $("#words"), bubble = $("#bubble"), card = $("#card"), menu = $("#menu"), fold = $("#fold");
 const buttons = Object.fromEntries(["go", "mic", "more", "send", "stop"].map((n) => [n, $("#" + n)]));
-$("#sign").append(mark(24), icon("check", 22));
+$("#sign").append(mark(24), icon("check", 22), icon("phone", 12), icon("laptop", 12));
 
 const asked = [];                       // earlier requests, for the up arrow; kept only while the program runs
 const field = new Field($("#field"), { most: 6, past: asked, send: submit, leave, change: () => { drafting(field.text !== ""); renderSoon(); } });
@@ -36,11 +36,14 @@ function view() {
   return "field";
 }
 
+/** Who speaks into another device of theirs has to see that it is not the microphone of this computer that is open. */
+const hears = () => t(S.from ? "listening_" + S.from : "listening");
+
 function caption() {
   if (S.state === "confirm" || S.state === "ask") return { text: t("your_turn") };
-  if (S.state === "error" || (S.state === "done" && !wordOnly())) return { text: t("listening") };      // the sentence is below
+  if (S.state === "error" || (S.state === "done" && !wordOnly())) return { text: hears() };             // the sentence is below
   if (S.state === "done") return { text: S.text || t("done") };
-  if (S.state === "listening" || !BUSY.has(S.state)) return { text: S.text || t("listening") };
+  if (S.state === "listening" || !BUSY.has(S.state)) return { text: (!S.from && S.text) || hears() };
   const step = /^\d+$/.test(S.sub) ? t("step_n", S.sub) : "";
   return { text: S.text || t("working"), step, sub: step || S.sub === S.text ? "" : S.sub };
 }
@@ -60,12 +63,13 @@ function render() {
     [now]: true, arriving, busy: (S.state === "thinking" || S.state === "acting") && !theirs(), waiting: theirs(), hearing: S.mic,
     good: S.state === "done" && S.text !== t("stopped"), bad: S.state === "error",
     typing: S.typing, focused: S.focused, draft: draft && S.typing, menu: S.menu, warned: S.usage?.warning, newer: S.update?.possible && S.update.state === "new",
+    [S.from]: S.from,                                           // whose microphone it is
   }).filter(([, on]) => on).map(([name]) => name).join(" ");
   const inField = now === "field";
-  if (inField) field.box.placeholder = t(busy ? "placeholder_more" : "placeholder");
+  if (inField) field.box.placeholder = S.from && !busy ? hears() : t(busy ? "placeholder_more" : "placeholder");
   const shown = {
     go: S.state === "paused" && !inField,
-    mic: inField ? !draft && !busy : S.mic || S.state === "listening",
+    mic: inField ? !draft && (!busy || S.mic) : S.mic || S.state === "listening",
     more: inField && !draft && !busy,
     send: inField && draft,
     stop: busy || (!inField && S.mic),
@@ -73,10 +77,10 @@ function render() {
   for (const [name, b] of Object.entries(buttons)) b.classList.toggle("off", !shown[name]);
   buttons.mic.classList.toggle("on", S.mic);
   buttons.mic.classList.toggle("deaf", !S.mic && !S.ears);
-  capsule.title = now === "badge" ? t("show_bar") : "";
-  const picture = S.mic || S.ears ? "mic" : "micoff";
+  capsule.title = now === "badge" ? [S.from && hears(), t("show_bar")].filter(Boolean).join(" · ") : "";
+  const picture = S.from || (S.mic || S.ears ? "mic" : "micoff");
   if (!$("." + picture, buttons.mic)) buttons.mic.replaceChildren(icon(picture));        // only then: a click may be on its way
-  tip(buttons.mic, t(S.mic ? "mic_off" : S.ears ? "mic_on" : "no_mic"));
+  tip(buttons.mic, t(S.from ? "mic_off_" + S.from : S.mic ? "mic_off" : S.ears ? "mic_on" : "no_mic"));
   const widths = Object.keys(shown).filter((n) => shown[n]).map((n) => (n === "more" ? 26 : 32));
   place(now, widths.reduce((sum, w) => sum + w, 4 * Math.max(0, widths.length - 1)));
   if (arriving) {
@@ -231,6 +235,7 @@ function setMic(on) {
   T.send("mic", { on });
   if (on && !S.ears) return;                        // the core answers with what to do instead
   S.mic = on;
+  S.from = "";
   if (!on) {
     S.heard = null;
     if (S.state === "listening") S.state = "idle";
@@ -361,7 +366,7 @@ T.on("state", ({ state, text = "", sub = "" }) => {
   const begins = BUSY.has(state) && !BUSY.has(S.state);
   Object.assign(S, { state, text, sub: String(sub ?? "") });
   if (state === "listening") S.mic = true;
-  if (state === "idle") S.mic = false;
+  if (state === "idle") Object.assign(S, { mic: false, from: "" });
   if (begins || state === "error" || (state === "done" && text === t("stopped"))) S.bubble = "";
   if (S.heard && BUSY.has(state)) forget(1200);       // time to see what was understood, before the steps take its place
   else if (state !== "listening") S.heard = null;
@@ -384,9 +389,8 @@ function comeBack() {
   T.send("open");
 }
 
-T.on("mic", ({ on, available = true }) => {
-  S.mic = on;
-  S.ears = available;
+T.on("mic", ({ on, available = true, from = "" }) => {
+  Object.assign(S, { mic: on, from, ears: available });
   if (!on && S.state === "listening") S.state = "idle";
   render();
 });

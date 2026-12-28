@@ -366,6 +366,75 @@ async def test_without_a_microphone_the_button_says_so(bar):
     assert await bar.js("S.state") == "idle"                                     # it does not pretend to listen
 
 
+# ---- into which device they speak
+
+
+def listens(bar, device=""):
+    """device: phone or laptop, "" for this computer."""
+    bar.send("mic", on=True, available=True, **{"from": device})
+    bar.send("state", state="listening", text=TH["listening"], sub="")
+
+
+def reads(text):
+    return f"$('#line').textContent === {json.dumps(text)}"
+
+
+DRAWN = "[...buttons.mic.querySelectorAll('svg')].map((x) => x.getAttribute('class')).join()"         # on the button for the microphone
+CORNERS = "((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.x + r.width, r.y + r.height]; })"
+AT_REST = "document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity)"
+
+
+@pytest.mark.parametrize("device", ["phone", "laptop"])
+async def test_the_microphone_of_another_device_has_a_picture_and_words_of_its_own(bar, device):
+    """The ordinary one lit up, and they thought that the microphone of this computer had been opened too."""
+    listens(bar, device)
+    picture = f"it.see(buttons.mic) && buttons.mic.classList.contains('on') && {DRAWN} === 'icon {device}'"
+    await bar.until(f"{reads(TH['listening_' + device])} && {picture}")
+    assert await bar.js("[buttons.mic.title, buttons.mic.getAttribute('aria-label')]") == [TH["mic_off_" + device]] * 2
+    bar.send("transcript", text="เปิดเมล", final=False)
+    await bar.until(f"{reads('เปิดเมล')} && {picture}")
+    bar.send("state", state="acting", text="คลิก ส่ง", sub="")                       # a request runs, and the microphone stays open
+    await bar.until(f"{reads('คลิก ส่ง')} && {picture}")
+    bar.send("state", state="error", text="หาปุ่มไม่เจอ", sub="")
+    await bar.until(f"{reads(TH['listening_' + device])} && {picture}")
+    await bar.js("buttons.mic.click()")
+    assert await bar.heard("mic") == {"on": False}
+    assert await bar.js(f"[{DRAWN}, buttons.mic.title]") == ["icon mic", TH["mic_on"]]                      # what it does now
+    listens(bar)
+    await bar.until(f"{reads(TH['listening'])} && {DRAWN} === 'icon mic'")
+
+
+async def test_the_text_field_shows_the_phone_too(bar):
+    listens(bar, "phone")
+    await bar.js("useField()")
+    await bar.until(f"field.box.placeholder === {json.dumps(TH['listening_phone'])} && it.see($('.phone', buttons.mic))")
+    bar.send("state", state="acting", text="คลิก ส่ง", sub="3")
+    await bar.js("useField()")                                                       # to add something
+    await bar.until(f"field.box.placeholder === {json.dumps(TH['placeholder_more'])} && it.see(buttons.stop) && it.see($('.phone', buttons.mic))")
+    bar.send("mic", on=False, available=True, **{"from": ""})
+    await bar.until("!it.see(buttons.mic)")
+    bar.send("state", state="idle")
+    await bar.until(f"field.box.placeholder === {json.dumps(TH['placeholder'])} && it.see($('.mic', buttons.mic))")
+
+
+async def test_the_small_badge_shows_the_phone_in_a_corner_of_its_own(bar):
+    bar.send("shut")
+    listens(bar)
+    await bar.until(f"document.body.classList.contains('badge') && capsule.title === {json.dumps(TH['show_bar'])}")
+    for device, other in (("phone", "laptop"), ("laptop", "phone")):
+        listens(bar, device)
+        await bar.until(f"getComputedStyle($('#sign .{device}')).opacity === '1' && getComputedStyle($('#sign .{other}')).opacity === '0'")
+        assert await bar.js("capsule.title") == f"{TH['listening_' + device]} · {TH['show_bar']}"
+        await bar.until(f"getComputedStyle(capsule).width === '54px' && {AT_REST}")
+        badge, halo, (left, top, right, bottom) = await bar.js(f"[capsule, $('#halo'), $('#sign .{device} path')].map({CORNERS})")
+        x, y = (badge[0] + badge[2]) / 2, (badge[1] + badge[3]) / 2
+        assert ((halo[0] + halo[2]) / 2, (halo[1] + halo[3]) / 2) == pytest.approx((x, y), abs=0.3), "it pushes nothing aside"
+        assert right < x and top > y and (x - left) ** 2 + (bottom - y) ** 2 < 26 ** 2, "below on the left, and all of it inside"
+    bar.send("mic", on=False, available=True, **{"from": ""})
+    bar.send("state", state="acting", text="x")
+    await bar.until("getComputedStyle($('#sign .laptop')).opacity === '0'")
+
+
 async def test_only_what_can_be_seen_takes_the_mouse(bar):
     bar.send("say", text="สวัสดี")
     await bar.until("$('#bubble').classList.contains('on')")

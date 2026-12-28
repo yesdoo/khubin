@@ -11,6 +11,8 @@ TEXTS: dict[str, tuple[str, str]] = {
     # the bar
     "placeholder": ("บอกได้เลยว่าอยากให้ทำอะไร", "Tell me what to do"),
     "listening": ("ฟังอยู่ พูดได้เลย", "Listening"),
+    "listening_phone": ("กำลังฟังจากมือถือ", "Listening to your phone"),
+    "listening_laptop": ("กำลังฟังจากอีกเครื่อง", "Listening to your other computer"),
     "looking": ("กำลังดูหน้าจอ", "Looking at the screen"),
     "thinking": ("กำลังคิด", "Thinking"),
     "slow": ("ใช้เวลานานกว่าปกติ รอสักครู่", "This is taking longer than usual"),

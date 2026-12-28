@@ -17,6 +17,8 @@ MORE: dict[str, tuple[str, str]] = {
     "close": ("ปิด", "Close"),
     "mic_on": ("เปิดไมโครโฟน", "Turn the microphone on"),
     "mic_off": ("ปิดไมโครโฟน", "Turn the microphone off"),
+    "mic_off_phone": ("หยุดฟังจากมือถือ", "Stop listening to your phone"),
+    "mic_off_laptop": ("หยุดฟังจากอีกเครื่อง", "Stop listening to your other computer"),
     "menu": ("เมนู", "Menu"),
     "hide_bar": ("ซ่อนแถบ", "Hide the bar"),
     "show_bar": ("เปิดแถบ", "Open the bar"),

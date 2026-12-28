@@ -139,6 +139,9 @@ body { --anchor: .5; --edge: 12px; }
 @keyframes beat { from { opacity: .35; } }
 .badge.waiting #dot { background: var(--warn); }
 .badge.bad #dot { background: var(--stop); }
+/* In the other free corner: whose microphone it is. When the bar is open, the button says that. */
+#sign :is(.phone, .laptop) { margin: 0 0 -19px -17px; stroke-width: 1.8; }
+.badge.phone #sign .phone, .badge.laptop #sign .laptop { opacity: 1; transform: none; }
 
 /* ---- sheets: what is said, asked or offered below the capsule */
 

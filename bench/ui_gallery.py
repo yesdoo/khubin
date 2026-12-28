@@ -270,7 +270,7 @@ class Scene:
         p.cast("unmark")
         self.state("idle")
         p.cast("theme", background="", text="", accent="")
-        p.cast("mic", on=False, available=True)
+        p.cast("mic", on=False, available=True, **{"from": ""})
         p.cast("usage", limit="five_hour", used=0.42, resets_at=round(NOW + 7000), warning=False)
         p.cast("settings", values={**VALUES, "language": self.language}, options=OPTIONS, open=False)
         p.cast("hide")
@@ -357,10 +357,26 @@ async def typing_a_lot(s: Scene) -> None:
 
 
 @scene(TOP)
-async def listening(s: Scene) -> None:
-    s.p.cast("mic", on=True, available=True)
+async def listening(s: Scene, device: str = "") -> None:
+    s.p.cast("mic", on=True, available=True, **{"from": device})
     s.state("listening", s.tr("listening"))
     s.p.cast("level", v=0.75)
+
+
+@scene(TOP)
+async def listening_to_a_phone(s: Scene) -> None:
+    await listening(s, "phone")
+
+
+@scene(TOP)
+async def listening_to_another_computer(s: Scene) -> None:
+    await listening(s, "laptop")
+
+
+@scene(TOP)
+async def typing_nothing_while_a_phone_is_listened_to(s: Scene) -> None:
+    await listening(s, "phone")
+    s.p.cast("show", focus=True)
 
 
 @scene(TOP)
@@ -392,6 +408,12 @@ async def slow(s: Scene) -> None:
 @scene(TOP)
 async def acting(s: Scene) -> None:
     s.state("acting", s.tr("do_click", s.say("send_button")), "3")
+
+
+@scene(TOP)
+async def acting_while_a_phone_is_listened_to(s: Scene) -> None:
+    await listening(s, "phone")
+    await acting(s)
 
 
 @scene(TOP)
@@ -495,6 +517,24 @@ async def problem_could_not_do_it(s: Scene) -> None:
 async def small_working(s: Scene) -> None:
     s.state("acting", s.tr("do_scroll"), "2")
     s.p.cast("hide")
+
+
+@scene(TOP)
+async def small_listening_to_a_phone(s: Scene) -> None:
+    await listening(s, "phone")
+    s.p.cast("hide")
+
+
+@scene(TOP)
+async def small_listening_to_another_computer(s: Scene) -> None:
+    await listening(s, "laptop")
+    s.p.cast("hide")
+
+
+@scene(TOP)
+async def small_working_for_a_phone(s: Scene) -> None:
+    await listening(s, "phone")
+    await small_working(s)
 
 
 @scene(TOP)

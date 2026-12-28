@@ -29,6 +29,7 @@ def test_every_word_the_pages_ask_for_exists_in_both_languages():
     asked |= {"speed_" + s for s in ("slow", "normal", "fast")} | {"theme_" + s for s in re.findall(r"^  (\w+): \{ background", code, re.M)}
     asked |= set(re.findall(r'\["((?:sec|set)_\w+)", "\w+", \w+Section\]', code)) | set(re.findall(r'\["\w+", "(\w+)", "(?:good|bad)?"\]', code))
     asked |= {"hotkey_bad_key", "hotkey_alone", "hotkey_common", "hotkey_busy", "hotkey_in_use"}
+    asked |= {what + device for what in ("listening_", "mic_off_") for device in ("phone", "laptop")}
     assert len(asked) > 100
     for language in ("th", "en"):
         have = words.words(language)
@@ -52,6 +53,12 @@ def test_the_sentences_about_keys_name_the_keys_of_this_computer():
 
 def test_the_core_has_the_last_word_about_texts():
     assert all(words.words("th")[k] == th for k, (th, _) in TEXTS.items())
+
+
+def test_a_paired_device_is_a_phone_or_a_computer_for_everybody():
+    """The settings draw it, and the bar says into which of them they speak."""
+    from khubin.core.session import COMPUTER
+    assert re.findall(r"/(.+)/i\.test\(d\.name\)", (WEB / "phone.js").read_text("utf-8")) == [COMPUTER.pattern]
 
 
 def test_every_reason_for_a_failed_step_has_words():

@@ -112,7 +112,7 @@ def test_the_bar_comes_back_as_it_was(app, bar, tell):
     tell("confirm", id="c", title="Send it?")
     tell("ask", id="a", text="Who?")
     tell("close_card", id="a")
-    tell("mic", on=True, available=True)
+    tell("mic", on=True, available=True, **{"from": "phone"})
     tell("usage", used=0.5)
     tell("theme", accent="#112233")
     tell("show", focus=True)
@@ -121,7 +121,7 @@ def test_the_bar_comes_back_as_it_was(app, bar, tell):
     told = dict(bar.told)
     assert told["words"]["language"] == "en" and told["words"]["words"] == words("en") and told["hotkey"] == {"text": "super+j"}
     assert told["state"]["text"] == "x" and told["confirm"]["id"] == "c" and "ask" not in told
-    assert told["mic"]["on"] and told["usage"] == {"used": 0.5}
+    assert told["mic"] == {"on": True, "available": True, "from": "phone"} and told["usage"] == {"used": 0.5}
     assert told["colours"] == {"accent": "#112233"} and told["open"]["focus"] is False and told["anchor"] == {"at": 0.0}
 
 
