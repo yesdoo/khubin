@@ -48,12 +48,15 @@ async def refusal(line: Line, *a, **k) -> ServiceError:
     (" 192.168.1.20 : 8000 ", "http://192.168.1.20:8000/v1"), ("http://192.168.1.20:3000/api/v1", "http://192.168.1.20:3000/api/v1"), ("[fe80::1]:8000", "http://[fe80::1]:8000/v1"),
     ("0.0.0.0:8000", "http://127.0.0.1:8000/v1"), ("10.0.0.0:8000", "http://10.0.0.0:8000/v1"), ("speech.example.com", "https://speech.example.com/v1"),
     ("https://api.groq.com/openai/v1/audio/transcriptions", "https://api.groq.com/openai/v1"), ("gpu.tail1234.ts.net:8000", "http://gpu.tail1234.ts.net:8000/v1"),
-    ("http://me:secret@nas:8000", "http://nas:8000/v1"), ("me:secret@nas:8000", "http://nas:8000/v1")])
+    ("http://me:secret@nas:8000", "http://nas:8000/v1"), ("me:secret@nas:8000", "http://nas:8000/v1"), ("http://me:sec@ret@nas:8000", "http://nas:8000/v1"),
+    ("http://127.1:8000", "http://127.1:8000/v1"), ("eu.api.openai.com", "https://eu.api.openai.com/v1")])
 def test_what_people_type_or_copy(typed, base):
     assert service_at(typed).base == base
 
 
-@pytest.mark.parametrize("typed", ["", "https://", "http://speech.example.com/v1", "ftp://nas", "http://nas:99999"])
+@pytest.mark.parametrize("typed", [
+    "", "https://", "http://speech.example.com/v1", "ftp://nas", "http://nas:99999", "http://eu.api.openai.com/v1", "http://localhost.example.com", "http://nas.local.example.com",
+    "http://134744072", "http://0x8080808:8000", "http://8.8.2056", "http://evil。example", "http://evil．example", "http://[::ffff:8.8.8.8]", "http://[2002:808:808::1]", "http://[2001:0:808:808::1]"])
 def test_no_address_or_one_to_which_their_voice_would_travel_unprotected(typed):
     with pytest.raises(ServiceError) as e:
         service_at(typed)

@@ -67,7 +67,7 @@ SPEAKS = re.compile(r"(?<![a-z])tts(?![a-z])|kokoro|piper", re.I)
 def service_at(address: str) -> Service:
     """What the person has typed or pasted -> a service. Raises ServiceError when it is no address, or when their voice would travel to it unprotected."""
     a = re.split(r"[?#]", "".join(address.split()).strip("\"'"))[0]
-    a = re.sub(r"(^|//)[^/@]*@", r"\1", a)                                  # a password in it would stand in the settings
+    a = re.sub(r"(^|//)[^/]*@", r"\1", a)                                   # a password in it would stand in the settings
     a = re.sub(r"(?<![\d.])0\.0\.0\.0(?![\d.])", "127.0.0.1", a)            # this is what a server prints when it starts
     s = service_for(COPIED.sub("", a))
     u = urlsplit(s.base)

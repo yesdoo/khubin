@@ -192,12 +192,12 @@ def service_for(address: str) -> Service:
     if host in KNOWN:
         return KNOWN[host]
     base = a if u.path.strip("/") else a + "/v1"
-    if host.endswith(".api.openai.com"):        # eu.api.openai.com and the like: everything stays in that region
-        return replace(OPENAI, base=base)
     if at_home(host):
         return replace(HOME, name=PORTS.get(port or 0, host), base=base)
     if u.scheme == "http":
         raise ServiceError("unknown", "the key and the pictures would travel unprotected: the address has to begin with https", "address")
+    if host.endswith(".api.openai.com"):        # eu.api.openai.com and the like: everything stays in that region
+        return replace(OPENAI, base=base)
     return Service(host, base, extra={"temperature": 0.1})
 
 
