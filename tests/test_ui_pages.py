@@ -548,6 +548,18 @@ async def test_a_spoken_request_is_followed_although_the_bar_has_the_keyboard(ba
     await bar.until(f"document.body.classList.contains('field') && field.box.placeholder === {json.dumps(TH['listening_phone'])}")
 
 
+async def test_quick_steps_are_not_covered_by_the_words_that_asked_for_them(bar):
+    """There is time to read what was understood. Every step had made that time begin anew, and as long as they came quickly none was seen."""
+    bar.send("mic", on=True, available=True, **{"from": ""})
+    bar.send("transcript", text="ใส่ส่วนลดแล้วบันทึก", final=True)
+    bar.send("state", state="thinking", text=TH["looking"], sub="")
+    await bar.until(f"$('#words').textContent === 'ใส่ส่วนลดแล้วบันทึก'")
+    for n in range(1, 9):
+        bar.send("state", state="acting", text=f"คลิก {n}", sub="")
+        await asyncio.sleep(0.25)
+    assert await bar.js("$('#words').textContent") == "คลิก 8"
+
+
 async def test_only_what_can_be_seen_takes_the_mouse(bar):
     bar.send("say", text="สวัสดี")
     await bar.until("$('#bubble').classList.contains('on')")

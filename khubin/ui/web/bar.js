@@ -374,8 +374,8 @@ T.on("state", ({ state, text = "", sub = "" }) => {
   if (begins) S.aside = !field.text;                  // said here or into a phone. The keyboard stays with the field, so that a letter brings it back
   else if (!BUSY.has(state) && state !== "done") S.aside = false;
   if (begins || state === "error" || (state === "done" && text === t("stopped"))) S.bubble = "";
-  if (S.heard && BUSY.has(state) && !WAITING.has(state)) forget(1200);     // time to see what was understood, before the steps take its place
-  else if (state !== "listening") S.heard = null;
+  if (begins && S.heard) forget(1200);                // time to see what was understood, before the steps take its place
+  else if (WAITING.has(state) || (!BUSY.has(state) && state !== "listening")) S.heard = null;
   if (S.card && (S.card.id === "error" ? state !== "error" : !BUSY.has(state))) cardIsOver();
   if (state === "done" && !wordOnly()) tell(text);
   if (state === "error") {
