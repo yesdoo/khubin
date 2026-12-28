@@ -100,6 +100,11 @@ class Session:
         return self.task is not None and self.task.outcome is None
 
     @property
+    def begun_early(self) -> bool:
+        """What runs has begun with a sentence that they are still saying. The AI has its words so far, and until its end only what can be undone is done."""
+        return self.busy and not self.task.committed.is_set()
+
+    @property
     def at_work(self) -> bool:
         """The screen must not lock itself, although perhaps nobody touches anything. But a question may wait for an hour and a microphone stay open for ever,
         and the computer of somebody who has left has to lock itself all the same."""
@@ -351,6 +356,8 @@ class Session:
         if not self.settings["start_early"] or self._card or self.paused or quick.word_for(text) or quick.match(text) or quick.depends_on_program(text):
             return
         if not self.busy:
+            if half := self._half_told():
+                self._tell_again(half)
             self._begin(Said(text, spoken=True, finished=False))
         elif not t.committed.is_set() and t.said[-1].text != text:
             t.said[-1] = Said(text, spoken=True, finished=False)
@@ -358,7 +365,7 @@ class Session:
 
     def _heard_all(self, text: str, cut: bool, own: str, at: float) -> None:
         t = self.task
-        if self.busy and not t.committed.is_set():
+        if self.begun_early:
             self._unpause()                             # they have pointed at something while they spoke; now it is for us to act
             if quick.word_for(text) == "stop":
                 self.stop(aloud=True)
@@ -369,7 +376,24 @@ class Session:
                 t.committed.set()
                 self._break_off()
             return
+        if half := self._half_told():
+            if half.text == text and (self.busy or t.outcome[0] == "done"):
+                half.finished = True
+                return
+            if self.busy:
+                t.said.remove(half)
+            else:
+                self._tell_again(half)
         self.submit(text, True, cut, own, at)
+
+    def _half_told(self) -> Said | None:
+        """What the AI has of a sentence that they are still saying. They have written something in the middle of it, and the request went on without its end."""
+        return next((x for x in self.task.said if not x.finished), None) if self.task else None
+
+    def _tell_again(self, half: Said) -> None:
+        """That request is over by now, so the sentence is another one: the AI has to hear why its beginning comes once more."""
+        half.finished = True
+        self.aside.append(f"What comes now was still being said when the last request ended. That had begun with its first words: {half.text}")
 
     def drafting(self, on: bool) -> None:
         """The person is writing in our bar. Word of it may arrive just after what they wrote; then it is old news."""
@@ -414,8 +438,10 @@ class Session:
 
     def _sentence_ends_here(self) -> None:
         """The ears were restarted in the middle of it: what was heard counts."""
-        if self.busy and not self.task.committed.is_set():
+        if self.begun_early:
             self._complete_as_heard()
+        for said in self.task.said if self.task else ():
+            said.finished = True
 
     def _complete_as_heard(self) -> None:
         t = self.task

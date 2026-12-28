@@ -735,6 +735,26 @@ def test_a_yes_that_was_said_and_pressed_is_one_whoever_listens(tmp_path):
     scene(tmp_path, script, lambda text: SEND if "RESULT" not in text else "done\n")
 
 
+@pytest.mark.parametrize("over", [False, True])
+@pytest.mark.parametrize("more", ["", " and be quick"])
+def test_who_types_in_the_middle_of_a_sentence_has_said_it_once(tmp_path, over, more):
+    """It came once more with its end, and the AI did it twice. over: by then it has done what it knew."""
+    async def script(w):
+        w.elsewhere = False
+        w.tell("start")
+        w.tell("pause", "add a row")
+        w.s.submit("in the second table")
+        if over:
+            await w.finished(9)
+        w.tell("final", "add a row" + more, new=False)
+        await asyncio.sleep(3)
+        if over and more:
+            assert "had begun with its first words: add a row" in w.asked[-1] and w.told == ["add a row and be quick"]
+        else:
+            assert sorted(w.told) == sorted(["add a row" + more, "in the second table"]) and len(w.begun) == 1
+    scene(tmp_path, script, lambda text: "done\n" if over else "wait 30000\ndone\n")
+
+
 # ---------------------------------------------------------------- a service that does not answer
 
 
