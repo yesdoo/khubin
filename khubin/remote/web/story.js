@@ -19,7 +19,8 @@ export class Story {
   #at = 0;
   #end = true;                      // the person sees the newest line, and wants to go on seeing it
   #live;
-  #words = "";                      // that stand in #live
+  #words = "";                      // that stand in #live ...
+  #wait = false;                    // ... with dots behind them
   #waiting = new Map();             // what was typed and is not confirmed yet: id -> element
 
   /** choose(text): somebody tapped an example. */
@@ -91,17 +92,20 @@ export class Story {
     return e?.textContent ?? "";
   }
 
-  /** The words while they are being spoken: those that no longer change are bright. `hint` stands there until they come. */
-  words(text, hint = "") {
+  /** The words while they are being spoken: those that no longer change are bright. `hint` stands there until they come. `wait`: they have
+   *  finished, but a slower recogniser is still at work on the sentence. Three dots behind it say so, as on the desktop. */
+  words(text, hint = "", wait = false) {
     const before = this.#words;
-    if (text === before && this.#live.hidden === !(text || hint)) return;
+    if (text === before && wait === this.#wait && this.#live.hidden === !(text || hint)) return;
     const stay = this.#end;
     this.#words = text;
+    this.#wait = wait;
     if ((text || hint) && this.empty) this.#list.replaceChildren(this.#live);
     let same = 0;
-    while (same < text.length && text[same] === before[same]) same += 1;
+    while (same < text.length && (wait || text[same] === before[same])) same += 1;
     while (same > 0 && /\p{M}/u.test(text[same] ?? "")) same -= 1;          // never between a letter and its marks
-    this.#live.replaceChildren(el("bdi", { text: text.slice(0, same) }), el("bdi.open", { text: text.slice(same) || (text ? "" : hint) }));
+    this.#live.replaceChildren(el("bdi", { text: text.slice(0, same) }), el("bdi.open", { text: text.slice(same) || (text ? "" : hint) }),
+      ...(wait ? [el("bdi.more", {}, el("i"), el("i"), el("i"))] : []));
     this.#live.hidden = !text && !hint;
     if (this.#live.hidden && this.empty) this.redraw();
     if (stay) this.#toEnd(false);

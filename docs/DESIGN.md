@@ -184,8 +184,11 @@ How the driver works (all proven on a virtual copy of the target desktop):
 ## UI protocol (`python -m khubin.ui`)
 
 Events to the ui: `state {state, text, sub}` with state one of `idle listening thinking acting paused confirm ask done
-error`; `transcript {text, final}`; `level {v}`; `say {text}`; `confirm {id, title, detail, note, kind, seconds|null,
-offer_all:bool}`; `ask {id, text}`; `mic {on, available}`; `history {items:[{asked, result, text, seconds, at, steps:[{line,
+error`; `transcript {text, final, wait}` (`wait`: they have finished, but a slower recogniser is still at work on the sentence, so
+other words may come with `final`; an empty text with `final`: what is shown was called off); `level {v}`; `say {text}`;
+`confirm {id, title, detail, note, kind, seconds|null, offer_all:bool}`; `ask {id, text}`; `mic {on, available,
+from:""|"phone"|"laptop"}` (`available`: this computer has one that can be used; `from`: the open one is that of a paired phone or
+computer); `history {items:[{asked, result, text, seconds, at, steps:[{line,
 ok, why}]}]}`; `close_card {id}`; `mark {ops:[{op:"circle|box|arrow|text|draw", ...css px, label}]}` (a circle has `r` and,
 when it is an oval, `ry`); `unmark {}`; `pointer {x, y, kind:"move|click|type|scroll", label}` (css px); `theme {background,
 text, accent}`; `settings {values, options:{mics, models}, open:bool}` (`open:true` shows the settings window, `false` only tells
@@ -221,6 +224,8 @@ One bar, top centre, 10 px below the GNOME panel, which changes shape instead of
 | idle | capsule about 300x44 | mark, placeholder, microphone button, menu dot |
 | typing | grows with the text to 460, then wraps into a rounded rectangle up to 6 lines | text, send button |
 | listening | capsule 300 to 460 | mark with live level, live transcript (partial text quiet, settled text bright), mute, stop |
+| listening to a paired device | the same | a telephone or a laptop instead of the microphone, and words that say so |
+| still working on what was said | as wide as before, also when the words that count are shorter | their words with three dots behind them, stop |
 | thinking / acting | capsule as wide as its caption, at most 460 | mark (arrows sway), caption of the step ("คลิก ส่ง"), step count, stop |
 | paused | capsule | "หยุดรอคุณอยู่", continue button, stop |
 | confirm | capsule and a card below it, 420 wide | what will happen, what the AI says about it, in a box the exact thing as we read it ourselves (where, question or amount, command, text), yes / no, countdown ring if there is one; a ring is drawn around the target on the screen |
@@ -238,9 +243,11 @@ One bar, top centre, 10 px below the GNOME panel, which changes shape instead of
   field ("no" and Enter is a request, not a yes), and with the ring on a button Enter presses that button. GNOME borrows
   the keyboard for a moment (layout, menus, overview): the writing goes on after that. Who has just started us finds it in the
   bar, unless they have clicked or pressed a key since: that wish carries the time of our start, and GNOME refuses old ones.
+  Opened with the shortcut the bar listens too. As long as nothing is written, what is heard takes the place of the field, and so do
+  the steps of a spoken request; the keyboard stays with the field, so the first letter brings it back, and a click does.
 - Thai input through ibus works in the field, and so does text injected by remote-desktop tools (XTEST) and paste.
 - Closing (x, or the shortcut again) minimises: the bar disappears, a running task goes on unless stopped, and the
-  small badge (54x54, the mark and a status dot) stays while something is running.
+  small badge (54x54, the mark and a status dot, and a small telephone or laptop while that is listened to) stays while something is running.
 - Drawings: a click-through window over the whole screen, above the GNOME panel. The AI's pointer is marked with an orange
   arrowhead with a white outline next to the real pointer, a short trail, and a ripple on each click. Notes are ink bubbles
   with white text; arrows and loops are orange, 4 px, drawn as if by hand in about 300 ms. The person can remove them with a
@@ -429,8 +436,9 @@ app only looks whether it is there (`tailscale serve status --json`) and shows t
         def resume(self) -> None: ...
         def answer(self, id: str, yes: bool | None, all_: bool = False) -> None: ...      # None: nobody answered in time
         def reply(self, id: str, text: str) -> None: ...
-        def listen(self, on: bool, dropped: bool = False) -> None: ...  # sound from this page goes to the ears; dropped: nobody
-                                                     # has ended it, so what was half said approves nothing
+        def listen(self, on: bool, dropped: bool = False, device: str = "") -> None: ...    # sound from this page goes to the ears;
+                                                     # dropped: nobody has ended it, so what was half said approves nothing;
+                                                     # device: its name, from which the bar knows what to draw
         def pcm(self, data: bytes) -> None: ...      # 16 kHz mono s16le
         def drafting(self, on: bool) -> None: ...    # they begin to say or write something: no countdown may run out now
         def shown(self, id: str) -> None: ...        # only now is this question on the phone's screen: what was said before

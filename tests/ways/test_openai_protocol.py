@@ -331,6 +331,26 @@ OTHERS_SAY = {
     "Mistral: own limit": (402, {"object": "error", "message": "API key spending limit of 5 EUR reached.", "type": "billing_spend_limit_api_key", "param": None, "code": "2313"}, "limit", "budget"),
     "Mistral: full": (429, {"object": "error", "message": "Not enough capacity available for this request, please retry later.", "type": "backend_out_of_capacity", "param": None, "code": "3505"}, "overloaded", "rate"),
     "xAI: a new team": (403, {"code": "permission-denied", "error": "Your newly created team doesn't have any credits or licenses yet. You can purchase those on https://console.x.ai"}, "limit", "credit"),
+    "DeepSeek: no model": (400, {"error": {"message": "The supported API model names are deepseek-v4-pro or deepseek-flash, but you passed deepseek.", "type": "invalid_request_error", "param": None, "code": "invalid_request_error"}}, "unknown", "model"),
+    "DeepSeek: no model, in fewer words": (400, {"error": {"message": "Model Not Exist", "type": "invalid_request_error", "param": None, "code": "invalid_request_error"}}, "unknown", "model"),
+    "GitHub: no model": (400, {"error": {"message": "The requested model is not supported.", "code": "model_not_supported", "param": "model", "type": "invalid_request_error"}}, "unknown", "model"),
+    "Moonshot: no model": (404, {"error": {"message": "Not found the model kimi-x or Permission denied", "type": "resource_not_found_error"}}, "unknown", "model"),
+    "Moonshot: not for this key": (403, {"error": {"message": "model \"kimi-x\" is not allowed by the model access policy bound to this API key", "type": "permission_denied_error"}}, "unknown", "model"),
+    "Groq: not for this key": (403, {"error": {"message": "The model `x` is blocked at the organization level. Please have the org admin enable this model in the org settings.", "type": "permissions_error", "code": "model_permission_blocked_org"}}, "unknown", "model"),
+    "LiteLLM: not for this key": (401, {"error": {"message": "key not allowed to access model. This key can only access models=['a']. Tried to access x", "type": "key_model_access_denied", "param": None, "code": "401"}}, "unknown", "model"),
+    "New API: no model": (503, {"error": {"message": "No available channel for model x under group default (distributor)", "type": "new_api_error"}}, "unknown", "model"),
+    "New API: no model, in Chinese": (503, {"error": {"message": "当前分组 default 下对于模型 x 无可用渠道", "type": "new_api_error"}}, "unknown", "model"),
+    "no model, in Chinese": (400, {"error": {"message": "模型不存在，请检查模型代码。", "code": "1211"}}, "unknown", "model"),
+    "OpenRouter: only somebody whom we leave out has it": (404, {"error": {"message": "No allowed providers are available for the selected model.", "code": 404}}, "unknown", "model"),
+    "no model, says a list of the names": (422, {"detail": [{"type": "enum", "loc": ["body", "model"], "msg": "Input should be 'a' or 'b'", "input": "x"}]}, "unknown", "model"),
+    "no model, says only which field it is": (400, {"error": {"message": "Not one of ours.", "type": "invalid_request_error", "param": "model", "code": None}}, "unknown", "model"),
+    "unsupported model": (400, {"error": {"message": "Unsupported model: x", "type": "invalid_request_error"}}, "unknown", "model"),
+    "a retired model": (404, {"error": "The model x was deprecated and is no longer accessible."}, "unknown", "model"),
+    "the model is there, but a wish of ours is not": (400, {"error": {"message": "Switching off the thinking with this model is not supported.", "type": "invalid_request_error"}}, "unknown", "request"),
+    "the key may look into the list, but not ask": (403, {"error": {"message": "You have insufficient permissions for this operation. Missing scopes: model.request.", "type": "invalid_request_error"}}, "bad_key", "key"),
+    "a wrong address, where the list of models was looked for": (404, {"message": "The route v1/models could not be found."}, "unknown", "address"),
+    "a page about models at a wrong address": (404, "<!DOCTYPE html><title>Not found</title><p>Every model of the season", "unknown", "address"),
+    "the model is there, but blind": (400, {"error": {"message": "This model is not supported with images.", "type": "invalid_request_error"}}, "unknown", "pictures"),
     "a page of a firewall": (403, "<html><body><h1>Blocked by your organisation</h1></body></html>", "network", "line"),
     "a page of Cloudflare": (522, "<!DOCTYPE html><title>522: Connection timed out</title>", "overloaded", "server"),
     "a wrong address": (404, "<html>404 page not found</html>", "unknown", "address"),
@@ -867,10 +887,11 @@ async def test_a_key_that_is_fetched_anew_for_every_question():
 
 async def test_check():
     models = [{"id": "a/sees", "architecture": {"input_modalities": ["text", "image"]}}, {"id": "b/blind", "architecture": {"input_modalities": ["text"]}},
-              {"id": "c", "capabilities": {"vision": False}}, {"id": "d", "capabilities": {"vision": True}}, {"id": "e"}]
+              {"id": "c", "capabilities": {"vision": False}}, {"id": "d", "capabilities": {"vision": True}}, {"id": "e"}, {"id": "f", "input_modalities": ["text"]},
+              {"id": "g", "input_modalities": ["text", "image"]}, {"id": "h", "architecture": "transformer"}]
     async with StandIn(models=models) as s:
         service = replace(KNOWN["openrouter.ai"], base=s.address)
-        assert await check(service, "sk-test") == ["a/sees", "d", "e"] and s.looked == ["/v1/key", "/v1/models"]
+        assert await check(service, "sk-test") == ["a/sees", "d", "e", "g", "h"] and s.looked == ["/v1/key", "/v1/models"]
         with pytest.raises(ServiceError) as e:
             await check(service, "sk-wrong")
         assert e.value.about == "key" and not s.asked

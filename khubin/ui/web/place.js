@@ -1,7 +1,8 @@
 "use strict";
 // Where the capsule and its sheets are, how big they are, and which parts of the window take the mouse.
 
-const TOP = 10, GAP = 8, EDGE = 12, HIGH = 44, TALL = 54, WIDEST = 460, SHEET = 420, MENU = 256, FOLD = 28, SOME = 69;       // SOME: two lines of a remark
+const TOP = 10, GAP = 8, EDGE = 12, HIGH = 44, TALL = 54, WIDEST = 460, SHEET = 420, MENU = 256, FOLD = 28;
+const SOME = 69, DOTS = 21;             // two lines of a remark; the dots behind words that are still being worked on
 
 let calmWidth = 0, narrowed = 0;        // while steps fly by, the capsule grows at once but shrinks only after a while
 let cardAt = 0;                         // where the card was, 0 when there was none
@@ -19,7 +20,8 @@ function place(now, side) {
     const c = write();
     const need = 60 + side + Math.max(c.width, widthOf(c.sub, 13));
     capsule.classList.toggle("cut", need > WIDEST);
-    w = Math.min(WIDEST, Math.max(S.mic && !BUSY.has(S.state) ? 300 : 0, need));
+    w = Math.min(WIDEST, Math.max(S.mic && !BUSY.has(S.state) ? 300 : 0, need, quoting() ? S.heard.wide : 0));
+    if (S.heard?.waits) S.heard.wide = w;
     if (c.sub) h = TALL;
     w = steady(w);
   }
@@ -74,11 +76,14 @@ function place(now, side) {
 
 /** Put the words into the capsule. Returns their width and the second line. */
 function write() {
-  if (S.heard && !WAITING.has(S.state)) {
-    const { text, settled } = S.heard, width = widthOf(text) + 1;
-    const room = WIDEST - 60 - parseInt(capsule.style.getPropertyValue("--buttons"));
-    words.replaceChildren(el(`span.tail${width <= room ? ".short" : ""}`, {}, el("bdi", { text: text.slice(0, settled) }), el("bdi.open", { text: text.slice(settled) })));
-    words.dataset.now = "";
+  if (quoting()) {
+    const { text, settled, waits } = S.heard, width = widthOf(text) + 1 + (waits ? DOTS : 0);
+    const short = width <= WIDEST - 60 - parseInt(capsule.style.getPropertyValue("--buttons")), now = JSON.stringify([text, settled, waits, short]);
+    if (words.dataset.now !== now) {                            // else the dots would come anew whenever the mouse does
+      words.replaceChildren(el(`span.tail${short ? ".short" : ""}`, {}, el("bdi", { text: text.slice(0, settled) }),
+        el("bdi.open", { text: text.slice(settled) }), waits ? el("bdi.more", {}, el("i"), el("i"), el("i")) : null));
+      words.dataset.now = now;
+    }
     $("#step").textContent = $("#sub").textContent = "";
     return { width, sub: "" };
   }

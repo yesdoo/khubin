@@ -234,6 +234,7 @@ SAID = {
                "Three mails need an answer before noon: Somchai asks about tomorrow's meeting, accounting wants the corrected quotation, and the coffee supplier says that the November invoice is still open. All replies are drafted, nothing is sent yet"),
     "question": ("มีคุณสมชายสองคนในรายชื่อ: สมชาย ใจดี (ฝ่ายขาย) กับ สมชาย รักไทย (บัญชี) จะส่งถึงคนไหนครับ?",
                  "There are two people called Somchai: Somchai Jaidee (sales) and Somchai Rakthai (accounting). Which one should get it?"),
+    "sales": ("คนที่อยู่ฝ่ายขาย", "The one in sales"),
     "send_button": ("ส่ง", "Send"),
     "mail_app": ("นกพิราบเมล", "Pigeon Mail"),
     "row": ("คลิก รายงานยอดขายประจำเดือนธันวาคมของทีมขายภาคเหนือและภาคตะวันออก", "Click December sales report of the northern and eastern sales teams"),
@@ -270,7 +271,8 @@ class Scene:
         p.cast("unmark")
         self.state("idle")
         p.cast("theme", background="", text="", accent="")
-        p.cast("mic", on=False, available=True)
+        p.cast("mic", on=False, available=True, **{"from": ""})
+        p.cast("transcript", text="", final=True)
         p.cast("usage", limit="five_hour", used=0.42, resets_at=round(NOW + 7000), warning=False)
         p.cast("settings", values={**VALUES, "language": self.language}, options=OPTIONS, open=False)
         p.cast("hide")
@@ -357,10 +359,26 @@ async def typing_a_lot(s: Scene) -> None:
 
 
 @scene(TOP)
-async def listening(s: Scene) -> None:
-    s.p.cast("mic", on=True, available=True)
+async def listening(s: Scene, device: str = "") -> None:
+    s.p.cast("mic", on=True, available=True, **{"from": device})
     s.state("listening", s.tr("listening"))
     s.p.cast("level", v=0.75)
+
+
+@scene(TOP)
+async def listening_to_a_phone(s: Scene) -> None:
+    await listening(s, "phone")
+
+
+@scene(TOP)
+async def listening_to_another_computer(s: Scene) -> None:
+    await listening(s, "laptop")
+
+
+@scene(TOP)
+async def typing_nothing_while_a_phone_is_listened_to(s: Scene) -> None:
+    await listening(s, "phone")
+    s.p.cast("show", focus=True)
 
 
 @scene(TOP)
@@ -380,6 +398,25 @@ async def hearing_a_lot(s: Scene) -> None:
 
 
 @scene(TOP)
+async def heard_but_still_worked_on(s: Scene) -> None:
+    await listening(s)
+    s.p.cast("transcript", text=s.say("short"), final=False, wait=True)
+
+
+@scene(TOP)
+async def a_lot_heard_but_still_worked_on(s: Scene) -> None:
+    await listening(s)
+    s.p.cast("transcript", text=s.say("mail"), final=False, wait=True)
+
+
+@scene(CARD)
+async def an_answer_that_is_still_worked_on(s: Scene) -> None:
+    await question(s)
+    s.p.cast("mic", on=True, available=True, **{"from": "phone"})
+    s.p.cast("transcript", text=s.say("sales"), final=False, wait=True)
+
+
+@scene(TOP)
 async def looking(s: Scene) -> None:
     s.state("thinking", s.tr("looking"))
 
@@ -392,6 +429,12 @@ async def slow(s: Scene) -> None:
 @scene(TOP)
 async def acting(s: Scene) -> None:
     s.state("acting", s.tr("do_click", s.say("send_button")), "3")
+
+
+@scene(TOP)
+async def acting_while_a_phone_is_listened_to(s: Scene) -> None:
+    await listening(s, "phone")
+    await acting(s)
 
 
 @scene(TOP)
@@ -495,6 +538,24 @@ async def problem_could_not_do_it(s: Scene) -> None:
 async def small_working(s: Scene) -> None:
     s.state("acting", s.tr("do_scroll"), "2")
     s.p.cast("hide")
+
+
+@scene(TOP)
+async def small_listening_to_a_phone(s: Scene) -> None:
+    await listening(s, "phone")
+    s.p.cast("hide")
+
+
+@scene(TOP)
+async def small_listening_to_another_computer(s: Scene) -> None:
+    await listening(s, "laptop")
+    s.p.cast("hide")
+
+
+@scene(TOP)
+async def small_working_for_a_phone(s: Scene) -> None:
+    await listening(s, "phone")
+    await small_working(s)
 
 
 @scene(TOP)

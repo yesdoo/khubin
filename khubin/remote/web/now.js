@@ -32,13 +32,14 @@ export class Now {
     box.prepend(this.#sign, el("div.line", { role: "status" }, this.#words, this.#step));
   }
 
-  /** guiding: a spot on the screen waits for the person's click. asked: the question, when it can be read nowhere else. */
-  show({ phase, detail, state, text, sub, listening, guiding, asked }) {
+  /** guiding: a spot on the screen waits for the person's click. asked: the question, when it can be read nowhere else. wait: they have
+   *  said something that is still being worked on. */
+  show({ phase, detail, state, text, sub, wait, listening, guiding, asked }) {
     const live = phase === "live";
-    const waiting = live && (WAITING.has(state) || guiding);
+    const waiting = live && !wait && (WAITING.has(state) || guiding);
     const { icon: name, words, step = "" } = live ? asked ? { words: asked } : happening(state, text, sub, listening)
       : TROUBLES[phase].keep ? { icon: TROUBLES[phase].icon, words: t(phase) } : { words: "Khubin" };       // large words below say the rest
-    this.#box.className = [live ? state : phase, detail, listening && "hearing", BUSY.has(state) && live && !waiting && "busy",
+    this.#box.className = [live ? state : phase, detail, listening && "hearing", (BUSY.has(state) || wait) && live && !waiting && "busy",
       phase === "connecting" && "busy", waiting && "waiting"].filter(Boolean).join(" ");
     this.#sign.lastElementChild.replaceWith(name ? icon(name, 22) : mark(24));
     if (this.#words.textContent !== words) {

@@ -25,7 +25,7 @@ const app = $("#app");
 const S = {
   phase: "connecting", detail: "",  // of the line, see link.js
   state: "idle", text: "", sub: "", // of the AI, see core/session.py
-  words: "", said: "",              // what is being spoken right now, and what the AI said last
+  words: "", wait: false, said: "", // what is being spoken right now, or has been said but is still being worked on, and what the AI said last
   device: "", idle: 600, usage: {}, // idle: seconds without a sign of the person, after which the page locks
 };
 
@@ -141,7 +141,7 @@ function message(m) {
       }
       break;
     case "words":
-      S.words = m.text;
+      Object.assign(S, { words: m.text, wait: m.wait });
       if (m.text) signAt = Date.now();
       break;
     case "story":
@@ -203,7 +203,7 @@ function phase(name, detail) {
   if (name !== "live") {
     cards.close();
     sheet.close();
-    S.words = "";
+    Object.assign(S, { words: "", wait: false });
     if (!TROUBLES[name]?.keep) {    // somebody else may be looking at this screen now: leave nothing on it
       screen.clear();
       story.clear();
@@ -437,7 +437,7 @@ function render() {
   const busy = live_ && BUSY.has(S.state);
   // Beside the keyboard of a phone on its side there is no room for a card, but for its question.
   now.show({ ...S, listening, guiding: cards.open?.card === "guide", asked: layout.name === "flat" && layout.keyboard && cards.open?.title });
-  story.words(S.words, listening && !busy ? t("speak_now") : "");
+  story.words(S.words, listening && !busy ? t("speak_now") : "", S.wait);
   const trouble = TROUBLES[S.phase];
   app.classList.toggle("off", !live_);
   app.classList.toggle("shut", !live_ && !trouble?.keep);

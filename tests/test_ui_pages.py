@@ -366,6 +366,211 @@ async def test_without_a_microphone_the_button_says_so(bar):
     assert await bar.js("S.state") == "idle"                                     # it does not pretend to listen
 
 
+# ---- into which device they speak
+
+
+def listens(bar, device=""):
+    """device: phone or laptop, "" for this computer."""
+    bar.send("mic", on=True, available=True, **{"from": device})
+    bar.send("state", state="listening", text=TH["listening"], sub="")
+
+
+def reads(text):
+    return f"$('#line').textContent === {json.dumps(text)}"
+
+
+DRAWN = "[...buttons.mic.querySelectorAll('svg')].map((x) => x.getAttribute('class')).join()"         # on the button for the microphone
+CORNERS = "((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.x + r.width, r.y + r.height]; })"
+AT_REST = "document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity)"
+
+
+@pytest.mark.parametrize("device", ["phone", "laptop"])
+async def test_the_microphone_of_another_device_has_a_picture_and_words_of_its_own(bar, device):
+    """The ordinary one lit up, and they thought that the microphone of this computer had been opened too."""
+    listens(bar, device)
+    picture = f"it.see(buttons.mic) && buttons.mic.classList.contains('on') && {DRAWN} === 'icon {device}'"
+    await bar.until(f"{reads(TH['listening_' + device])} && {picture}")
+    assert await bar.js("[buttons.mic.title, buttons.mic.getAttribute('aria-label')]") == [TH["mic_off_" + device]] * 2
+    bar.send("transcript", text="เปิดเมล", final=False)
+    await bar.until(f"{reads('เปิดเมล')} && {picture}")
+    bar.send("state", state="acting", text="คลิก ส่ง", sub="")                       # a request runs, and the microphone stays open
+    await bar.until(f"{reads('คลิก ส่ง')} && {picture}")
+    bar.send("state", state="error", text="หาปุ่มไม่เจอ", sub="")
+    await bar.until(f"{reads(TH['listening_' + device])} && {picture}")
+    await bar.js("buttons.mic.click()")
+    assert await bar.heard("mic") == {"on": False}
+    assert await bar.js(f"[{DRAWN}, buttons.mic.title]") == ["icon mic", TH["mic_on"]]                      # what it does now
+    listens(bar)
+    await bar.until(f"{reads(TH['listening'])} && {DRAWN} === 'icon mic'")
+
+
+async def test_the_text_field_shows_the_phone_too(bar):
+    listens(bar, "phone")
+    await bar.js("useField()")
+    await bar.until(f"field.box.placeholder === {json.dumps(TH['listening_phone'])} && it.see($('.phone', buttons.mic))")
+    bar.send("state", state="acting", text="คลิก ส่ง", sub="3")
+    await bar.js("useField()")                                                       # to add something
+    await bar.until(f"field.box.placeholder === {json.dumps(TH['placeholder_more'])} && it.see(buttons.stop) && it.see($('.phone', buttons.mic))")
+    bar.send("mic", on=False, available=True, **{"from": ""})
+    await bar.until("!it.see(buttons.mic)")
+    bar.send("state", state="idle")
+    await bar.until(f"field.box.placeholder === {json.dumps(TH['placeholder'])} && it.see($('.mic', buttons.mic))")
+
+
+async def test_the_small_badge_shows_the_phone_in_a_corner_of_its_own(bar):
+    bar.send("shut")
+    listens(bar)
+    await bar.until(f"document.body.classList.contains('badge') && capsule.title === {json.dumps(TH['show_bar'])}")
+    for device, other in (("phone", "laptop"), ("laptop", "phone")):
+        listens(bar, device)
+        await bar.until(f"getComputedStyle($('#sign .{device}')).opacity === '1' && getComputedStyle($('#sign .{other}')).opacity === '0'")
+        assert await bar.js("capsule.title") == f"{TH['listening_' + device]} · {TH['show_bar']}"
+        await bar.until(f"getComputedStyle(capsule).width === '54px' && {AT_REST}")
+        badge, halo, (left, top, right, bottom) = await bar.js(f"[capsule, $('#halo'), $('#sign .{device} path')].map({CORNERS})")
+        x, y = (badge[0] + badge[2]) / 2, (badge[1] + badge[3]) / 2
+        assert ((halo[0] + halo[2]) / 2, (halo[1] + halo[3]) / 2) == pytest.approx((x, y), abs=0.3), "it pushes nothing aside"
+        assert right < x and top > y and (x - left) ** 2 + (bottom - y) ** 2 < 26 ** 2, "below on the left, and all of it inside"
+    bar.send("mic", on=False, available=True, **{"from": ""})
+    bar.send("state", state="acting", text="x")
+    await bar.until("getComputedStyle($('#sign .laptop')).opacity === '0'")
+
+
+# ---- what they have said is still being worked on
+
+
+async def test_a_quiet_sign_says_that_a_slower_recogniser_is_still_at_work(bar):
+    listens(bar)
+    ours, theirs = "เปิดเมลจากคุณสมชายแล้วตอบว่าโอเค", "เปิดเมลคุณสมชาย ตอบ OK"
+    bar.send("transcript", text="เปิดเมลจาก", final=False)
+    bar.send("transcript", text=ours, final=False, wait=True)
+    await bar.until(f"getComputedStyle($('#words .more')).opacity === '1' && document.body.classList.contains('busy') && {AT_REST}")
+    assert await bar.js("[...document.querySelectorAll('#words bdi')].map((b) => b.textContent)") == [ours, "", ""], "nothing of it is half heard"
+    wide = await bar.js("(globalThis.dots = $('#words .more'), capsule.offsetWidth)")
+    bar.send("usage", limit="", used=0.5, resets_at=None, warning=False)
+    assert await bar.js("dots.isConnected") and wide > 300, "whatever else is told does not make them come anew"
+    bar.send("transcript", text=theirs, final=True)
+    bar.send("state", state="thinking", text=TH["looking"], sub="")
+    seen = []
+    while len(seen) < 20:
+        seen.append(await bar.js("[$('#words').textContent, dots.isConnected, capsule.offsetWidth]"))
+        await asyncio.sleep(0.02)
+    assert seen == [[theirs, False, wide]] * 20, "the words that count are shorter, and nothing jumps"
+    await bar.until(f"{reads(TH['looking'])} && capsule.offsetWidth < 260")
+
+
+async def test_one_of_the_dots_can_always_be_seen(bar):
+    listens(bar)
+    bar.send("transcript", text="เปิดเมล", final=False, wait=True)
+    await bar.until("getComputedStyle($('#words .more')).opacity === '1'")
+    seen = []
+    for _ in range(30):
+        seen.append(await bar.js("Math.max(...[...document.querySelectorAll('#words .more i')].map((i) => getComputedStyle(i).opacity))"))
+        await asyncio.sleep(0.05)
+    assert min(seen) > 0.7, seen
+
+
+async def test_the_words_stay_as_long_as_they_are_worked_on(bar):
+    listens(bar)
+    bar.send("state", state="acting", text="คลิก ส่ง", sub="3")
+    bar.send("transcript", text="แล้วเปิดปฏิทินด้วย", final=False, wait=True)
+    await asyncio.sleep(1.9)
+    assert await bar.js("$('#words').textContent") == "แล้วเปิดปฏิทินด้วย"                      # otherwise they give way to the steps after 1.6 s
+    bar.send("transcript", text="", final=True)                                          # stopped: it is called off
+    await bar.until("$('#line').textContent.startsWith('คลิก ส่ง') && !$('#words .more')")
+
+
+async def test_without_motion_the_dots_stand_still():
+    async with chrome() as b:
+        p = await opened(lambda: InChrome(b), "bar")
+        await p.page.emulate_media(reduced_motion="reduce")
+        p.send("open", focus=False)
+        p.send("transcript", text="เปิดเมล", final=False, wait=True)
+        await p.until("$('#words .more')")
+        parts = "['#words .more', '#words .more i', '.mark .front'].map((e) => getComputedStyle($(e)))"
+        assert await p.js(f"{parts}.map((s) => [s.opacity, s.animationName])") == [["1", "none"]] * 3
+        await p.stop()
+
+
+async def test_an_answer_by_voice_is_shown_while_it_is_worked_on(bar):
+    """The question stays open meanwhile. Nothing told them that they had been heard."""
+    listens(bar)
+    bar.send("state", state="ask", text="คนไหนครับ?")
+    bar.send("ask", id="a1", text="คนไหนครับ?")
+    bar.send("transcript", text="ฝ่าย", final=False)
+    await bar.until(f"{reads(TH['your_turn'])} && document.body.classList.contains('waiting')")
+    bar.send("transcript", text="ฝ่ายขาย", final=False, wait=True)
+    await bar.until(f"{reads('ฝ่ายขาย')} && $('#words .more') && !document.body.classList.contains('waiting')")
+    bar.send("transcript", text="ฝ่ายขายครับ", final=True)
+    await bar.until(f"{reads('ฝ่ายขายครับ')} && document.body.classList.contains('waiting')")
+    bar.send("state", state="confirm", text="x")                                         # at once the next question: it is their turn again
+    await bar.until(reads(TH["your_turn"]), 0.8)
+
+
+async def test_the_closed_bar_is_there_as_long_as_something_is_worked_on(bar):
+    """Whoever speaks into a phone ends the listening there with a tap. Then the words are recognised."""
+    bar.send("shut")
+    await bar.heard("gone")
+    bar.send("transcript", text="เปิดเมล", final=False, wait=True)
+    await bar.until("document.body.classList.contains('badge') && document.body.classList.contains('busy')")
+    bar.send("transcript", text="เปิดเมล", final=True)
+    await bar.heard("gone", count=2)
+
+
+async def test_whoever_opens_the_bar_and_speaks_sees_what_is_heard(bar):
+    """It opens ready to type and the microphone opens by itself. The field, although it was empty, covered every word."""
+    await bar.js("useField()")
+    listens(bar)
+    bar.send("transcript", text="เปิดเมล", final=False)
+    await bar.until("document.body.classList.contains('line') && $('#words').textContent === 'เปิดเมล' && it.see($('#words'))")
+    await asyncio.sleep(0.3)
+    assert await bar.js("document.activeElement === field.box") and not bar.got("drop_focus"), "what they type still goes to the bar"
+    await bar.js("it.write(field.box, 'ไม่ใช่')")
+    await bar.until("document.body.classList.contains('field') && it.see(buttons.send)")
+    bar.send("transcript", text="เปิดเมลจาก", final=False)
+    await asyncio.sleep(0.1)
+    assert await bar.js("document.body.classList.contains('field') && field.text") == "ไม่ใช่", "and then it is theirs"
+
+
+async def test_a_spoken_request_is_followed_although_the_bar_has_the_keyboard(bar):
+    """The empty field came back and said "add something" as long as the request ran."""
+    steps = f"document.body.classList.contains('line') && {reads(TH['looking'])}"
+    await bar.js("useField()")
+    bar.send("focused", on=True)
+    listens(bar, "phone")
+    bar.send("transcript", text="เปิดเมล", final=True)
+    bar.send("state", state="thinking", text=TH["looking"], sub="")
+    await bar.until(steps)
+    bar.send("focused", on=False, back=True)                                             # they change the layout of the keyboard
+    bar.send("focused", on=True)
+    await asyncio.sleep(0.3)
+    assert not bar.got("drop_focus") and await bar.js("document.activeElement === field.box"), "what is written meanwhile arrives in it"
+    await bar.js("it.write(field.box, 'ก')")
+    await bar.until("document.body.classList.contains('field') && field.text === 'ก'")
+    await bar.js("it.write(field.box, '')")
+    await bar.until(steps)
+    await bar.js("useField()")                                                           # a click on the bar: they want to add something
+    await bar.until(f"document.body.classList.contains('field') && field.box.placeholder === {json.dumps(TH['placeholder_more'])}")
+    bar.send("state", state="done", text=TH["done"])
+    bar.send("state", state="thinking", text=TH["looking"], sub="")                      # and the next one
+    await bar.until(steps)
+    bar.send("state", state="done", text=TH["done"])
+    await bar.until(reads(TH["done"]))
+    listens(bar, "phone")
+    await bar.until(f"document.body.classList.contains('field') && field.box.placeholder === {json.dumps(TH['listening_phone'])}")
+
+
+async def test_quick_steps_are_not_covered_by_the_words_that_asked_for_them(bar):
+    """There is time to read what was understood. Every step had made that time begin anew, and as long as they came quickly none was seen."""
+    bar.send("mic", on=True, available=True, **{"from": ""})
+    bar.send("transcript", text="ใส่ส่วนลดแล้วบันทึก", final=True)
+    bar.send("state", state="thinking", text=TH["looking"], sub="")
+    await bar.until(f"$('#words').textContent === 'ใส่ส่วนลดแล้วบันทึก'")
+    for n in range(1, 9):
+        bar.send("state", state="acting", text=f"คลิก {n}", sub="")
+        await asyncio.sleep(0.25)
+    assert await bar.js("$('#words').textContent") == "คลิก 8"
+
+
 async def test_only_what_can_be_seen_takes_the_mouse(bar):
     bar.send("say", text="สวัสดี")
     await bar.until("$('#bubble').classList.contains('on')")

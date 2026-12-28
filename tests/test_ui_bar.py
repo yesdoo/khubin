@@ -288,6 +288,28 @@ async def test_the_shortcut_opens_the_bar_ready_to_type(ui):
     assert caught(ui.desk)[before:] == ["key x"]
 
 
+async def test_who_speaks_to_the_open_bar_can_write_all_the_same(ui):
+    """What is heard, and then the steps, take the place of the empty field. No letter that is typed meanwhile may get lost, or land in the program."""
+    await shown(ui, focus=True)
+    before = len(caught(ui.desk))
+    ui.cast("mic", on=True, available=True, **{"from": ""})
+    ui.cast("state", state="listening", text="Listening", sub="")
+    ui.cast("transcript", text="open my mail", final=False)
+    await asyncio.sleep(0.5)
+    ui.person(["type", "no, the calendar"], ["key", "Return"])
+    assert await ui.wait("submit", since=0) == {"text": "no, the calendar"}
+    ui.cast("state", state="listening", text="Listening", sub="")
+    await asyncio.sleep(0.3)
+    await shown(ui, focus=True)
+    ui.cast("transcript", text="open my mail", final=True)
+    ui.cast("state", state="thinking", text="Looking at the screen", sub="")
+    await asyncio.sleep(1.6)
+    assert ui.active() == "Khubin"
+    ui.person(["type", "and my calendar"], ["key", "Return"])
+    await asyncio.sleep(0.5)
+    assert [p["text"] for p in ui.got("submit")] == ["no, the calendar", "and my calendar"] and caught(ui.desk)[before:] == []
+
+
 async def test_thai_by_paste_new_lines_and_the_last_request(ui):
     left, _, right, _ = await shown(ui)
     await ui.click(left + 120, 64)

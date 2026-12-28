@@ -175,11 +175,11 @@ class Demo:
             self._ahead, self.card["seconds"] = None, None
             self._tell_card()
 
-    def listen(self, on: bool, dropped: bool = False) -> None:
+    def listen(self, on: bool, dropped: bool = False, device: str = "") -> None:
         if dropped:
             self._heard = self._quiet = 0
         self.mic, self._loud_at = on, time.monotonic()
-        self.tell("mic", on=on, available=False)
+        self.tell("mic", on=on, available=False, **{"from": "phone" if on else ""})
         if self.state in ("idle", "listening"):
             self._show("listening" if on else "idle", tr(self.language, "listening") if on else "")
 

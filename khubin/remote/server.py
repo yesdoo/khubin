@@ -48,8 +48,8 @@ class Hub(Protocol):
     def resume(self) -> None: ...
     def answer(self, id: str, yes: bool | None, all_: bool = False) -> None: ...        # None: nobody answered in time
     def reply(self, id: str, text: str) -> None: ...
-    def listen(self, on: bool, dropped: bool = False) -> None: ...      # dropped: nobody has ended it (the line broke, the page
-    #   was left, another device took over, Stop), so what was being said was not said to its end and must not count
+    def listen(self, on: bool, dropped: bool = False, device: str = "") -> None: ...        # device: what it is called. dropped: nobody has ended
+    #   it (the line broke, the page was left, another device took over, Stop), so what was being said was not said to its end and must not count
     def pcm(self, data: bytes) -> None: ...
     def drafting(self, on: bool) -> None: ...           # they begin to say or write something: no countdown may run out now
     def shown(self, id: str) -> None: ...               # only now does a phone show this question: words from before are no answer
@@ -156,7 +156,7 @@ class Remote:
     def event(self, name: str, /, **p: object) -> None:
         page = self._page
         if page and name == "mic":
-            page.core_microphone(bool(p.get("on")))
+            page.core_microphone(bool(p.get("on") and p.get("from")))
         elif page and name == "transcript":
             page.heard()
         messages = self.story.event(name, p)

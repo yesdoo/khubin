@@ -148,6 +148,8 @@ class Services:
     async def other(self, on_grid=True):
         """A model of a family that counts to 1000, or one that does although nothing in its name says so."""
         def answer(body):
+            if body["model"] not in ("acme/pointer-9b", "acme/qwen3-vl"):
+                return fake_openai.Trouble(400, {"error": {"message": f"The supported API model names are acme/pointer-9b or acme/qwen3-vl, but you passed {body['model']}."}})
             text = body["messages"][-1]["content"]
             text = text if isinstance(text, str) else next(c["text"] for c in text if c["type"] == "text")
             told = "0 to 1000" in body["messages"][0]["content"]

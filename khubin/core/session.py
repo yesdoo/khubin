@@ -43,6 +43,7 @@ SENTENCE_LOST = 5               # seconds without a sound from the ears before h
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
 OFFER_ALL = {"send", "delete", "publish", "cancel", "answer"}
 ANSWER = "(answer to your question) "           # for the AI: these words are no new request
+COMPUTER = re.compile(r"mac|windows|linux|chrome ?os", re.I)            # in the name of a paired device; the others are phones. As in ui/web/phone.js
 BROWSER = re.compile(r"\s[-–—]\s(?:Google Chrome|Chromium|Mozilla Firefox|Microsoft\W+Edge|Brave|Vivaldi|Opera)$")      # the window's title ends with it
 # Of all that counts as sending only messages go by themselves: not an order, a request or a tax return. "Send (Ctrl+Enter)"
 MESSAGE = re.compile(r"(?:(?:re)?send(?: now| message| e?-?mail| reply)?|reply|ส่ง(?:เลย|ข้อความ|อีเมล|เมล|คำตอบ)?|ตอบ(?:กลับ)?)(?:\s*\([^)]*\)?)?", re.I)
@@ -60,6 +61,7 @@ class Session:
         self.task: Task | None = None
         self.paused = False
         self.mic_on = False
+        self.mic_from = ""                              # "phone" or "laptop" when it is the microphone of a paired device
         self.muted = False                              # switched off on purpose, or because it was quiet: it does not open by itself then
         self.mic_here = False                           # this computer has a microphone that can be used
         self.scale = 1.0                                # css px to screen px, reported by the driver at the start
@@ -330,10 +332,11 @@ class Session:
         while self._drafting:
             await asyncio.sleep(0.05)
 
-    def mic(self, on: bool, source: str = "mic", dropped: bool = False, broken: bool = False) -> None:
+    def mic(self, on: bool, source: str = "mic", dropped: bool = False, broken: bool = False, device: str = "") -> None:
         """dropped: the phone has gone away in the middle of whatever they were saying. broken: nobody wants this, but the
-        ears or the microphone have failed."""
+        ears or the microphone have failed. device: the name of the phone or computer that they speak into, with source "remote"."""
         self.mic_on = on
+        self.mic_from = "" if not on or source == "mic" else "laptop" if COMPUTER.search(device) else "phone"
         if not broken:
             self.muted = not on
         self._voice_at = time.monotonic()
@@ -345,7 +348,7 @@ class Session:
             self._rest()
 
     def tell_mic(self) -> None:
-        self.ui.cast("mic", on=self.mic_on, available=self.mic_here)
+        self.ui.cast("mic", on=self.mic_on, available=self.mic_here, **{"from": self.mic_from})
 
     def tick(self) -> None:
         """Called about once a second: the microphone does not stay open for nobody."""
@@ -372,6 +375,8 @@ class Session:
         """Stop everything, now. aloud: they said so; whatever else they say in that sentence still counts."""
         self._voice_at = time.monotonic()
         self._deaf_to_rest = not aloud and bool(self._half or self._sentence_at and not self.mic_on)
+        if self._deaf_to_rest:
+            self.ui.cast("transcript", text="", final=True)         # the words that are shown are called off
         t = self.task
         was_busy = self.busy or self._card is not None
         self._unpause()
