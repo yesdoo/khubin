@@ -201,7 +201,7 @@ class Session:
             return
         if 0 < at < self._answered_at and quick.word_for(text) == "yes":
             return                                      # while a service listened to it they have pressed the button as well
-        if word == "mute" and self.mic_on:
+        if word == "mute" and (self.mic_on or self.mic_waits):
             self.mic(False)
             return
         if self._card and self._answered_with(text, word, spoken, cut, own):

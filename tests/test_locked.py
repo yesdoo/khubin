@@ -136,7 +136,7 @@ async def test_who_opens_the_bar_from_a_terminal_opens_no_microphone_behind_the_
     assert running.session.mic_on
 
 
-@pytest.mark.parametrize("how", ["the bar is closed", "switched off", "silence", "a phone listens instead", "the ears are broken"])
+@pytest.mark.parametrize("how", ["the bar is closed", "switched off", "written on a phone", "silence", "a phone listens instead", "the ears are broken"])
 async def test_what_would_be_closed_without_the_lock_stays_closed(listens, how):
     listens.session._voice_at -= 40
     await looks(listens, "lock")
@@ -144,6 +144,9 @@ async def test_what_would_be_closed_without_the_lock_stays_closed(listens, how):
         listens.hide()
     elif how == "switched off":
         listens._on_ui("mic", {"on": False}, None)
+    elif how == "written on a phone":
+        A.RemoteHub(listens).submit("ปิดไมค์")
+        assert not listens.session.busy
     elif how == "silence":
         listens.session._voice_at -= 30                 # which makes more than a minute since the last voice
         listens.session.tick()
