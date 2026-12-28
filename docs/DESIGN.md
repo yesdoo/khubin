@@ -107,8 +107,8 @@ Requests (answers may fail with the codes in brackets):
   work it is the one that its pictures show
 - `allowed {}` -> `{screen:bool, control:bool}`: has the system been told that we may see the screen, and use mouse and keyboard?
 - `allow {what:"screen|control"}` -> `{}`: let the system ask the person, or open the page where it is switched on
-- `locked {}` -> `{by:""|"lock"|"uac"}`: is the screen locked (or dark, or that of somebody else), or does Windows ask for a permission? Takes about a
-  millisecond. A desktop that is too busy to say so gets the answer that it gave last
+- `locked {}` -> `{by:""|"lock"|"uac"}`: is the screen locked, or dark, or behind a screen saver, or does Windows ask for a permission? Takes about a
+  millisecond. When GNOME is too busy to say so, its last answer counts
 - `stream {on, fps, max, q}` -> `{}`; then `frame` events with JPEG bytes, only when the picture changed
 
 Events to the driver:

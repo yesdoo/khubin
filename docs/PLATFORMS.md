@@ -145,8 +145,9 @@ sort out which of them the AI is told.
 - `out_of_reach`: the window belongs to a program that runs with more rights than we have (Windows: "as administrator"). Only the
   person can use it. Asked for the window below a click, both ends of a drag, and the window that gets keys or the wheel.
 - `blind`: nobody would notice the hand of the person, or the system hides their keys while a password is asked for. Nothing was pressed.
-- `locked` with `{by: "lock" | "uac"}`: the lock screen, or a question of Windows that no program may see. A screen that is only dark, because the display of a
-  Mac sleeps or GNOME has blanked it, counts too; Windows does not tell. `locked {}` -> `{by}` asks without wanting anything: for the microphone, see DESIGN.md.
+- `locked` with `{by: "lock" | "uac"}`: the lock screen, or a question of Windows that no program may see. A screen saver counts as the first, and so does a screen
+  that is only dark, because the display of a Mac sleeps or GNOME has blanked it; Windows does not tell that. `locked {}` -> `{by}` asks without wanting anything:
+  for the microphone, see DESIGN.md. Tried on real machines with `python -m pytest -s tests/real/test_locked.py`.
 
 All of these end the request, because no other step would help. The bar shows a card that says what to do, with "Try again"; its words are in
 `host.TEXTS` where they name the system, else in `core/texts.py`: `not_allowed_screen`, `not_allowed_control`, `out_of_reach`, `locked`,
