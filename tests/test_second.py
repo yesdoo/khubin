@@ -721,6 +721,20 @@ def test_what_they_began_to_say_before_a_question_is_no_answer_to_it(tmp_path, a
     scene(tmp_path, script, lambda text: line, first_delay=1.1)
 
 
+def test_a_yes_that_was_said_and_pressed_is_one_whoever_listens(tmp_path):
+    async def script(w):
+        w.elsewhere = False
+        w.s.submit("send it")
+        await w.until(lambda: w.cards, 10)
+        await w.say("ส่งเลย", upto="pause")
+        w.s.answer(w.cards[0]["id"], True)              # nothing had happened yet
+        await asyncio.sleep(.352)
+        w.tell("final", "ส่งเลย", new=False)
+        await asyncio.sleep(5)
+        assert w.driver.did == ["click 5 5"] and len(w.begun) == 1 and w.told == ["send it"]
+    scene(tmp_path, script, lambda text: SEND if "RESULT" not in text else "done\n")
+
+
 # ---------------------------------------------------------------- a service that does not answer
 
 

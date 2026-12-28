@@ -198,8 +198,8 @@ class Session:
         word = self._word_for(text, spoken)
         if word == "murmur" or spoken and quick.only_polite(text) and self._question_kind != "ask":
             return
-        if 0 < at < self._answered_at and quick.word_for(text) == "yes":
-            return                                      # while a service listened to it they have pressed the button as well
+        if spoken and 0 < self._sentence_at < self._answered_at and quick.word_for(text) == "yes":
+            return                                      # before its end was there they have pressed the button as well
         if word == "mute" and self.mic_on:
             self.mic(False)
             return
