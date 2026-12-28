@@ -408,6 +408,8 @@ def test_what_is_on_the_screen(d, monkeypatch):
     assert reach.locked() == "lock"
     d.w.locked, d.w.active = False, False                       # a remote desktop that was closed
     assert reach.locked() == "lock"
+    d.w.active, d.w.input_desktop, d.w.saver = True, False, True        # a screen saver, on a desktop of its own: seen on Server 2025 and Windows 11
+    assert reach.locked() == "lock"
 
 
 def test_bringing_a_window_forward(d):

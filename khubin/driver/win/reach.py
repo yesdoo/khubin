@@ -13,9 +13,9 @@ import math
 import time
 from functools import cache
 
-from .api import (BOOL, DWORD, ERROR_ACCESS_DENIED, GA_ROOT, HANDLE, PROCESS_QUERY_LIMITED_INFORMATION, PTR, SID_AND_ATTRIBUTES, TOKEN_QUERY, UOI_IO,
-                  WTS_CURRENT_SESSION, WTS_SESSIONSTATE_LOCK, WTSINFOEX_HEAD, TokenIntegrityLevel, WTSActive, WTSSessionInfoEx, advapi32, error,
-                  kernel32, user32, wtsapi32)
+from .api import (BOOL, DWORD, ERROR_ACCESS_DENIED, GA_ROOT, HANDLE, PROCESS_QUERY_LIMITED_INFORMATION, PTR, SID_AND_ATTRIBUTES, SPI_GETSCREENSAVERRUNNING,
+                  TOKEN_QUERY, UOI_IO, WTS_CURRENT_SESSION, WTS_SESSIONSTATE_LOCK, WTSINFOEX_HEAD, TokenIntegrityLevel, WTSActive, WTSSessionInfoEx, advapi32,
+                  error, kernel32, user32, wtsapi32)
 
 ABOVE = 0x10000                 # more than any level: a process that we may not even ask
 LOCK_ANSWER = 0.2               # seconds that the answer to "is it locked?" serves: it comes from a service of Windows, and Chrome found it slow
@@ -107,10 +107,15 @@ def _has_input() -> bool:
     return not user32.GetUserObjectInformationW(desktop, UOI_IO, C.byref(has), C.sizeof(has), C.byref(size)) or bool(has.value)
 
 
+def _saver_runs() -> bool:
+    runs = BOOL(0)
+    return bool(user32.SystemParametersInfoW(SPI_GETSCREENSAVERRUNNING, 0, C.byref(runs), 0) and runs.value)
+
+
 def locked() -> str:
-    """"uac" when Windows asks for a permission, or Ctrl+Alt+Del was pressed. When it locks itself, our desktop has lost mouse and keyboard a moment before
-    that is known."""
-    if _is_locked():
+    """"lock" also while a screen saver runs, although Windows does not call that locked. "uac" when it asks for a permission, or Ctrl+Alt+Del was pressed. When
+    it locks itself, our desktop has lost mouse and keyboard a moment before that is known."""
+    if _is_locked() or _saver_runs():
         return "lock"
     until = time.monotonic() + LOCKS
     while not _has_input():

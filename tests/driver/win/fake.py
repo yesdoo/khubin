@@ -149,7 +149,7 @@ class Windows:
             self.sent: list[list[dict]] = []        # each SendInput, as a list of what was in it
             self.tick = 1_000_000
             self.input_desktop = True
-            self.locked, self.active = False, True
+            self.locked, self.active, self.saver = False, True, False
             self.layout, self.layouts = US, [US]
             self.levels = {ME: MEDIUM, OTHERS: MEDIUM}
             self.windows: dict[int, dict] = {}      # topmost first: rect, pid, small, above (an owned question)
@@ -646,6 +646,11 @@ class Windows:
     def GetUserObjectInformationW(self, h: int, what: int, p: Any, n: int, size: Any) -> int:
         assert what == 6 and n == 4
         C.cast(p, C.POINTER(C.c_int32))[0] = int(self.input_desktop)
+        return 1
+
+    def SystemParametersInfoW(self, what: int, n: int, p: Any, how: int) -> int:
+        assert (what, n, how) == (0x72, 0, 0)
+        C.cast(p, C.POINTER(C.c_int32))[0] = int(self.saver)
         return 1
 
     def SetProcessDpiAwarenessContext(self, value: int) -> int:
