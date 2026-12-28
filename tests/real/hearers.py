@@ -348,7 +348,8 @@ async def from_another_computer(p: Program, me: Person) -> None:
 
 
 async def aloud(p: Program, me: Person) -> None:
-    """From the sound to what the AI is told: the real ears and the real core, spoken as into a phone. When do they see what?"""
+    """From the sound to what the AI is told: the real ears and the real core, spoken as into a phone. When do they see what? And a "stop" while the program takes
+    all of the processor."""
     from khubin.core import app as A
     from khubin.core import models
     from khubin.core.brain import ScriptedBrain
@@ -371,8 +372,8 @@ async def aloud(p: Program, me: Person) -> None:
             return nothing
     A.Eyes, A.brain.load = NoEyes, lambda: ScriptedBrain
     A.App.helper_command = lambda self, name: [sys.executable, *(["-m", "khubin.ears"] if name == "ears" else ["tests/stub_helper.py", name])]
-    app = A.App()
-    app.mind = app.session.mind = Mind(lambda: ScriptedBrain(['done "ok"\n'] * 50))
+    app, answers_ = A.App(), ['done "ok"\n'] * 50
+    app.mind = app.session.mind = Mind(lambda: ScriptedBrain(answers_))
     task = asyncio.create_task(app.run())
     await until(lambda: app.ready.is_set() and app.ears_ready, 60)
     seen: list[tuple[float, str, str]] = []
@@ -389,26 +390,42 @@ async def aloud(p: Program, me: Person) -> None:
         return cast(event, **p) if data is None else cast(event, data, **p)
     app.second.hear, app.ui.cast = heard, told
     phone = A.RemoteHub(app)
+
+    async def speaks(sound: np.ndarray, over: Callable[[], Any]) -> float:
+        """Until that is over, or for 9 s more. When the sound has ended."""
+        x, begin = np.concatenate([quiet(0.4), sound, quiet(9)]), time.monotonic()
+        for i in range(0, len(x), 320):
+            phone.pcm(x[i:i + 320].tobytes())
+            await asyncio.sleep(max(0, begin + (i + 320) / 16000 - time.monotonic()))
+            if over():
+                break
+        return begin + 0.4 + len(sound) / 16000
     try:
-        for name, sounds in (("the test sentence", [CLEAR_THE_CACHE]), ("a long one, with two short silences in it", [LONG]), ("the test sentence once more", [CLEAR_THE_CACHE])):
+        for name, sound in (("the test sentence", CLEAR_THE_CACHE), ("a long one, with two short silences in it", LONG), ("the test sentence once more", CLEAR_THE_CACHE)):
             phone.listen(True)
             await asyncio.sleep(0.2)
             await until(lambda: not (use := app.hearing._in_use()) or not use.waking, 95)            # the first sentence would be heard by ours alone
             app.session.log.clear()
             seen.clear()
-            x, begin = np.concatenate([quiet(0.4), *sounds, quiet(9)]), time.monotonic()
-            end = begin + (len(x) - 9 * 16000) / 16000
-            for i in range(0, len(x), 320):
-                phone.pcm(x[i:i + 320].tobytes())
-                await asyncio.sleep(max(0, begin + (i + 320) / 16000 - time.monotonic()))
-                if app.session.log:
-                    break
+            end = await speaks(sound, lambda: app.session.log)
             phone.stop()
             print(f"     {name}, from its end on:", flush=True)
             for at, what, text in seen:
                 print(f"       {at - end:6.2f} s  {what:15} {text}", flush=True)
             check(f"{name}: the AI is told", app.session.log, f"{app.session.log[-1]['asked']!r}" if app.session.log else "")
             await asyncio.sleep(0.5)
+        for busy in (False, True):
+            answers_[:] = ["wait 30000\n"] * 9
+            app.session.submit("do something long, please")
+            await until(lambda: app.session.busy, 5)
+            phone.listen(True)
+            await asyncio.sleep(1)
+            work = [asyncio.create_task(app.hearing.ask(LONG.tobytes(), SAYS)) for _ in range(3 * busy)]                # one after the other
+            end = await speaks(STOP_FIRST, lambda: not app.session.busy)
+            check(f"\"stop\" stops at once{', also while the program is at work on a long sentence' * busy}", not app.session.busy and time.monotonic() - end < 2.5,
+                  f"{time.monotonic() - end:.2f} s after its end")
+            app.session.stop()
+            await asyncio.gather(*work)
     finally:
         app.quitting.set()
         await asyncio.wait_for(task, 20)
