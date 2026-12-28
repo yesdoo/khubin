@@ -98,11 +98,12 @@ class Gnome:
         desks._wait("the lock screen", what, seconds)
 
     def saver(self, method, *args):
-        return subprocess.run(["gdbus", "call", "--session", "--dest", "org.gnome.ScreenSaver", "--object-path", "/org/gnome/ScreenSaver", "--method", f"org.gnome.ScreenSaver.{method}", *args],
-                              env=self.desk.env, capture_output=True, text=True, timeout=15).stdout.strip()
+        ask = ["gdbus", "call", "--session", "--dest", "org.gnome.ScreenSaver", "--object-path", "/org/gnome/ScreenSaver", "--method", f"org.gnome.ScreenSaver.{method}"]
+        return subprocess.run([*ask, *args], env=self.desk.env, capture_output=True, text=True, timeout=15).stdout.strip()
 
     def driver(self):
-        return self.desk.command([sys.executable, "-m", "khubin.driver"], {"PYTHONPATH": str(Path(__file__).resolve().parents[3]), "PYTHONDONTWRITEBYTECODE": "1"})
+        env = {"PYTHONPATH": str(Path(__file__).resolve().parents[3]), "PYTHONDONTWRITEBYTECODE": "1"}
+        return self.desk.command([sys.executable, "-m", "khubin.driver"], env)
 
 
 @pytest.fixture(scope="module")

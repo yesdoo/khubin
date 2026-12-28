@@ -35,6 +35,20 @@ def bright():
     run("caffeinate", "-u", "-t", "2")
 
 
+def saver_of_windows():
+    import ctypes
+    import winreg
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Control Panel\Desktop") as desktop:
+        winreg.SetValueEx(desktop, "SCRNSAVE.EXE", 0, winreg.REG_SZ, r"C:\Windows\System32\scrnsave.scr")
+    user32 = ctypes.windll.user32
+    user32.SystemParametersInfoW(0x11, 1, None, 3)      # SPI_SETSCREENSAVEACTIVE
+    user32.PostMessageW(user32.GetForegroundWindow() or 0xFFFF, 0x112, 0xF140, 0)           # WM_SYSCOMMAND, SC_SCREENSAVE
+
+
+def its_end():
+    run("taskkill", "/F", "/IM", "scrnsave.scr")
+
+
 def windows():
     import ctypes
     assert ctypes.windll.user32.LockWorkStation()
@@ -44,7 +58,7 @@ def windows():
         pytest.skip("this account opens again by itself, as on GitHub's Windows 11")
 
 
-WAYS = {"darwin": [(screen_saver, a_key), (dark, bright)], "win32": [(windows, None)]}
+WAYS = {"darwin": [(screen_saver, a_key), (dark, bright)], "win32": [(saver_of_windows, its_end), (windows, None)]}
 
 
 @pytest.mark.parametrize("lock, unlock", WAYS.get(sys.platform, []), ids=lambda f: f.__name__ if f else "")

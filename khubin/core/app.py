@@ -712,9 +712,9 @@ class App:
             self._listen_if_wanted()
 
     def _listen_if_wanted(self) -> None:
-        first = self.welcome.first                      # a microphone that nobody has asked for would be a bad first meeting
-        s = self.session
-        if (first.done or "voice" in first.past) and self.settings["listen_on_open"] and self.ears_ready and self.mics and not (s.mic_on or s.muted or s.mic_waits):
+        first, s = self.welcome.first, self.session     # a microphone that nobody has asked for would be a bad first meeting
+        wanted = (first.done or "voice" in first.past) and self.settings["listen_on_open"] and not (s.mic_on or s.muted or s.mic_waits)
+        if wanted and self.ears_ready and self.mics:
             self.listen_here(True)
 
     async def _count_mics(self) -> None:

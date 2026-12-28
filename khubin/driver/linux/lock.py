@@ -87,9 +87,10 @@ class Lock:
         except GLib.Error:
             self._none = True
             return False
+        patience = 1000 if self._said else 150          # ms: every step waits for it, but behind a locked screen nobody is in a hurry
         for where in (self._where,) if self._where else BUSES:
             try:
-                got = self._bus.call_sync(*where, where[0], "GetActive", None, GLib.VariantType("(b)"), Gio.DBusCallFlags.NO_AUTO_START, 1000 if self._said else 150)
+                got = self._bus.call_sync(*where, where[0], "GetActive", None, GLib.VariantType("(b)"), Gio.DBusCallFlags.NO_AUTO_START, patience)
             except GLib.Error as e:
                 if not any(e.matches(Gio.dbus_error_quark(), code) for code in (Gio.DBusError.NAME_HAS_NO_OWNER, Gio.DBusError.SERVICE_UNKNOWN)):
                     return self._said
