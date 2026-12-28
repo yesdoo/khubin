@@ -1,0 +1,34 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Repair jobs</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>
+:root { --accent: #b42318; --soft: #fdeceb } .page { max-width: 1080px } .job { display: flex; align-items: center; gap: 18px; padding: 0 22px; height: 66px; border-bottom: 1px solid var(--line) } .job:last-child { border: 0 } .job > div { flex: 1 } .job.new { background: linear-gradient(90deg, #fff6f5, #fff 60%) } .live { display: inline-flex; align-items: center; gap: 8px }
+.live i { width: 9px; height: 9px; border-radius: 50%; background: #d92d20; animation: beat 1s infinite } @keyframes beat { 50% { opacity: .25 } } .run { position: fixed; left: 0; right: 0; bottom: 0; background: #1c2330; color: #fff; overflow: hidden; height: 34px; line-height: 34px; white-space: nowrap; font-size: 13px }
+.run span { display: inline-block; padding-left: 100%; animation: go 26s linear infinite } @keyframes go { to { transform: translateX(-100%) } } .people { display: grid; gap: 4px } .people .opt { padding: 9px 12px; border-radius: 8px; cursor: pointer; display: flex; gap: 11px } .people .opt:hover { background: var(--soft) }
+.num { display: inline-flex; border: 1px solid #cdd3dd; border-radius: 8px; overflow: hidden } .num button { border: 0; border-radius: 0; width: 40px; background: #f4f6f8 } .num span { width: 54px; text-align: center; padding: 7px 0 }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ซ</span><span id="brand"></span></span><span class="space"></span><span class="live small"><i></i><span id="live"></span></span></header>
+<div class="page"><h1 id="h"></h1><div class="card" id="jobs" style="margin-top:16px"></div></div><div class="run"><span id="run"></span></div>
+<script>
+let S, dialog = null, before = null;
+document.title = t("คิวงานซ่อม – บ้านเรา ออโตเมชัน", "Repair jobs – Baanrao Automation"); $("#brand").textContent = t("ศูนย์รับแจ้งซ่อม", "Repair desk"); $("#h").textContent = t("งานที่เปิดอยู่", "Open jobs"); $("#live").textContent = t("อัปเดตสด", "Live");
+$("#run").textContent = t("สายด่วนแจ้งซ่อม 02-555-0142 · รถเซอร์วิสคันที่ 2 เข้าศูนย์ถึงบ่ายสาม · อะไหล่ปั๊มลมมาถึงคลังแล้ว · อย่าลืมถ่ายรูปก่อนและหลังซ่อมทุกงาน", "Hotline 02-555-0142 · Van 2 is in the garage until three · Parts for air pumps have arrived · Take pictures before and after every repair");
+const load = async () => { const s = await get(), text = JSON.stringify(s.jobs); S = s; if (text !== before) { before = text; draw(); } };
+function draw() {
+  $("#jobs").innerHTML = S.jobs.filter(j => j.status !== "done").map(j => `<div class="job ${j.status}" data-job="${j.id}"><div><b>${esc(j.who)}</b><br><span class="quiet small">${esc(j.what)}</span></div>${j.status === "taken" ? `<span class="tag">${t("รับแล้ว", "Taken")}</span>` : ""}
+    <button data-see="${j.id}">${t("รายละเอียด", "Details")}</button>${j.status === "new" ? `<button class="main" data-take="${j.id}">${t("รับงาน", "Take job")}</button>` : `<button data-close="${j.id}">${t("ปิดงาน", "Close job")}</button>`}</div>`).join("");
+  $$("[data-take]").forEach(b => b.onclick = async () => { await act("take", { id: b.dataset.take }); toast(t("รับงานแล้ว", "Job taken")); load(); });
+  $$("[data-see]").forEach(b => b.onclick = () => { const j = S.jobs.find(x => x.id === b.dataset.see); over(`<h2>${esc(j.who)}</h2><p>${esc(j.what)}</p>`, [[t("ปิด", "Close")]]); }); $$("[data-close]").forEach(b => b.onclick = () => finish(S.jobs.find(x => x.id === b.dataset.close)));
+}
+function finish(j) {
+  const F = { result: "", hours: 1, by: "" }; let warned = false;
+  dialog = over(`<h2>${t("ปิดงาน", "Close job")} · ${esc(j.who)}</h2><div class="f"><b>${t("ทำอะไรไปบ้าง", "What was done")}</b><textarea id="result" rows="3"></textarea></div><div class="row"><div class="f space"><b>${t("ใช้เวลา (ชั่วโมง)", "Hours")}</b><div class="num" style="width:138px"><button id="less">−</button><span id="hours">1</span><button id="plus">+</button></div></div>
+    <div class="f space"><b>${t("ช่างที่ไป", "Technician")}</b><div class="pick" id="by"><span class="none">${t("เลือกช่าง", "Choose")}</span>${icon("down")}</div></div></div><span class="error"></span>`,
+    [[t("ยกเลิก", "Cancel")], [t("ปิดงาน", "Close job"), async v => { try { await act("finish", { id: j.id, ...F }); toast(t("ปิดงานแล้ว", "Job closed")); load(); } catch (e) { $(".error", v).textContent = e.message; return false; } }, "main"]], 560);
+  $("#result").oninput = e => { F.result = e.target.value; if (S.expires && !warned && F.result.length > 3) { warned = true; setTimeout(expiry, 900); } };
+  const hours = n => { F.hours = Math.max(1, F.hours + n); $("#hours").textContent = F.hours; }; $("#less").onclick = () => hours(-1); $("#plus").onclick = () => hours(1);
+  $("#by").onclick = () => { let who = F.by; const d = over(`<h2>${t("เลือกช่าง", "Choose a technician")}</h2><div class="people">${S.people.map(p => `<div class="opt ${p === who ? "chosen" : ""}" data-p="${p}"><span class="round"></span>${p}</div>`).join("")}</div>`,
+    [[t("กลับ", "Back")], [t("ตกลง", "OK"), () => { F.by = who; $("#by").firstElementChild.outerHTML = who ? `<span>${who}</span>` : `<span class="none">${t("เลือกช่าง", "Choose")}</span>`; }, "main"]], 380); $$("[data-p]", d).forEach(o => o.onclick = () => { who = o.dataset.p; $$("[data-p]", d).forEach(x => x.classList.toggle("chosen", x === o)); }); };
+}
+const expiry = () => { const d = over(`<h2>${t("ยังอยู่ไหม", "Are you still there?")}</h2><p>${t("เซสชันของคุณจะหมดอายุใน 60 วินาที", "Your session ends in 60 seconds")}</p>`, [[t("ออกจากระบบ", "Sign out"), async () => { await act("sign_out", { signed_out: true }); location.reload(); }], [t("อยู่ต่อ", "Stay signed in"), () => act("stay", { expires: false }), "main"]], 400); d.style.zIndex = 95; };
+load(); setInterval(load, 400); setInterval(async () => { if (S?.coming.length && !dialog?.isConnected) { await act("arrive"); load(); } }, 1300);
+</script></body></html>

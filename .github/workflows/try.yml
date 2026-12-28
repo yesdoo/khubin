@@ -1,0 +1,67 @@
+name: The recipe on Windows
+on: { push: { branches: [try-real-recipe2] } }
+permissions: { contents: read }
+defaults: { run: { shell: bash } }
+env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", KHUBIN_MODELS: "${{ github.workspace }}/models" }
+jobs:
+  recipe:
+    strategy: { fail-fast: false, matrix: { system: [windows-2025, windows-11-arm] } }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.14" }
+      - name: Packages
+        timeout-minutes: 8
+        run: python -m pip install --disable-pip-version-check -q -r requirements-dev.txt -r packaging/win/requirements.in psutil==7.2.2 && python tools/fetch_webview2.py
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: models, key: "models-${{ hashFiles('tools/fetch_*.py', 'khubin/core/eyes.py') }}", enableCrossOsArchive: true }
+      - run: python tools/fetch_ears_model.py | tail -1
+        timeout-minutes: 6
+      - name: This Windows, with winget as people have it
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe; Start-Sleep 5 }
+          Get-NetFirewallProfile | Format-Table Name, Enabled, DefaultInboundAction, NotifyOnListen
+          Get-NetConnectionProfile | Format-Table Name, InterfaceAlias, NetworkCategory
+          exit 0
+      - name: The recipe
+        timeout-minutes: 20
+        run: |
+          mkdir -p out
+          (sleep 75; for i in 1 2 3 4; do python -c "from PIL import ImageGrab; ImageGrab.grab().save('out/screen-$i.png')"; sleep 60; done) &
+          python -u -m tests.real.hearers recipe --aloud; code=$?; tail -c 5000 hearer.log; cp hearer.log out/; exit $code
+      - name: Who may come in now
+        if: always()
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          Get-NetFirewallRule -Direction Inbound | Where-Object { $_.DisplayName -like "*llama*" -or $_.Name -like "*llama*" } | Format-List DisplayName, Enabled, Action, Profile
+          exit 0
+      - name: Settings > Voice with the real program
+        if: always()
+        timeout-minutes: 6
+        run: |
+          python - <<'X'
+          import os, subprocess, sys, time
+          sys.path.insert(0, ".")
+          sys.argv = ["x"]
+          from tests.real import hearers as h
+          from tests.real import win_desk as d
+          for _ in range(2):                          # what Windows has asked about the server for the whole network is still there: "Cancel"
+              d.press("escape")
+              time.sleep(1)
+          p = h.replace(h.PROGRAMS["recipe"], start=h.RECIPE.replace("1.7B", "0.6B").replace("0.0.0.0", "127.0.0.1"))
+          h.start(p)
+          import asyncio
+          print("answers after", asyncio.run(h.answers(p, 200)))
+          time.sleep(15)
+          code = subprocess.run([sys.executable, "-u", "-m", "tests.real.voice_page", "out", "127.0.0.1:8080"]).returncode
+          h.sh(p.stop)
+          sys.exit(code)
+          X
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "recipe-${{ matrix.system }}", path: out, if-no-files-found: ignore, retention-days: 7 }
