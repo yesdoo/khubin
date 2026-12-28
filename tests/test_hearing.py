@@ -348,6 +348,26 @@ async def test_a_computer_that_was_switched_off_is_found_again_and_nobody_waits_
     await s.stop()
 
 
+async def test_a_computer_that_is_back_is_found_as_soon_as_the_microphone_opens(window, monkeypatch):
+    now, later = time.time, 0
+    monkeypatch.setattr(time, "time", lambda: now() + later)
+    async with StandIn("llamacpp", says=WORDS) as s:
+        await take(window, s)
+    assert [await window.ask() for _ in range(3)] == [None] * 3
+    window.hearing.wake()
+    await window.done()
+    assert not window.hearing.elsewhere and len(window.said) == 1, "it is still off, and nobody has to be told so again"
+    s = await StandIn("llamacpp", says=WORDS).start(port=s.port)
+    window.hearing.wake()
+    assert not window.jobs, "a moment ago nobody was there"
+    later = 300
+    window.hearing.wake()
+    assert await window.quickly()
+    await window.done()
+    assert window.hearing.elsewhere and window.now["trouble"] == "" and await window.ask() == WORDS
+    await s.stop()
+
+
 async def test_one_hiccup_now_and_then_is_no_reason_to_rest(window, used):
     for _ in range(3):
         used._late, used.trouble = 0, [Trouble(400, "?")]
@@ -398,19 +418,22 @@ async def test_a_computer_that_is_always_too_slow_is_given_up(window, at_home, m
     assert waited == 2 and not window.hearing.elsewhere and len(window.said) == 1
 
 
-async def test_when_the_microphone_opens_a_model_at_home_is_woken(window, at_home):
+async def test_when_the_microphone_opens_a_model_at_home_is_woken(window, at_home, monkeypatch):
+    now, later = time.time, 0
+    monkeypatch.setattr(time, "time", lambda: now() + later)    # time.monotonic() stands still while a laptop sleeps
     window.hearing.wake()
     window.hearing.wake()
     assert await window.quickly(), "what they say while it wakes up does not wait"
     await window.done()
     assert [a.sound for a in at_home.asked] == [transcribe.begun()], "once, and with nothing that they have said"
+    later = 300
     assert await window.ask() == WORDS
     window.hearing.wake()
     assert not window.jobs, "it was asked a moment ago"
-    window.hearing._use.heard_at -= 300
+    later = 600
     window.hearing.wake()
     await window.done()
-    assert len(at_home.asked) == 3
+    assert [a.sound for a in at_home.asked] == [transcribe.begun(), SOUND, transcribe.begun()]
 
 
 async def test_a_model_that_does_not_wake_up_holds_nobody_up(window, at_home, monkeypatch):

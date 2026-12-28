@@ -54,7 +54,7 @@ class InUse:
     resting: asyncio.TimerHandle | None = None
     doubted: bool = False               # nobody waits for it before it has answered once
     waking: asyncio.Task | None = None
-    heard_at: float = float("-inf")     # when it has last answered
+    tried_at: float = 0                 # when it last answered or was woken, by the clock on the wall: the other one stands still while a laptop sleeps
 
 
 class Hearing:
@@ -111,9 +111,10 @@ class Hearing:
         return words
 
     def wake(self) -> None:
-        """For the moment when the microphone opens. A server at home puts its model away when nobody has asked for a while, and to load it takes longer than
-        anybody waits for a sentence: so it hears two words of the test sentence now."""
-        if (use := self._in_use()) and use.line.at_home and not use.resting and time.monotonic() - use.heard_at > ASLEEP:
+        """For the moment when the microphone opens, or a voice begins. A server at home puts its model away when nobody has asked for a while, and to load it
+        takes longer than anybody waits for a sentence: so it hears two words of the test sentence now. If it was switched off it may be back; and if this
+        laptop was carried into another network, whoever has that address there hears nothing of the person."""
+        if (use := self._in_use()) and use.line.at_home and time.time() - use.tried_at > ASLEEP:
             self._rouse(use)
 
     def _rouse(self, use: InUse) -> None:
@@ -130,10 +131,10 @@ class Hearing:
             finally:
                 use.waking = None
         if not use.waking:
-            use.waking = self._later(work())
+            use.tried_at, use.waking = time.time(), self._later(work())
 
     def _works(self, use: InUse) -> None:
-        use.heard_at, use.doubted = time.monotonic(), False
+        use.tried_at, use.doubted = time.time(), False
         if use.trouble and use is self._use:
             log.info("hearing %s: good", use.chosen[0])
             use.trouble = None
