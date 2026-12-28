@@ -106,9 +106,9 @@ class ServiceError(BrainError):
         self.about, self.wait, self.param = about, wait, param
         self.final = about in HOPELESS
 
-    def worded(self, service: Service, model: str = "") -> ServiceError:
+    def worded(self, service: Service, model: str = "", words: Mapping[str, tuple[Any, Any]] = WORDS) -> ServiceError:
         """With the words for the person."""
-        says, fix = WORDS.get(self.about, (None, None))
+        says, fix = words.get(self.about, (None, None))
         if self.about == "credit" and service.name == "OpenAI":
             fix = f"เติมเงินที่ {BILLING}", f"Add credit at {BILLING}"
         about = service.name or service.base, model or "?", service.base
@@ -282,7 +282,7 @@ def _read_error(body: str) -> tuple[str, str, str]:
     """(code and type, the field it is about, message) from the many shapes in which services complain."""
     try:
         d = json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):
         return "", "", re.sub(r"<[^>]*>|\s+", " ", body).strip()[:300]          # the page of some server in between
     if isinstance(d, list) and d and isinstance(d[0], dict):                    # Google
         d = d[0]
@@ -297,7 +297,7 @@ def _read_error(body: str) -> tuple[str, str, str]:
             return "", text, text[:600]
         more = meta if isinstance(meta := e.get("metadata"), dict) else {}      # OpenRouter
         kind = " ".join(str(x) for x in (e.get("code"), e.get("type"), more.get("error_type"), more.get("provider_code"), more.get("limit_source")) if x)
-        text, param = e.get("message") or e.get("msg") or det or "", str(e.get("param") or "")
+        text, param = e.get("message") or e.get("msg") or det or e.get("title") or "", str(e.get("param") or "")         # title: Paxa Labs, and RFC 9457
         text = text if isinstance(text, str) else json.dumps(text)
         if raw := more.get("raw"):                                              # what the company behind it has said: there stands the reason
             inner = _read_error(raw if isinstance(raw, str) else json.dumps(raw))

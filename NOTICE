@@ -43,9 +43,10 @@ In the downloads for macOS and Windows
       https://jrsoftware.org
 
 
-In the tests
+Sentences
 
-  The sentences in tests/ are spoken by a computer, VoxCPM2 by OpenBMB (Apache 2.0), with made-up voices; no real person.
+  The test sentence for speech recognition (khubin/core/ways/clear_the_cache.wav) and those in tests/ are spoken by a computer, VoxCPM2 by OpenBMB (Apache 2.0),
+  with made-up voices; no real person.
 
 
 Names of products, companies and sites belong to their owners and stand here only to say what is meant. Khubin is not made, endorsed or supported by
