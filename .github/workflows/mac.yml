@@ -1,0 +1,158 @@
+# The download for the Mac: Khubin-mac.dmg, in the artifact "Khubin-mac".
+#
+#   build    puts the app together, signs it ad hoc and makes the image. Code of others runs here (the packages from PyPI), so there are no secrets
+#   sign     only for a release: has the certificate. Only our scripts and Apple's tools run here, and nothing from the app
+#   image    only for a release: the image with the signed app. No secrets again
+#   prove    meets the image as a person's Mac does, on macOS 15, 26 and 27
+#   walk     before a release, and when started by hand: a quarter of an hour of a person's day with it (tests/real/mac_use.py, voice_page.py). Its
+#            pictures are among the files of the run. After prove, because five Macs at once is all that we get
+#
+# The first three run nothing of the app, which is for Apple silicon: so they do with a Mac with an Intel processor. Those are free sooner, and GitHub gives up
+# a job that has waited for a quarter of an hour: "sign" then has to be agreed to again.
+#
+# A release calls it with sign: true. The secrets lie in the environment "mac-signing" (packaging/mac/README.md). Whoever calls has to pass them on
+# all the same: GitHub says nothing when they are not, they are empty then.
+name: Mac
+
+on:
+  workflow_call:
+    inputs:
+      sign: { type: boolean, default: false }
+      walk: { type: boolean, default: false }
+    secrets:
+      MAC_CERT_P12: { required: false }
+      MAC_CERT_PASSWORD: { required: false }
+      MAC_NOTARY_KEY: { required: false }
+      MAC_NOTARY_KEY_ID: { required: false }
+      MAC_NOTARY_ISSUER: { required: false }
+  workflow_dispatch:
+    inputs:
+      sign: { type: boolean, default: false, description: Sign it with the certificate for releases }
+      walk: { type: boolean, default: true, description: The long walk through the finished program }
+  pull_request:
+    paths: ["packaging/mac/**", "packaging/licences*", "khubin/host/**", "tests/real/mac_app.py", ".github/workflows/mac.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { enable-cache: false }
+      - name: Put the app together
+        run: |
+          export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"        # for the icon
+          python3 packaging/mac/build.py
+      - name: Sign it ad hoc
+        run: |
+          packaging/mac/sign.sh dist/Khubin.app -
+          ditto -c -k --keepParent dist/Khubin.app app.zip
+      - if: ${{ !inputs.sign }}
+        run: uv run --no-project --python 3.12 --with dmgbuild==2.0.0 packaging/mac/make_dmg.py dist/Khubin.app Khubin-mac.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.sign && 'mac-app' || 'Khubin-mac' }}
+          path: ${{ inputs.sign && 'app.zip' || 'Khubin-mac.dmg' }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  sign:
+    needs: build
+    if: inputs.sign
+    runs-on: macos-15-intel
+    timeout-minutes: 120                        # Apple's check can take its time
+    environment: mac-signing                    # the secrets exist nowhere else
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, sparse-checkout: packaging/mac }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: mac-app }
+      - name: Sign
+        env:
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          MAC_NOTARY_KEY: ${{ secrets.MAC_NOTARY_KEY }}
+          MAC_NOTARY_KEY_ID: ${{ secrets.MAC_NOTARY_KEY_ID }}
+          MAC_NOTARY_ISSUER: ${{ secrets.MAC_NOTARY_ISSUER }}
+        run: |
+          ditto -x -k app.zip .
+          packaging/mac/sign_release.sh Khubin.app
+          rm app.zip
+          ditto -c -k --keepParent Khubin.app app.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: mac-app-signed, path: app.zip, if-no-files-found: error, compression-level: 0, retention-days: 3 }
+
+  image:
+    needs: sign
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, sparse-checkout: packaging/mac }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { enable-cache: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: mac-app-signed }
+      - run: |
+          ditto -x -k app.zip .
+          uv run --no-project --python 3.12 --with dmgbuild==2.0.0 packaging/mac/make_dmg.py Khubin.app Khubin-mac.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: Khubin-mac, path: Khubin-mac.dmg, if-no-files-found: error, compression-level: 0, retention-days: 30 }
+
+  prove:
+    needs: [build, image]
+    if: always() && needs.build.result == 'success' && (needs.image.result == 'success' || (needs.image.result == 'skipped' && !inputs.sign))
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-15, macos-26, xcode-27]  # xcode-27 is macOS 27; there is no label with that name
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: Khubin-mac }
+      - run: python3 -u tests/real/mac_app.py Khubin-mac.dmg out
+        env: { KHUBIN_REAL_DESKTOP: "yes" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "mac-seen-${{ matrix.system }}", path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  walk:
+    needs: prove
+    if: ${{ !cancelled() && inputs.walk && needs.prove.result == 'success' }}     # without the first it is left out together with "sign"
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-15, macos-26]            # GitHub's macOS 27 cannot show web pages, and so nothing of ours
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.14" }
+      - run: python -m pip install --disable-pip-version-check -q -r packaging/mac/requirements.in
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: Khubin-mac }
+      - run: python -u -m tests.real.mac_use Khubin-mac.dmg out
+        timeout-minutes: 35
+        env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONFAULTHANDLER: "1" }
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: models, key: "models-${{ hashFiles('tools/fetch_*.py', 'khubin/core/eyes.py') }}", enableCrossOsArchive: true }
+      - name: Choose somebody else for the speech, in Settings > Voice
+        timeout-minutes: 8
+        run: |
+          python tools/fetch_ears_model.py
+          python -u -m tests.real.voice_page out/voice
+        env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONFAULTHANDLER: "1", KHUBIN_MODELS: "${{ github.workspace }}/models" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "walk-${{ matrix.system }}", path: out, if-no-files-found: ignore, retention-days: 30 }

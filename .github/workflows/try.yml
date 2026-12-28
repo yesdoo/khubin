@@ -1,0 +1,9 @@
+name: The download for the Mac, made on other machines
+on: { push: { branches: [try-maclabels] } }
+permissions: { contents: read }
+jobs:
+  mac:
+    uses: ./.github/workflows/mac.yml
+    with: { sign: false, walk: false }
+  update:
+    uses: ./.github/workflows/update.yml

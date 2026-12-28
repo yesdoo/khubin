@@ -1,0 +1,21 @@
+/* Widgets of the office applications, see work.js. */
+.tk { width: 18px; height: 18px; border: 1.5px solid #98a2b3; border-radius: 5px; background: #fff; display: inline-grid; place-items: center; cursor: pointer; flex: none; vertical-align: middle }
+.tk:hover { border-color: var(--accent) } .tk svg { width: 14px; height: 14px; stroke: #fff; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round }
+.tk.on, .tk.part { background: var(--accent); border-color: var(--accent) } .tk.part::after { content: ""; width: 9px; height: 2px; background: #fff }
+.round { width: 18px; height: 18px; border: 1.5px solid #98a2b3; border-radius: 50%; flex: none; display: inline-grid; place-items: center } .chosen .round { border-color: var(--accent) }
+.chosen .round::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--accent) }
+.pop { position: absolute; z-index: 90; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 34px rgba(15, 23, 42, .2); padding: 6px; max-height: 340px; overflow: auto }
+.pop .opt { padding: 8px 12px; border-radius: 7px; cursor: pointer; display: flex; gap: 10px; align-items: center; white-space: nowrap } .pop .opt:hover { background: var(--soft) }
+.pop .opt.make { color: var(--accent); border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px }
+.cal { padding: 12px; user-select: none } .cal .top { display: flex; align-items: center; justify-content: space-between; font-weight: 600; margin-bottom: 8px; gap: 12px }
+.cal .top [data-go] { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; font-size: 18px } .cal .top [data-go]:hover { background: var(--soft) }
+.cal .days { display: grid; grid-template-columns: repeat(7, 36px); text-align: center } .cal .days i { font-style: normal; font-size: 12px; color: var(--quiet); padding: 4px 0 }
+.cal .days b { font-weight: 400; height: 34px; display: grid; place-items: center; border-radius: 8px; cursor: pointer } .cal .days b:hover { background: var(--soft) } .cal .days b.out { color: #b6bec9 }
+.cal .days b.off { color: #c9cfd8; cursor: default; background: none } .cal .days b.at { background: var(--accent); color: #fff } .cal .days b.in { background: var(--soft); border-radius: 0 }
+.cal .days b.today { box-shadow: inset 0 0 0 1.5px var(--accent) }
+.pick { border: 1px solid #cdd3dd; border-radius: 8px; background: #fff; padding: 8px 11px; line-height: 1.45; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px }
+.pick:hover { border-color: #aab3c0 } .pick .none { color: #98a2b3 }
+.veil { position: fixed; inset: 0; background: rgba(15, 23, 42, .42); z-index: 70; display: grid; place-items: center }
+.dlg { background: #fff; border-radius: 14px; box-shadow: 0 24px 70px rgba(15, 23, 42, .4); max-width: calc(100vw - 40px) }
+.dlg .in { padding: 22px 24px; display: grid; gap: 14px } .dlg .foot { padding: 14px 24px; border-top: 1px solid var(--line); display: flex; gap: 10px; justify-content: flex-end }
+.f { display: grid; gap: 6px; align-content: start } .f > b { font-size: 14px } .f.bad .pick, .f.bad input, .f.bad select { border-color: var(--bad) !important; background: #fff8f7 !important }
