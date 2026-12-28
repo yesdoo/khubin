@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Prices</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>
+:root { --accent: #0f5e9c; --soft: #e4f0fa } .page { max-width: 1500px } .hold { overflow: auto; max-height: 560px; margin-top: 18px } table { border-collapse: separate; border-spacing: 0 } th, td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); height: 42px; padding: 0 12px; min-width: 168px; font-size: 14px; background: #fff } th { position: sticky; top: 0; background: #f4f7fa; z-index: 2; font-size: 13px; text-align: right }
+th:first-child, td:first-child { position: sticky; left: 0; min-width: 240px; z-index: 3; box-shadow: 2px 0 5px rgba(15, 23, 42, .09) } th:first-child { z-index: 4; text-align: left } td:first-child { font-weight: 600 } td.p { text-align: right; cursor: pointer } td.p:hover { background: var(--soft) } td input { text-align: right; padding: 4px 8px !important }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ร</span><span id="brand"></span></span></header><div class="page"><h1 id="h"></h1><p class="quiet" id="sub"></p><div class="card hold" id="hold"></div></div>
+<script>
+let S, at = null; document.title = t("ราคาตามลูกค้า – บ้านเรา ออโตเมชัน", "Prices by customer – Baanrao Automation"); $("#brand").textContent = t("ราคาตามลูกค้า", "Prices by customer"); $("#h").textContent = t("ราคาขายต่อหน่วย", "Prices per unit"); $("#sub").textContent = t("คลิกช่องเพื่อแก้ กด Enter เพื่อบันทึก", "Click a cell to change it, Enter keeps it");
+function draw() {
+  $("#hold").firstElementChild?.remove(); const top = $("#hold").scrollTop, left = $("#hold").scrollLeft;
+  $("#hold").innerHTML = `<table><thead><tr><th>${t("สินค้า", "Item")}</th>${S.customers.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${Object.entries(S.prices).map(([k, row]) => `<tr><td>${k}</td>${row.map((v, c) => `<td class="p" data-at="${k}|${c}">${at === `${k}|${c}` ? `<input value="${v}">` : v.toLocaleString()}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  $("#hold").scrollTo(left, top); $$("[data-at]").forEach(d => d.onclick = () => { if (at === d.dataset.at) return; const x = $("#hold").scrollLeft, y = $("#hold").scrollTop; at = d.dataset.at; draw(); $("#hold").scrollTo(x, y); const i = $("td input"); i.focus({ preventScroll: true }); i.select(); });
+  const i = $("td input"); if (i) i.onkeydown = async e => { const x = $("#hold").scrollLeft, y = $("#hold").scrollTop; if (e.key === "Escape") at = null; else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); const [k, c] = at.split("|"); at = null; try { await act("price", { item: k, customer: +c, price: i.value }); S = await get(); toast(t("บันทึกราคาแล้ว", "Price saved")); } catch (x) { toast(x.message); } } else return; draw(); $("#hold").scrollTo(x, y); };
+}
+get().then(s => { S = s; draw(); });
+</script></body></html>

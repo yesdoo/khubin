@@ -1,0 +1,58 @@
+name: Signing on a Mac with an Intel processor
+on: { push: { branches: [try-sign] } }
+permissions: { contents: read, actions: read }
+defaults: { run: { shell: bash } }
+jobs:
+  sign:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: The app of the release that waits, as its own job gets it
+        run: gh run download 52283336536 -R yesdoo/khubin -n mac-app && ls -la
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: A certificate that is thrown away
+        run: |
+          packaging/mac/make_certificate.sh "$RUNNER_TEMP/cert" > /dev/null
+          cp "$RUNNER_TEMP/cert/certificate.sha256" packaging/mac/certificate.sha256
+      - name: Sign
+        run: |
+          export MAC_CERT_P12="$(cat "$RUNNER_TEMP/cert/khubin.p12.base64")" MAC_CERT_PASSWORD="$(cat "$RUNNER_TEMP/cert/password.txt")"
+          ditto -x -k app.zip .
+          time packaging/mac/sign_release.sh Khubin.app
+          rm app.zip
+          ditto -c -k --keepParent Khubin.app app.zip
+          sw_vers; uname -m
+          codesign --display --verbose=4 Khubin.app 2>&1 | head -30
+          file Khubin.app/Contents/MacOS/Khubin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: mac-app-signed, path: app.zip, if-no-files-found: error, compression-level: 0, retention-days: 3 }
+  image:
+    needs: sign
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, sparse-checkout: packaging/mac }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { enable-cache: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: mac-app-signed }
+      - run: |
+          ditto -x -k app.zip .
+          uv run --no-project --python 3.12 --with dmgbuild==2.0.0 packaging/mac/make_dmg.py Khubin.app Khubin-mac.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: Khubin-mac, path: Khubin-mac.dmg, if-no-files-found: error, compression-level: 0, retention-days: 3 }
+  prove:
+    needs: image
+    strategy: { fail-fast: false, matrix: { system: [macos-15, macos-26, xcode-27] } }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: Khubin-mac }
+      - run: python3 -u tests/real/mac_app.py Khubin-mac.dmg out
+        env: { KHUBIN_REAL_DESKTOP: "yes" }

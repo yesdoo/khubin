@@ -1,0 +1,228 @@
+/* The bar: one capsule that changes its shape, and the sheets that come out from under it. */
+@property --w { syntax: "<length>"; inherits: false; initial-value: 300px; }
+@property --h { syntax: "<length>"; inherits: false; initial-value: 44px; }
+
+html, body { background: transparent; overflow: hidden; }
+
+body { --anchor: .5; --edge: 12px; }
+
+/* Everything hangs from the top. --anchor says which edge stays put when something grows: 0 left, 1 right. */
+#capsule, .sheet {
+  position: absolute;
+  width: var(--w);
+  height: var(--h);
+  left: calc(var(--edge) + var(--anchor) * (100% - 2 * var(--edge) - var(--w)));
+  background: var(--solid);
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 1px var(--rim), var(--shade);
+}
+
+#capsule {
+  top: 10px;
+  z-index: 2;
+  overflow: hidden;
+  transition: --w var(--morph), --h var(--morph), border-radius var(--morph), opacity .06s linear, transform .14s var(--ease);
+}
+.typing #capsule { transition-duration: .12s, .12s, .12s, .06s, .14s; }
+/* What is typed goes here now, and not into the program below. The other fields show it the same way. */
+.typing.focused #capsule { box-shadow: inset 0 0 0 1.5px var(--accent), var(--shade); }
+.away #capsule { opacity: 0; transform: translateY(-8px); }
+.away .sheet { opacity: 0 !important; }
+/* A hidden window keeps the page still, so whatever changed in the meantime must not begin to move when it opens. */
+.arriving #capsule { transition: opacity .06s linear, transform .14s var(--ease); }
+.arriving #capsule *, .arriving .sheet { transition: none !important; }
+
+/* Windows cuts our window itself into the parts that take the mouse, with a few px around them. A wide shadow would end there as if with a knife. */
+.shaped { --shade: 0 1px 2px rgb(0 0 0 / .45); }
+.shaped #fold { box-shadow: inset 0 0 0 1px var(--rim), var(--shade); }
+
+/* ---- our mark, which also shows what is going on */
+
+#sign { position: absolute; isolation: isolate; left: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; transition: transform var(--morph); }
+#sign > * { grid-area: 1 / 1; }
+#sign .mark, #sign .icon { transition: opacity .14s linear, transform .2s var(--ease); }
+#sign .icon { opacity: 0; transform: scale(.5); }
+#sign .icon.check { color: var(--good); }
+.good #sign .check { opacity: 1; transform: none; }
+.good #sign .mark { opacity: 0; transform: scale(.5); }
+
+#halo { z-index: -1; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); opacity: 0; transform: scale(var(--level, 1)); transition: transform .09s linear, opacity .2s linear; }
+.hearing:not(.good) #halo { opacity: .3; }
+
+.mark .front, .mark .back { transition: transform .2s var(--ease); }
+.busy .mark .front { animation: sway 1.1s ease-in-out infinite alternate; }
+.busy .mark .back { animation: sway 1.1s ease-in-out -.45s infinite alternate; }
+@keyframes sway { from { transform: translate(-1.1px, -1.1px); } to { transform: translate(1.3px, 1.3px); } }
+
+/* It waits for the person: the AI's arrowhead is only an outline. */
+.waiting .mark .back path { fill: transparent; }
+
+/* ---- text field */
+
+#field {
+  position: absolute; left: 44px; top: 10.5px; height: 24px; padding: 0; border: 0; background: none; resize: none;
+  overflow: hidden; line-height: 24px; overflow-wrap: anywhere; caret-color: var(--accent);
+}
+#field.long { overflow-y: auto; }
+
+/* The field and the words share one place: the one that leaves goes first, then the other one comes. What comes is
+   "visible" at once, because the keyboard cannot be given to a hidden field. */
+#field, #line { opacity: 0; visibility: hidden; transition: opacity .07s linear, visibility 0s .07s; }
+.field #field, .line #line { opacity: 1; visibility: visible; transition: opacity .1s linear .07s, visibility 0s; }
+.typing #field { visibility: visible; }                         /* what is heard, and the steps, may take its place, but not the keyboard */
+
+/* ---- what is going on, in words */
+
+#line {
+  position: absolute; left: 44px; right: calc(var(--buttons) + 16px); top: .5px; bottom: -.5px;
+  display: grid; grid-template: auto / minmax(0, 1fr) auto; align-content: center; align-items: baseline;
+}
+.line #capsule { cursor: text; }
+
+/* The padding is taken back by the margin: marks above and below the letters may stick out without being cut. */
+#words { overflow: hidden; white-space: nowrap; padding-block: 5px; margin-block: -5px; }
+#words > span { display: block; overflow: hidden; padding-block: 5px; margin-block: -5px; }
+/* Only for words that stay too long: in a capsule that is still growing the dots would run along behind the letters. */
+.cut #words > span, .cut #sub { text-overflow: ellipsis; }
+/* WebKit shows cut words whole in a tooltip, which stays while the mouse rests: it lay on the answer long after that step. */
+#words > span, #sub { pointer-events: none; }
+#words > .tail { display: flex; justify-content: flex-end; }
+#words > .tail.short { justify-content: flex-start; }
+#words > .tail:not(.short) { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
+#words .tail bdi { flex: none; white-space: pre; }              /* the space between what is settled and what is not belongs to one of them */
+#words .open { color: var(--quiet); }
+/* Something is still coming. With a quick recogniser it is there before anybody sees the dots. */
+#words .more { display: flex; align-items: center; gap: 3px; margin-left: 6px; animation: arrive .16s var(--ease) .3s backwards; }
+#words .more i { width: 3px; height: 3px; border-radius: 50%; background: var(--quiet); animation: beat .7s ease-in-out infinite alternate; }
+#words .more i + i { animation-delay: -.93s; }                  /* a third of the way to and fro behind each other: one is always bright */
+#words .more i + i + i { animation-delay: -.47s; }
+#words > .new { animation: arrive .16s var(--ease); }
+@keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
+#step { margin-left: 10px; font-size: 13px; color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#sub { grid-column: 1 / -1; font-size: 13px; line-height: 18px; color: var(--quiet); white-space: nowrap; overflow: hidden; padding-bottom: 3px; margin: -3px 0 -3px; }
+#sub:empty, #step:empty { display: none; }
+
+/* ---- buttons */
+
+#buttons { position: absolute; right: 6px; bottom: var(--foot, 6px); display: flex; align-items: center; transition: bottom var(--morph), opacity .12s linear .07s; }
+.round {
+  width: 32px; height: 32px; margin-left: 4px; border-radius: 50%; display: grid; place-items: center; flex: none; overflow: hidden; color: var(--text);
+  transition: width .18s var(--ease), margin .18s var(--ease), opacity .12s linear, transform .18s var(--ease), background-color .1s linear, color .1s linear, visibility .18s;
+}
+.round.slim { width: 26px; border-radius: 13px; }
+.round:is(:hover, .hover) { background: var(--fill-more); }
+.round:active { transform: scale(.92); }
+#buttons .off { width: 0; margin-left: 0; opacity: 0; transform: scale(.5); visibility: hidden; }
+.accent { background: var(--accent); color: var(--on-accent); }
+.round.accent:is(:hover, .hover) { background: color-mix(in srgb, var(--accent), white 16%); }
+.halt { background: color-mix(in srgb, var(--stop) 20%, transparent); color: var(--bad); }
+.halt:is(:hover, .hover) { background: var(--stop); color: #fff; }
+#more { color: var(--quiet); }
+#more:is(:hover, .hover), .menu #more { color: var(--text); }
+#mic.on { color: var(--accent); }
+#mic.deaf { color: var(--quiet); }
+.newer #more::after, .warned #more::after { content: ""; position: absolute; width: 7px; height: 7px; margin: -16px 0 0 12px; border-radius: 50%; background: var(--accent); }
+.warned #more::after { background: var(--warn); }
+
+#fold {
+  position: absolute; top: 18px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--text); background: var(--solid);
+  box-shadow: inset 0 0 0 1px var(--rim), 0 3px 8px rgb(0 0 0 / .3); opacity: 0; transform: scale(.6); visibility: hidden;
+  transition: opacity .12s linear, transform .16s var(--ease), visibility .16s;
+}
+#fold.on { opacity: 1; transform: none; visibility: visible; }
+#fold:is(:hover, .hover) { background: color-mix(in srgb, var(--solid), var(--text) 18%); }
+#fold .icon { width: 16px; height: 16px; stroke-width: 2; }
+
+/* ---- minimised while something runs */
+
+.badge #capsule { border-radius: 27px; cursor: pointer; }
+.badge #sign { transform: translate(5px, 5px) scale(1.36); }
+.badge #buttons { visibility: hidden; opacity: 0; transition: none; }      /* when it opens they come late: until there is room they would lie on the mark */
+/* In the corner that the two arrowheads leave free. */
+#dot { width: 9px; height: 9px; border-radius: 50%; margin: -19px -19px 0 0; background: var(--accent); opacity: 0; transform: scale(.3); transition: opacity .12s linear, transform .2s var(--ease); }
+.badge.busy #dot, .badge.waiting #dot, .badge.hearing #dot, .badge.bad #dot { opacity: 1; transform: none; }
+.badge.busy #dot { animation: beat 1.1s ease-in-out infinite alternate; }
+@keyframes beat { from { opacity: .35; } }
+.badge.waiting #dot { background: var(--warn); }
+.badge.bad #dot { background: var(--stop); }
+/* In the other free corner: whose microphone it is. When the bar is open, the button says that. */
+#sign :is(.phone, .laptop) { margin: 0 0 -19px -17px; stroke-width: 1.8; }
+.badge.phone #sign .phone, .badge.laptop #sign .laptop { opacity: 1; transform: none; }
+
+/* ---- sheets: what is said, asked or offered below the capsule */
+
+.sheet { --w: 420px; z-index: 1; opacity: 0; visibility: hidden; transform: translateY(-14px); overflow: hidden;
+  transition: opacity .13s linear, transform var(--morph), top var(--morph), visibility 0s .13s; }
+.sheet.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+
+#bubble { height: auto; width: max-content; max-width: 420px; padding: 10.5px 18px 9.5px; border-radius: 22px; cursor: pointer; white-space: pre-line; overflow-wrap: anywhere; overflow-y: auto; }
+#card { height: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+/* What has to be pressed or filled in is always there. Texts give way and scroll. Their padding is taken back by the margin:
+   letters and their marks may stick out a little. */
+#card > * { flex: none; }
+#card > .head { flex-shrink: 1; min-height: 24px; }
+#card > :is(.note, .hint) { flex-shrink: 1; min-height: 34px; }
+#card > .thing { flex-shrink: 1; min-height: 38px; }
+.note, .hint, .head > :last-child { overflow-y: auto; padding: 5px 2px; margin: -5px -2px; }
+.head > :last-child { align-self: stretch; }
+
+.head { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; overflow-wrap: anywhere; text-wrap: pretty; }
+.head .badge-icon { flex: none; width: 32px; height: 32px; margin: -4px 0 -4px -2px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.head.careful .badge-icon { background: color-mix(in srgb, var(--warn) 17%, transparent); color: var(--warn); }
+.head.wrong .badge-icon { background: color-mix(in srgb, var(--stop) 18%, transparent); color: var(--bad); }
+.head > :last-child { flex: 1; min-width: 0; }
+
+.thing { position: relative; border-radius: 12px; background: var(--fill); font-size: 14px; line-height: 22px; min-height: 0; display: flex; }
+.thing > div { flex: 1; min-width: 0; max-height: 238px; padding: 9px 12px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.thing .where { font-size: 13px; line-height: 20px; color: var(--quiet); }
+.thing.code { font: 13px/20px var(--mono); }
+.thing.code p { margin: 0; min-height: 20px; padding-left: 14px; text-indent: -14px; }
+.thing.code span { display: inline-block; max-width: 100%; text-indent: 0; vertical-align: top; }
+.thing.code .many { counter-reset: line; }
+.thing.code .many p { counter-increment: line; position: relative; padding-left: 42px; }
+.thing.code .many p::before { content: counter(line); position: absolute; left: 0; width: 18px; text-align: right; text-indent: 0; color: var(--quiet); }
+.thing mark { border-radius: 3px; padding: 0 2px; background: var(--warn); color: var(--on-accent); }
+.thing::after { content: ""; position: absolute; inset: auto 0 0; height: 44px; border-radius: 0 0 12px 12px; background: linear-gradient(transparent, var(--solid)); opacity: 0; pointer-events: none; transition: opacity .12s linear; }
+.thing.more::after { opacity: .92; }
+.thing .round { margin: 3px 3px 3px -8px; }
+.thing .below { z-index: 1; position: absolute; right: 10px; bottom: 8px; padding: 0 10px; border: 0; border-radius: 12px; font: 13px/24px var(--font); background: var(--text); color: var(--solid); }
+.thing .below[hidden] { display: none; }
+
+.count { display: flex; align-items: center; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.count svg { transform: rotate(-90deg); }
+.count circle { fill: none; stroke-width: 2.6; stroke: var(--line); }
+.count .left { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 1 1; transition: stroke-dashoffset 1s linear; }
+
+.tick { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 22px; cursor: pointer; }
+.tick input { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 2px 0; border-radius: 6px; border: 1.6px solid var(--quiet); display: grid; place-items: center; cursor: pointer; }
+.tick input:checked { background: var(--accent); border-color: var(--accent); }
+.tick input:checked::after { content: ""; width: 9px; height: 5px; margin-top: -2px; border: solid var(--on-accent); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+
+.choices { display: flex; gap: 8px; }
+.word { flex: 1; min-width: 0; height: 40px; padding: 0 16px; border-radius: 20px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--fill); transition: background-color .1s linear, opacity .2s linear; }
+.word:is(:hover, .hover) { background: var(--fill-more); }
+.word.accent { background: var(--accent); }
+.word.accent:is(:hover, .hover) { background: color-mix(in srgb, var(--accent), white 16%); }
+.word:active { transform: scale(.98); }
+.fresh .word { opacity: .45; cursor: default; }
+kbd { display: none; padding: 0 6px; border-radius: 5px; font: 500 12px/18px var(--font); background: rgb(var(--ink) / .14); }
+.accent kbd { background: rgb(18 21 28 / .16); }
+.focused:not(.draft):not(:has(button:focus)) .choices kbd { display: block; }        /* Enter belongs to a button that has the focus */
+
+.answer { display: flex; align-items: flex-end; border-radius: 20px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); padding: 4px; }
+.answer:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.answer textarea { flex: 1; height: 24px; margin: 4px 0 4px 10px; padding: 0; border: 0; background: none; resize: none; overflow: hidden; overflow-wrap: anywhere; caret-color: var(--accent); }
+.answer .round { margin-left: 6px; }
+.answer .round:disabled { background: transparent; color: var(--quiet); cursor: default; }
+.hint { color: var(--quiet); overflow-wrap: anywhere; }
+.note { overflow-wrap: anywhere; }
+
+#menu { --w: 256px; left: auto; right: auto; height: auto; padding: 8px; border-radius: 18px; z-index: 3; }
+#menu button { width: 100%; height: 40px; padding: 0 10px; border-radius: 11px; display: flex; align-items: center; gap: 12px; text-align: left; }
+#menu button:is(:hover, .hover), #menu button:focus-visible { background: var(--fill); outline: none; }
+#menu .icon { color: var(--quiet); }
+#menu span { flex: 1; }
+#menu small { font-size: 13px; color: var(--quiet); }
+#menu .usage { padding: 10px 10px 8px; margin-top: 6px; border-top: 1px solid var(--line); }
+
+#ruler { position: absolute; left: 0; top: 0; visibility: hidden; white-space: pre; pointer-events: none; }
