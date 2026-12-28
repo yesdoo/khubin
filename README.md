@@ -74,7 +74,7 @@ not pay for a key. The prices are our estimates of 26 December 2026. Khubin show
 5. **Talk instead of typing.** Speech becomes text on your computer. The first time this needs a download of 680 MB, which runs in the background.
    In Settings > Voice you set how much silence turns the microphone off, and how sensitive it is, for instance while a television is on. You can also choose another speech recognition there, a service or [a computer in your own network](docs/speech-at-home.md); then the sound [goes there](PRIVACY.md#if-you-choose-another-speech-recognition).
 
-**From your phone, or another Mac:** Settings > Use from a phone or Mac. You see this screen there and talk into that device, through [Tailscale](https://tailscale.com). While Khubin listens to it, the bar on your computer shows a telephone.
+**From your phone, or another Mac:** Settings > Use from a phone or Mac. You see this screen there and talk into that device, through [Tailscale](https://tailscale.com). While Khubin listens to a phone, the bar on your computer shows a telephone.
 
 ## What you can say
 
