@@ -27,6 +27,7 @@ NAME = "mac"
 COMMAND = "super"               # so the driver and the settings call the key marked Cmd
 SHELL = "zsh"
 MIC_SETTINGS = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+LAN_REFUSED = 65                # EHOSTUNREACH as a Mac counts it. No address opens the list with this switch: neither 15 nor 26 nor 27 has one
 SECRET_PLACE = ("ไฟล์ที่มีแต่คุณที่เปิดได้", "a file that only you can read")
 OLDEST = 15                     # macOS
 
@@ -66,6 +67,11 @@ TEXTS: dict[str, tuple[str, str]] = {
                                 f"Switch Khubin on in {_PRIVACY[1]} > Accessibility, then press “Try again”"),
     "mic_denied": (f"macOS ยังไม่ให้คู่บินใช้ไมโครโฟน เปิดได้ใน {_PRIVACY[0]} > ไมโครโฟน ระหว่างนี้พิมพ์สั่งได้",
                    f"macOS does not let Khubin use the microphone. Allow it in {_PRIVACY[1]} > Microphone. Until then you can type"),
+    "lan_refused": ("macOS ยังไม่ให้คู่บินต่อกับเครื่องอื่นในเครือข่ายของคุณ", "macOS does not let Khubin reach other computers in your network yet"),
+    "lan_refused_sub": (f"ถ้า macOS ถามอยู่ กด “อนุญาต” ถ้าไม่ถาม เปิดสวิตช์ข้าง Khubin ใน {_PRIVACY[0]} > เครือข่ายในพื้นที่ ถ้าเปิดอยู่แล้ว ให้ปิดแล้วเปิดใหม่",
+                        f"If macOS is asking, press “Allow”. If not, switch Khubin on in {_PRIVACY[1]} > Local Network; if it is on already, switch it off and on again"),
+    "lan_name_sub": (f"ดูว่าเครื่องนั้นเปิดอยู่ ชื่อถูกต้อง และสวิตช์ข้าง Khubin เปิดอยู่ใน {_PRIVACY[0]} > เครือข่ายในพื้นที่",
+                     f"Is that computer on, is the name right, and is Khubin switched on in {_PRIVACY[1]} > Local Network?"),
     # `khubin doctor`
     "system": ("macOS", "macOS"),
     "system_too_old": ("macOS รุ่นนี้เก่าเกินไป", "This macOS is too old"),

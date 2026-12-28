@@ -27,6 +27,7 @@ NAME = "linux"
 COMMAND = "ctrl"
 SHELL = "bash"
 MIC_SETTINGS = ""
+LAN_REFUSED = 0
 SECRET_PLACE = ("พวงกุญแจของเดสก์ท็อป", "the keyring of the desktop")
 NICE = -10                      # ordinary programs have 0; RealtimeKit allows down to -15
 

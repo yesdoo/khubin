@@ -14,7 +14,7 @@ from .keys import on_a_desk  # noqa: F401  (the bench asks the file of a brain f
 from .net import tidy
 from .openai_key import KEEPS_THE_KEY, KeyBrain, for_service
 from .openai_protocol import KNOWN, Profile, ServiceError, listed, service_for
-from .way import GONE, GOOD, NOT_SAVED, Step, Taken, Tell, Way, of_another, refused
+from .way import GONE, GOOD, NOT_SAVED, Step, Taken, Tell, Way, of_another, once_allowed, refused
 
 # These have learned to point from 0 to 1000 across and down. Qwen2.5 counts in pixels.
 COUNTS_TO_1000 = re.compile(r"qwen-?3|qwen-?4|internvl|ui-?venus|gui-?owl|holo-?\d|gemini|gemma-?[34]|deepseek", re.I)
@@ -67,7 +67,7 @@ class Other(Way):
         about = {"address": s.base, "model": model, "grid": bool(COUNTS_TO_1000.search(model))}
         tell(Step(("กำลังต่อกับ " + s.name, "Connecting to " + s.name)))
         try:
-            there = await listed(s, key)
+            there = await once_allowed(lambda: listed(s, key), tell)
         except ServiceError as e:
             return refused(e)
         # those that can see; first the ones that have in their name what was typed

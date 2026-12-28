@@ -34,6 +34,7 @@ OURS = frozenset("""
     code full order time
     chatgpt claude openai gemini other local good model consent signed_out damaged no_room no_folder no_build no_memory crashed slow declined cancelled timed_out no_plan
     hello look aim act remember settle point focused apps hotkey give_back stream alive
+    openrouter key credit budget own_budget rate server privacy policy region verify certificate not_running lan name address request size line deaf loading
 """.split())
 
 PARTS = r"(driver|ui|ears|eyes|a11y)"
@@ -57,6 +58,7 @@ KNOWN: tuple[tuple[str, str], ...] = (
     (r"models: the (ears|eyes) are here$", "models: {0} here"),
     (r"models: the (ears|eyes) could not be fetched: (\w+)", "models: {0} failed, {1}"),
     (r"connecting (\w+): (\w+)$", "connecting {0}: {1}"),
+    (r"hearing (\w+): (\w+)$", "hearing {0}: {1}"),
     (r"problem (\w+): ", "problem {0}"),
     (r"settings: ", "settings could not be read"),
     (r"settings could not be saved\b", "settings could not be saved"),

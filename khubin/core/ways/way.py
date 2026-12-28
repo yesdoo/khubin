@@ -1,8 +1,10 @@
 """What the settings can ask of a way to an AI."""
 from __future__ import annotations
 
+import asyncio
+import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, ClassVar, Mapping
+from typing import Any, Awaitable, Callable, ClassVar, Mapping, TypeVar
 
 from ... import host
 from ..brain import Both, Brain, BrainError
@@ -36,7 +38,9 @@ class Consent:
     says: Both
 
 
+T = TypeVar("T")
 Tell = Callable[[Step], None]
+THEY_DECIDE, AGAIN = 120.0, 1.0         # seconds that a person has for a question of macOS or a way through its settings, and between two tries
 ASKING: Both = ("กำลังลองถามหนึ่งคำถาม", "Asking one question to try it")
 
 
@@ -98,13 +102,31 @@ def refused(e: BrainError, kept: bool = False, **about: Any) -> Taken:
     return Taken(kept, e.says or TEXTS[code], e.fix or ("" if e.code == "limit" else TEXTS.get(code + "_sub", "")), e.code, about)
 
 
+async def once_allowed(work: Callable[[], Awaitable[T]], tell: Tell) -> T:
+    """For what may be on another computer in the local network. macOS asks the person at the first try, and refuses that one and all others until they have
+    said yes, there or in its settings. So go on trying: then nobody has to press our button again. Until then it does not find a name any more either."""
+    refused, end = None, time.monotonic() + THEY_DECIDE
+    while True:
+        try:
+            return await work()
+        except BrainError as e:
+            about = getattr(e, "about", "")
+            refused = e if about == "lan" else refused
+            if not refused or about not in ("lan", "name"):
+                raise
+            if time.monotonic() > end:
+                raise refused from None
+        tell(Step((f"{refused.says[0]} {refused.fix[0]}", f"{refused.says[1]}. {refused.fix[1]}")))
+        await asyncio.sleep(AGAIN)
+
+
 GOOD: Both = ("ใช้ได้แล้ว", "It works")
 NOT_SAVED: Both = ("ใช้ได้แล้ว แต่บันทึกไม่ได้ ดูว่าดิสก์เต็มหรือไม่", "It works, but could not be saved. Is the disk full?")
 GONE: Both = ("เลิกเชื่อมต่อแล้ว", "Disconnected")
 
 # How keys begin. Only what cannot be anything else: "sk-" alone is used by many.
 WHOSE = (("sk-ant-", "Claude"), ("sk-or-", "OpenRouter"), ("sk-proj-", "OpenAI"), ("sk-svcacct-", "OpenAI"), ("gsk_", "Groq"), ("xai-", "xAI"), ("AIza", "Google Gemini"),
-         ("AQ.", "Google Gemini"))
+         ("AQ.", "Google Gemini"), ("pxa_", "Paxa Labs"))
 
 
 def of_another(key: str, name: str) -> Taken | None:
