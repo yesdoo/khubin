@@ -73,7 +73,7 @@ class Other(Way):
         # those that can see; first the ones that have in their name what was typed
         others = sorted((m for m, sees in there.items() if sees and m != model), key=lambda m: (model.lower() not in m.lower(), m))
         if not model:
-            return Taken(False, ("เลือกโมเดล", "Choose a model"), code="model", choices=others)
+            return Taken(False, ("เลือกรุ่นที่จะใช้", "Choose a model"), code="model", choices=others)
         before = await asyncio.to_thread(keys.read, secret)
         saved = await asyncio.to_thread(keys.keep, secret, key) if key else True
         kept = False
@@ -108,7 +108,7 @@ class Other(Way):
             if v.good or not again or not v.other_way:
                 break
             grid = not grid
-        return (Taken(True, GOOD) if v.good else Taken(False, v.says, ("เลือกโมเดลอื่น", "Choose another model"), "unknown")), grid
+        return (Taken(True, GOOD) if v.good else Taken(False, v.says, ("เลือกรุ่นอื่น", "Choose another model"), "unknown")), grid
 
     async def disconnect(self, about: Mapping[str, Any]) -> Taken:
         if address := about.get("address"):

@@ -161,13 +161,13 @@ class Local(Way):
                     return Taken(False, *NOT_THERE, code="network")
                 there, model = [m.id for m in r.seeing()], given.get("model", "").strip()
                 if not model:
-                    return Taken(False, ("เลือกโมเดล", "Choose a model"), code="model", choices=there or [TO_FETCH[r.kind]] if r.kind in TO_FETCH else there)
+                    return Taken(False, ("เลือกรุ่นที่จะใช้", "Choose a model"), code="model", choices=there or [TO_FETCH[r.kind]] if r.kind in TO_FETCH else there)
                 if not any(m.id == model for m in r.models):
                     model = await programs.pull(r, model, fetched)
                     r = await programs.look(address) or r
                 if any(m.id == model and m.away for m in r.models):         # it looks like every other one in Ollama
-                    return Taken(False, ("โมเดลนี้รันบนเซิร์ฟเวอร์ของคนอื่น ภาพหน้าจอจะออกจากเครื่องนี้", "This model runs on somebody's server: the pictures of your screen would leave this computer"),
-                                 ("เลือกโมเดลอื่น", "Choose another model"), "unknown")
+                    return Taken(False, ("รุ่นนี้รันบนเซิร์ฟเวอร์ของคนอื่น ภาพหน้าจอจะออกจากเครื่องนี้", "This model runs on somebody's server: the pictures of your screen would leave this computer"),
+                                 ("เลือกรุ่นอื่น", "Choose another model"), "unknown")
                 about = {"kind": r.kind, "address": r.base, "model": model}
             else:
                 await self.own.fetch(MODEL, fetched)
@@ -194,8 +194,8 @@ class Local(Way):
         finally:
             await b.close()
         if not answer.startswith("click "):
-            return Taken(False, ("โมเดลนี้กดปุ่มบนภาพทดสอบไม่ได้", "This model could not press a button on the test picture"),
-                         ("เลือกโมเดลอื่นที่ดูภาพได้", "Choose another one that can see pictures"), "unknown")
+            return Taken(False, ("รุ่นนี้กดปุ่มบนภาพทดสอบไม่ได้", "This model could not press a button on the test picture"),
+                         ("เลือกรุ่นอื่นที่ดูภาพได้", "Choose another one that can see pictures"), "unknown")
         words = (f"ใช้ได้แล้ว ใช้เวลาราว {seconds:.1f} วินาทีต่อหนึ่งขั้น", f"It works, and needs about {seconds:.1f} seconds for every step")
         advice = ("เครื่องนี้ช้าสำหรับงานแบบนี้", "This computer is slow for this") if QUICK < seconds <= SLOW else \
             ("วิธีเชื่อมต่อ AI แบบอื่นจะเร็วกว่ามาก", "Another way to an AI will be much quicker") if seconds > SLOW else ""

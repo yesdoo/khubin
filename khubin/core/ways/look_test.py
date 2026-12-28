@@ -114,16 +114,16 @@ async def check(ask: Callable[[str, Sequence[bytes]], AsyncIterator[str]], seed:
 
     n = _hits(points)
     if leaks:                                           # its next thought may look like a step, and we would take it
-        return Verdict(n, first, ("โมเดลนี้เขียนความคิดปนมากับคำตอบ", "This model mixes its thoughts into the answer"))
+        return Verdict(n, first, ("รุ่นนี้เขียนความคิดปนมากับคำตอบ", "This model mixes its thoughts into the answer"))
     if late:
-        return Verdict(n, first, ("โมเดลนี้ช้าเกินไป", "This model is too slow"))
+        return Verdict(n, first, ("รุ่นนี้ช้าเกินไป", "This model is too slow"))
     if not points:
-        return Verdict(0, first, ("โมเดลนี้ไม่ตอบในรูปแบบที่คู่บินใช้ได้", "This model does not answer in the form that Khubin needs"))
+        return Verdict(0, first, ("รุ่นนี้ไม่ตอบในรูปแบบที่คู่บินใช้ได้", "This model does not answer in the form that Khubin needs"))
     if n >= ENOUGH:
         return Verdict(n, first)
     w, h = SIZE
     other = max(_hits(points, w / 1000, h / 1000), _hits(points, 1000 / w, 1000 / h)) >= ENOUGH
-    return Verdict(n, first, (f"โมเดลนี้กดปุ่มเล็กถูก {n} จาก {ASKED} ปุ่ม ยังไม่แม่นพอ", f"This model hit {n} of {ASKED} small buttons. That is not enough"), other)
+    return Verdict(n, first, (f"รุ่นนี้กดปุ่มเล็กถูก {n} จาก {ASKED} ปุ่ม ยังไม่แม่นพอ", f"This model hit {n} of {ASKED} small buttons. That is not enough"), other)
 
 
 def _exact(text: str, a: Action) -> Point:

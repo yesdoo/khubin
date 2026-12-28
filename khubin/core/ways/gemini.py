@@ -102,7 +102,7 @@ WORDS: dict[str, tuple[Both, Both | None]] = {
     "per_minute": (("ถามถี่เกินไป รอสักครู่แล้วลองใหม่", "Too many requests at once. Try again in a moment"), None),
     "spending": (("ใช้เงินกับ Google เร็วเกินที่บัญชีนี้ทำได้ รอสักครู่แล้วลองใหม่", "That was more money in a few minutes than this account may spend. Try again in a moment"), None),
     "spend_cap": (("ถึงวงเงินที่ตั้งไว้กับ Google แล้ว", "The spend cap at Google is reached"), ("เพิ่มได้ที่ aistudio.google.com/spend", "Raise it at aistudio.google.com/spend")),
-    "model_gone": (("Google ไม่มีโมเดลนี้แล้ว", "Google does not have this model any more"), ("เลือกโหมด AI อื่น หรืออัปเดตคู่บิน", "Choose another AI mode, or update Khubin")),
+    "model_gone": (("Google ไม่มีรุ่นนี้แล้ว", "Google does not have this model any more"), ("เลือกโหมด AI อื่น หรืออัปเดตคู่บิน", "Choose another AI mode, or update Khubin")),
     "busy": (("ตอนนี้ Gemini ไม่ว่าง รอสักครู่แล้วลองใหม่", "Gemini is busy. Try again in a moment"), None),
     "internal": (("Google ขัดข้องชั่วคราว ลองใหม่อีกครั้ง", "Google has a problem right now. Try again"), None),
     "blocked": (("ตัวกรองของ Google ไม่ยอมให้ตอบเรื่องนี้", "Google's filter has refused this"), ("ลองสั่งอีกแบบ", "Try to say it differently")),

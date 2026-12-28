@@ -31,7 +31,7 @@ WORDS: dict[str, tuple[str, str]] = {
     "network.silent": ("Claude ยังไม่ตอบ ลองใหม่อีกครั้ง", "Claude does not answer. Please try again"),
     "network.broken_off": ("การเชื่อมต่อหลุด ลองใหม่อีกครั้ง", "The connection was lost. Please try again"),
     "unknown.cut_off": ("คำตอบยาวเกินไปจนถูกตัด ลองใหม่อีกครั้ง", "The answer was too long and was cut off. Please try again"),
-    "unknown.model": ("บัญชีนี้ใช้โมเดลที่เลือกไม่ได้", "This account cannot use the chosen model"),
+    "unknown.model": ("บัญชีนี้ใช้รุ่นที่เลือกไม่ได้", "This account cannot use the chosen model"),
     "unknown.model_sub": ("เลือกโหมด AI อื่นในการตั้งค่า", "Choose another AI mode in Settings"),
     "unknown.retention": ("บัญชีนี้ใช้ Opus 5.6 ไม่ได้ เพราะตั้งไว้ไม่ให้เก็บข้อมูล", "This account cannot use Opus 5.6, because it is set to keep no data"),
     "unknown.retention_sub": ("เลือกโหมดประหยัดในการตั้งค่า", "Choose the light mode in Settings"),

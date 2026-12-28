@@ -51,7 +51,7 @@ class Place:
 # What the person reads, in Thai and in English.
 SLOW_NOW = ("โมเดลในเครื่องยังไม่ตอบ ลองใหม่อีกครั้ง", "The model on this computer does not answer. Please try again")
 NOT_THERE = ("ไม่พบโมเดลในเครื่องนี้", "The model on this computer does not answer"), ("เปิดโปรแกรมที่รันโมเดลก่อน หรือเชื่อมต่อใหม่ในการตั้งค่า", "Start the program that runs it, or connect it again in Settings")
-MODEL_GONE = ("โปรแกรมนั้นไม่มีโมเดลนี้แล้ว", "That program does not have this model any more"), ("เลือกโมเดลใหม่ในการตั้งค่า", "Choose another one in Settings")
+MODEL_GONE = ("โปรแกรมนั้นไม่มีรุ่นนี้แล้ว", "That program does not have this model any more"), ("เลือกรุ่นใหม่ในการตั้งค่า", "Choose another one in Settings")
 LOCKED = ("โปรแกรมที่รันโมเดลต้องการรหัส", "The program that runs the model wants a token"), ("ปิดการใช้รหัสในโปรแกรมนั้น แล้วเชื่อมต่อใหม่", "Switch that off in the program, then connect again")
 
 
