@@ -742,6 +742,56 @@ def test_a_sentence_that_was_cut_off_approves_nothing(tmp_path, kind):
     scene(tmp_path, script, lambda text: SEND)
 
 
+# ================================================================ with ours chosen
+
+
+class ByTheWay(R.Ears):
+    """As app.py hands on what the ears report. The sound may still come: whoever has left a service is told so sooner than the ears."""
+    n = 0
+
+    def hand_on(self, kind, text):
+        self.n += kind == "pause"
+        self.w.s.second.hear(kind, b"sound" if kind in ("pause", "final") else None, text=text, n=self.n)
+
+
+def recorded(seed, folder, ears):
+    """A random session, and every word to the driver, the bar and the ears in it, with its moment."""
+    notes, worlds = [], []
+
+    class Noted(R.World):
+        Ears = ears
+
+        def __init__(self, *a):
+            super().__init__(*a)
+            worlds.append(self)
+            for who in ("driver", "bar", "ears"):
+                self.note(who, getattr(self, who))
+
+        def note(self, who, helper):
+            cast = helper.cast
+
+            def noted(event, data=None, /, **p):
+                notes.append(f"{now():.6f} {who} {event} {p}")
+                return cast(event, data, **p)
+            helper.cast = noted
+
+    async def go():
+        await Noted(seed, folder).play()
+    unheard = play(go, S, M, B, state, turn, Z)
+    return notes, list(worlds[0].story), worlds[0].report(unheard)
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_with_our_own_recogniser_nothing_is_different(seed, tmp_path):
+    """Not one event comes later, earlier, or is another one than if this file were not there."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    before, after = recorded(seed, tmp_path / "a", R.Ears), recorded(seed, tmp_path / "b", ByTheWay)
+    assert len(before[0]) > 20 and before[2] == after[2]
+    for was, is_ in ((before[0], after[0]), (before[1], after[1])):
+        assert next(((a, b) for a, b in zip(was, is_) if a != b), None) is None and len(was) == len(is_)
+
+
 # ================================================================ everything at random
 
 

@@ -364,9 +364,12 @@ class Ears:
         self.w.tell("ears", kind, text)
         self.w.judge.voice_at = now()
         if kind == "final":
-            self.w.judge.words(text, lambda: self.w.s.speech(kind, text), began)
+            self.w.judge.words(text, lambda: self.hand_on(kind, text), began)
         else:
-            self.w.judge.half_a_sentence(text, lambda: self.w.s.speech(kind, text), began)
+            self.w.judge.half_a_sentence(text, lambda: self.hand_on(kind, text), began)
+
+    def hand_on(self, kind, text):
+        self.w.s.speech(kind, text)
 
     async def utter(self, text):
         if not self.listening or self.speaking:
