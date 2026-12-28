@@ -251,6 +251,30 @@ async def test_who_has_left_is_told_nothing_more_whatever_the_store_of_keys_does
     assert window.now["said"]["says"] == "Disconnected" + ", but the key could not be deleted from this computer" * full
 
 
+@pytest.mark.parametrize("trouble", [Trouble(500, "Internal Server Error"), NO_CREDIT, Trouble(429, {"error": {"code": 429, "message": "Rate limit reached"}})], ids=["broken", "no credit", "too many"])
+async def test_what_they_say_goes_to_nobody_who_has_failed(window, trouble):
+    """They try another address, it does not work, and the page says so. The next sentence went there all the same, and the one that worked was gone."""
+    async with StandIn("speaches", key="key-a", says=WORDS) as a, StandIn("speaches", trouble=[trouble] * 9) as b:
+        await take(window, a, model="Systran/faster-whisper-small")
+        was = window.settings["hearing"]
+        await window.do(do="connect", way="other", address=b.address, key="key-b", model="Systran/faster-whisper-small")
+        assert not window.now["said"]["ok"] and window.settings["hearing"] == was and host.secret_get(f"speech {a.address}") == "key-a"
+        b.asked.clear()
+        assert await window.ask() == WORDS and not b.asked
+
+
+async def test_a_new_key_or_model_that_does_not_work_takes_the_place_of_none(window, used):
+    was, base = window.settings["hearing"], WHO["openrouter"].service.base
+    used.trouble = [NO_CREDIT]
+    await window.do(do="connect", way="openrouter", key="sk-or-v1-another-one")
+    assert window.now["said"]["code"] and window.settings["hearing"] == was and host.secret_get(f"speech {base}") == KEY
+    used.trouble = [NO_CREDIT]
+    await window.do(do="model", way="openrouter", model="elevenlabs/scribe-v3")
+    assert window.now["said"]["code"] and window.settings["hearing"] == was
+    used.asked.clear()
+    assert await window.ask() == WORDS and used.asked[0].fields["model"] == ["microsoft/mai-transcribe-2.5"]
+
+
 async def test_the_key_of_an_address_goes_with_it(window):
     async with StandIn("speaches", key="key-a") as a, StandIn("speaches", key="key-b") as b:
         await take(window, a, model="Systran/faster-whisper-small")

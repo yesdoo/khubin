@@ -136,9 +136,11 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
     finally:
         await line.close()
     if taken.about:
+        name = key_name(line.service.base)
         taken.about |= {} if who.service else {"address": line.service.base}
-        if typed and not await asyncio.to_thread(keys.keep, key_name(line.service.base), typed) and taken.kept:
-            taken.says, taken.fix = NOT_SAVED, ""
+        if typed and (taken.kept or not await asyncio.to_thread(keys.read, name)):          # one that has not worked yet takes the place of no other
+            if not await asyncio.to_thread(keys.keep, name, typed) and taken.kept:
+                taken.says, taken.fix = NOT_SAVED, ""
     return taken
 
 

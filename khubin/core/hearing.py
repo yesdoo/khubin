@@ -340,7 +340,7 @@ class Hearing:
         if taken.kept:
             self._change_over()                         # also when nothing but the key is new
             self._told_at.clear()
-        if taken.about:                                 # also when it only lacks credit: then nobody has to type it again
+        if taken.kept or taken.about and way != h["way"]:       # also when it only lacks credit: then nobody has to type it again. But who is in use stays as they are
             before = h["of"].get(way, {})
             self._set(way if taken.kept else h["way"], {**h["of"], way: {**before, **taken.about}})
             if (old := before.get("address")) and old != taken.about["address"]:
