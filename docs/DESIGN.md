@@ -412,9 +412,9 @@ as throwing the work away.
 talking, the unfinished turn is interrupted and restarted with the longer sentence; steps already done are told to the
 AI. A sentence that arrives while a task runs is added to that task, not a new one, unless the AI already said `done`. Neither
 `done` nor an answer in plain words ends a request before `final`: with the rest of the sentence it would begin again. A "stop" counts as soon as it is
-understood, also when that is only at the short silence. After a "no" or "wait" the hands are still until the sentence is over. What was begun before a
-question was on the screen is no answer to it, neither to a card nor to a question of the AI: a yes is passed over, anything else is something new. A "no"
-by the button counts also after a yes, until the step is done. Who
+understood, also when that is only at the short silence; then the bar says "stopped", and shows no further guesses at the same word. After a "no" or
+"wait" the hands are still until the sentence is over. What was begun before a question was on the screen is no answer to it, neither to a card nor to a
+question of the AI: a yes is passed over, anything else is something new. A "no" by the button counts also after a yes, until the step is done. Who
 writes in the middle of a sentence has said it once: its end takes the place of what the AI has of it. A question of
 ours is not given up while somebody answers it, however short they have set `answer_wait_s`: they have 30 s from their last word or letter, up to
 the five minutes that everybody gets who has changed nothing.
@@ -423,7 +423,8 @@ the five minutes that everybody gets who has changed nothing.
 core asks the driver whether the screen is locked: when the microphone of this computer opens, and every 3 s from then on. A locked one closes it,
 without a word and not for good (`mic_waits`): what was being said breaks off as with a microphone that is lost, a service gets no more of it, and new
 ears do not open it either. It opens again with the screen when it would be open if nobody had locked that: the bar is still there, nobody has switched
-the microphone off, and the last voice is not longer ago than `mic_off_s`, for which the time that a laptop has slept counts too. The question of
+the microphone off, and the last voice is not longer ago than `mic_off_s`, for which the time that a laptop has slept counts too. (But a sentence in
+whose middle it fell asleep is not given up as lost for that: the ears tell its end when it is awake again, and the AI hears it once.) The question of
 Windows for a permission changes nothing, nor does a driver that is slow, starting or gone. The microphone of a phone stays open, because whoever
 speaks into it sees its page. `tests/test_locked.py` lets two of us live through the same at random, one of them with a screen that is locked now and
 then: whenever it is open, both are alike.
@@ -445,8 +446,8 @@ afterwards, on purpose). With a service:
   keyboard or a click, whatever waits goes on first, with our words. A button on a card counts at once, but the hands wait: if the words turn
   out to be something new, nothing is done.
 - A yes to a card has to be heard by ours. When only the service has heard one, the bar asks for the clear word or the button. A "no" or a
-  "stop" counts from either. The same goes for "without saving", which otherwise lets the "Don't Save" of a program pass without a question. And what
-  only the service takes for a plain command presses no key: it goes to the AI, whose steps the guard sees.
+  "stop" counts from either. The same goes for "without saving", which otherwise lets the "Don't Save" of a program pass without a question, also when
+  that is an answer to the AI. And what only the service takes for a plain command presses no key: it goes to the AI, whose steps the guard sees.
 - Of a long sentence the bar shows the end. When its words are those of a service, the beginning stands below while the AI thinks, or nobody would
   notice that something was put in front of what they have said.
 - When the ears are started again, the microphone is lost or another service is chosen, whatever waits goes on with our words.
@@ -462,7 +463,8 @@ stands still for 8 s of one sentence at most, then it hears what was said so far
 
 `tests/test_second.py` plays all of this at random, with ears that mishear and die, a service that is slow, silent or wrong, and somebody who
 types, presses, talks on and changes their mind. `tests/test_random_speech.py` goes from the sound to the deed, with the real ears but for their networks
-and the whole core, and judges only by what was really said and what was done.
+and the whole core, and judges only by what was really said and what was done; now and then the screen is locked, the computer sleeps, or a service is
+changed, fails its test or is left.
 
 **A service that hears.** Our own recogniser always listens. When the person has chosen a service, on the internet or on a
 computer in their network, that one hears each piece of speech once more (`Hearing.ask`): only what ours has heard words in,
