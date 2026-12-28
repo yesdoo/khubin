@@ -5,7 +5,7 @@ import pytest
 
 from khubin.remote import address, server
 from tests.remote_pages.kit import Phone, free_port, until
-from tests.test_app import running, seen     # noqa: F401  the running core, a fixture
+from tests.test_app import chosen, running, seen, service      # noqa: F401  the running core, a fixture
 
 
 @pytest.fixture
@@ -173,6 +173,36 @@ async def test_stop_on_the_phone_is_over_a_sentence_whose_first_words_are_still_
     running._on_ears("pause", {"text": "delete everything", "n": 1}, None)
     running._on_ears("final", {"text": "delete everything", "n": 1, "cut": True}, None)
     assert not running.session.busy and not running.session.mic_on
+
+
+@pytest.mark.parametrize("then", ["they let go of the button", "the phone goes away", "another device takes over", "stop"])
+async def test_a_sentence_that_a_service_still_listens_to_counts_once_whatever_becomes_of_the_phone(service, running, phone, then):       # noqa: F811
+    await chosen(running, do_this_thing="do this thing for me")
+    running.hearing.slow = 0.6
+    await phone.send("listen", on=True)
+    await until(lambda: running.session.mic_on)
+    for event, sound in (("speech_start", None), ("pause", b"sound"), ("final", None)):
+        running._on_ears(event, {"text": "do this thing", "n": 1} if event != "speech_start" else {}, sound)
+    while (words := await phone.next("words")) != {"t": "words", "text": "do this thing", "wait": True}:
+        assert words["text"] == "do this thing"
+    page = phone
+    if then == "they let go of the button":
+        await phone.send("listen", on=False)
+    elif then == "stop":
+        await phone.send("stop")
+    else:
+        await phone.leave()
+        if then == "another device takes over":
+            page = Phone(running.remote)
+            assert await page.pair(running.remote.new_code()["code"], name="Mac (Safari)") is None
+            await page.start()
+    await until(lambda: running.session.log, 5)
+    await asyncio.sleep(0.8)
+    assert [(x["asked"], x["result"]) for x in running.session.log] == [("do this thing", "stopped") if then == "stop" else ("do this thing for me", "done")]
+    if then != "the phone goes away":                       # and nothing on its page goes on waiting
+        assert not [m for m in page.got if m["t"] == "words"][-1:][0]["wait"] if page is phone else True
+        assert ["do this thing", "do this thing for me"][then != "stop"] in [i["text"] for m in page.got if m["t"] == "story" for i in m["items"] if i["kind"] == "you"]
+    await page.leave()
 
 
 async def test_whoever_speaks_at_the_computer_takes_the_microphone_from_the_phone(running, phone):       # noqa: F811

@@ -480,6 +480,14 @@ async def test_the_words_stay_as_long_as_they_are_worked_on(bar):
     await bar.until("$('#line').textContent.startsWith('คลิก ส่ง') && !$('#words .more')")
 
 
+async def test_what_is_worked_on_can_be_stopped_with_the_microphone_off(bar):
+    """They have let go of the button on the phone. For eight seconds nothing was to be seen of a request that would begin then."""
+    bar.send("mic", on=False, available=True, **{"from": ""})
+    bar.send("state", state="idle", text="", sub="")
+    bar.send("transcript", text="แล้วเปิดปฏิทินด้วย", final=False, wait=True)
+    await bar.until("$('#words').textContent == 'แล้วเปิดปฏิทินด้วย' && $('#stop').getBoundingClientRect().width > 0 && getComputedStyle($('#stop')).visibility == 'visible'")
+
+
 async def test_without_motion_the_dots_stand_still():
     async with chrome() as b:
         p = await opened(lambda: InChrome(b), "bar")
