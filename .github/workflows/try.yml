@@ -1,0 +1,23 @@
+name: Try the local network
+on: { push: { branches: [try-speech-lan] } }
+permissions: { contents: read, actions: read }
+jobs:
+  look:
+    strategy: { fail-fast: false, matrix: { system: [xcode-27, macos-15, macos-26] } }
+    name: look (${{ matrix.system }})
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.14" }
+      - run: python -m pip install --disable-pip-version-check -q -r packaging/mac/requirements.in
+      - run: gh run download 52160508783 -R yesdoo/khubin -n Khubin-mac -D dl
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: python -u -m tests.real.mac_lan dl/Khubin-mac.dmg out final
+        timeout-minutes: 9
+        env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONFAULTHANDLER: "1", PYTHONUNBUFFERED: "1" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "lan-${{ matrix.system }}", path: out, if-no-files-found: ignore, retention-days: 7 }
