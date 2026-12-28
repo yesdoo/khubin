@@ -335,6 +335,20 @@ def test_a_yes_that_only_the_service_has_heard_is_none(tmp_path):
     scene(tmp_path, script, lambda text: SEND if "send it" in text else "done\n")
 
 
+@pytest.mark.parametrize("ours, cards", [("close it while shaving", 1), ("close with it without saving", 0)])
+@pytest.mark.parametrize("busy", [False, True])
+def test_only_the_service_has_heard_that_nothing_is_to_be_kept(tmp_path, ours, cards, busy):
+    """Otherwise what they have written would be gone without a question. It counts when ours has heard it too."""
+    async def script(w):
+        if busy:
+            w.s.submit("read it to me")
+            await asyncio.sleep(1)
+        await w.say(ours, "close it without saving")
+        await w.until(lambda: w.cards or w.driver.acts, 20)
+        assert len(w.cards) == cards and w.told[-1] == "close it without saving" and (not cards or w.cards[0]["kind"] == "discard")
+    scene(tmp_path, script, lambda text: 'click 5 5 "Don\'t Save"\ndone\n' if "saving" in text else "wait 30000\ndone\n")
+
+
 def test_keep_going_is_no_risk(tmp_path):
     n = iter(range(1000))
 

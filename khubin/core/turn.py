@@ -366,8 +366,8 @@ class Turn:
             verdict = s.guard.before_other(a)
         if isinstance(verdict, Refuse):
             return verdict.why
-        if verdict and verdict.kind == "discard" and KEEPS_NOTHING.search(t.said[-1].text):
-            verdict = None                              # that is what they have just said themselves
+        if verdict and verdict.kind == "discard" and all(map(KEEPS_NOTHING.search, filter(None, (t.said[-1].text, t.said[-1].own)))):
+            verdict = None                              # that is what they have just said themselves, and a service alone cannot say it for them
         if verdict:
             if a.verb in CLICKS and not verdict.note and verdict.kind not in ("send", "publish"):       # around those stands the message itself
                 near = spot.near or await s.hands.around(a.x, a.y, self.frame)

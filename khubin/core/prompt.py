@@ -160,6 +160,7 @@ class Said:
     spoken: bool = False
     finished: bool = True               # False while they may still be talking
     told: bool = False                  # the AI has heard it
+    own: str = ""                       # what our own recogniser has heard instead of these words of a service
 
 
 @dataclass

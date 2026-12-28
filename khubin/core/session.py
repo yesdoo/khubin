@@ -216,9 +216,9 @@ class Session:
         elif word == "yes" and self.busy and not self.paused and not self._card:
             pass                                        # "โอเค" while it works: nothing was asked, so nothing is interrupted
         elif self.busy:
-            self._add(Said(text, spoken))
+            self._add(Said(text, spoken, own=own))
         else:
-            self._begin(Said(text, spoken), plain="" if own else text)      # what only a service has heard presses no key: the guard has to see it
+            self._begin(Said(text, spoken, own=own), plain="" if own else text)      # what only a service has heard presses no key: the guard has to see it
 
     def _first_what_was_said(self) -> None:
         """They write something while a service still listens to what they have said before. When that was the answer to a question of the AI, this comes
@@ -326,19 +326,19 @@ class Session:
             elif self.busy and word in ("pause", "no"):
                 self._draft_at = time.monotonic()       # keep the hands still until the sentence is over
         elif kind == "pause":
-            self._heard_part(text)
+            self._heard_part(text, own)
         elif kind == "final":
             self._heard_all(text, cut, own, at)
 
-    def _heard_part(self, text: str) -> None:
+    def _heard_part(self, text: str, own: str) -> None:
         """A short silence. Begin with what is certain, unless this is a word we understand ourselves."""
         t = self.task
         if not self.settings["start_early"] or self._card or self.paused or quick.word_for(text) or quick.match(text) or quick.depends_on_program(text):
             return
         if not self.busy:
-            self._begin(Said(text, spoken=True, finished=False))
+            self._begin(Said(text, spoken=True, finished=False, own=own))
         elif not t.committed.is_set() and t.said[-1].text != text:
-            t.said[-1] = Said(text, spoken=True, finished=False)
+            t.said[-1] = Said(text, spoken=True, finished=False, own=own)
             self._break_off()
 
     def _heard_all(self, text: str, cut: bool, own: str, at: float) -> None:
@@ -350,7 +350,7 @@ class Session:
             elif t.said[-1].text == text:               # the AI has these words already: as a new request it would do them again
                 self._complete_as_heard()
             else:
-                t.said[-1] = Said(text, spoken=True)
+                t.said[-1] = Said(text, spoken=True, own=own)
                 t.committed.set()
                 self._break_off()
             return
