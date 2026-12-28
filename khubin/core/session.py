@@ -26,7 +26,7 @@ from .prompt import Said, Step
 from .second import Ours, Second
 from .settings import DEFAULTS, Settings
 from .show import caption, recoloured, shape
-from .state import ACTING, ASK, CONFIRM, DONE, ERROR, IDLE, LISTENING, PAUSED, THINKING, Card, Frame, Task
+from .state import ACTING, ANSWER, ASK, CONFIRM, DONE, ERROR, IDLE, LISTENING, PAUSED, THINKING, Card, Frame, Task
 from .texts import TEXTS, lasting, tr
 from .turn import Turn, what_stops
 from .words import clean, short, title_of
@@ -43,7 +43,6 @@ NEVER = float("-inf")           # not 0: that was when the computer was started,
 # Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
 OFFER_ALL = {"send", "delete", "publish", "cancel", "answer"}
-ANSWER = "(answer to your question) "           # for the AI: these words are no new request
 COMPUTER = re.compile(r"mac|windows|linux|chrome ?os", re.I)            # in the name of a paired device; the others are phones. As in ui/web/phone.js
 BROWSER = re.compile(r"\s[-–—]\s(?:Google Chrome|Chromium|Mozilla Firefox|Microsoft\W+Edge|Brave|Vivaldi|Opera)$")      # the window's title ends with it
 # Of all that counts as sending only messages go by themselves: not an order, a request or a tax return. "Send (Ctrl+Enter)"
@@ -87,6 +86,7 @@ class Session:
         self._submitted_at = 0.0
         self._voice_at = NEVER                          # the last sound of a voice
         self._behind = time.time() - time.monotonic()   # how far our clock is behind the one on the wall: more after a sleep of the computer
+        self._ticked, self._woke_at = time.time(), NEVER        # the last tick, and the first one after such a sleep, in which some clocks go on
         self._answered_at = 0.0                         # when a question of ours was answered last
         self._sentence_at = 0.0                         # when the sentence that is being spoken began, 0 between two
         self._half = ""                                 # what was heard so far of the sentence that is being spoken
@@ -248,8 +248,8 @@ class Session:
         waited = self.second.waiting
         self.second.flush()
         if waited and (c := self._card) and c.kind == "ask" and c.answer.done():
-            self.task.said.append(Said(ANSWER + c.answer.result()))
-            c.answer = asyncio.get_running_loop().create_future()
+            self.task.said.append(Said(ANSWER + c.answer.result(), own=c.own))
+            c.answer, c.own = asyncio.get_running_loop().create_future(), ""
 
     def _answered_with(self, text: str, word: str | None, spoken: bool, cut: bool, own: str) -> bool:
         """Whether these words were an answer to the open card, or at least meant for it."""
@@ -260,6 +260,7 @@ class Session:
         if card.kind != "confirm" and too_soon and word != "stop":
             return word in ("yes", "resume")
         if card.kind == "ask" and word != "stop":
+            card.own = own
             self.reply(card.id, text)
             return True
         if card.kind == "guide" and word in ("resume", "yes"):
@@ -335,7 +336,8 @@ class Session:
             return
         self._half = text or self._half
         if text and not self._deaf_to_rest:
-            self.ui.cast("transcript", text=text, final=kind == "final")
+            if kind == "final" or len(text) > len(self._heard_stop):    # "stopped" stands there by now, and not the same word again, as it is heard until its end
+                self.ui.cast("transcript", text=text, final=kind == "final")
             self._heard(kind, text, cut, own, at)
         if kind == "final":
             self._sentence_at, self._half = 0.0, ""
@@ -438,15 +440,19 @@ class Session:
         """Called about once a second: the microphone does not stay open for nobody."""
         before, self._behind = self._behind, time.time() - time.monotonic()
         self._voice_at -= max(0.0, self._behind - before)               # while a laptop sleeps nobody speaks either
+        before, self._ticked = self._ticked, time.time()
+        if self._ticked - before > SENTENCE_LOST:
+            self._woke_at = time.monotonic()
         if self.second.waiting:
             return
         quiet, most = time.monotonic() - self._voice_at, self.settings["mic_off_s"]
-        if most and (self.mic_on or self.mic_waits) and (self.paused or not self.busy) and not self._card and quiet > most:
+        works = self.busy and (not self.paused or self._soft_pause)     # after a mere nudge of the mouse it goes on by itself, and somebody may want to say stop
+        if most and (self.mic_on or self.mic_waits) and not works and not self._card and quiet > most:
             listened = self.mic_on
             self.mic(False)
             if listened:                                # behind a locked screen it was off already, and nobody has to hear of it
                 self.ui.cast("say", text=self.tr("mic_quiet", lasting(self.settings["language"], most)), until="mic")
-        if quiet > SENTENCE_LOST:
+        if quiet > SENTENCE_LOST and time.monotonic() - self._woke_at > SENTENCE_LOST:          # after a sleep the ears go on with the sentence in which it began
             self._sentence_ends_here()
 
     def _sentence_ends_here(self) -> None:
@@ -859,7 +865,7 @@ class Session:
         finally:
             self._close_card(card)
             if card.answer.done():                      # also when something new has ended the turn in this very moment
-                t.said.append(Said(ANSWER + card.answer.result()))
+                t.said.append(Said(ANSWER + card.answer.result(), own=card.own))
 
     async def guide(self, t: Task, a: Action, frame: Frame) -> None:
         """Show the person where to click, and wait until they have."""

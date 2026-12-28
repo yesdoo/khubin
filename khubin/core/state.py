@@ -11,6 +11,7 @@ from .prompt import Said, Screen, Step
 IDLE, LISTENING, THINKING, ACTING, PAUSED, CONFIRM, ASK, DONE, ERROR = (
     "idle", "listening", "thinking", "acting", "paused", "confirm", "ask", "done", "error")
 SHOWN = 40                      # letters of a sentence that are sure to fit into the bar
+ANSWER = "(answer to your question) "           # for the AI: these words are no new request
 
 
 @dataclass
@@ -39,6 +40,7 @@ class Card:
     answer: asyncio.Future
     shown: dict                                         # what the bar was told, for a bar or page that joins later
     opened: float
+    own: str = ""                                       # what our own recogniser has heard instead of the answer, when that is from a service
 
 
 @dataclass
@@ -74,7 +76,7 @@ class Task:
     def unseen(self) -> str:
         """Words that only a service has heard, until the AI has begun with them, when they are longer than what the bar shows of them: their end. So the
         beginning stands below while the AI thinks. Otherwise nobody would notice that a service has put a wish of its own in front."""
-        return next((s.text for s in self.said if s.own and not s.told and len(s.text) > SHOWN), "")
+        return next((text for s in self.said if s.own and not s.told and len(text := s.text.removeprefix(ANSWER)) > SHOWN), "")
 
 
 @dataclass

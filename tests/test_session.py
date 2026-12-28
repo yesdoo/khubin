@@ -608,6 +608,35 @@ async def test_a_sentence_that_was_called_off_is_not_shown_any_longer(tmp_path):
     assert not w.ui.last("transcript") and not w.s.busy, "what comes after it is over too, and then there is nothing to call off"
 
 
+@pytest.mark.parametrize("clocks", ["wall", "wall and ours"])
+async def test_a_computer_that_sleeps_in_the_middle_of_a_sentence_hears_it_once(tmp_path, monkeypatch, clocks):
+    """The ears tell its end after that. When we had given it up as lost by then, the AI heard it a second time, and did it twice. On Windows our own clock
+    goes on in the sleep as well."""
+    w = World(tmp_path, ["wait 30000\n"] * 3)
+    w.s.mic(True)
+    w.s.speech("start")
+    w.s.speech("pause", "write the letter")
+    slept = types.SimpleNamespace(time=lambda: time.time() + 30_000, monotonic=lambda: time.monotonic() + 30_000 * (clocks != "wall"))
+    monkeypatch.setattr(S, "time", slept)
+    w.s.tick()
+    w.s.speech("final", "write the letter and read it to me")
+    assert [x.text for x in w.s.task.said] == ["write the letter and read it to me"] and w.s.task.committed.is_set()
+
+
+async def test_after_a_spoken_stop_the_bar_says_so_and_not_what_else_the_word_may_have_been(tmp_path):
+    """The recogniser goes on with it until its end, and for a moment takes it for quite another word. What they say behind it is shown."""
+    w = World(tmp_path, ["wait 30000\n"])
+    w.s.submit("do something long")
+    await asyncio.sleep(0.05)
+    w.s.speech("start")
+    w.s.speech("partial", "หยุด")
+    assert w.s.text == w.s.tr("stopped")
+    w.ui.events.clear()
+    for kind, text in (("partial", "ยึด"), ("pause", "หยุด"), ("partial", "หยุด เอาอันล่าง"), ("final", "หยุด เอาอันล่างแทน")):
+        w.s.speech(kind, text)
+    assert [p["text"] for e, p in w.ui.events if e == "transcript"] == ["หยุด เอาอันล่าง", "หยุด เอาอันล่างแทน"]
+
+
 async def test_colours_of_the_notes_can_be_changed_by_asking(tmp_path):
     w = World(tmp_path, ["style background #123 text white\ndone\n"])
     w.s.submit("make the background dark blue")
@@ -838,6 +867,24 @@ async def test_a_microphone_does_not_stay_open_for_a_request_that_is_paused(tmp_
             w.s.tick()
             assert w.s.mic_on and w.s.sub == TEXTS["paused_sub"][1], "they may want to say how it goes on"
     assert w.s.paused and (w.s.state, w.s.sub) == (S.PAUSED, TEXTS["paused_sub_deaf"][1])
+    w.s.stop()
+
+
+async def test_a_microphone_stays_open_while_their_hand_is_on_the_mouse(tmp_path):
+    """The request goes on by itself when the hand rests. Whoever had chosen 5 s and moved the mouse for so long could not say stop any more."""
+    w = World(tmp_path, ['click 1 1 "a"\nlook\n'] * 99, per_line=0.02)
+    w.settings.set("mic_off_s", 5)
+    w.settings.set("hand_wait_s", 0.5)
+    w.s.mic(True)
+    w.s.submit("clean up")
+    await w.until(lambda: w.driver.acts)
+    w.s.takeover("move")
+    w.s._voice_at -= 6
+    w.s.hand("move")
+    w.s.tick()
+    assert w.s.paused and w.s.mic_on
+    await w.until(lambda: not w.s.paused)
+    assert w.s.busy and w.s.mic_on
     w.s.stop()
 
 
