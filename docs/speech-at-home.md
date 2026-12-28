@@ -10,14 +10,14 @@
 
 บนเครื่องที่จะให้ช่วยฟัง ควรมีการ์ดจอ หรือเป็น Mac ชิป M1 ขึ้นไป
 
-1. เปิดเทอร์มินัล แล้วติดตั้ง [llama.cpp](https://github.com/ggml-org/llama.cpp) บน Windows พิมพ์ `winget install llama.cpp` บน Mac ที่มี [Homebrew](https://brew.sh) พิมพ์ `brew install llama.cpp`
+1. เปิดเทอร์มินัล แล้วติดตั้ง [llama.cpp](https://github.com/ggml-org/llama.cpp) บน Windows พิมพ์ `winget install llama.cpp --source winget` บน Mac ที่มี [Homebrew](https://brew.sh) พิมพ์ `brew install llama.cpp`
 2. ปิดเทอร์มินัล เปิดใหม่ แล้ววางบรรทัดนี้ ครั้งแรกจะโหลดราว 2.5 GB
 
    ```
    llama-server -hf ggml-org/Qwen3-ASR-1.7B-GGUF -c 4096 --host 0.0.0.0 --port 8080
    ```
 
-   ถ้าระบบถามเรื่องไฟร์วอลล์ ให้อนุญาตในเครือข่ายส่วนตัว (Private) แล้วเปิดหน้าต่างนี้ทิ้งไว้ ถ้าปิด เครื่องนั้นจะเลิกฟัง
+   ถ้า Windows ถามเรื่องเครือข่าย ให้กด “Allow” แล้วเปิดหน้าต่างนี้ทิ้งไว้ ถ้าปิด เครื่องนั้นจะเลิกฟัง
 3. หาที่อยู่ของเครื่องนั้น เปิดเทอร์มินัลอีกหน้าต่าง บน Windows พิมพ์ `ipconfig` แล้วดูบรรทัด IPv4 Address บน Mac พิมพ์ `ipconfig getifaddr en0` จะได้ตัวเลขแบบ `192.168.1.20`
 4. บนเครื่องที่ใช้คู่บิน ไปที่ **⋮ > การตั้งค่า > เสียง > เปลี่ยน > บริการอื่น หรือคอมพิวเตอร์ในวงแลน** ใส่ตัวเลขนั้นตามด้วย `:8080` เช่น `192.168.1.20:8080` แล้วกด **เชื่อมต่อ** ถ้าเป็นเครื่องเดียวกับที่ใช้คู่บิน ไม่ต้องใส่อะไร คู่บินหาเจอเองและมีปุ่มให้กดในหน้านั้น
 
@@ -36,7 +36,7 @@
 
 - เสียงเดินทางในเครือข่ายโดยไม่ได้เข้ารหัส และใครก็ตามในเครือข่ายเดียวกันใช้เครื่องนั้นได้ ทำเฉพาะในเครือข่ายที่คุณไว้ใจ และอย่าเปิดพอร์ตนี้ออกอินเทอร์เน็ต
 - ถ้าอยากให้ต้องใช้คีย์ เติม ` --api-key รหัสที่คุณตั้งเอง` ท้ายบรรทัดในข้อ 2 แล้วใส่รหัสเดียวกันในช่องคีย์ของคู่บิน
-- เราลองคำสั่งในข้อ 2 แล้วบน Linux ยังไม่ได้ลองบน Windows และ Mac ถ้าติดตรงไหน [บอกเราได้](https://github.com/yesdoo/khubin/discussions)
+- เราลองแล้วบน Windows 11, macOS และ Linux แต่ยังไม่ได้ลองกับเครื่องที่มีการ์ดจอ ถ้าติดตรงไหน [บอกเราได้](https://github.com/yesdoo/khubin/discussions)
 
 ---
 
@@ -50,14 +50,14 @@ Another computer at home or at work can turn your speech into text for Khubin. Y
 
 On the computer that is to listen, best with a graphics card, or a Mac with an M1 chip or newer:
 
-1. Open a terminal and install [llama.cpp](https://github.com/ggml-org/llama.cpp): `winget install llama.cpp` on Windows, `brew install llama.cpp` on a Mac with [Homebrew](https://brew.sh).
+1. Open a terminal and install [llama.cpp](https://github.com/ggml-org/llama.cpp): `winget install llama.cpp --source winget` on Windows, `brew install llama.cpp` on a Mac with [Homebrew](https://brew.sh).
 2. Close the terminal, open a new one, and paste this line. The first time it fetches about 2.5 GB.
 
    ```
    llama-server -hf ggml-org/Qwen3-ASR-1.7B-GGUF -c 4096 --host 0.0.0.0 --port 8080
    ```
 
-   If the firewall asks, allow it in private networks. Leave this window open: when it closes, that computer no longer listens.
+   If Windows asks about networks, press “Allow”. Leave this window open: when it closes, that computer no longer listens.
 3. Find the address of that computer. In another terminal type `ipconfig` on Windows and look for IPv4 Address, or `ipconfig getifaddr en0` on a Mac. It looks like `192.168.1.20`.
 4. On the computer with Khubin: **⋮ > Settings > Voice > Change > Another service, or a computer in your network**. Enter that address with `:8080` behind it, for instance `192.168.1.20:8080`, and press **Connect**. If it is the same computer, there is nothing to enter: Khubin finds it, and offers it on that page.
 
@@ -76,4 +76,4 @@ Khubin lets it listen to one sentence, and tells you what it has heard and how l
 
 - Your voice travels through the network without encryption, and everybody in it can use that computer. Do this only in a network that you trust, and do not open this port to the internet.
 - To ask for a key, add ` --api-key a-word-of-your-own` to the line in step 2, and enter the same word in Khubin's field for the key.
-- We have tried the line in step 2 on Linux, but not on Windows or a Mac yet. If you get stuck, [tell us](https://github.com/yesdoo/khubin/discussions).
+- We have tried this on Windows 11, macOS and Linux, but not yet on a computer with a graphics card. If you get stuck, [tell us](https://github.com/yesdoo/khubin/discussions).
