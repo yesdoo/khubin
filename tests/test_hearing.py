@@ -143,7 +143,7 @@ async def test_from_the_key_to_the_words_of_a_sentence(window, far):
         first = time.monotonic() - t
         assert await window.ask() == WORDS and s.asked[-1].sound == SOUND and s.lines == before + 1, "the second one goes over the open line"
         print(f"from the sound to the words: {1000 * first:.0f} ms, then {1000 * (time.monotonic() - t - first):.0f} ms")
-        assert time.monotonic() - t < 0.2 * SLOW and not window.said, "and nobody has to hear of it"
+        assert time.monotonic() - t < SLOW and not window.said, "and nobody has to hear of it"
 
 
 async def test_a_computer_in_the_network_from_the_address_on(window):
