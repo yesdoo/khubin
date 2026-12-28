@@ -1,0 +1,38 @@
+name: The release's walk on a Mac with the voice page behind it
+on: { push: { branches: [try-real-macwalk] } }
+permissions: { contents: read, actions: read }
+jobs:
+  walk:
+    strategy: { fail-fast: false, matrix: { system: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.14" }
+      - run: python -m pip install --disable-pip-version-check -q -r packaging/mac/requirements.in
+      - run: gh run download 52160508783 -R yesdoo/khubin -n Khubin-mac -D dl && python -u -m tests.real.new_dmg dl/Khubin-mac.dmg Khubin-mac.dmg
+        timeout-minutes: 6
+        env: { GH_TOKEN: "${{ github.token }}", KHUBIN_REAL_DESKTOP: "yes" }
+      - run: python -u -m tests.real.mac_use Khubin-mac.dmg out
+        timeout-minutes: 35
+        env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONFAULTHANDLER: "1" }
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always()
+        with: { path: models, key: "models-${{ hashFiles('tools/fetch_*.py', 'khubin/core/eyes.py') }}", enableCrossOsArchive: true }
+      - name: Somebody else hears, chosen in Settings > Voice
+        if: always()
+        timeout-minutes: 8
+        run: |
+          python tools/fetch_ears_model.py
+          python -u -m tests.real.voice_page out/voice
+        env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONFAULTHANDLER: "1", KHUBIN_MODELS: "${{ github.workspace }}/models" }
+      - name: The bar three times
+        if: always()
+        timeout-minutes: 6
+        run: n=0; for i in 1 2 3; do KHUBIN_HOME=$(mktemp -d) python -u -m tests.real.mac_ui out/bar$i whose_microphone_it_is || n=$((n+1)); done; echo "$n of 3 have failed"; exit $n
+        env: { KHUBIN_REAL_DESKTOP: "yes" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "walk-${{ matrix.system }}", path: out, if-no-files-found: ignore, retention-days: 7 }
