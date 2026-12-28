@@ -283,9 +283,14 @@ def _letters(text: str) -> str:
     return re.sub(r"[^\w฀-๿]|_", "", text.lower())
 
 
+def _said(letters: str) -> int:
+    """How many letters that has when it is written as it is spoken: 1290 has 4 and is said with 22, and a Chinese sign stands for a word."""
+    return sum(6 if c.isdigit() else 3 if c > "⺀" else 1 for c in letters)
+
+
 def believed(text: str, own: str, seconds: float) -> str:
     """What may count of it, "" for nothing, and then ours counts. Recognisers find words in noise, say one thing without end, or keep only the last word of
-    a sentence. Ours has heard the same sound: what both have heard is real."""
+    a sentence, or its first half: Whisper often ends at a short silence. Ours has heard the same sound: what both have heard is real."""
     if not INVENTED.search(own):
         text = INVENTED.sub("", text).strip()
     t, o = _letters(text), _letters(own)
@@ -295,7 +300,11 @@ def believed(text: str, own: str, seconds: float) -> str:
         return ""
     if len(t) > 2 * len(o) + 20 and not any(o[i:i + 4] in t for i in range(max(1, len(o) - 3))):        # much more than ours, and nothing of ours in it
         return ""
-    return "" if len(o) > 1.5 * len(t) and quick.word_for(text) in LITTLE else text
+    if (word := quick.word_for(text)) == "stop":
+        return text
+    # Of 680 answers of eight models to one whole sentence three had less than two thirds of our letters, and those were rubbish. With a silence in the middle a
+    # small Whisper lost the second half 9 times in 20
+    return "" if len(o) > 1.5 * len(t) and word in LITTLE or len(o) > 11 and 3 * _said(t) < 2 * _said(o) else text
 
 
 # ---------------------------------------------------------------- the test sentence
