@@ -521,21 +521,31 @@ async def test_whoever_opens_the_bar_and_speaks_sees_what_is_heard(bar):
 
 
 async def test_a_spoken_request_is_followed_although_the_bar_has_the_keyboard(bar):
-    """The empty field came back and said "add something" as long as the request ran. What is written meanwhile still arrives in it."""
+    """The empty field came back and said "add something" as long as the request ran."""
+    steps = f"document.body.classList.contains('line') && {reads(TH['looking'])}"
     await bar.js("useField()")
     bar.send("focused", on=True)
     listens(bar, "phone")
     bar.send("transcript", text="เปิดเมล", final=True)
     bar.send("state", state="thinking", text=TH["looking"], sub="")
-    await bar.until(f"document.body.classList.contains('line') && {reads(TH['looking'])}")
-    assert not bar.got("drop_focus") and await bar.js("S.focused")
-    await bar.js("it.key(document.body, 'ก')")
-    await bar.until("document.body.classList.contains('field') && document.activeElement === field.box")
-    await bar.js("it.write(field.box, 'กด')")
-    bar.send("state", state="idle")
-    bar.send("state", state="thinking", text=TH["looking"], sub="")                      # the next one begins while they write
-    await asyncio.sleep(0.1)
-    assert await bar.js("[document.body.classList.contains('field'), field.text]") == [True, "กด"]
+    await bar.until(steps)
+    bar.send("focused", on=False, back=True)                                             # they change the layout of the keyboard
+    bar.send("focused", on=True)
+    await asyncio.sleep(0.3)
+    assert not bar.got("drop_focus") and await bar.js("document.activeElement === field.box"), "what is written meanwhile arrives in it"
+    await bar.js("it.write(field.box, 'ก')")
+    await bar.until("document.body.classList.contains('field') && field.text === 'ก'")
+    await bar.js("it.write(field.box, '')")
+    await bar.until(steps)
+    await bar.js("useField()")                                                           # a click on the bar: they want to add something
+    await bar.until(f"document.body.classList.contains('field') && field.box.placeholder === {json.dumps(TH['placeholder_more'])}")
+    bar.send("state", state="done", text=TH["done"])
+    bar.send("state", state="thinking", text=TH["looking"], sub="")                      # and the next one
+    await bar.until(steps)
+    bar.send("state", state="done", text=TH["done"])
+    await bar.until(reads(TH["done"]))
+    listens(bar, "phone")
+    await bar.until(f"document.body.classList.contains('field') && field.box.placeholder === {json.dumps(TH['listening_phone'])}")
 
 
 async def test_only_what_can_be_seen_takes_the_mouse(bar):

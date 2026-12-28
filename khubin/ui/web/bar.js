@@ -9,6 +9,7 @@ const S = {
   state: "idle", text: "", sub: "",
   mic: false, from: "", ears: true, focused: false,     // from: a "phone" or a "laptop", when it is their microphone. ears: there is one here that can be used
   typing: false,                        // the field is in use, whatever else is going on
+  aside: false,                         // but nothing is written: it makes room for the steps of a request that they have said
   heard: null,                          // what was said last: {text, settled, waits, wide}, see "transcript"
   bubble: "", card: null, menu: false, hover: false,
   anchor: 0.5, usage: null, speech: null, update: null, hotkey: "",
@@ -33,7 +34,7 @@ const quoting = () => S.heard !== null && (S.heard.waits || S.heard.wide > 0 || 
 
 function view() {
   if (!S.open) return running() || S.bubble ? "badge" : "away";
-  if (S.typing && (field.text || !quoting())) return "field";   // as long as nothing is written, the place is for what they say
+  if (S.typing && (field.text || !S.aside && !quoting())) return "field";
   if (S.heard || S.mic || BUSY.has(S.state) || (S.state === "done" && wordOnly())) return "line";
   return "field";
 }
@@ -128,6 +129,7 @@ function tellDrafting(on) {
  *  on with something else. Then it stays with them. */
 function useField(age = 0) {
   S.typing = true;
+  S.aside = false;
   T.send("want_focus", { age });
   if (BUSY.has(S.state)) drafting(true);
   render();
@@ -369,7 +371,8 @@ T.on("state", ({ state, text = "", sub = "" }) => {
   Object.assign(S, { state, text, sub: String(sub ?? "") });
   if (state === "listening") S.mic = true;
   if (state === "idle") Object.assign(S, { mic: false, from: "" });
-  if (begins && !field.text) S.typing = false;        // they do not write, but have said it, here or into a phone. The keyboard stays: a letter is enough
+  if (begins) S.aside = !field.text;                  // said here or into a phone. The keyboard stays with the field, so that a letter brings it back
+  else if (!BUSY.has(state) && state !== "done") S.aside = false;
   if (begins || state === "error" || (state === "done" && text === t("stopped"))) S.bubble = "";
   if (S.heard && BUSY.has(state) && !WAITING.has(state)) forget(1200);     // time to see what was understood, before the steps take its place
   else if (state !== "listening") S.heard = null;

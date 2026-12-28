@@ -244,7 +244,7 @@ One bar, top centre, 10 px below the GNOME panel, which changes shape instead of
   the keyboard for a moment (layout, menus, overview): the writing goes on after that. Who has just started us finds it in the
   bar, unless they have clicked or pressed a key since: that wish carries the time of our start, and GNOME refuses old ones.
   Opened with the shortcut the bar listens too. As long as nothing is written, what is heard takes the place of the field, and so do
-  the steps of a spoken request; the keyboard stays, and the first letter brings the field back.
+  the steps of a spoken request; the keyboard stays with the field, so the first letter brings it back, and a click does.
 - Thai input through ibus works in the field, and so does text injected by remote-desktop tools (XTEST) and paste.
 - Closing (x, or the shortcut again) minimises: the bar disappears, a running task goes on unless stopped, and the
   small badge (54x54, the mark and a status dot, and a small telephone or laptop while that is listened to) stays while something is running.
