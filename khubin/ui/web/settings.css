@@ -39,6 +39,7 @@ h2 { margin: 28px 0 10px; font-size: 14px; line-height: 22px; color: var(--quiet
 .problem { flex: 1 1 100%; font-size: 13px; line-height: 20px; color: var(--warn); }
 .problem.calm { color: var(--quiet); }
 .problem:empty { display: none; }
+[role="status"]:empty { margin: 0; }
 
 /* ---- controls */
 

@@ -1029,6 +1029,23 @@ async def test_the_keyboard_goes_to_the_key_that_nobody_has_typed(settings):
     assert await settings.until("$('.trouble') && document.activeElement.type") == "password"
 
 
+async def test_whoever_cannot_see_the_page_hears_how_it_went_and_what_the_numbers_count(settings):
+    who_hears(settings)
+    await section(settings, "voice")
+    await settings.js("(globalThis.how = document.querySelector('[role=status]'), 1)")
+    who_hears(settings, "good")
+    assert await settings.until("how.isConnected && !how.hidden && how.textContent") == hearing("good", "th")["said"]["says"], "it was there before, or nobody would be told"
+    row = f"it.row({json.dumps(TH['set_quiet'])})"
+    field, named = f"{row}.querySelector('input')", "(e, by) => e.getAttribute(by).split(' ').map((id) => document.getElementById(id).textContent).join(' ')"
+    for now, lasts in (("60", TH["time_1min"]), ("90", TH["time_half"].format(1))):
+        assert await settings.js(f"['role', 'aria-valuenow'].map((x) => {field}.getAttribute(x))") == ["spinbutton", now]
+        assert await settings.js(f"['aria-labelledby', 'aria-describedby'].map((by) => ({named})({field}, by))") == [TH["set_quiet"], f"{TH['seconds']} {TH['set_quiet_sub'].format(lasts)}"]
+        await settings.js(f"(it.key({field}, 'ArrowUp'), 1)")
+    who_hears(settings, "models")
+    page = hearing("models", "th")["page"]
+    assert await settings.until("document.querySelector('.few')?.getAttribute('aria-label')") == page["choose"]
+
+
 async def test_a_model_that_is_gone_is_replaced_by_another_with_the_same_key(settings):
     who_hears(settings, "key")
     await section(settings, "voice")

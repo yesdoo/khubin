@@ -15,7 +15,7 @@ const cardParts = (p, act, box, head) => [
   p.examples && [{ examples: p.examples }, () => practice(p, act, box)],
   p.trouble && !p.request && [{ trouble: p.trouble }, () => [el("p.trouble", { role: "alert", lines: p.trouble })]],        // above what has to be done about it
   p.ways && [{ ways: p.ways, more: p.more }, () => [ways(p, act)]],
-  p.offers && [{ offers: p.offers }, () => [el("p.choose", { text: p.offered }), few(p.offers, (id) => act("go", id))]],
+  p.offers && [{ offers: p.offers }, () => [el("p.choose", { text: p.offered }), few(p.offers, (id) => act("go", id), p.offered)]],
   p.field && [{ field: p.field, way: p.way, send: p.send }, () => [secret(p, act, box)]],
   p.fields && [{ fields: p.fields, way: p.way, send: p.send }, () => fields(p, act, box)],
   p.choices?.length && [{ choices: p.choices, choose: p.choose }, () => choices(p, act, box)],
@@ -79,7 +79,7 @@ function practice(p, act, card) {
 
 let all = false;                    // also the ways that few people need
 function ways(p, act) {
-  const box = el("div.ways");
+  const box = el("div.ways", { role: "group", "aria-label": p.title });
   const draw = () => box.replaceChildren(...p.ways.filter((w) => all || !w.more).map((w) =>
     el(`button${w.best ? ".best" : ""}`, { type: "button", on: { click: () => act("way", w.id) } }, el("b", { text: w.name }), el("small", { lines: w.sub }), icon("down"))),
     ...(p.ways.some((w) => w.more) && !all ? [el("button.rest", { type: "button", text: p.more, on: { click: () => { all = true; draw(); } } })] : []));
@@ -126,11 +126,11 @@ function fields(p, act, card) {
 }
 
 /** Names, one click each. */
-const few = (names, does) => el("div.ways.few", {}, ...names.map((c) => el("button", { type: "button", on: { click: () => does(c.id) } }, el("b", { text: c.text }), icon("down"))));
+const few = (names, does, title) => el("div.ways.few", { role: "group", "aria-label": title }, ...names.map((c) => el("button", { type: "button", on: { click: () => does(c.id) } }, el("b", { text: c.text }), icon("down"))));
 
 /** Models. Below the fields of an address or a key they are what is asked for now. */
 function choices(p, act, card) {
-  const list = few(p.choices, (id) => (entry ? entry.pick(id) : act("go", id)));
+  const list = few(p.choices, (id) => (entry ? entry.pick(id) : act("go", id)), p.choose);
   if (entry) card.begin = () => list.firstChild.focus();
   return [p.choose ? el("p.choose", { text: p.choose }) : null, list].filter(Boolean);
 }

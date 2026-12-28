@@ -59,7 +59,7 @@ function refresh(box, shown, make) {
  *  it. meanwhile: what happens while the one in use does not work. brief: only that one is shown, with the button for the others beside it, until they press
  *  it. listed(w): is it worth a row of its own when it is not in use? */
 function chooser(event, { name = (w) => w.name, title = (words) => words, hints, change, none = "", more = () => null, fixed = () => false, meanwhile = "", brief = false, listed = () => true }) {
-  const top = el("div"), rest = el("div"), said = el("p"), below = el("div"), box = el("div", {}, top, rest, said, below);
+  const top = el("div"), rest = el("div"), said = el("p", { role: "status" }), below = el("div"), box = el("div", {}, top, rest, said, below);
   const tell = (what, p = {}) => T.send(event, { do: what, ...p });
   let leaving = "", wide = false, wanted = "", told = "", card = null, details = [];
 
@@ -116,8 +116,7 @@ function chooser(event, { name = (w) => w.name, title = (words) => words, hints,
     if (a.said?.ok && said.textContent !== words || plain && wanted && wanted === a.chosen && !a.page.trouble) [wide, wanted] = [false, ""];        // it is connected, or chosen
     const opened = wide || !w || !plain, all = a.ways.filter((x) => x.connected && x.id !== a.chosen && (!brief || opened) && listed(x));
     said.textContent = a.said?.ok ? (a.trouble ? "" : words) : brief && !opened && a.said?.code ? words : "";       // another model did not work, and no page is open that could say so
-    said.className = a.said?.ok ? "hint good" : "problem";
-    said.hidden = !said.textContent;
+    said.className = !said.textContent ? "" : a.said?.ok ? "hint good" : "problem";                     // never hidden: a screen reader only tells what changes in something that it knows
     const trouble = opened && a.page.trouble ? "" : a.trouble;                                         // it stands on the page already
     refresh(top, [a.chosen, a.own, w && [name(w), hints(w), w.models, Boolean(w.spent)], trouble, brief && opened, leaving], () => {
       details = [];

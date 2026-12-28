@@ -6,9 +6,13 @@ let ids = 0;
 
 /** One setting: what it is on the left, its control on the right or, when it needs the space, below. */
 function row(label, hint, control, { wide = false } = {}) {
-  const id = `label-${++ids}`, problem = el("div.problem", { role: "alert" }), words = hint ? el("div.hint", { lines: hint }) : null;
+  const id = `label-${++ids}`, problem = el("div.problem", { role: "alert" }), words = hint ? el("div.hint", { id: `hint-${ids}`, lines: hint }) : null;
   const name = el("div.name", {}, el("div.label", { id, text: label }), words);
-  for (const e of control ? [control.box, ...control.box.querySelectorAll(".stepper input, [role=switch]")] : []) e.setAttribute("aria-labelledby", id);
+  const inside = control ? [...control.box.querySelectorAll(".stepper input, [role=switch]")] : [];
+  for (const e of control ? [control.box, ...inside] : []) {
+    e.setAttribute("aria-labelledby", id);
+    if (words && !(inside.length && e === control.box)) e.setAttribute("aria-describedby", `${e.getAttribute("aria-describedby") ?? ""} ${words.id}`.trim());      // read out once, not also for the group
+  }
   const box = el(`div.row${wide ? ".wide" : ""}`, {}, name, control ? el("div.how", {}, control.box) : null, problem);
   const explain = (text, calm = false) => {                     // calm: only good to know, nothing is wrong
     problem.textContent = text;
@@ -75,14 +79,17 @@ function choice(options, change, look = "bar") {
 function stepper(least, most, unit, change, explain, { step = 1, stops = null, named = String, say = () => {}, late = false } = {}) {
   const places = step < 1 ? 1 : 0, written = (value) => value.toFixed(places), good = (value) => value >= least && value <= most;
   let now = least, before = least;                              // before: when the person began to write
-  const field = el("input", { ...PLAIN, type: "text", inputmode: places ? "decimal" : "numeric", maxlength: written(most).length + 1 });
+  const unitId = `unit-${++ids}`;                               // a screen reader says what the number counts right behind it
+  const field = el("input", { ...PLAIN, type: "text", role: "spinbutton", "aria-valuemin": least, "aria-valuemax": most, "aria-describedby": unitId,
+    inputmode: places ? "decimal" : "numeric", maxlength: written(most).length + 1 });
   const less = el("button", { type: "button", tip: t("less"), on: { click: () => go(-1) } }, icon("minus"));
   const more = el("button", { type: "button", tip: t("more"), on: { click: () => go(1) } }, icon("plus"));
   const read = () => {
     const text = field.value.trim().replace(",", ".");
     return (places ? /^(\d+\.?\d*|\.\d+)$/ : /^\d+$/).test(text) ? Number(Number(text).toFixed(places)) : NaN;
   };
-  const put = (value) => { field.value = written(value); say(value); };
+  const tell = (value) => { field.setAttribute("aria-valuenow", value); say(value); };
+  const put = (value) => { field.value = written(value); tell(value); };
   const show = (value) => {
     now = value;
     less.disabled = now <= least;
@@ -109,7 +116,7 @@ function stepper(least, most, unit, change, explain, { step = 1, stops = null, n
   field.addEventListener("input", () => {
     if (late) {
       explain("");
-      if (good(read())) say(read());
+      if (good(read())) tell(read());
       return;
     }
     take(read());
@@ -125,7 +132,7 @@ function stepper(least, most, unit, change, explain, { step = 1, stops = null, n
     if (way) go(way);
     if (way) e.preventDefault();
   });
-  return { box: el("div.stepper", { role: "group" }, less, field, more, el("span", { text: unit })), show, save: late ? save : () => {} };
+  return { box: el("div.stepper", { role: "group" }, less, field, more, el("span", { id: unitId, text: unit })), show, save: late ? save : () => {} };
 }
 
 /** Seconds, a few or an hour. The buttons lead to those that people have words for: half a minute, a minute and a half, a quarter of an hour. */
