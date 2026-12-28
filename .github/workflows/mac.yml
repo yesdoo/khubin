@@ -4,8 +4,8 @@
 #   sign     only for a release: has the certificate. Only our scripts and Apple's tools run here, and nothing from the app
 #   image    only for a release: the image with the signed app. No secrets again
 #   prove    meets the image as a person's Mac does, on macOS 15, 26 and 27
-#   walk     before a release, and when started by hand: a quarter of an hour of a person's day with it (tests/real/mac_use.py). Its pictures are among
-#            the files of the run. After prove, because five Macs at once is all that we get
+#   walk     before a release, and when started by hand: a quarter of an hour of a person's day with it (tests/real/mac_use.py, voice_page.py). Its
+#            pictures are among the files of the run. After prove, because five Macs at once is all that we get
 #
 # A release calls it with sign: true. The secrets lie in the environment "mac-signing" (packaging/mac/README.md). Whoever calls has to pass them on
 # all the same: GitHub says nothing when they are not, they are empty then.
@@ -141,6 +141,14 @@ jobs:
       - run: python -u -m tests.real.mac_use Khubin-mac.dmg out
         timeout-minutes: 35
         env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONFAULTHANDLER: "1" }
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: models, key: "models-${{ hashFiles('tools/fetch_*.py', 'khubin/core/eyes.py') }}", enableCrossOsArchive: true }
+      - name: Choose somebody else for the speech, in Settings > Voice
+        timeout-minutes: 8
+        run: |
+          python tools/fetch_ears_model.py
+          python -u -m tests.real.voice_page out/voice
+        env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONFAULTHANDLER: "1", KHUBIN_MODELS: "${{ github.workspace }}/models" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "walk-${{ matrix.system }}", path: out, if-no-files-found: ignore, retention-days: 30 }
