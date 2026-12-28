@@ -73,7 +73,7 @@ class Lock:
     def __init__(self) -> None:
         self._bus: Any = None
         self._where: tuple[str, str] | None = None
-        self._none = False              # nobody on this desktop locks a screen, or nobody tells
+        self._none = False              # there is no bus on which to ask
         self._said = False              # the last answer
 
     def is_on(self) -> bool:
@@ -91,12 +91,9 @@ class Lock:
             try:
                 got = self._bus.call_sync(*where, where[0], "GetActive", None, GLib.VariantType("(b)"), Gio.DBusCallFlags.NO_AUTO_START, 1000 if self._said else 150)
             except GLib.Error as e:
-                if not e.matches(Gio.dbus_error_quark(), Gio.DBusError.SERVICE_UNKNOWN):
+                if not any(e.matches(Gio.dbus_error_quark(), code) for code in (Gio.DBusError.NAME_HAS_NO_OWNER, Gio.DBusError.SERVICE_UNKNOWN)):
                     return self._said
-                if self._where:
-                    return False        # it is being restarted: ask again with the next picture
-                continue
+                continue                # another desktop, or it has only begun, or is being restarted: ask again with the next picture
             self._where, self._said = where, bool(got.unpack()[0])
             return self._said
-        self._none = True
         return False
