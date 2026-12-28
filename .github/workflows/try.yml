@@ -1,0 +1,17 @@
+name: try lock uac
+on: { push: { branches: [try-lock-uac] } }
+permissions: { contents: read }
+jobs:
+  uac:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: python -m pip install --disable-pip-version-check -q -r requirements-dev.txt -r packaging/win/requirements.in
+      - name: a question of Windows, and the lock screen
+        timeout-minutes: 6
+        run: mkdir -p out; python -m tests.real.win.walls out uac lock 2>&1 | tail -40
