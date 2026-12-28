@@ -88,7 +88,7 @@ class App:
         self.ears_ready = False
         self.ears_error = ""
         self.mic_denied = False                         # the system does not let us use the microphone
-        self.mic_source = "mic"                         # or "remote": the microphone of the phone
+        self.mic_source, self.mic_device = "mic", ""    # or "remote": the microphone of a paired device, and its name
         self._switching = asyncio.Lock()
         self.ready = asyncio.Event()                    # every part has answered once, or has failed to
         self.quitting = asyncio.Event()
@@ -269,7 +269,7 @@ class App:
             # While the model still loads they can listen already, and keep the sound until then.
             self._ears_state(not r.get("error"), r.get("error") or self._without_mics(r))
             if self.session.mic_on:                     # they came back after a crash: the new ones have to be told to listen
-                self.session.mic(True, source=self.mic_source)
+                self.session.mic(True, source=self.mic_source, device=self.mic_device)
             elif self.visible:
                 self._listen_if_wanted()
 
@@ -685,7 +685,7 @@ class App:
             self.ui.cast("say", text=self._why_deaf())
             self.session.tell_mic()                     # it stays off, and the button has to show that
             return
-        self.mic_source = "mic"
+        self.mic_source, self.mic_device = "mic", ""
         self.session.mic(on)
 
     def _why_deaf(self) -> str:
@@ -723,7 +723,7 @@ class App:
             elif key == "model":
                 self.ai.tell()                          # one may ask for a consent that the other does not
         elif key == "mic" and self.session.mic_on:
-            self.session.mic(True, source=self.mic_source)
+            self.session.mic(True, source=self.mic_source, device=self.mic_device)
 
     async def _renew_mind(self, other: bool = False) -> None:
         """The AI has to be told new standing instructions, or be another model or, with `other`, another AI: that needs new sessions."""
@@ -951,15 +951,15 @@ class RemoteHub:
     def shown(self, id: str) -> None:
         self.app.session.shown(id)
 
-    def listen(self, on: bool, dropped: bool = False) -> None:
-        """dropped: nobody has pressed the button. The line is gone, the page is hidden, or another device talks now."""
+    def listen(self, on: bool, dropped: bool = False, device: str = "") -> None:
+        """dropped: nobody has pressed the button. The line is gone, the page is hidden, or another device talks now. device: its name."""
         if on and not self.app.ears_ready:
             self.app.ui.cast("say", text=self.app.tr("ears_dead"))
             if "ears" in self.app.given_up:
                 self.app.later(self.app.revive("ears"))      # for the next press of the button
             return
-        self.app.mic_source = "remote"
-        self.app.session.mic(on, source="remote", dropped=dropped)
+        self.app.mic_source, self.app.mic_device = "remote", device
+        self.app.session.mic(on, source="remote", dropped=dropped, device=device)
         if on:
             self.app.later(self.app._warm())
 

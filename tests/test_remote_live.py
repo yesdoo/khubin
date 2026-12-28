@@ -41,8 +41,8 @@ class Listening(FakeHub):
         if event in ("partial", "pause", "final"):
             self.remote.event("transcript", text=p["text"], final=event == "final")
 
-    def listen(self, on, dropped=False):
-        super().listen(on, dropped)
+    def listen(self, on, dropped=False, device=""):
+        super().listen(on, dropped, device)
         self.child.cast("listen", on=on, source="remote", mic="", dropped=dropped)
 
     def pcm(self, data):

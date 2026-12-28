@@ -29,7 +29,7 @@ class FakeHub:
     def __init__(self):
         self.asked: list[tuple] = []
         self.sound = bytearray()
-        self.mic = False
+        self.mic, self.device = False, ""
         self.can_listen = True
         self.broken = ""                # name of a method that fails
         self.state = {"state": "idle", "text": "", "language": "en"}
@@ -55,8 +55,8 @@ class FakeHub:
     def reply(self, id: str, text: str) -> None:
         self._note("reply", id, text)
 
-    def listen(self, on: bool, dropped: bool = False) -> None:
-        self.mic = on and self.can_listen
+    def listen(self, on: bool, dropped: bool = False, device: str = "") -> None:
+        self.mic, self.device = on and self.can_listen, device
         self._note("listen", on, *["dropped"] * dropped)
 
     def pcm(self, data: bytes) -> None:

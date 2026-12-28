@@ -562,6 +562,19 @@ async def test_the_microphone_does_not_stay_open_for_nobody(tmp_path, monkeypatc
     assert not w.s.mic_on and w.ears.last("listen")["on"] is False
 
 
+@pytest.mark.parametrize("device,where", [
+    ("iPhone (Safari)", "phone"), ("iPad (app)", "phone"), ("Android (Chrome) 2", "phone"), ("Browser", "phone"), ("", "phone"),
+    ("Mac (Safari)", "laptop"), ("Windows (Edge)", "laptop"), ("Linux (Firefox)", "laptop")])
+async def test_the_bar_hears_whose_microphone_it_is(tmp_path, device, where):
+    w = World(tmp_path, [])
+    w.s.mic(True)
+    assert w.ui.last("mic") == {"on": True, "available": False, "from": ""}
+    w.s.mic(True, source="remote", device=device)
+    assert w.ui.last("mic") == {"on": True, "available": False, "from": where}
+    w.s.mic(False, source="remote", device=device)
+    assert w.ui.last("mic") == {"on": False, "available": False, "from": ""}
+
+
 async def test_colours_of_the_notes_can_be_changed_by_asking(tmp_path):
     w = World(tmp_path, ["style background #123 text white\ndone\n"])
     w.s.submit("make the background dark blue")

@@ -342,14 +342,14 @@ class Page:
         if on == self.listening or self.over:
             return
         self.listening, self._sound_at = on, time.monotonic()
-        done = self._ask(self.remote.hub.listen, on, dropped)
+        done = self._ask(self.remote.hub.listen, on, dropped, self.device["name"])
         if on and not (done and self.remote.now().get("mic")):
             self.listening = False      # the core cannot listen now and has told the person why
             self.send("mic", on=False, why="")
 
     def core_microphone(self, on: bool) -> None:
-        """The core closed the microphone by itself: after a minute of silence, because they said so, or because the recogniser
-        failed. Where that needs a word it says it itself."""
+        """on: the core listens to a paired device. It ends that by itself: after a long silence, because they said so, because the
+        recogniser failed, or because somebody speaks at the computer now. Where that needs a word it says it itself."""
         if not on and self.listening:
             self.listening = False
             self.send("mic", on=False, why="")

@@ -79,7 +79,7 @@ async def test_everything_starts_and_knows_each_other(running):
     own = seen(running, "driver", "own")[-1]
     assert own["bar"] == [11] and own["overlay"] == 12 and 11 in own["windows"]
     assert seen(running, "driver", "hotkey")[-1] == {"open": host.DEFAULTS["hotkey"]}
-    assert seen(running, "ui", "mic")[-1] == {"on": False, "available": False}
+    assert seen(running, "ui", "mic")[-1] == {"on": False, "available": False, "from": ""}
 
 
 async def test_a_request_through_the_command_is_done_and_can_be_watched(running):
@@ -329,7 +329,7 @@ async def test_a_headset_that_is_plugged_in_later_is_found_when_the_bar_opens(ru
     running.settings.set("listen_on_open", True)
     running.show()
     await until(lambda: running.session.mic_on)
-    assert seen(running, "ui", "mic")[-1] == {"on": True, "available": True} and seen(running, "ears", "listen")[-1]["on"]
+    assert seen(running, "ui", "mic")[-1] == {"on": True, "available": True, "from": ""} and seen(running, "ears", "listen")[-1]["on"]
     assert seen(running, "ui", "settings")[-1]["options"]["mics"] == [{"id": "m1", "name": "Stub"}]
     running.hide()
     (running.tmp / "log.headset").unlink()
@@ -402,7 +402,20 @@ async def test_a_phone_that_has_gone_quiet_does_not_give_this_computer_a_microph
     running.session.tick()
     await until(lambda: [p["on"] for p in seen(running, "ears", "listen")] == [True, False])
     await until(lambda: seen(running, "ui", "say"))
-    assert seen(running, "ui", "mic")[-1] == {"on": False, "available": False}
+    assert seen(running, "ui", "mic")[-1] == {"on": False, "available": False, "from": ""}
+
+
+async def test_whatever_is_started_again_the_bar_goes_on_showing_the_phone(running):
+    """With new ears, and when they choose another microphone in the settings, the listening begins once more. A new bar has to be told."""
+    A.RemoteHub(running).listen(True, device="iPhone (Safari)")
+    running.children["ears"].cast("die")
+    await until(lambda: len(seen(running, "ears", "listen")) == 2)
+    running.change("mic", "m2")
+    await until(lambda: len(seen(running, "ears", "listen")) == 3)
+    before = len(seen(running, "ui", "mic"))
+    running.children["ui"].cast("die")
+    await until(lambda: len(seen(running, "ui", "mic")) > before)
+    assert seen(running, "ui", "mic")[-1]["on"] and {p["from"] for p in seen(running, "ui", "mic") if p["on"]} == {"phone"}
 
 
 def log_of(app):

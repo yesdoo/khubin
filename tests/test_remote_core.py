@@ -127,6 +127,44 @@ async def test_sound_goes_to_the_ears_and_words_come_back(running, phone):      
     assert items[0]["kind"] == "you" and items[0]["text"] == "do this thing for me" and items[0]["spoken"]
 
 
+async def test_the_button_on_the_bar_ends_the_listening_to_a_phone(running, phone):       # noqa: F811
+    await phone.send("listen", on=True)
+    await seen_until(running, "mic", lambda p: p == {"on": True, "available": False, "from": "phone"})
+    running._on_ui("mic", {"on": False}, None)
+    assert await phone.next("mic") == {"t": "mic", "on": False, "why": ""}
+    await seen_until(running, "mic", lambda p: p == {"on": False, "available": False, "from": ""})
+    await phone.speak(b"\1\0" * 320)
+    await phone.next("got")
+    assert not seen(running, "ears", "pcm")
+
+
+async def test_whoever_speaks_at_the_computer_takes_the_microphone_from_the_phone(running, phone):       # noqa: F811
+    """The phone went on saying that it was listened to, and when it was put away the computer went deaf."""
+    await phone.send("listen", on=True)
+    await seen_until(running, "mic", lambda p: p["from"] == "phone")
+    running.mics = [{"id": "m1", "name": "Stub"}]
+    running._ears_state(True, "")
+    running.listen_here(True)
+    assert await phone.next("mic") == {"t": "mic", "on": False, "why": ""}
+    await phone.leave()
+    await until(lambda: not running.remote.connected)
+    await seen_until(running, "remote", lambda p: not p["connected"])
+    assert seen(running, "ui", "mic")[-1] == {"on": True, "available": True, "from": ""} and running.session.mic_on
+
+
+async def test_a_second_device_takes_over_from_the_first(running, phone):       # noqa: F811
+    await phone.send("listen", on=True)
+    await seen_until(running, "mic", lambda p: p["from"] == "phone")
+    mac = Phone(running.remote)
+    assert await mac.pair(running.remote.new_code()["code"], name="Mac (Safari)") is None
+    await seen_until(running, "mic", lambda p: not p["on"])
+    await mac.start()
+    await mac.send("listen", on=True)
+    await seen_until(running, "mic", lambda p: p["on"] and p["from"] == "laptop")
+    await mac.leave()                                               # it goes away in the middle of it
+    await until(lambda: seen(running, "ui", "mic")[-1] == {"on": False, "available": False, "from": ""}, 5)
+
+
 async def test_language_and_restart_of_the_page(running, phone):       # noqa: F811
     running.change("language", "en" if running.settings["language"] == "th" else "th")
     assert (await phone.next("language"))["code"] == running.settings["language"]

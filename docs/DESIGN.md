@@ -387,8 +387,9 @@ app only looks whether it is there (`tailscale serve status --json`) and shows t
         def resume(self) -> None: ...
         def answer(self, id: str, yes: bool | None, all_: bool = False) -> None: ...      # None: nobody answered in time
         def reply(self, id: str, text: str) -> None: ...
-        def listen(self, on: bool, dropped: bool = False) -> None: ...  # sound from this page goes to the ears; dropped: nobody
-                                                     # has ended it, so what was half said approves nothing
+        def listen(self, on: bool, dropped: bool = False, device: str = "") -> None: ...    # sound from this page goes to the ears;
+                                                     # dropped: nobody has ended it, so what was half said approves nothing;
+                                                     # device: its name, from which the bar knows what to draw
         def pcm(self, data: bytes) -> None: ...      # 16 kHz mono s16le
         def drafting(self, on: bool) -> None: ...    # they begin to say or write something: no countdown may run out now
         def shown(self, id: str) -> None: ...        # only now is this question on the phone's screen: what was said before
