@@ -61,7 +61,7 @@ function refresh(box, shown, make) {
 function chooser(event, { name = (w) => w.name, title = (words) => words, hints, change, none = "", more = () => null, fixed = () => false, meanwhile = "", brief = false, listed = () => true }) {
   const top = el("div"), rest = el("div"), said = el("p"), below = el("div"), box = el("div", {}, top, rest, said, below);
   const tell = (what, p = {}) => T.send(event, { do: what, ...p });
-  let leaving = "", wide = false, wanted = "", card = null, details = [];
+  let leaving = "", wide = false, wanted = "", told = "", card = null, details = [];
 
   const press = (what, value = "") => {
     wanted = what === "way" ? value : "";
@@ -104,6 +104,8 @@ function chooser(event, { name = (w) => w.name, title = (words) => words, hints,
       const back = real(p.other) ? small(p.other.text, () => press(p.other.do)) : p.ways && wide ? small(t("close"), () => open(false)) : null;
       ends.replaceChildren(...[back, real(main) ? el("button.word.accent", { type: "button", on: { click: main.act ?? (() => press(main.do)) } }, el("span", { text: main.text })) : null].filter(Boolean));
     }, "h2");
+    if (page.trouble && page.trouble !== told) for (const e of [ends, $(".trouble", card)]) e?.scrollIntoView({ block: "nearest" });        // much may stand above it
+    told = page.trouble;
   }
 
   function show() {

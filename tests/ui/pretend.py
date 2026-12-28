@@ -414,9 +414,10 @@ def hearing(state: str = "ours", language: str = "en", **more: Any) -> dict[str,
 
     state: ours | known (ours, and there is a key that the AI uses) | missing (ours has not been fetched)
            service | good (it has just been connected) | home (a computer in the LAN) | silent (which has stopped answering)
+           spoiled (the key of the service in use is no good any more, and "Connect again" was no use)
            key | refused | gone (the key is good, but that model is not to be had) | address | nobody (is there) | offers | models | connecting"""
     say = lambda pair: pair[language != "th"]  # noqa: E731
-    chosen = {"service": "openrouter", "good": "openrouter", "home": "other", "silent": "other"}.get(state, OWN)
+    chosen = {"service": "openrouter", "good": "openrouter", "spoiled": "openrouter", "home": "other", "silent": "other"}.get(state, OWN)
     of = {"openrouter": {"openrouter": ROUTER}, "other": {"other": HOME}}.get(chosen, {})
     keys, listed = {OWN, *of} | ({"openrouter"} if state == "known" else set()), {OWN: [], "openrouter": MODELS, "openai": ["gpt-transcribe"], "other": [HOME["model"]]}
     first = First(language, ways=HEARERS)
@@ -425,12 +426,15 @@ def hearing(state: str = "ours", language: str = "en", **more: Any) -> dict[str,
         first.press("way", f, way, "hear")
     if state in ("refused", "gone", "nobody", "models"):
         first.press("key", f, '{"address": "192.168.1.20:8080"}' if way == "other" else "sk-or-1", "hear")
-    now = {"silent": {"trouble": say(SAYS["silent"])}, "refused": {"trouble": say(SAYS["wrong"])}, "gone": {"trouble": say(SAYS["gone"]), "choices": tuple(MODELS[1:])},
+    if state == "spoiled":
+        first.press("way", replace(f, trouble="?"), "openrouter", "hear")
+        first.view(replace(f, fetching=-1), "hear")
+    now = {"silent": {"trouble": say(SAYS["silent"])}, "spoiled": {"trouble": say(SAYS["wrong"])}, "refused": {"trouble": say(SAYS["wrong"])}, "gone": {"trouble": say(SAYS["gone"]), "choices": tuple(MODELS[1:])},
            "nobody": {"trouble": say(SAYS["nobody"]), "other": {"address": HOME["address"]}},
            "models": {"choices": ("whisper-large-v3", "whisper-large-v3-turbo", "qwen3-asr-1.7b"), "other": {"address": HOME["address"]}},
            "offers": {"offers": (("http://127.0.0.1:8000/v1", "speaches", "whisper-large-v3"),)}, "connecting": {"fetching": -1}}
     f = replace(f, **now.get(state, {}))
     ways = [{"id": w.id, "name": say(w.name), "privacy": say(GOES[w.id]), "costs": say(COSTS[w.id]), "connected": w.id in keys, "address": "", "model": "", "seconds": None,
              "models": listed[w.id], "spent": {"today": 0.004, "month": 0.21} if w.id == chosen == "openrouter" else None, **of.get(w.id, {})} for w in HEARERS]
-    return {"chosen": chosen, "here": state != "missing", "ways": ways, "trouble": f.trouble if state == "silent" else "", "page": first.view(f, "hear"),
+    return {"chosen": chosen, "here": state != "missing", "ways": ways, "trouble": f.trouble if state in ("silent", "spoiled") else "", "page": first.view(f, "hear"),
             "said": {"way": chosen, "ok": True, "says": say(SAYS["good"]), "fix": "", "code": ""} if state == "good" else None, **more}

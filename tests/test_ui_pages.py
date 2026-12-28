@@ -638,7 +638,7 @@ async def test_back_to_the_usual_values(settings):
 # ---- who listens
 
 
-STATES = ("ours", "known", "missing", "service", "good", "home", "silent", "key", "refused", "gone", "address", "nobody", "offers", "models", "connecting")
+STATES = ("ours", "known", "missing", "service", "good", "home", "silent", "spoiled", "key", "refused", "gone", "address", "nobody", "offers", "models", "connecting")
 SPILLS = """[...document.querySelectorAll('#sheet *')].filter((e) => it.see(e) && e.textContent && !e.matches('svg *, summary small')).filter((e) => {
   const r = e.getBoundingClientRect(), around = (e.closest('.group, .ways button, .word, .wish, .fold') ?? document.querySelector('#sheet')).getBoundingClientRect();
   return r.width && (r.left < around.left - 1 || r.right > around.right + 1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline');
@@ -661,7 +661,7 @@ async def test_the_page_about_the_voice_in_every_state(engine, language):
             who_hears(p, state, language)
             await section(p, "voice")
             said = hearing(state, language)
-            opens = state in ("key", "refused", "gone", "address", "nobody", "offers", "models", "connecting")
+            opens = state in ("spoiled", "key", "refused", "gone", "address", "nobody", "offers", "models", "connecting")
             for change in (False, True) if not opens and state != "missing" else (False,):
                 if change:
                     await p.js(f"it.press({json.dumps(w['hear_change'])})")
@@ -671,7 +671,7 @@ async def test_the_page_about_the_voice_in_every_state(engine, language):
                 if opens or change:
                     assert said["page"]["title"] in seen
                     end = await p.js("((b) => b.offsetTop + b.offsetHeight)($('.ends').lastElementChild)")
-                    assert end <= 680 or change and said["chosen"] != "own", f"{state}: its buttons lie {end - 680} px below the edge"
+                    assert end <= 680 or said["chosen"] != "own", f"{state}: its buttons lie {end - 680} px below the edge"
                 elif state == "missing":
                     assert "40%" in seen and seen.count(said["page"]["lines"][0]) == 1 and w["hear_change"] not in seen and said["page"]["title"] not in seen
                 else:
@@ -857,6 +857,23 @@ async def test_one_that_does_not_answer_says_so_and_changes_nothing_else(setting
     assert await settings.heard("hearing", count=2) == {"press": "way", "value": "other"}
     who_hears(settings, "home")
     await settings.until("!$('.used .problem')")
+
+
+async def test_why_it_did_not_work_is_never_below_the_edge(settings):
+    """Above it stand the one in use, its models, what it has cost, and the steps to a key. After "Connect again" they saw a page for a key, and no reason."""
+    who_hears(settings, "service", trouble="?")
+    await section(settings, "voice")
+    who_hears(settings, "service", trouble="?", page=hearing("connecting", "th")["page"])
+    who_hears(settings, "spoiled")
+    seen = "[...document.querySelectorAll('.trouble, .wish input, .ends button')].filter((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }).map((e) => e.tagName)"
+    assert await settings.until("$('.trouble')") and await settings.js(seen) == ["P", "INPUT", "BUTTON", "BUTTON"], "the reason, the field, and what they can press"
+    await settings.js("(document.querySelector('#page').scrollTop = 0, 1)")
+    who_hears(settings, "spoiled")
+    assert await settings.js("document.querySelector('#page').scrollTop") == 0, "it is news only once"
+    many = {**hearing("gone", "th")["page"], "choices": [{"id": m, "text": m} for m in map(str, range(20))]}
+    who_hears(settings, "service", page=hearing("connecting", "th")["page"])
+    who_hears(settings, "service", page=many)
+    assert "P" in await settings.js(seen), "the reason above all when there is no room for everything"
 
 
 async def test_what_was_typed_for_the_ai_is_not_offered_to_whoever_listens(settings):

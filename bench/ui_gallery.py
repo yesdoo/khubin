@@ -652,6 +652,11 @@ async def settings_voice_silent(s: Scene) -> None:
 
 
 @scene(WINDOW)
+async def settings_voice_spoiled(s: Scene) -> None:
+    await voice(s, "spoiled")
+
+
+@scene(WINDOW)
 async def settings_voice_not_fetched(s: Scene) -> None:
     await voice(s, "missing")
 
