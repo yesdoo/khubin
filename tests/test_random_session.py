@@ -8,7 +8,6 @@ import asyncio
 import itertools
 import re
 from collections import deque
-from unittest import mock
 
 import pytest
 
@@ -628,7 +627,7 @@ class Judge:
                     self.fault("done, but the AI never heard", x.text)
         if what == "stopped" and self.stopped_at < t.begun_at:
             last = list(self.cards.values())[-1:]
-            nobody_there = any(now() - c["at"] >= S.ANSWER_TIME - 1 for c in last)
+            nobody_there = any(now() - c["at"] >= self.w.answer_time - 1 for c in last)
             enough = any(c.get("kind") == "long" and c.get("answer") is False for c in last)
             plain = t.turns == 0 and len(t.said) == 1 and (self.held or self.w.driver.ended >= 0)       # "wait", or their hand
             if not (nobody_there or enough or plain):
@@ -668,6 +667,7 @@ class World(Weather):
         settings = Settings(folder / "settings.json")
         for key, value in (("language", "en"), ("start_early", r.random() < .9), ("confirm", r.choice(["ask", "ask", "countdown"])), ("countdown_s", 3)):
             settings.set(key, value)
+        settings._v |= {"go_on_after": self.keep_going_after, "answer_wait_s": self.answer_time}
         self.s = S.Session(self.driver, self.bar, self.ears, self.new_mind(), settings, eyes=Eyes(self) if r.random() < .5 else None,
                            emit=lambda e, /, **p: self.judge.emitted(e, p), log=self.log)
         self.begun, self.finished = 0, 0
@@ -909,8 +909,7 @@ def play_at_random(seed, folder):
 
     async def scene():
         worlds.append(World(seed, folder))
-        with mock.patch.object(S, "ASK_AGAIN_AFTER", worlds[0].keep_going_after), mock.patch.object(S, "ANSWER_TIME", worlds[0].answer_time):
-            await worlds[0].play()
+        await worlds[0].play()
     unheard = play(scene, S, M, B, state, turn)
     return worlds[0].report(unheard)
 
@@ -1044,11 +1043,11 @@ def test_new_words_while_it_asks_whether_to_go_on_are_heard(tmp_path):
     n = itertools.count()
 
     async def scene(w):
-        with mock.patch.object(S, "ASK_AGAIN_AFTER", 2):
-            w.s.submit("go")
-            await w.until(lambda: w.ui.last("confirm"))
-            w.s.submit("use the blue one")
-            assert (await w.finished(20))["text"] == "blue"
+        w.settings._v["go_on_after"] = 2
+        w.s.submit("go")
+        await w.until(lambda: w.ui.last("confirm"))
+        w.s.submit("use the blue one")
+        assert (await w.finished(20))["text"] == "blue"
     small(tmp_path, scene, lambda t: 'done "blue"\n' if "blue" in t else f'click {next(n)} 1 "x"\nlook\n')
 
 
@@ -1180,7 +1179,7 @@ def test_when_nobody_was_there_the_ai_is_not_told_that_they_said_no(tmp_path):
     async def scene(w):
         w.s.submit("send it")
         await w.until(lambda: w.s.card_info)
-        await asyncio.sleep(S.ANSWER_TIME + 5)
+        await asyncio.sleep(w.settings["answer_wait_s"] + 5)
         w.s.resume()
         await w.finished(20, n=2)
         assert "the person said no" not in w.asked[-1], w.asked[-1]

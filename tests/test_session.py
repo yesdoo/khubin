@@ -208,11 +208,10 @@ async def test_what_we_read_ourselves_beats_what_the_ai_says(tmp_path):
     assert w.driver.did == []
 
 
-async def test_countdown_sends_by_itself_but_never_deletes_by_itself(tmp_path, monkeypatch):
+async def test_countdown_sends_by_itself_but_never_deletes_by_itself(tmp_path):
     w = World(tmp_path, ['click 5 5 "Send"\nclick 6 6 "Delete"\n', "done\n"])
     w.settings.set("confirm", "countdown")
-    w.settings._v["countdown_s"] = 0.05
-    monkeypatch.setattr(S, "ANSWER_TIME", 0.2)
+    w.settings._v |= {"countdown_s": 0.05, "answer_wait_s": 0.2}
     w.s.submit("send then delete")
     r = await w.finished()
     assert w.driver.did == ["click 5 5"] and r["result"] == "stopped"
@@ -274,9 +273,9 @@ async def test_a_spoken_stop_works_before_the_sentence_is_finished(tmp_path, phr
     assert len(w.of("task")) == 1
 
 
-async def test_a_nudge_of_the_mouse_pauses_and_it_goes_on_by_itself(tmp_path, monkeypatch):
-    monkeypatch.setattr(S, "QUIET_HAND", 0.08 * SLOW)
+async def test_a_nudge_of_the_mouse_pauses_and_it_goes_on_by_itself(tmp_path):
     w = World(tmp_path, lambda text: 'done "ok"\n' if "used the mouse" in text else 'click 1 1 "x"\n' * 50, per_line=0.02)
+    w.settings._v["hand_wait_s"] = 0.08 * SLOW
     w.s.submit("go")
     await w.until(lambda: w.driver.acts)
     w.s.takeover("move")
@@ -290,9 +289,9 @@ async def test_a_nudge_of_the_mouse_pauses_and_it_goes_on_by_itself(tmp_path, mo
     assert r["text"] == "ok" and len(w.driver.acts) == n
 
 
-async def test_a_click_of_the_person_waits_until_told(tmp_path, monkeypatch):
-    monkeypatch.setattr(S, "QUIET_HAND", 0.03)
+async def test_a_click_of_the_person_waits_until_told(tmp_path):
     w = World(tmp_path, lambda text: 'done "ok"\n' if "used the mouse" in text else 'click 1 1 "x"\n' * 50, per_line=0.02)
+    w.settings._v["hand_wait_s"] = 0.03
     w.s.submit("go")
     await w.until(lambda: w.driver.acts)
     w.s.takeover("move")
@@ -384,9 +383,9 @@ async def test_a_question_is_answered_by_typing_or_talking(tmp_path):
     assert w.driver.did == []
 
 
-async def test_a_question_nobody_answers_does_not_wait_all_night(tmp_path, monkeypatch):
-    monkeypatch.setattr(S, "ANSWER_TIME", 0.05)
+async def test_a_question_nobody_answers_does_not_wait_all_night(tmp_path):
     w = World(tmp_path, ['ask "Who?"\n'])
+    w.settings._v["answer_wait_s"] = 0.05
     w.s.submit("send the report")
     assert (await w.finished())["result"] == "stopped"
 
@@ -521,12 +520,15 @@ async def test_going_round_in_circles_ends(tmp_path):
     assert any("three times" in t for t in w.asked)
 
 
-async def test_a_very_long_job_asks_before_going_on(tmp_path):
+@pytest.mark.parametrize("after", [None, 5])
+async def test_a_very_long_job_asks_before_going_on(tmp_path, after):
     n = iter(range(1000))
     w = World(tmp_path, lambda text: f'click {next(n)} 1 "x"\nlook\n')
+    if after:
+        w.settings.set("go_on_after", after)
     w.s.submit("go")
     await w.until(lambda: w.ui.last("confirm"), 6)
-    assert w.ui.last("confirm")["kind"] == "long" and len(w.driver.acts) == S.ASK_AGAIN_AFTER
+    assert w.ui.last("confirm")["kind"] == "long" and len(w.driver.acts) == (after or 40)
     w.s.answer(w.ui.last("confirm")["id"], False)
     assert (await w.finished())["result"] == "stopped"
 
@@ -552,14 +554,31 @@ async def test_a_request_right_after_a_stop_is_no_answer_to_the_old_question(tmp
     assert (await w.finished(n=2))["asked"] == "second thing please" and w.driver.did == ["click 2 2"]
 
 
-async def test_the_microphone_does_not_stay_open_for_nobody(tmp_path, monkeypatch):
+async def test_the_microphone_does_not_stay_open_for_nobody(tmp_path):
     w = World(tmp_path, [])
     w.s.mic(True)
     w.s.tick()
     assert w.s.mic_on
-    monkeypatch.setattr(S, "MIC_OFF_AFTER", -1)
+    w.s._voice_at -= 61
     w.s.tick()
     assert not w.s.mic_on and w.ears.last("listen")["on"] is False
+
+
+@pytest.mark.parametrize("seconds,language,says", [
+    (5, "en", "after 5 seconds of silence"), (60, "en", "after a minute of silence"), (120, "en", "after 2 minutes of silence"), (90, "en", "after 90 seconds of silence"),
+    (5, "th", "เพราะเงียบไป 5 วินาที"), (60, "th", "เพราะเงียบไป 1 นาที"), (3600, "th", "เพราะเงียบไป 60 นาที"), (0, "en", None)])
+async def test_the_microphone_closes_after_the_silence_that_they_have_chosen_and_says_so(tmp_path, seconds, language, says):
+    w = World(tmp_path, [])
+    w.settings.set("language", language)
+    w.s.mic(True)
+    w.settings.set("mic_off_s", seconds)                # it counts at once, also for a microphone that is open
+    w.s._voice_at -= (seconds or 7200) - 0.5
+    w.s.tick()
+    assert w.s.mic_on
+    w.s._voice_at -= 1
+    w.s.tick()
+    assert w.s.mic_on is (seconds == 0)
+    assert says is None or w.ui.last("say")["text"].endswith(says)
 
 
 async def test_colours_of_the_notes_can_be_changed_by_asking(tmp_path):
@@ -709,9 +728,9 @@ async def test_when_the_ai_gives_up_the_reason_is_shown_and_it_can_try_again(tmp
     assert (await w.finished(n=2))["text"] == "found it"
 
 
-async def test_nobody_answers_and_the_bar_says_so(tmp_path, monkeypatch):
-    monkeypatch.setattr(S, "ANSWER_TIME", 0.03)
+async def test_nobody_answers_and_the_bar_says_so(tmp_path):
     w = World(tmp_path, ['click 3 3 "Send"\n'])
+    w.settings._v["answer_wait_s"] = 0.03
     w.s.submit("send it")
     assert (await w.finished())["result"] == "stopped"
     assert w.s.state == S.ERROR and "nobody answered" in w.s.text and w.driver.did == []

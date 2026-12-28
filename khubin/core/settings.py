@@ -23,10 +23,17 @@ DEFAULTS: dict[str, Any] = {
     "speed": "normal",
     "confirm": "ask",
     "countdown_s": 5,
+    "answer_wait_s": 300,               # so long a question waits before the request is given up
+    "go_on_after": 40,                  # pictures for the AI before the person is asked whether to go on
+    "hand_wait_s": 1.6,                 # seconds without a movement of the mouse before the AI goes on after a mere nudge
     "instructions": "",
     "hotkey": host.DEFAULTS["hotkey"],
     "listen_on_open": True,
     "mic": "",
+    "hearing": {"way": "own", "of": {}},                # who turns speech into words, see hearing.py. No key ever stands here
+    "mic_off_s": 60,                    # seconds without a voice after which the microphone closes; 0: never by itself
+    "sentence_end_s": 0.6,              # so much silence ends a sentence
+    "sensitivity": "normal",            # how readily a sound is taken for a voice
     "theme": {"background": "", "text": "", "accent": ""},
     "position": "center",
     "remote": {"on": False, "devices": []},
@@ -43,6 +50,11 @@ DEFAULTS: dict[str, Any] = {
 
 def _one_of(*allowed: str) -> Callable[[Any], bool]:
     return lambda v: isinstance(v, str) and v in allowed
+
+
+def _between(least: float, most: float, whole: bool = True, or_0: bool = False) -> Callable[[Any], bool]:
+    kinds = int if whole else (int, float)
+    return lambda v: isinstance(v, kinds) and not isinstance(v, bool) and (least <= v <= most or or_0 and v == 0)
 
 
 def _theme(v: Any) -> bool:
@@ -68,17 +80,35 @@ def _about(v: dict) -> bool:
             and all(isinstance(v.get(k, True), bool) for k in ("free", "grid")) and isinstance(budget, (int, float)) and not isinstance(budget, bool) and 0 <= budget <= 10_000)
 
 
+def _hearing(v: Any) -> bool:
+    return (isinstance(v, dict) and set(v) == {"way", "of"} and _hearer(v["way"]) and isinstance(v["of"], dict)
+            and all(_hearer(way) and isinstance(about, dict) and _heard_by(about) for way, about in v["of"].items()))
+
+
+def _heard_by(v: dict) -> bool:
+    return (set(v) <= {"address", "model", "seconds"} and all(isinstance(v.get(k, ""), str) and len(v.get(k, "")) <= 500 for k in ("address", "model"))
+            and _between(0, 600, whole=False)(v.get("seconds", 0)))
+
+
+_hearer = _one_of("own", "openrouter", "openai", "other")
 VALID: dict[str, Callable[[Any], bool]] = {
     "language": _one_of("th", "en"),
     "ai": _ai,
     "model": _one_of("standard", "careful", "light"),
     "speed": _one_of("slow", "normal", "fast"),
     "confirm": _one_of("ask", "countdown"),
-    "countdown_s": lambda v: isinstance(v, int) and not isinstance(v, bool) and 3 <= v <= 30,
+    "countdown_s": _between(3, 30),
+    "answer_wait_s": _between(30, 3600),
+    "go_on_after": _between(5, 500),
+    "hand_wait_s": _between(0.5, 10, whole=False),
     "instructions": lambda v: isinstance(v, str) and len(v) <= 4000,
     "hotkey": lambda v: isinstance(v, str) and bool(HOTKEY.match(v)),
     "listen_on_open": lambda v: isinstance(v, bool),
     "mic": lambda v: isinstance(v, str) and len(v) <= 300,
+    "hearing": _hearing,
+    "mic_off_s": _between(5, 3600, or_0=True),
+    "sentence_end_s": _between(0.4, 3, whole=False),
+    "sensitivity": _one_of("low", "normal", "high"),
     "theme": _theme,
     "position": _one_of("left", "center", "right"),
     "remote": _remote,

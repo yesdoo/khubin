@@ -26,18 +26,14 @@ from .prompt import Said, Step
 from .settings import Settings
 from .show import caption, recoloured, shape
 from .state import ACTING, ASK, CONFIRM, DONE, ERROR, IDLE, LISTENING, PAUSED, THINKING, Card, Frame, Task
-from .texts import TEXTS, tr
+from .texts import TEXTS, lasting, tr
 from .turn import Turn, what_stops
 from .words import clean, short, title_of
 
 # Measured with Opus 5.6: the first action comes after 1.9 s with a 1920 px wide picture, 1.6 s with 1456 px and no
 # sooner with a smaller one. At 1456 px a click still lands within about 1 px; for tiny text the AI can zoom.
 PICTURE = (1456, 819)
-ASK_AGAIN_AFTER = 40            # turns before the person is asked whether to go on
-ANSWER_TIME = 300               # seconds a question or a confirmation waits before the request is given up
-QUIET_HAND = 1.6                # seconds without mouse movement before the AI goes on after a mere nudge
 DRAFT_HOLD = 4.0                # while the person types into our bar, keep our hands still for this long after each letter
-MIC_OFF_AFTER = 60
 SENTENCE_LOST = 5               # seconds without a sound from the ears before half a sentence counts as a whole one
 # Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
@@ -249,7 +245,7 @@ class Session:
         self._unpause()
         self.unmark()
         self.guard.new_request()
-        t = Task([said], n=next(self._ids), asked_again_at=ASK_AGAIN_AFTER, notes=list(self.aside))
+        t = Task([said], n=next(self._ids), asked_again_at=self.settings["go_on_after"], notes=list(self.aside))
         if said.finished:
             t.committed.set()
         self.show(THINKING, self.tr("looking"))
@@ -349,10 +345,11 @@ class Session:
 
     def tick(self) -> None:
         """Called about once a second: the microphone does not stay open for nobody."""
-        if self.mic_on and not self.busy and not self._card and time.monotonic() - self._voice_at > MIC_OFF_AFTER:
+        quiet, most = time.monotonic() - self._voice_at, self.settings["mic_off_s"]
+        if most and self.mic_on and not self.busy and not self._card and quiet > most:
             self.mic(False)
-            self.ui.cast("say", text=self.tr("mic_quiet"))
-        if time.monotonic() - self._voice_at > SENTENCE_LOST:
+            self.ui.cast("say", text=self.tr("mic_quiet", lasting(self.settings["language"], most)))
+        if quiet > SENTENCE_LOST:
             self._sentence_ends_here()
 
     def _sentence_ends_here(self) -> None:
@@ -476,7 +473,7 @@ class Session:
                 if self.paused:
                     await self._until_resumed()
                 if t.turns >= t.asked_again_at:
-                    t.asked_again_at += ASK_AGAIN_AFTER
+                    t.asked_again_at += self.settings["go_on_after"]
                     if not await self.confirm(t, Ask("long", "")):
                         t.outcome = t.outcome or ("stopped", "")
                         break
@@ -507,7 +504,7 @@ class Session:
     async def _until_resumed(self) -> None:
         """Wait for the word to go on, or, after a mere nudge of the mouse, until the hand has left it."""
         while self.paused:
-            rest = QUIET_HAND - (time.monotonic() - self._hand_at) if self._soft_pause else 3600
+            rest = self.settings["hand_wait_s"] - (time.monotonic() - self._hand_at) if self._soft_pause else 3600
             if rest <= 0:
                 self._unpause()
                 return
@@ -653,7 +650,7 @@ class Session:
     async def _answer_to(self, card: Card, countdown: float | None = None) -> Any:
         """The person's answer, None when nobody gave one. A countdown ends in a yes by itself, but not once they have begun
         to speak or to write: that may be "not yet"."""
-        until = card.opened + (countdown or ANSWER_TIME)
+        until = card.opened + (countdown or self.settings["answer_wait_s"])
         while True:
             left = max(0.0, until - time.monotonic())
             try:
@@ -662,7 +659,7 @@ class Session:
                 if card.answer.done():
                     return card.answer.result()         # a "no" in the last instant counts
                 if countdown and (self._drafting or self._voice_at > card.opened):
-                    countdown, until = None, card.opened + ANSWER_TIME
+                    countdown, until = None, card.opened + self.settings["answer_wait_s"]
                     card.shown["seconds"] = None
                     self.ui.cast(card.kind, id=card.id, **card.shown)
                 elif time.monotonic() >= until:

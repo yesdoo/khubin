@@ -477,6 +477,29 @@ def test_a_damaged_settings_file_is_put_aside(tmp_path):
     assert "sign with Egg" in (tmp_path / "settings.damaged").read_text()
 
 
+@pytest.mark.parametrize("key,default,good,bad", [
+    ("mic_off_s", 60, [0, 5, 3600], [4, 3601, -5, 30.5, "60", True, None]),
+    ("answer_wait_s", 300, [30, 3600], [0, 29, 3601, 60.5, True]),
+    ("go_on_after", 40, [5, 500], [0, 4, 501, 7.5, False]),
+    ("sentence_end_s", 0.6, [0.4, 1, 3.0], [0, 0.39, 3.1, "1", True, float("nan")]),
+    ("hand_wait_s", 1.6, [0.5, 2, 10], [0, 0.4, 10.5, True]),
+    ("sensitivity", "normal", ["low", "high"], ["", "loud", 1, None]),
+    ("hearing", {"way": "own", "of": {}}, [{"way": "openrouter", "of": {"openrouter": {"model": "m", "seconds": 0.8}}}, {"way": "other", "of": {"other": {"address": "http://10.0.0.5:8000/v1", "model": "m"}, "openai": {}}}],
+     ["openai", {"way": "openai"}, {"way": "somebody", "of": {}}, {"way": "own", "of": {"somebody": {}}}, {"way": "own", "of": {"other": "http://10.0.0.5"}}, {"way": "own", "of": {"other": {"key": "sk-1"}}},
+      {"way": "own", "of": {"other": {"model": "m" * 501}}}, {"way": "own", "of": {"other": {"seconds": -1}}}, {"way": "own", "of": {}, "key": "sk-1"}])])
+def test_what_can_be_set_about_listening_and_waiting(tmp_path, key, default, good, bad):
+    s = Settings(tmp_path / "settings.json")
+    assert s[key] == default
+    for value in good:
+        s.set(key, value)
+        assert Settings(s.path)[key] == value
+    for value in bad:
+        with pytest.raises(ValueError):
+            s.set(key, value)
+        s.path.write_text(json.dumps({key: value}))     # somebody has written it into the file themselves
+        assert Settings(s.path)[key] == default
+
+
 BEFORE = {"language": "en", "model": "careful", "speed": "fast", "confirm": "ask", "countdown_s": 5, "instructions": "Always sign with Egg", "hotkey": "super+k", "listen_on_open": True,
           "mic": "", "theme": {"background": "", "text": "", "accent": "#00ff00"}, "position": "left", "remote": {"on": False, "devices": [{"id": "x", "name": "phone"}]},
           "start_early": True, "blocked_apps": ["1Password"], "debug_log": False}         # a file of 26 December 2026, before there was a choice of AIs and a first start

@@ -109,7 +109,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "hotkey_taken": ("ปุ่มลัดเปิดแถบมีโปรแกรมอื่นใช้อยู่ เลือกปุ่มอื่นในการตั้งค่า", "Another program uses the shortcut for this bar. Pick another in Settings"),
     "too_long": ("บทสนทนายาวเกินไปแล้ว กด “ลองใหม่” ได้เลย", "This conversation has become too long. Press “Try again”"),
     "no_answer": ("ยังไม่ได้ทำ เพราะไม่มีคำตอบ กด “ลองใหม่” เพื่อทำต่อ", "Not done, because nobody answered. Press “Try again” to go on"),
-    "mic_quiet": ("ปิดไมโครโฟนให้แล้ว เพราะเงียบไป 1 นาที", "Microphone off after a minute of silence"),
+    "mic_quiet": ("ปิดไมโครโฟนให้แล้ว เพราะเงียบไป {0}", "Microphone off after {0} of silence"),
     "same_thing": ("ลองหลายครั้งแล้วยังไม่สำเร็จ ลองสั่งอีกแบบ หรือทำขั้นนี้เองแล้วกด “ลองใหม่”", "Tried several times without success. Ask in another way, or do this step yourself and press “Try again”"),
     # when there is no bar to say it with
     "no_start": ("คู่บินเปิดไม่ขึ้น ดูสาเหตุได้ในเทอร์มินัลด้วยคำสั่ง: khubin doctor", "Khubin could not start. This command in a terminal tells you why: khubin doctor"),
@@ -166,3 +166,9 @@ def tr(lang: str, key: str, *args) -> str:
     th, en = TEXTS[key]
     s = th if lang == "th" else en
     return s.format(*args) if args else s
+
+
+def lasting(lang: str, seconds: int) -> str:
+    """So long, inside a sentence: "45 วินาที", "2 นาที"; "45 seconds", "a minute"."""
+    n, th, en = (seconds, "วินาที", "second") if seconds % 60 else (seconds // 60, "นาที", "minute")
+    return f"{n} {th}" if lang == "th" else f"a {en}" if n == 1 else f"{n} {en}s"
