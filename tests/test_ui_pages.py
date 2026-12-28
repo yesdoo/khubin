@@ -981,6 +981,10 @@ async def test_who_begins_to_write_at_once_goes_on_in_the_same_field(settings):
     await settings.js(f"(T.receive({json.dumps(news)}), globalThis.first = document.activeElement, it.write(first, '1'), 1)")
     await asyncio.sleep(0.1)
     assert await settings.js("[document.activeElement === first, first.placeholder]") == [True, hearing("address", "th")["page"]["fields"][0]["text"]]
+    back = f"it.button({json.dumps(hearing('address', 'th')['page']['other']['text'])}).offsetTop"
+    with_connect = await settings.js(back)
+    await settings.js("it.write(first, '')")
+    assert await settings.js(back) == with_connect, "the button beside it stays where it is when the one to connect comes"
 
 
 async def test_what_was_wrong_is_written_anew_where_it_stands(settings):
