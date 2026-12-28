@@ -33,7 +33,7 @@ PROMISES = ((r"\bimport onnxruntime\b", "program", r"ORT_DISABLE_TELEMETRY", "wi
 
 
 def pages(root: Path) -> list[Path]:
-    names = ("README*.md", "SECURITY.md", "PRIVACY.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "THIRD_PARTY.md", "NOTICE", "docs/*.md", ".github/**/*.md", ".github/**/*.yml", "site/*.*")
+    names = ("README*.md", "SECURITY.md", "PRIVACY.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "THIRD_PARTY.md", "NOTICE", "docs/*.md", "packaging/notes.md", ".github/**/*.md", ".github/**/*.yml", "site/*.*")
     return sorted({p for n in names for p in root.glob(n) if p.is_file() and p.suffix not in (".png", ".gif", ".webp", ".mp4", ".woff2")})
 
 
@@ -88,6 +88,13 @@ def two_languages(root: Path) -> list[str]:
     return out
 
 
+def notes(root: Path) -> list[str]:
+    """What stands on the page of the release is about this version, and not still about the one before."""
+    version = re.search(r'^__version__ = "(.+)"$', (root / "khubin/__init__.py").read_text("utf-8"), re.M)[1]
+    page = root / "packaging/notes.md"
+    return [] if page.is_file() and page.read_text("utf-8").count(f"({version})") == 2 else [f"packaging/notes.md does not say in both languages what ({version}) brings"]
+
+
 def forms(root: Path) -> list[str]:
     """What khubin/report.py fills in has to be in the form, and nobody may be led to publish a picture of their screen."""
     out = []
@@ -134,7 +141,7 @@ def packages() -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    wrong = unfinished(ROOT) + broken_links(ROOT) + site(ROOT) + two_languages(ROOT) + forms(ROOT) + promises(ROOT)
+    wrong = unfinished(ROOT) + broken_links(ROOT) + site(ROOT) + two_languages(ROOT) + notes(ROOT) + forms(ROOT) + promises(ROOT)
     if "--files" in argv:
         wrong += files(ROOT, Path(argv[argv.index("--files") + 1]))
     if "--packages" in argv:

@@ -108,5 +108,5 @@ jobs:
       - name: A draft, which nobody sees yet
         env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "Khubin ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "Khubin ${GITHUB_REF_NAME#v}" --notes-file packaging/notes.md --generate-notes
           echo "A draft is on the page with the releases. Read it, try the files, then press Publish." >> "$GITHUB_STEP_SUMMARY"

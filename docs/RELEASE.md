@@ -13,6 +13,7 @@ is the key, the decisions, and a last look.
 3. **ตั้งค่าใน GitHub** ห้องเก็บกุญแจ `release` และ `mac-signing` ที่ต้องรอคุณกดอนุมัติ, ให้คุณคนเดียวสร้างแท็ก `v*` ได้, เปิด Discussions และเปิดช่องทางแจ้งช่องโหว่แบบส่วนตัว
 4. **บอกที่อยู่ติดต่อ** อีเมลหรือช่องทางที่คุณอ่านจริง ใส่สองแห่งที่เว้นไว้ใน `CODE_OF_CONDUCT.md` (บรรทัด 1 และ 50) และดูว่ารับปากได้ไหมว่าจะตอบเรื่องความปลอดภัยใน 7 วัน (`SECURITY.md`) ถ้าไม่ได้ให้แก้
 5. **ลองกับบัญชีจริง** เชื่อมต่อ AI แต่ละแบบด้วยบัญชีหรือคีย์ของคุณเองสักครั้ง และอ่านกับยอมรับเงื่อนไข "Sign in with ChatGPT" ของ OpenAI ด้วยตัวเอง ที่ผ่านมาลองแต่กับ AI จำลอง
+   แล้วไปที่การตั้งค่า > เสียง เลือก OpenRouter และ OpenAI อย่างละครั้ง ประโยคทดสอบต้องผ่าน เพราะไม่มีใครเคยลองว่า OpenAI ฟังไทยได้จริง ถ้าไม่ผ่าน ให้เอาเจ้านั้นออกจาก `HEARERS` (`first_words.py`), `WHO` (`hearers.py`) และตารางใน `PRIVACY.md` ก่อนปล่อย
 6. **อ่านหน้าแรก** `README.md` และ `README.th.md` แล้วเอาย่อหน้าสีเทาใต้ชื่อโปรแกรม ("กำลังทำอยู่…") ออก ถ้าลืม ระบบจะไม่ยอมปล่อยรุ่น
 7. **สั่งปล่อย** ติดแท็ก กดอนุมัติเมื่อ GitHub ถาม โหลดไฟล์จากฉบับร่างมาลองบนเครื่องจริง แล้วกด **Publish** ก่อนกดปุ่มนี้ยังไม่มีใครเห็นอะไร
 
@@ -26,7 +27,8 @@ In this order; 1 to 5 only once. How each is done stands under [Once](#once) and
 3. **Set up GitHub**: the environments `release` and `mac-signing`, which wait for your yes, tags `v*` only by you, Discussions, and private vulnerability reporting.
 4. **Say where people reach you**: an address that you really read, in the two places left open in `CODE_OF_CONDUCT.md` (lines 1 and 50). And `SECURITY.md` promises an answer within 7 days: keep it or change it.
 5. **Try it with real accounts**: connect each kind of AI once with an account or a key of yours, and read and accept OpenAI's terms for "Sign in with ChatGPT" yourself. So far only a pretended AI has
-   been used.
+   been used. Then choose OpenRouter and OpenAI once each in Settings > Voice: the test sentence has to succeed, because nobody has seen yet that OpenAI hears Thai. One that fails comes out of `HEARERS` (`first_words.py`),
+   `WHO` (`hearers.py`) and the tables in `PRIVACY.md` before the release.
 6. **Read the front pages**, `README.md` and `README.th.md`, and take out the grey paragraph below the name ("Work in progress…"). As long as it is there nothing can be released.
 7. **Release it**: the tag, your yes when GitHub asks, a try of the files from the draft on a real computer, and **Publish**. Nobody sees anything before that button.
 
@@ -56,7 +58,7 @@ The commands need [GitHub's program `gh`](https://cli.github.com), signed in as 
 ## Each time
 
 1. The new version in `khubin/__init__.py`, always in the form `1.2.3`: programs compare the numbers. The same number and one or two sentences about it in `packaging/news.json`, Thai and English: people read them in
-   the settings before they press "Update".
+   the settings before they press "Update". What it brings, and what has not been tried, in `packaging/notes.md`: that stands on the page of the release, above the list of changes that GitHub adds.
 2. `python3 tools/check_release.py` says nothing. Commit, and bring it to `main`.
 3. The rehearsal: `gh workflow run release.yml --ref main -R yesdoo/khubin`. It builds and tries everything, up to a quarter of an hour of a person's day with the finished program on two Macs and three PCs, and makes no draft.
    It takes one to two hours. When a job was only cancelled or has waited too long for a Mac: *Re-run failed jobs*.
