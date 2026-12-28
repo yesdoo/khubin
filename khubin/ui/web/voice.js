@@ -42,11 +42,17 @@ const several = (w) => w.models?.length > 1;
 /** Another service, or a computer at home, goes by its address: that is what they have typed. */
 const address = (w) => (w.id === "other" && w.address ? w.address.replace(/^https?:\/\/|\/.*$/g, "") : w.name);
 
-/** Its models, when there are more than one. Another one is tried before it is kept. */
+/** Its models, when there are more than one. Another one is tried before it is kept. A server at home may have dozens: they scroll in a room of their own. */
 function modelRow(w, tell) {
   if (!several(w)) return null;
-  const control = choice(w.models.map((m) => ({ value: m, text: m })), (model) => tell("model", { way: w.id, model }), "list");
-  return { rows: [row(t("hear_model"), "", control)], show: ({ model }) => control.show(model) };
+  const control = choice(w.models.map((m) => ({ value: m, text: m })), (model) => tell("model", { way: w.id, model }), "list.some");
+  let shown;
+  const show = ({ model }) => {
+    const box = control.box, at = box.children[w.models.indexOf(model)], above = at ? at.offsetTop - box.offsetTop - box.scrollTop : 0;
+    if (model !== shown && (above < 0 || above > box.clientHeight - at.offsetHeight)) box.scrollTop += above - 90;          // the one in use is in view
+    control.show(shown = model);
+  };
+  return { rows: [row(t("hear_model"), "", control)], show };
 }
 
 /** Our own speech recognition, as long as it is not here: how far its download is, and the button to put it off or to begin. Until then nobody else can be

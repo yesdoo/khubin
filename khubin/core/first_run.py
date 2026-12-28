@@ -292,7 +292,8 @@ class First:
             return []
         if step in ("ai", "hear") and (orders := self._press_ways(step, do, value, f)) is not None:
             if step == "hear" and orders and orders[0][0] in ("connect", "choose", "cancel"):
-                self.candidate = {"connect": self.way, "choose": value}.get(orders[0][0], "")
+                what, of = orders[0]
+                self.candidate = json.loads(of)["way"] if what == "connect" else of
             return orders
         if do == "allow" and step in ("see", "control"):
             return [("ask", "screen" if step == "see" else "control")]

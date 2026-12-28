@@ -39,13 +39,13 @@ function toggle(change) {
   return { box, show };
 }
 
-/** One of a few, all visible. options: [{value, text, picture, hint}]. look: "bar" side by side, "list" one per line. */
+/** One of a few, all visible. options: [{value, text, picture, hint}]. look: "bar" side by side, "list" one per line, "list.some" of which only some are seen at once. */
 function choice(options, change, look = "bar") {
   let now;
   const box = el(`div.choice.${look}`, { role: "radiogroup" });
   const pick = (value) => { show(value); change(value); };
   const all = options.map(({ value, text, hint, picture }) => {
-    const b = el("button", { type: "button", role: "radio", on: { click: () => value !== now && pick(value) } }, look === "list" ? el("i") : null, picture,
+    const b = el("button", { type: "button", role: "radio", on: { click: () => value !== now && pick(value) } }, look.startsWith("list") ? el("i") : null, picture,
       el("span", {}, el("span", { text }), hint ? el("small", { text: hint }) : null));
     return { value, b };
   });

@@ -257,6 +257,7 @@ def test_one_that_was_chosen_with_a_click_and_wants_more_gets_its_page():
     failed = replace(f, trouble="OpenRouter does not accept this key")
     assert first.view(failed, "hear")["field"] and first.view(failed, "hear")["trouble"], "here it can be put right"
     assert first.press("key", failed, "sk-or-2", "hear") == [("connect", '{"way": "openrouter", "key": "sk-or-2"}')]
+    assert first.view(failed, "hear")["field"] and first.view(failed, "hear")["trouble"], "and once more"
     assert first.press("back", failed, "", "hear") == [("cancel", "")] and "ways" in first.view(f, "hear")
     assert first.press("way", f, "openrouter", "hear") == [("choose", "openrouter")], "and they can try it once more"
 

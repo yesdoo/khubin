@@ -826,6 +826,21 @@ async def test_the_one_in_use_has_models_a_way_to_leave_it_and_a_way_back(settin
         assert await settings.js("document.body.textContent.includes('$0.21')") is (state == "service") and not settings.got("problem"), state
 
 
+async def test_dozens_of_models_leave_room_for_the_rest(settings):
+    """A server at home lists whatever it could fetch."""
+    ways = hearing("home", "th")["ways"]
+    ways[-1] |= {"models": [f"whisper-{n}" for n in range(40)], "model": "whisper-30"}
+    await listens(settings, "home", ways=ways)
+    await section(settings, "voice")
+    models = f"it.row({json.dumps(TH['hear_model'])}).querySelector('.choice')"
+    seen = f"((box) => [...box.children].filter((b) => b.offsetTop >= box.offsetTop + box.scrollTop && b.offsetTop + b.offsetHeight <= box.offsetTop + box.scrollTop + box.clientHeight).map((b) => b.textContent))({models})"
+    assert await settings.js(f"{models}.offsetHeight") < 260 and "whisper-30" in await settings.js(seen)
+    assert await settings.js(f"{models}.querySelectorAll('i').length") == 40, "each has its dot, like every list"
+    await settings.js(f"({models}.scrollTop = 0, 1)")
+    await listens(settings, "home", ways=ways)                      # any news
+    assert (await settings.js(seen))[0] == "whisper-0", "they are looking for another one"
+
+
 async def test_one_that_does_not_answer_says_so_and_changes_nothing_else(settings):
     await listens(settings, "home")
     row = await tuned(settings)

@@ -59,6 +59,7 @@ h2 { margin: 28px 0 10px; font-size: 14px; line-height: 22px; color: var(--quiet
 [aria-checked="true"] .spot .bar { fill: var(--accent); }
 
 .choice.list { width: 300px; }
+.choice.some { max-height: 236px; overflow-y: auto; }
 .choice.list button { width: 100%; min-height: 36px; padding: 6px 10px; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px; text-align: left; color: var(--quiet); }
 .choice.list button:hover { background: rgb(var(--ink) / .05); color: var(--text); }
 .choice.list button[aria-checked="true"] { color: var(--text); }
