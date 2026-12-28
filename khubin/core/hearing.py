@@ -341,7 +341,10 @@ class Hearing:
             self._change_over()                         # also when nothing but the key is new
             self._told_at.clear()
         if taken.about:                                 # also when it only lacks credit: then nobody has to type it again
-            self._set(way if taken.kept else h["way"], {**h["of"], way: {**h["of"].get(way, {}), **taken.about}})
+            before = h["of"].get(way, {})
+            self._set(way if taken.kept else h["way"], {**h["of"], way: {**before, **taken.about}})
+            if (old := before.get("address")) and old != taken.about["address"]:
+                await asyncio.to_thread(keys.forget, hearers.key_name(old))         # that address stands nowhere any more, and nobody could ask us to forget its key
         await self._look_for_keys()
         self.tell()
         if way == "other" and taken.kept:

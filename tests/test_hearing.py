@@ -251,6 +251,15 @@ async def test_who_has_left_is_told_nothing_more_whatever_the_store_of_keys_does
     assert window.now["said"]["says"] == "Disconnected" + ", but the key could not be deleted from this computer" * full
 
 
+async def test_the_key_of_an_address_goes_with_it(window):
+    async with StandIn("speaches", key="key-a") as a, StandIn("speaches", key="key-b") as b:
+        await take(window, a, model="Systran/faster-whisper-small")
+        await window.do(do="connect", way="other", address="127.0.0.1:1", key="", model="m")
+        assert host.secret_get(f"speech {a.address}") == "key-a", "not for one that does not answer"
+        await take(window, b, model="Systran/faster-whisper-small")
+        assert host.secret_get(f"speech {a.address}") is None and host.secret_get(f"speech {b.address}") == "key-b"
+
+
 async def test_a_key_that_they_have_taken_away_from_the_ai_is_gone_here_too(window, far):
     async with StandIn("openai", key="sk-1", says=WORDS) as s:
         far("openai", s)

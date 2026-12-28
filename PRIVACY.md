@@ -55,7 +55,9 @@
 
 ## ลบทุกอย่าง
 
-ลบโปรแกรมตามปกติ แล้วเลือกให้ลบการตั้งค่าด้วย คีย์ที่ไม่ใช้แล้วให้ลบที่หน้าเว็บของบริษัท AI ด้วย ซึ่งเป็นที่เดียวที่ลบสิ่งที่ส่งไปแล้วได้
+ก่อนอื่นกด **เลิกเชื่อมต่อ** ในการตั้งค่า > AI และการตั้งค่า > เสียง คีย์ที่เก็บไว้ในเครื่องนี้จะถูกลบ แล้วลบโปรแกรมตามปกติ บน Windows จะถามว่าให้ลบการตั้งค่าด้วยไหม
+บน Ubuntu ดูคำสั่งได้[ที่นี่](docs/linux.md) บน Mac ย้ายคู่บินไปถังขยะ แล้วลบโฟลเดอร์ชื่อ Khubin ใน `~/Library/Application Support`, `~/Library/Logs` และ `~/Library/Caches` ด้วย
+คีย์ที่ไม่ใช้แล้วให้ลบที่หน้าเว็บของบริษัท AI ด้วย ซึ่งเป็นที่เดียวที่ลบสิ่งที่ส่งไปแล้วได้
 
 ---
 
@@ -115,4 +117,6 @@ stay on your computer. These sites see your IP address, as every site does. The 
 
 ## Removing everything
 
-Remove the program as usual and let it remove the settings too. Delete a key that you no longer use on the site of the AI company; that is also the only place where something that was sent can be deleted.
+First press **Disconnect** in Settings > AI and in Settings > Voice: that deletes the key from this computer. Then remove the program as usual. Windows asks whether the settings should go too; for Ubuntu
+the command is [here](docs/linux.md); on a Mac move Khubin to the Trash, and with it the folders called Khubin in `~/Library/Application Support`, `~/Library/Logs` and `~/Library/Caches`.
+Delete a key that you no longer use on the site of the AI company as well; that is also the only place where something that was sent can be deleted.
