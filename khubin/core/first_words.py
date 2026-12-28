@@ -342,7 +342,7 @@ WAYS: tuple[Way, ...] = (
         ("สำหรับคนที่มีที่อยู่ คีย์ และชื่อรุ่นอยู่แล้ว เช่น OpenRouter", "For people who already have its address, a key and the name of a model, for example OpenRouter."), more=True,
         fields=(("address", ("ที่อยู่ เช่น https://openrouter.ai/api/v1", "Address, for example https://openrouter.ai/api/v1")),
                 ("key", ("คีย์ (เว้นว่างได้ถ้าไม่ต้องใช้)", "Key (leave it empty if none is needed)")),
-                ("model", ("ชื่อรุ่น (เว้นว่างเพื่อเลือกจากรายการ)", "Name of the model (leave it empty to choose from a list)")))),
+                ("model", ("ชื่อรุ่น (เว้นว่างเพื่อเลือกจากรายการ)", "Model name (leave it empty to choose from a list)")))),
 )
 
 # Who can turn speech into words, for the settings. Ours always listens too, and hears "stop" for itself. Prices and what each of them keeps are of 28 December
@@ -378,6 +378,6 @@ HEARERS: tuple[Way, ...] = (
         ("มีที่อยู่ก็ใช้ได้ เช่น คอมพิวเตอร์อีกเครื่องที่บ้านหรือที่ทำงาน", "All it needs is an address, for example of a computer at home or at work."),
         once=("มีที่อยู่ไว้แล้ว กดเพื่อใช้ได้เลย", "Its address is here already: one click."),
         fields=(("address", ("ที่อยู่ เช่น 192.168.1.20:8080 หรือ https://…/v1", "Address, like 192.168.1.20:8080 or https://…/v1")),
-                ("key", ("คีย์ (เว้นว่างได้ถ้าไม่ต้องใช้ หรือ AI ใช้คีย์นี้อยู่แล้ว)", "Key (empty if none is needed, or your AI uses it already)")),
-                ("model", ("ชื่อรุ่น (เว้นว่างเพื่อเลือกจากรายการ)", "Name of the model (leave it empty to choose from a list)")))),
+                ("key", ("คีย์ (เว้นว่างได้ถ้าไม่ต้องใช้ หรือ AI ใช้คีย์นี้อยู่แล้ว)", "Key (empty if none is needed, or your AI uses it)")),
+                ("model", ("ชื่อรุ่น (เว้นว่างเพื่อเลือกจากรายการ)", "Model name (leave it empty to choose from a list)")))),
 )

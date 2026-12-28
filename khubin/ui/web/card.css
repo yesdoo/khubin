@@ -29,7 +29,7 @@
 
 .card .link { margin-top: 12px; padding: 0; font-size: 13px; line-height: 21px; color: var(--quiet); text-decoration: underline; text-underline-offset: 3px; background: none; }
 .card .link:hover { color: var(--text); }
-.card > .link + .link { margin-left: 20px; }
+.card > .link:not(:last-child) { margin-right: 20px; }
 .wish + .wish { margin-top: 10px; }
 
 .loading { margin-top: 18px; font-size: 13px; line-height: 20px; color: var(--quiet); }

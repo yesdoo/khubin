@@ -1000,6 +1000,23 @@ async def test_a_server_on_this_computer_and_the_models_of_another_are_one_click
     assert json.loads((await settings.heard("hearing", count=3))["value"]) == {"address": "192.168.1.20:8080", "key": "", "model": "qwen3-asr-1.7b"}
 
 
+@pytest.mark.parametrize("language", ["th", "en"])
+async def test_what_a_field_asks_for_can_be_read_in_every_window(language):
+    """The example of an address was cut off in the smallest window. 720: the usual window with GNOME's larger text."""
+    cut = """((c) => [...document.querySelectorAll('.wish input')].filter((e) => { c.font = getComputedStyle(e).font; return c.measureText(e.placeholder).width > e.clientWidth; })
+        .map((e) => e.placeholder))(document.createElement('canvas').getContext('2d'))"""
+    async with chrome() as b:
+        p = await opened(lambda: InChrome(b), "settings", language)
+        p.send("settings", values={**DEFAULTS, "language": language}, options={"mics": []})
+        who_hears(p, "address", language)
+        await section(p, "voice")
+        await p.until("document.querySelectorAll('.wish input').length === 3")
+        for width in (520, 720, 900):
+            await p.page.set_viewport_size({"width": width, "height": 420})
+            assert not await p.js(cut), width
+        await p.stop()
+
+
 async def test_another_computer_does_not_get_the_model_of_the_one_before(settings):
     """The page shows the address and the model that they have used last. Only the address was changed, and the new server was asked for a model of the old one."""
     of = {"address": "http://192.168.1.20:8080/v1", "model": "gemma4:e4b"}
