@@ -410,7 +410,8 @@ talking, the unfinished turn is interrupted and restarted with the longer senten
 AI. A sentence that arrives while a task runs is added to that task, not a new one, unless the AI already said `done`. Neither
 `done` nor an answer in plain words ends a request before `final`: with the rest of the sentence it would begin again. A "stop" counts as soon as it is
 understood, also when that is only at the short silence. After a "no" or "wait" the hands are still until the sentence is over. What was begun before a
-question was on the screen is no answer to it, neither to a card nor to a question of the AI: a yes is passed over, anything else is something new. Who
+question was on the screen is no answer to it, neither to a card nor to a question of the AI: a yes is passed over, anything else is something new. A "no"
+by the button counts also after a yes, until the step is done. Who
 writes in the middle of a sentence has said it once: its end takes the place of what the AI has of it. A question of
 ours is not given up while somebody answers it, however short they have set `answer_wait_s`: they have 30 s from their last word or letter, up to
 the five minutes that everybody gets who has changed nothing.

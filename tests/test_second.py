@@ -1062,6 +1062,35 @@ def test_a_yes_that_was_said_and_pressed_is_one_whoever_listens(tmp_path):
     scene(tmp_path, script, lambda text: SEND if "RESULT" not in text else "done\n")
 
 
+@pytest.mark.parametrize("later", [0, .05])
+@pytest.mark.parametrize("how", ["said", "pressed", "by itself"])
+def test_a_no_right_behind_a_yes_counts_until_it_is_done(tmp_path, how, later):
+    """The words were understood while their finger was on its way to the other button. A quarter of a second later it was sent."""
+    async def script(w):
+        w.elsewhere = False
+        call = w.driver.call
+
+        async def slow(method, data=None, **p):
+            if method == "settle":
+                await asyncio.sleep(.25)
+            return await call(method, data, **p)
+        w.driver.call = slow
+        w.settings._v |= {"confirm": "countdown" if how == "by itself" else "ask", "countdown_s": 3}
+        w.s.submit("send it")
+        await w.until(lambda: w.cards, 10)
+        if how == "by itself":
+            await w.until(lambda: w.s.agreed, 9)
+        else:
+            await w.say("ส่งเลย") if how == "said" else w.s.answer(w.cards[0]["id"], True)
+        await asyncio.sleep(later)
+        w.s.answer(w.cards[0]["id"], False)
+        await asyncio.sleep(3)
+        assert not w.driver.acts and "taken back their yes" in w.asked[-1]
+        w.s.answer(w.cards[0]["id"], False)
+        assert len(w.asked) == 2, "once is enough"
+    scene(tmp_path, script, lambda text: "wait 30000\ndone\n" if "taken back" in text else SEND)
+
+
 @pytest.mark.parametrize("over", [False, True])
 @pytest.mark.parametrize("more", ["", " and be quick"])
 def test_who_types_in_the_middle_of_a_sentence_has_said_it_once(tmp_path, over, more):

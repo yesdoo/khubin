@@ -75,6 +75,7 @@ class Session:
         self._runner: asyncio.Task | None = None
         self._turn: asyncio.Task | None = None
         self._card: Card | None = None
+        self.agreed = ""                                # the question that has just got a yes, until the step is done
         self._allowing: asyncio.Task | None = None      # the system is asked to let the person allow us something
         self._resumed = asyncio.Event()
         self._ids = itertools.count(1)
@@ -722,8 +723,13 @@ class Session:
 
     def answer(self, id_: str, yes: bool | None, all_: bool = False) -> None:
         """yes: None when a phone showed the question and nobody answered it in time."""
-        if self._card and self._card.id == id_ and self._card.kind == "confirm":
+        if self._card and self._card.id == id_ and self._card.kind == "confirm" and not self._card.answer.done():
             self._settle_card("all" if yes and all_ else yes)
+        elif yes is False and id_ == self.agreed and self.busy:
+            self.agreed = ""
+            self.task.notes.append("The person has taken back their yes before the step was carried out. Do not take it.")
+            self.guard.new_instruction()
+            self._break_off()
 
     def reply(self, id_: str, text: str) -> None:
         self._first_what_was_said()
@@ -743,6 +749,7 @@ class Session:
         if not self._card.answer.done():
             self._card.answer.set_result(value)
             self._answered_at = time.monotonic()
+            self.agreed = self._card.id if value and self._question_kind not in ("ask", "guide", "long") else ""
 
     async def _answer_to(self, card: Card, countdown: float | None = None) -> Any:
         """The person's answer, None when nobody gave one. A countdown ends in a yes by itself, but not once they have begun
@@ -793,6 +800,7 @@ class Session:
         if yes is None:
             t.outcome = ("stopped", self.tr("no_answer"))       # nobody is there; do not wait all night
         elif yes:
+            self.agreed = card.id if a else ""          # also when a countdown has run out
             t.confirmed[ask.kind] = seen + 1
             ask.shown, ask.at = f"{detail}\n{note}", (a.x, a.y) if placed else None
             self.guard.agree(ask, all_=yes == "all")

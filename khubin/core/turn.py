@@ -410,7 +410,7 @@ class Turn:
         return bool(u and u.verb == "click" and self.t.pressed_in < self.t.turns and abs(x - u.x) < 40 and abs(y - u.y) < 15)
 
     def _did(self, a: Action, spot: Spot) -> None:
-        guard = self.s.guard
+        guard, self.s.agreed = self.s.guard, ""
         self.t.actions += 1
         self.t.first_action = self.t.first_action or time.monotonic()
         self.t.pressed, self.t.pressed_in, self.t.answered = a if _presses(a) else None, self.t.turns, True
