@@ -47,7 +47,7 @@ async def test_with_a_key(far, way_):
     async with StandIn(way_, key=KEY if way_ == "openrouter" else "sk-proj-1") as s:
         who, steps = far(way_, s), []
         t = await connect(who, {"key": f" {s.key}\n"}, {}, True, steps.append)
-        assert t.kept and t.about["model"] == who.models[0] and set(t.about) == {"model", "seconds"} and 0 <= t.about["seconds"] < 1
+        assert t.kept and t.about["model"] == who.models[0] and set(t.about) == {"model", "seconds"} and 0.1 <= t.about["seconds"] < 1
         assert t.says[0] == f"ใช้ได้แล้ว ได้ยินประโยคทดสอบว่า “ล้าง cache ใน Chrome” ใน {t.about['seconds']:.1f} วินาที"
         assert t.says[1] == f"It works. It heard the test sentence as “ล้าง cache ใน Chrome”, in {t.about['seconds']:.1f} seconds"
         assert host.secret_get(f"speech {base(who)}") == s.key and host.secret_get(f"service {base(who)}") is host.secret_get("openai") is None
@@ -176,7 +176,7 @@ async def test_somebody_who_never_answers(home, monkeypatch):
     async with StandIn("ollama", late=60) as s:
         t = await connect(WHO["other"], {"address": s.address}, {}, True, nothing)
         await asyncio.sleep(0.05 * SLOW)
-        assert not t.kept and t.says[1] == "127.0.0.1 takes too long to answer" and s.gone == 1
+        assert not t.kept and t.says[1] == f"127.0.0.1:{s.port} takes too long to answer" and s.gone == 1
 
 
 async def test_what_is_wrong_with_an_address(home, monkeypatch):
@@ -186,9 +186,10 @@ async def test_what_is_wrong_with_an_address(home, monkeypatch):
     async with StandIn("ollama") as s:
         pass
     t = await connect(WHO["other"], {"address": s.address, "model": "m"}, {}, True, nothing)
-    assert f"does not answer at {s.address}" in t.says[1] and "Start it first" in t.fix[1]
+    assert t.says[1] == f"Nobody answers at 127.0.0.1:{s.port}" and t.fix[1] == "Start the program there first"
     refused = lambda about: ServiceError("network", "", about)
-    for about, address, fix in (("not_running", "nas.local", "Add its port"), ("address", "localhost:1234", "LM Studio cannot turn speech into text")):
+    for about, address, fix in (("not_running", "nas.local", "Add its port"), ("not_running", "nas.local:8000", "the firewall there"),
+                                ("address", "localhost:1234", "LM Studio cannot turn speech into text")):
         async def no(self, *_a, about=about, **_k):
             raise refused(about).worded(self.service, self.model, transcribe.WORDS)
         monkeypatch.setattr(transcribe.Line, "transcribe", no)

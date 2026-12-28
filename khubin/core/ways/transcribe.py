@@ -45,6 +45,7 @@ WORDS = openai.WORDS | {
     **{about: (openai.WORDS[about][0], ANOTHER) for about in ("model", "privacy")},
     "deaf": (("รุ่น {1} ฟังเสียงไม่ได้", "{1} cannot hear"), ANOTHER),
     "address": (("ที่ {2} ไม่มีระบบแปลงเสียงเป็นข้อความ", "Nothing at {2} turns speech into text"), ("ตรวจที่อยู่และพอร์ตอีกครั้ง", "Check the address and the port")),
+    "not_running": (("ไม่มีใครตอบที่ {0}", "Nobody answers at {0}"), ("เปิดโปรแกรมที่นั่นก่อน", "Start the program there first")),
     "line": (("ต่อกับ {0} ไม่ได้", "There is no connection to {0}"), None),
     "slow": (("{0} ตอบช้าเกินไป", "{0} takes too long to answer"), None),
     "loading": (("{0} กำลังโหลดรุ่นที่จะใช้", "{0} is still loading its model"), None),
@@ -69,8 +70,8 @@ def service_at(address: str) -> Service:
     a = re.sub(r"(^|//)[^/@]*@", r"\1", a)                                  # a password in it would stand in the settings
     a = re.sub(r"(?<![\d.])0\.0\.0\.0(?![\d.])", "127.0.0.1", a)            # this is what a server prints when it starts
     s = service_for(COPIED.sub("", a))
-    host = urlsplit(s.base).hostname or ""
-    return replace(s, name=host) if at_home(host) else s                    # by its port it would be called after a program for an AI
+    u = urlsplit(s.base)
+    return replace(s, name=u.netloc) if at_home(u.hostname or "") else s    # by its port it would be called after a program for an AI
 
 
 def hears(model: Mapping[str, Any]) -> bool | None:

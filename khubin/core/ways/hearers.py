@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 from ..brain import Both
 from . import keys
+from .local_programs import is_here
 from .net import tidy
 from .openai_key import KEEPS_THE_KEY
 from .openai_protocol import KNOWN, LIST, LIST_AT_HOME, OPENAI, Service, ServiceError
@@ -55,6 +56,8 @@ NO_ADDRESS = (("นี่ไม่ใช่ที่อยู่ที่ใช�
               ("คอมพิวเตอร์ในวงแลนใส่แบบ 192.168.1.20:8080 ส่วนบริการบนอินเทอร์เน็ตต้องขึ้นต้นด้วย https://",
                "Enter a computer in your network like 192.168.1.20:8080. A service on the internet begins with https://"))
 NO_PORT = ("ใส่พอร์ตต่อท้ายด้วย เช่น :8080", "Add its port, for example :8080")
+LET_US_IN = ("เปิดโปรแกรมบนเครื่องนั้น และตั้งให้ทั้งโปรแกรมและไฟร์วอลล์รับเครื่องอื่นในวงแลน",
+             "Start the program on that computer. The program and the firewall there have to accept other computers in your network")
 LM_STUDIO = ("LM Studio แปลงเสียงเป็นข้อความไม่ได้ ใช้ llama.cpp หรือ Ollama แทน", "LM Studio cannot turn speech into text. Use llama.cpp or Ollama instead")
 CHOOSE = ("เลือกรุ่นที่จะใช้", "Choose a model")
 LISTENS = ("กำลังให้ลองฟังประโยคทดสอบ", "It is listening to a test sentence")
@@ -126,6 +129,8 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
             taken.fix = LM_STUDIO
         elif e.about == "not_running" and not urlsplit(s.base).port:
             taken.fix = NO_PORT
+        elif e.about == "not_running" and not is_here(s.base):
+            taken.fix = LET_US_IN                       # by themselves most programs, and the firewall of Windows, answer only their own computer
         if e.about in KEEPS_THE_KEY:
             taken.about = {"model": line.model}         # nobody has to type it again
     finally:
@@ -166,7 +171,7 @@ async def _time(line: Line, key: str) -> tuple[str, float]:
     await awake(line, key)
     t = time.monotonic()
     text, _ = await within(TRY_AT_HOME if line.at_home else TRY, line.transcribe(spoken(), key, thai=True), line)
-    return text, time.monotonic() - t
+    return text, max(0.1, time.monotonic() - t)         # "in 0.0 seconds" is what nobody would believe
 
 
 async def awake(line: Line, key: str) -> None:

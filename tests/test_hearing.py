@@ -8,6 +8,7 @@ import logging
 import random
 import time
 from dataclasses import replace
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -338,7 +339,7 @@ async def test_a_computer_that_was_switched_off_is_found_again_and_nobody_waits_
     async with StandIn("llamacpp", says=WORDS) as s:
         await take(window, s)
     assert [await window.ask() for _ in range(4)] == [None] * 4 and not window.hearing.elsewhere and window.hearing._use.failed == 2, "asked twice, and then no more"
-    assert window.said == [f"127.0.0.1 does not answer at {s.address}. {FOR_NOW}"]
+    assert window.said == [f"Nobody answers at 127.0.0.1:{s.port}. {FOR_NOW}"]
     await asyncio.sleep(0.35)
     s = await StandIn("llamacpp", says=WORDS).start(port=s.port)
     assert window.hearing.elsewhere and await window.quickly(), "nobody waits before it has answered once"
@@ -376,7 +377,7 @@ async def test_a_model_that_was_put_away_is_loaded_while_ours_count(window, at_h
     monkeypatch.setattr(hearers, "LEAST", 0.2)
     at_home._late = [5, 0.3, 0]
     t = time.monotonic()
-    assert await window.ask() is None and time.monotonic() - t < 0.5 * SLOW and window.said == [f"127.0.0.1 takes too long to answer. {FOR_NOW}"]
+    assert await window.ask() is None and time.monotonic() - t < 0.5 * SLOW and window.said == [f"127.0.0.1:{at_home.port} takes too long to answer. {FOR_NOW}"]
     at_home._one = asyncio.Lock()                        # it notices that we have hung up
     assert await window.quickly() and await window.quickly(), "it is just being loaded"
     await window.done()
@@ -417,7 +418,7 @@ async def test_a_model_that_does_not_wake_up_holds_nobody_up(window, at_home, mo
     at_home._late = 30
     window.hearing.wake()
     await window.done()
-    assert window.said == [f"127.0.0.1 takes too long to answer. {FOR_NOW}"] and window.hearing.elsewhere and await window.quickly()
+    assert window.said == [f"127.0.0.1:{at_home.port} takes too long to answer. {FOR_NOW}"] and window.hearing.elsewhere and await window.quickly()
 
 
 async def test_a_service_on_the_internet_needs_no_waking(window, used):
@@ -432,7 +433,7 @@ async def test_nobody_waits_longer_than_patience_says(window, monkeypatch, repli
     server, address = await raw(*replies)
     window.settings.set("hearing", {"way": "other", "of": {"other": {"address": address, "model": "m", "seconds": 0}}})
     t = time.monotonic()
-    assert await window.ask() is None and 0.1 < time.monotonic() - t < 0.15 + 0.3 * SLOW and window.said == [f"127.0.0.1 takes too long to answer. {FOR_NOW}"]
+    assert await window.ask() is None and 0.1 < time.monotonic() - t < 0.15 + 0.3 * SLOW and window.said == [f"{urlsplit(address).netloc} takes too long to answer. {FOR_NOW}"]
     server.close()
 
 

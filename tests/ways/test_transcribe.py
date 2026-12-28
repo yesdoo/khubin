@@ -61,7 +61,7 @@ def test_no_address_or_one_to_which_their_voice_would_travel_unprotected(typed):
 
 
 def test_a_computer_at_home_is_called_by_its_own_name():
-    assert service_at("192.168.1.20:8000").name == "192.168.1.20" and service_at("api.groq.com").name == "Groq", "not vLLM, because that has the same port"
+    assert service_at("192.168.1.20:8000").name == "192.168.1.20:8000" and service_at("api.groq.com").name == "Groq", "not vLLM, because that has the same port"
 
 
 def test_who_of_them_hears():
@@ -285,7 +285,7 @@ async def test_nobody_there(home):
     async with StandIn("speaches") as s:
         line = line_to(s)
     e = await refusal(line)
-    assert e.about == "not_running" and s.address in e.says[0] and "Start it first" in e.fix[1]
+    assert e.about == "not_running" and e.says[0].endswith(f" 127.0.0.1:{s.port}") and "Start the program" in e.fix[1]
     await line.close()
     far = Line(replace(OPENAI, base="https://speech.invalid/v1"), "gpt-transcribe")
     assert (await refusal(far)).says[1] == "There is no connection to OpenAI", "not that there is no internet: nobody knows"
