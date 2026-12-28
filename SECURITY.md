@@ -12,15 +12,16 @@
   และจะถามคุณก่อนส่ง จ่ายเงิน ลบถาวร ติดตั้ง ให้สิทธิ์ รันคำสั่ง เปิดไฟล์ที่เป็นโปรแกรม หรือเปิดลิงก์ที่มีข้อความของคุณติดไปด้วย
   โดยดูจากตัวหนังสือบนปุ่มและชื่อไฟล์จริงเอง ไม่ได้เชื่อ AI อย่างเดียว แต่ไม่มีระบบไหนกันได้ทั้งหมด ปุ่มที่ไม่บอกว่าทำอะไร หรือรูปที่ไม่มีตัวหนังสือ อาจหลุดไปได้
   อ่านการ์ดคำถามก่อนกดทุกครั้ง และอย่าให้ทำงานกับหน้าเว็บที่ไม่รู้จักตอนที่เปิดธนาคารหรืองานสำคัญค้างไว้
-- **ไมโครโฟนได้ยินทุกคน** คลิปวิดีโอหรือคนในสายประชุมอาจพูดคำสั่งได้ ปิดไมโครโฟนระหว่างประชุม
+- **ไมโครโฟนได้ยินทุกคน** คลิปวิดีโอหรือคนในสายประชุมอาจพูดคำสั่งได้ ปิดไมโครโฟนระหว่างประชุม ถ้าคุณเลือกบริการฟังเสียงอื่น เสียงของพวกเขาจะส่งไปที่นั่นด้วย
 - **อย่าใช้กับ** บัญชีธนาคารและการซื้อขายหุ้น ข้อมูลคนไข้ หรือระบบที่กดผิดแล้วมีคนเดือดร้อน
 - คู่บินไม่พิมพ์รหัสผ่าน เลขบัตร หรือรหัส OTP ลงในช่องที่ดูออกว่าเป็นช่องแบบนั้น และไม่กดปุ่มของตัวเอง
   หน้าต่างที่ macOS ขอสิทธิ์หรือรหัสผ่าน และหน้าต่างของ Windows ที่ขอสิทธิ์ผู้ดูแลระบบ มีแต่คุณที่ตอบได้ คำขอสิทธิ์อื่น ๆ จะรอให้คุณกดตกลงก่อน
 - **โปรแกรมอื่นที่เปิดในชื่อของคุณสั่งคู่บินได้** ตอบคำถามแทนคุณได้ และเปลี่ยนการตั้งค่าได้ บน Mac เท่ากับได้ใช้สิทธิ์ดูหน้าจอและใช้เมาส์ที่คุณให้คู่บินไว้ด้วย อย่ารันโปรแกรมที่ไม่ไว้ใจ
   คนอื่นที่มีบัญชีของตัวเองในเครื่องเดียวกันสั่งไม่ได้
-- **คีย์ของ AI** เก็บในตัวจัดการข้อมูลประจำตัวของ Windows หรือพวงกุญแจของ Ubuntu ส่วนบน Mac และ Ubuntu ที่ไม่มีพวงกุญแจ เก็บเป็นไฟล์ที่มีแต่บัญชีของคุณที่เปิดได้ แต่ไม่ได้เข้ารหัส
+- **คีย์ของ AI และของบริการฟังเสียง** เก็บในตัวจัดการข้อมูลประจำตัวของ Windows หรือพวงกุญแจของ Ubuntu ส่วนบน Mac และ Ubuntu ที่ไม่มีพวงกุญแจ เก็บเป็นไฟล์ที่มีแต่บัญชีของคุณที่เปิดได้ แต่ไม่ได้เข้ารหัส
   การล็อกอิน ChatGPT ก็เป็นไฟล์แบบเดียวกัน บน Windows ล็อกไว้กับบัญชี Windows ของคุณ โปรแกรมอื่นของคุณอ่านทั้งสองอย่างนี้ได้
 - **ถ้าใช้ Ollama หรือ LM Studio บนเครื่องที่มีหลายคนใช้** คู่บินส่งภาพไปที่โปรแกรมที่รออยู่ตรงนั้น โดยไม่รู้ว่าใครเป็นคนเปิด
+- **ถ้า AI หรือระบบฟังเสียงอยู่ในคอมพิวเตอร์อีกเครื่องในวงแลน** ภาพและเสียงจะไปถึงเครื่องนั้นโดยไม่ได้เข้ารหัส เว้นแต่ที่อยู่ขึ้นต้นด้วย https ใช้เฉพาะในเครือข่ายที่คุณไว้ใจ
 
 ## โหลดจากที่นี่เท่านั้น
 
@@ -45,15 +46,16 @@ A page that makes the AI *say* something silly is a mistake, but not a security 
   before it sends, pays, deletes for good, installs, gives permission, runs a command, opens a file that is a program, or opens a link that takes your words along. For that it reads the words on the button and the
   real name of the file itself instead of trusting the AI. No protection of this kind is complete: a button that does not say what it does, or a picture without words, may slip through.
   Read the question before you say yes, and do not let it work on unknown pages while your bank or your work is open beside them.
-- **The microphone hears everybody.** A video, or somebody in a call, can say something that sounds like a request. Switch it off during calls.
+- **The microphone hears everybody.** A video, or somebody in a call, can say something that sounds like a request. Switch it off during calls. If you have chosen another speech recognition, their voices go there too.
 - **Do not use it for** banking and trading, for data of patients, or for systems where a wrong click hurts somebody.
 - Khubin does not type passwords, card numbers or one-time codes into fields that can be recognised as such, and does not press its own buttons. When macOS asks for a permission or a password, and when Windows asks
   for the rights of an administrator, only you can answer. Other questions for a permission wait for your yes.
 - **Other programs that run under your name can give Khubin orders**, answer its questions and change its settings. On a Mac that also lends them the permissions to see the screen and use the mouse that you gave to
   Khubin. Do not run programs that you do not trust. Other people with an account of their own on the same computer cannot do this.
-- **The key for the AI** is in the Credential Manager of Windows or the keyring of Ubuntu. On a Mac, and on Ubuntu without a keyring, it is in a file that only your account can open, but that is not encrypted. The sign-in
+- **The key for the AI, and that for a speech recognition,** is in the Credential Manager of Windows or the keyring of Ubuntu. On a Mac, and on Ubuntu without a keyring, it is in a file that only your account can open, but that is not encrypted. The sign-in
   of ChatGPT is a file like that too, on Windows locked with your Windows account. Your other programs can read both.
 - **With Ollama or LM Studio on a computer that several people use**, Khubin sends the pictures to whatever program waits there, and cannot tell who has started it.
+- **With an AI or a speech recognition on another computer in your network**, pictures and sound travel there without encryption, unless the address begins with https. Do this only in a network that you trust.
 
 ## Download it only here
 

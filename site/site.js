@@ -14,7 +14,7 @@ const WORDS = {
   share: ["ส่งลิงก์ไปที่คอมพิวเตอร์", "Send the link to your computer"],
   next: ["ขั้นต่อไป", "What to do next"],
   know: ["ควรรู้ก่อน", "Good to know"],
-  know1: ["ระหว่างทำงานที่คุณสั่ง ภาพหน้าจอจะส่งไปที่บริษัท AI ที่คุณเลือก เสียงไม่ออกจากเครื่อง", "While it works on something you asked for, pictures of your screen go to the AI company you chose. Your voice stays on your computer."],
+  know1: ["ระหว่างทำงานที่คุณสั่ง ภาพหน้าจอจะส่งไปที่บริษัท AI ที่คุณเลือก เสียงแปลงเป็นข้อความในเครื่องของคุณ เว้นแต่คุณเลือกใช้บริการอื่น", "While it works on something you asked for, pictures of your screen go to the AI company you chose. Your voice is turned into text on your computer, unless you choose a service for that."],
   know2: ["คู่บินใช้ฟรี แต่ต้องมี AI หนึ่งเจ้า ถ้าจ่าย ChatGPT Plus หรือ Pro อยู่แล้ว ไม่เสียเพิ่ม (บัญชีฟรีใช้ไม่ได้) ถ้าแค่อยากลอง ใช้คีย์ฟรีของ Google ได้ แต่ Google นำภาพหน้าจอไปใช้ได้",
     "Khubin is free. It needs an AI. If you pay for ChatGPT Plus or Pro already, it costs nothing more (free accounts do not work). To try it, there is a free key from Google, but Google may use the pictures of your screen."],
   know3: ["คีย์ของ Claude หรือ OpenAI ราว 2 บาทต่องานหรือน้อยกว่า เติมเงินก่อน เริ่มที่ 5 ดอลลาร์ (ราว 170 บาท) แยกจากแพ็กเกจรายเดือน ส่วน AI ในเครื่องของคุณเองใช้ฟรี แต่ยังเป็นแบบทดลอง",
