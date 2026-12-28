@@ -7,7 +7,7 @@ function voiceSection(go) {
     hints: (w) => [w.id === "own" ? `${w.costs} · ${w.privacy}` : w.privacy,
       [!several(w) && w.model && t("ai_model", w.model), w.seconds != null && t("hear_took", w.seconds.toFixed(1))].filter(Boolean).join(" · ")],
     meanwhile: t("hear_meanwhile"),
-    more: modelRow, listed: (w) => w.seconds != null,             // somebody whose key is only there for the AI stands among those one can choose
+    more: modelRow, listed: (w) => w.kept,                        // somebody whose key is only there for the AI stands among those one can choose
   });
   const usual = S.options.usual ?? {};
   const all = bound(

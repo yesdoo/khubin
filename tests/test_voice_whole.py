@@ -240,6 +240,24 @@ async def test_whoever_has_paid_connects_again_with_the_key_that_is_there(page, 
         assert not await p.locator(".card").count() and not n.pages
 
 
+async def test_whoever_gives_up_can_delete_the_key_that_lacks_credit(page, openrouter):
+    """It is kept, so that nobody has to type it again. But only who had once been connected had a button that forgets it."""
+    n, p = await page()
+    async with StandIn("openrouter", key=KEY, trouble=[Trouble(402, {"error": {"message": "Insufficient credits.", "code": 402}})]) as s:
+        base = openrouter(s)
+        await p.click("[data-key=change]")
+        await p.click(".ways button >> nth=1")
+        await p.fill(".wish input", KEY)
+        await p.press(".wish input", "Enter")
+        await p.wait_for_selector(".trouble:has-text('credit is used up')")
+        assert host.secret_get(f"speech {base}") == KEY
+        await p.click(".ends button:has-text('Back')")
+        await p.click("[data-key='leave openrouter']")
+        await p.click("[data-key='leave openrouter'].danger")
+        await n.d.until(lambda: not host.secret_get(f"speech {base}"))
+        assert n.app.settings["hearing"] == {"way": "own", "of": {}}
+
+
 async def test_the_key_of_the_ai_is_enough_for_one_click(page, openrouter):
     n, p = await page()
     async with StandIn("openrouter", key=KEY) as s:
