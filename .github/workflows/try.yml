@@ -1,0 +1,67 @@
+name: Real speech programs
+on: { push: { branches: [try-real-hearers] } }
+permissions: { contents: read }
+defaults: { run: { shell: bash } }
+env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", KHUBIN_MODELS: "${{ github.workspace }}/models" }
+jobs:
+  ubuntu:
+    strategy: { fail-fast: false, matrix: { program: [ollama, llamacpp, speaches, whispercpp, localai] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Python
+        timeout-minutes: 6
+        run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -q -y --no-install-recommends python3-venv python3-gi python3-dbus python3-pil gir1.2-gtk-3.0 > /dev/null
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"; echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check -q -r requirements-dev.txt; lscpu | grep -E "Model name|^CPU\(s\)"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: models, key: "models-${{ hashFiles('tools/fetch_*.py', 'khubin/core/eyes.py') }}", enableCrossOsArchive: true }
+      - run: python tools/fetch_ears_model.py | tail -1
+        timeout-minutes: 6
+      - run: python -u -m tests.real.hearers ${{ matrix.program }} --aloud
+        timeout-minutes: 24
+  recipe:
+    strategy: { fail-fast: false, matrix: { system: [windows-2025, windows-11-arm, macos-26] } }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.14" }
+      - name: Packages
+        timeout-minutes: 8
+        run: |
+          python -m pip install --disable-pip-version-check -q -r requirements-dev.txt
+          case "$RUNNER_OS" in
+            macOS) python -m pip install --disable-pip-version-check -q -r packaging/mac/requirements.in ;;
+            Windows) python -m pip install --disable-pip-version-check -q -r packaging/win/requirements.in ;;
+          esac
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: models, key: "models-${{ hashFiles('tools/fetch_*.py', 'khubin/core/eyes.py') }}", enableCrossOsArchive: true }
+      - run: python tools/fetch_ears_model.py | tail -1
+        timeout-minutes: 6
+      - name: What this Windows is like
+        if: runner.os == 'Windows'
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          Get-NetFirewallProfile | Format-Table Name, Enabled, DefaultInboundAction, NotifyOnListen
+          Get-NetConnectionProfile | Format-Table Name, InterfaceAlias, NetworkCategory
+          winget --version; winget source list; Get-Command llama-server -ErrorAction SilentlyContinue
+          exit 0
+      - name: The recipe
+        timeout-minutes: 25
+        run: python -u -m tests.real.hearers recipe --aloud; code=$?; tail -c 6000 hearer.log; exit $code
+      - name: What the screen shows, and who may come in
+        if: always() && runner.os == 'Windows'
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          Get-NetFirewallRule -Direction Inbound | Where-Object DisplayName -like "*llama*" | Format-List DisplayName, Enabled, Action, Profile
+          python -c "from PIL import ImageGrab; ImageGrab.grab().save('screen.png')"
+          exit 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "recipe-${{ matrix.system }}", path: "*.png\nhearer.log", if-no-files-found: ignore, retention-days: 7 }

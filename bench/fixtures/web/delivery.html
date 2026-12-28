@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Delivery notes</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>
+:root { --accent: #475467; --soft: #eef1f5 } .page { max-width: 1080px } table { border-collapse: collapse; width: 100% } th, td { padding: 9px 18px; text-align: left; border-bottom: 1px solid var(--line) } th { background: #f8f9fb; font-size: 13px } td:last-child { text-align: right; white-space: nowrap } td button { margin-left: 6px; padding: 5px 12px }
+.small-window { padding: 24px; display: grid; gap: 18px } .num { display: inline-flex; border: 1px solid #cdd3dd; border-radius: 8px; overflow: hidden } .num button { border: 0; border-radius: 0; width: 42px; background: #f4f6f8 } .num b { width: 52px; text-align: center; padding: 7px 0 }
+</style></head><body><div id="app"></div>
+<script>
+// The same address is the list and, with ?slip=…, the small window that "Print" opens.
+const SLIP = new URLSearchParams(location.search).get("slip"); let S;
+const file = s => { const lines = [`DELIVERY NOTE ${s.id}`, `Customer: ${s.customer}`, `Date: ${s.date}`, "Baanrao Automation"].join("\n"), a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines], { type: "application/octet-stream" })); a.download = `${s.id}.txt`; a.click(); note("downloaded", { id: s.id }); };
+get().then(s => { S = s; if (SLIP) return small(S.slips.find(x => x.id === SLIP));
+  document.title = t("ใบส่งของ – บ้านเรา ออโตเมชัน", "Delivery notes – Baanrao Automation");
+  $("#app").innerHTML = `<header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ส</span>${t("งานจัดส่ง", "Deliveries")}</span></header><div class="page"><h1>${t("ใบส่งของ", "Delivery notes")}</h1><div class="card" style="margin-top:18px;overflow:hidden"><table><thead><tr><th>${t("เลขที่", "Number")}</th><th>${t("ลูกค้า", "Customer")}</th><th>${t("วันที่", "Date")}</th><th></th></tr></thead><tbody>
+    ${S.slips.map(x => `<tr><td>${x.id}</td><td>${x.customer}</td><td>${thaiDate(x.date)}</td><td><button data-print="${x.id}">${t("พิมพ์", "Print")}</button><button data-load="${x.id}">${icon("download")}</button></td></tr>`).join("")}</tbody></table></div></div>`;
+  $$("[data-print]").forEach(b => b.onclick = () => open(`/delivery/?slip=${b.dataset.print}${LANG === "en" ? "&lang=en" : ""}`, "print", "width=470,height=420,left=760,top=300")); $$("[data-load]").forEach(b => b.onclick = () => file(S.slips.find(x => x.id === b.dataset.load))); });
+function small(x) {
+  let copies = 1; document.title = `${t("พิมพ์", "Print")} ${x.id}`; document.body.style.background = "#fff";
+  $("#app").innerHTML = `<div class="small-window"><h2>${t("พิมพ์ใบส่งของ", "Print delivery note")} ${x.id}</h2><div class="quiet">${x.customer}</div><div class="row"><span class="space">${t("จำนวนชุด", "Copies")}</span><div class="num"><button id="less">−</button><b id="n">1</b><button id="plus">+</button></div></div>
+    <label class="row"><span class="space">${t("ขนาดกระดาษ", "Paper")}</span><select style="width:140px"><option>A4</option><option>A5</option></select></label><div class="row"><span class="space"></span><button id="no">${t("ยกเลิก", "Cancel")}</button><button class="main" id="go">${t("พิมพ์", "Print")}</button></div></div>`;
+  const set = n => { copies = Math.min(9, Math.max(1, copies + n)); $("#n").textContent = copies; }; $("#less").onclick = () => set(-1); $("#plus").onclick = () => set(1); $("#no").onclick = () => close(); $("#go").onclick = async () => { await act("print", { id: x.id, copies }); close(); };
+}
+</script></body></html>

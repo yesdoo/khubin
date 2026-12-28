@@ -1,0 +1,10 @@
+﻿Khubin runs this computer for you: you say or type what you want, and it uses the mouse and the keyboard.
+
+•  It needs an AI. After the first start you choose one: an account or a key of your own at an AI company, or an AI on this computer. Some cost nothing, others are paid by use.
+•  While it works on something you asked for, pictures of your screen and what you say or type go to that AI company. An AI on this computer sends nothing anywhere.
+•  Your voice is turned into text on this computer, unless you choose a service for that. While the microphone is on, that includes what you say to people beside you.
+•  Esc twice, or your own hand on the mouse, stops it at once. It asks before it sends, pays or deletes something for good, but it can make mistakes: stay and watch.
+•  After the first start it fetches the speech recognition once, about 680 MB. You can type meanwhile.
+•  It needs no administrator. Settings > Apps removes it again.
+
+Khubin is open source, free, and comes without any warranty.
