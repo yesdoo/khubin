@@ -1,0 +1,10 @@
+name: Which Macs are there
+on: { push: { branches: [try-probe2] } }
+permissions: {}
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { system: [macos-15, macos-14, xcode-27, macos-15-intel] } }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 2
+    steps:
+      - run: sw_vers -productVersion
