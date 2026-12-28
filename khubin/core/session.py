@@ -26,7 +26,7 @@ from .prompt import Said, Step
 from .second import Ours, Second
 from .settings import DEFAULTS, Settings
 from .show import caption, recoloured, shape
-from .state import ACTING, ASK, CONFIRM, DONE, ERROR, IDLE, LISTENING, PAUSED, THINKING, Card, Frame, Task
+from .state import ACTING, ANSWER, ASK, CONFIRM, DONE, ERROR, IDLE, LISTENING, PAUSED, THINKING, Card, Frame, Task
 from .texts import TEXTS, lasting, tr
 from .turn import Turn, what_stops
 from .words import clean, short, title_of
@@ -43,7 +43,6 @@ NEVER = float("-inf")           # not 0: that was when the computer was started,
 # Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
 OFFER_ALL = {"send", "delete", "publish", "cancel", "answer"}
-ANSWER = "(answer to your question) "           # for the AI: these words are no new request
 COMPUTER = re.compile(r"mac|windows|linux|chrome ?os", re.I)            # in the name of a paired device; the others are phones. As in ui/web/phone.js
 BROWSER = re.compile(r"\s[-–—]\s(?:Google Chrome|Chromium|Mozilla Firefox|Microsoft\W+Edge|Brave|Vivaldi|Opera)$")      # the window's title ends with it
 # Of all that counts as sending only messages go by themselves: not an order, a request or a tax return. "Send (Ctrl+Enter)"
@@ -248,8 +247,8 @@ class Session:
         waited = self.second.waiting
         self.second.flush()
         if waited and (c := self._card) and c.kind == "ask" and c.answer.done():
-            self.task.said.append(Said(ANSWER + c.answer.result()))
-            c.answer = asyncio.get_running_loop().create_future()
+            self.task.said.append(Said(ANSWER + c.answer.result(), own=c.own))
+            c.answer, c.own = asyncio.get_running_loop().create_future(), ""
 
     def _answered_with(self, text: str, word: str | None, spoken: bool, cut: bool, own: str) -> bool:
         """Whether these words were an answer to the open card, or at least meant for it."""
@@ -260,6 +259,7 @@ class Session:
         if card.kind != "confirm" and too_soon and word != "stop":
             return word in ("yes", "resume")
         if card.kind == "ask" and word != "stop":
+            card.own = own
             self.reply(card.id, text)
             return True
         if card.kind == "guide" and word in ("resume", "yes"):
@@ -859,7 +859,7 @@ class Session:
         finally:
             self._close_card(card)
             if card.answer.done():                      # also when something new has ended the turn in this very moment
-                t.said.append(Said(ANSWER + card.answer.result()))
+                t.said.append(Said(ANSWER + card.answer.result(), own=card.own))
 
     async def guide(self, t: Task, a: Action, frame: Frame) -> None:
         """Show the person where to click, and wait until they have."""

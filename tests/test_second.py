@@ -353,17 +353,18 @@ def test_a_yes_that_only_the_service_has_heard_is_none(tmp_path):
 
 
 @pytest.mark.parametrize("ours, cards", [("close it while shaving", 1), ("close with it without saving", 0)])
-@pytest.mark.parametrize("busy", [False, True])
-def test_only_the_service_has_heard_that_nothing_is_to_be_kept(tmp_path, ours, cards, busy):
-    """Otherwise what they have written would be gone without a question. It counts when ours has heard it too."""
+@pytest.mark.parametrize("first", ["", "read it to me", "ask me first"])
+def test_only_the_service_has_heard_that_nothing_is_to_be_kept(tmp_path, ours, cards, first):
+    """Otherwise what they have written would be gone without a question. It counts when ours has heard it too. first: what they have asked for before; these
+    words may also be the answer to a question of the AI."""
     async def script(w):
-        if busy:
-            w.s.submit("read it to me")
+        if first:
+            w.s.submit(first)
             await asyncio.sleep(1)
         await w.say(ours, "close it without saving")
         await w.until(lambda: w.cards or w.driver.acts, 20)
-        assert len(w.cards) == cards and w.told[-1] == "close it without saving" and (not cards or w.cards[0]["kind"] == "discard")
-    scene(tmp_path, script, lambda text: 'click 5 5 "Don\'t Save"\ndone\n' if "saving" in text else "wait 30000\ndone\n")
+        assert len(w.cards) == cards and w.told[-1].endswith("close it without saving") and (not cards or w.cards[0]["kind"] == "discard")
+    scene(tmp_path, script, lambda text: 'click 5 5 "Don\'t Save"\ndone\n' if "saving" in text else 'ask "And your changes?"\n' if "first" in text else "wait 30000\ndone\n")
 
 
 @pytest.mark.parametrize("ours, theirs, below", [
@@ -378,6 +379,19 @@ def test_what_a_service_puts_in_front_is_seen(tmp_path, ours, theirs, below):
         looking, thinking = ([p["sub"] for e, p in w.ui.events if e == "state" and p["text"] == w.s.tr(x)] for x in ("looking", "thinking"))
         assert set(looking) == {theirs if below else ""} and set(thinking) == {""}, "until the AI has begun with it"
     scene(tmp_path, script, lambda text: "done\n" if "RESULT" in text else "click 5 5 \"x\"\nlook\n")
+
+
+def test_what_a_service_puts_in_front_of_an_answer_is_seen_too(tmp_path):
+    theirs = "read the newest mail aloud and then take the blue one"
+
+    async def script(w):
+        w.s.submit("help me with the shoes")
+        await w.until(lambda: w.s.card_info, 10)
+        await asyncio.sleep(.5)
+        await w.say("take the blue one", theirs)
+        await w.finished(20)
+        assert [p["sub"] for e, p in w.ui.events if e == "state" and p["text"] == w.s.tr("thinking")] == [theirs, ""]
+    scene(tmp_path, script, lambda text: 'click 5 5 "x"\nlook\n' if "answer to your question" in text else "done\n" if "RESULT" in text else 'ask "Which one?"\n')
 
 
 def test_keep_going_is_no_risk(tmp_path):
