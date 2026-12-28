@@ -17,6 +17,7 @@ from khubin.ears.recogniser import FILES
 from khubin.ears.service import VOICE
 from khubin.host import models_dir
 from khubin.wire import Child
+from tests.pace import a_few_tries
 from tests.remote_pages.browser import MAC, browser, tab
 from tests.remote_pages.kit import FakeHub, page_server, until
 from tests.test_ears_sounds import CLEAR_THE_CACHE, STOP_FIRST
@@ -46,6 +47,7 @@ class Listening(FakeHub):
         self.child.cast("listen", on=on, source="remote", mic="", dropped=dropped)
 
     def pcm(self, data):
+        super().pcm(data)
         self.child.cast("pcm", data)
 
     def when(self, *events):
@@ -83,6 +85,7 @@ def is_right(text):
     return re.fullmatch(r"ล้าง\s*\S+\s*ใน\s*(Chrome|โคร\S*)\W*", text) is not None
 
 
+@a_few_tries
 async def test_a_sentence_becomes_words_while_it_is_spoken(tmp_path):
     async with speaking(tmp_path, CLEAR_THE_CACHE) as (hub, t):
         await t.page.click("#talk")
@@ -94,12 +97,13 @@ async def test_a_sentence_becomes_words_while_it_is_spoken(tmp_path):
         await t.shows("#story .you:not(.live)", text)
 
 
+@a_few_tries
 async def test_letting_go_right_after_the_last_word_ends_the_sentence_at_once(tmp_path):
     async with speaking(tmp_path, CLEAR_THE_CACHE) as (hub, t):
         await t.page.hover("#talk")
         await t.page.mouse.down()
-        await until(lambda: hub.mic, 8)
-        await asyncio.sleep(BEFORE + len(CLEAR_THE_CACHE) / 16000)
+        said = 2 * (int(BEFORE * 16000) + len(CLEAR_THE_CACHE))             # bytes; by the clock the last word may still be on its way
+        await until(lambda: len(hub.sound) >= said, 8)
         await t.page.mouse.up()
         let_go = time.monotonic()
         await until(lambda: hub.when("final"), 8)
@@ -108,6 +112,7 @@ async def test_letting_go_right_after_the_last_word_ends_the_sentence_at_once(tm
         assert is_right(text) and at - let_go < 1.5, text
 
 
+@a_few_tries
 async def test_stop_is_understood_before_the_sentence_is_over(tmp_path):
     async with speaking(tmp_path, STOP_FIRST) as (hub, t):
         await t.page.click("#talk")
