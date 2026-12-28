@@ -541,7 +541,7 @@ class Judge:
         for stop in self.stops_before(t):
             if stop not in w.settled:
                 w.settled.add(stop)
-                if s.busy and s.task.started < stop.t0:
+                if s.busy and s.task.started < stop.t0 and not any(x.t0 > stop.t1 for x in self.sentences("go on")):          # that one begins again
                     self.fault(f"after a stop ({stop.what}) the old request still runs:", f"{t - stop.t1:.2f} s", stop.really)
         for x in self.sentences("wish", "typed"):
             most = .1 if x.what == "typed" else self.understood() + (Z.PATIENCE if w.service else 0) + .3
