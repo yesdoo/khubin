@@ -37,6 +37,7 @@ class Kind:
     door: str = "/v1/audio/transcriptions"
     headers: Mapping[str, str] = field(default_factory=dict)
     answer: str = '{"text":"{text}"}'
+    nameless: tuple[int, str] | None = None             # it was not told which model. None: as with a strange one
 
 
 SPEACHES = ('{"data":[{"id":"Systran/faster-whisper-small","created":1798419558,"object":"model","owned_by":"Systran","language":["en","zh","th"],"task":"automatic-speech-recognition"},'
@@ -57,12 +58,13 @@ OPENROUTER = json.dumps({"data": [{"id": m, "architecture": {"modality": "audio-
 
 KINDS = {
     "ollama": Kind("ล้างแคชในโครม", "ล้างแคชในโครม", {"/v1/models": OLLAMA, "/api/tags": TAGS},
-                   (404, '{"error":{"message":"model \\"{model}\\" not found, try pulling it first","type":"not_found_error","param":null,"code":null}}'), lost=(404, "404 page not found")),
+                   (404, '{"error":{"message":"model \\"{model}\\" not found, try pulling it first","type":"not_found_error","param":null,"code":null}}'), lost=(404, "404 page not found"),
+                   nameless=(400, '{"error":{"message":"model is required","type":"invalid_request_error","param":null,"code":null}}')),
     "llamacpp": Kind("ล้างแคชใน Chrome.", "ล้างแคชใน Chrome.", {"/v1/models": LLAMACPP}, headers={"Server": "llama.cpp"},
                      lost=(404, '{"error":{"message":"File Not Found","type":"not_found_error","code":404}}'),
                      answer='{"type":"transcript.text.done","text":"{text}","usage":{"type":"tokens","input_tokens":36,"output_tokens":8,"total_tokens":44}}'),
     "speaches": Kind("หลังแค่ช์ในครม", "long cash in Chrome.", {"/v1/models": SPEACHES}, (404, '{"detail":"Model \'{model}\' is not installed locally. You can download the model using `POST /v1/models`"}'),
-                     (403, '{"detail":"Forbidden"}'), headers=UVICORN),
+                     (403, '{"detail":"Forbidden"}'), headers=UVICORN, nameless=(422, '{"detail":[{"type":"missing","loc":["body","model"],"msg":"Field required","input":null}]}')),
     "whispercpp": Kind("ล้างแค่ช์ในครม\\n", " Lang cash nae crom.\\n", headers={"Server": "whisper.cpp"}, lost=(404, "File Not Found ({path})")),
     "whispercpp-plain": Kind("ล้างแค่ช์ในครม\\n", " Lang cash nae crom.\\n", headers={"Server": "whisper.cpp"}, lost=(404, "File Not Found ({path})"), door="/inference"),
     "localai": Kind("ล้างแค่ช์ในครม", "Lankash Necron.", {"/v1/models": '{"object":"list","data":[{"id":"small-q5","object":"model"},{"id":"voice-en","object":"model"}]}\n',
@@ -75,7 +77,8 @@ KINDS = {
                  (401, '{"error":"Unauthorized"}'), headers=UVICORN, answer='{"text":"{text}","usage":{"type":"duration","seconds":2}}'),
     "whisperasr": Kind("หลังแค่ช์ในคลม", "long cash in Chrome.", {"/v1/models": WHISPERASR}, None,
                        (401, '{"error":{"message":"Invalid or missing API key","type":"invalid_request_error","param":null,"code":"invalid_api_key"}}'),
-                       (404, '{"error":{"message":"Not Found","type":"invalid_request_error","param":null,"code":null}}'), headers=UVICORN, answer='{"text":"{text}","usage":{"type":"duration","seconds":2}}'),
+                       (404, '{"error":{"message":"Not Found","type":"invalid_request_error","param":null,"code":null}}'), headers=UVICORN, answer='{"text":"{text}","usage":{"type":"duration","seconds":2}}',
+                       nameless=(400, '{"error":{"message":"model: Field required","type":"invalid_request_error","param":"model","code":null}}')),
     "parakeet": Kind("Lang cash ne chrome.", "Lang cash ne chrome.", {"/v1/models": '{"object":"list","data":[{"id":"parakeet-tdt-0.6b","object":"model","owned_by":"nvidia","loaded":true}]}\n'}, lost=(404, "404 page not found\n")),
     "openai": Kind("ล้าง cache ใน Chrome", "ล้าง cache ใน Chrome", {"/v1/models": '{"object":"list","data":[{"id":"gpt-6.1-terra","object":"model"},{"id":"gpt-transcribe","object":"model"},{"id":"tts-2","object":"model"}]}'},
                    (404, '{"error":{"message":"The model `{model}` does not exist or you do not have access to it.","type":"invalid_request_error","param":null,"code":"model_not_found"}}'),
@@ -194,6 +197,8 @@ class StandIn:
         if complaint := self._complaint(fields, asked.sound):
             return self._answer(*complaint)
         model = fields.get("model", [""])[0]
+        if not model and self.kind.nameless:
+            return self._answer(*self.kind.nameless)
         known = "".join(self.kind.lists.values())
         if self.kind.strange and f'"{model}"' not in known:
             return self._answer(*self.kind.strange, model=model)

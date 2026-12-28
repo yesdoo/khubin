@@ -136,6 +136,17 @@ async def test_several_models_to_choose_from(home, monkeypatch):
         assert (await connect(WHO["other"], given | {"model": ""}, t.about, True, nothing)).code == "model", "whoever leaves the field empty wants to see the list"
 
 
+@pytest.mark.parametrize("kind", ["ollama", "speaches", "whisperasr"])
+async def test_a_program_without_a_model_that_hears(home, monkeypatch, kind):
+    """As it is right after it was installed, or with models that only read and write."""
+    only_writes = '{"data":[{"id":"gemma3:270m"}]}', '{"models":[{"name":"gemma3:270m","capabilities":["completion"]}]}'
+    for lists in ({"/v1/models": '{"object":"list","data":[]}'}, dict(zip(("/v1/models", "/api/tags"), only_writes))):
+        monkeypatch.setitem(KINDS, kind, replace(KINDS[kind], lists=lists))
+        async with StandIn(kind) as s:
+            t = await connect(WHO["other"], {"address": s.address}, {}, True, nothing)
+            assert not t.kept and t.says[1] == "The program there has no model that can hear yet" and "ollama pull gemma4:e2b" in t.fix[0] and not t.choices
+
+
 async def test_a_model_that_cannot_hear(home):
     deaf = Trouble(400, {"error": {"message": "\"gemma3:270m\" does not support audio input", "type": "invalid_request_error"}})
     async with StandIn("ollama", trouble=[deaf]) as s:
