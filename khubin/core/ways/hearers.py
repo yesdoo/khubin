@@ -127,8 +127,6 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
         tell(Step(LISTENS_AT_HOME if line.at_home else LISTENS))
         taken = judged(line.model, *await once_allowed(lambda: _time(line, key), tell), thai, line.at_home)
     except ServiceError as e:
-        if e.about == "key" and not key:                # nobody has typed one: then there is none that it could refuse
-            e = ServiceError("no_key", str(e), "no_key").worded(line.service, line.model, WORDS)
         taken = refused(e)
         if e.about in ("model", "deaf", "privacy", "verify"):
             taken.choices = await _others(who, line, key)

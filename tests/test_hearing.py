@@ -242,6 +242,15 @@ async def test_a_key_that_they_have_taken_away_from_the_ai_is_gone_here_too(wind
         assert await window.ask() is None and not s.asked and window.said == [f"There is no key for OpenAI. {FOR_NOW}"]
 
 
+async def test_a_server_at_home_asks_for_the_key_that_went_with_the_ai(window):
+    async with StandIn("speaches", key="home-key", says=WORDS) as s:
+        host.secret_put(f"service {s.address}", "home-key")
+        await window.do(do="connect", way="other", address=s.address, key="", model="")
+        assert window.now["chosen"] == "other" and await window.ask() == WORDS
+        host.secret_delete(f"service {s.address}")
+        assert await window.ask() is None and window.said == [f"There is no key for 127.0.0.1:{s.port}. {FOR_NOW}"], "it has refused none"
+
+
 async def test_without_credit_the_key_is_kept_and_ours_goes_on(window, far):
     async with StandIn("openrouter", key=KEY, trouble=[NO_CREDIT]) as s:
         far("openrouter", s)

@@ -229,6 +229,8 @@ class Line:
         """explain() was made for questions with pictures."""
         e = explain(status, body, headers, key)
         said, about = str(e), ""
+        if e.about == "key" and not key:        # there is none that it could refuse
+            return ServiceError("no_key", said, "no_key")
         if status == 501 or e.about == "pictures" or re.search(r"not support audio|audio.{0,20} not supported", said, re.I):
             about = "deaf"
         elif status in (404, 405) and e.about in ("address", "request"):
