@@ -86,6 +86,7 @@ class Session:
         self._submitted_at = 0.0
         self._voice_at = NEVER                          # the last sound of a voice
         self._behind = time.time() - time.monotonic()   # how far our clock is behind the one on the wall: more after a sleep of the computer
+        self._ticked, self._woke_at = time.time(), NEVER        # the last tick, and the first one after such a sleep, in which some clocks go on
         self._answered_at = 0.0                         # when a question of ours was answered last
         self._sentence_at = 0.0                         # when the sentence that is being spoken began, 0 between two
         self._half = ""                                 # what was heard so far of the sentence that is being spoken
@@ -439,6 +440,9 @@ class Session:
         """Called about once a second: the microphone does not stay open for nobody."""
         before, self._behind = self._behind, time.time() - time.monotonic()
         self._voice_at -= max(0.0, self._behind - before)               # while a laptop sleeps nobody speaks either
+        before, self._ticked = self._ticked, time.time()
+        if self._ticked - before > SENTENCE_LOST:
+            self._woke_at = time.monotonic()
         if self.second.waiting:
             return
         quiet, most = time.monotonic() - self._voice_at, self.settings["mic_off_s"]
@@ -447,7 +451,7 @@ class Session:
             self.mic(False)
             if listened:                                # behind a locked screen it was off already, and nobody has to hear of it
                 self.ui.cast("say", text=self.tr("mic_quiet", lasting(self.settings["language"], most)), until="mic")
-        if quiet > SENTENCE_LOST:
+        if quiet > SENTENCE_LOST and time.monotonic() - self._woke_at > SENTENCE_LOST:          # after a sleep the ears go on with the sentence in which it began
             self._sentence_ends_here()
 
     def _sentence_ends_here(self) -> None:

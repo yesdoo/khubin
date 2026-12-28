@@ -608,6 +608,21 @@ async def test_a_sentence_that_was_called_off_is_not_shown_any_longer(tmp_path):
     assert not w.ui.last("transcript") and not w.s.busy, "what comes after it is over too, and then there is nothing to call off"
 
 
+@pytest.mark.parametrize("clocks", ["wall", "wall and ours"])
+async def test_a_computer_that_sleeps_in_the_middle_of_a_sentence_hears_it_once(tmp_path, monkeypatch, clocks):
+    """The ears tell its end after that. When we had given it up as lost by then, the AI heard it a second time, and did it twice. On Windows our own clock
+    goes on in the sleep as well."""
+    w = World(tmp_path, ["wait 30000\n"] * 3)
+    w.s.mic(True)
+    w.s.speech("start")
+    w.s.speech("pause", "write the letter")
+    slept = types.SimpleNamespace(time=lambda: time.time() + 30_000, monotonic=lambda: time.monotonic() + 30_000 * (clocks != "wall"))
+    monkeypatch.setattr(S, "time", slept)
+    w.s.tick()
+    w.s.speech("final", "write the letter and read it to me")
+    assert [x.text for x in w.s.task.said] == ["write the letter and read it to me"] and w.s.task.committed.is_set()
+
+
 async def test_after_a_spoken_stop_the_bar_says_so_and_not_what_else_the_word_may_have_been(tmp_path):
     """The recogniser goes on with it until its end, and for a moment takes it for quite another word. What they say behind it is shown."""
     w = World(tmp_path, ["wait 30000\n"])
