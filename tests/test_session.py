@@ -608,6 +608,20 @@ async def test_a_sentence_that_was_called_off_is_not_shown_any_longer(tmp_path):
     assert not w.ui.last("transcript") and not w.s.busy, "what comes after it is over too, and then there is nothing to call off"
 
 
+async def test_after_a_spoken_stop_the_bar_says_so_and_not_what_else_the_word_may_have_been(tmp_path):
+    """The recogniser goes on with it until its end, and for a moment takes it for quite another word. What they say behind it is shown."""
+    w = World(tmp_path, ["wait 30000\n"])
+    w.s.submit("do something long")
+    await asyncio.sleep(0.05)
+    w.s.speech("start")
+    w.s.speech("partial", "หยุด")
+    assert w.s.text == w.s.tr("stopped")
+    w.ui.events.clear()
+    for kind, text in (("partial", "ยึด"), ("pause", "หยุด"), ("partial", "หยุด เอาอันล่าง"), ("final", "หยุด เอาอันล่างแทน")):
+        w.s.speech(kind, text)
+    assert [p["text"] for e, p in w.ui.events if e == "transcript"] == ["หยุด เอาอันล่าง", "หยุด เอาอันล่างแทน"]
+
+
 async def test_colours_of_the_notes_can_be_changed_by_asking(tmp_path):
     w = World(tmp_path, ["style background #123 text white\ndone\n"])
     w.s.submit("make the background dark blue")

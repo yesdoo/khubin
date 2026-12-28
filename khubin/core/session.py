@@ -335,7 +335,8 @@ class Session:
             return
         self._half = text or self._half
         if text and not self._deaf_to_rest:
-            self.ui.cast("transcript", text=text, final=kind == "final")
+            if kind == "final" or len(text) > len(self._heard_stop):    # "stopped" stands there by now, and not the same word again, as it is heard until its end
+                self.ui.cast("transcript", text=text, final=kind == "final")
             self._heard(kind, text, cut, own, at)
         if kind == "final":
             self._sentence_at, self._half = 0.0, ""
