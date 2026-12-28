@@ -4,6 +4,7 @@ import contextlib
 import gzip
 import io
 import json
+import sys
 import time
 
 import aiohttp
@@ -683,3 +684,30 @@ async def test_everything_personal_stays_out_of_the_log(caplog):
         await p.decide(await p.next("card"), sig="AAAA")
         await p.next("hint")
     assert "private" not in caplog.text and "secret" not in caplog.text and "WRONG" not in caplog.text and p.id not in caplog.text
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a program made of a few lines of shell")
+async def test_tailscale_of_a_mac_answers_a_khubin_that_was_opened_with_a_double_click(tmp_path, monkeypatch):
+    """Its one program is app and command. It looks for the variables of a terminal, and without them it opens as the app."""
+    t = tmp_path / "Tailscale"
+    t.write_text("""#!/bin/sh
+[ -n "$TAILSCALE_BE_CLI" ] || { echo "The Tailscale GUI"; exit 0; }
+[ "$1" = serve ] && echo "{}" && exit
+echo '{"BackendState": "Running", "CertDomains": ["a.b.ts.net"], "Self": {"DNSName": "a.b.ts.net.", "UserID": 1}, "User": {"1": {"LoginName": "me@example.com"}}}'
+""")
+    t.chmod(0o755)
+    monkeypatch.setattr(address.host, "tailscale", lambda: (str(t), str(t)))
+    monkeypatch.delenv("TAILSCALE_BE_CLI", raising=False)
+    a = await address.find_address(8899)
+    assert (a["problem"], a["owner"], a["origin"]) == ("", "me@example.com", "https://a.b.ts.net:8443")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a program made of a few lines of shell")
+async def test_a_tailscale_that_says_nothing_is_not_called_missing(tmp_path, monkeypatch):
+    t = tmp_path / "Tailscale"
+    t.write_text("#!/bin/sh\necho no\n")
+    t.chmod(0o755)
+    monkeypatch.setattr(address.host, "tailscale", lambda: (str(t), str(t)))
+    assert (await address.find_address(8899))["problem"] == "no_answer"
+    monkeypatch.setattr(address.host, "tailscale", lambda: ("", ""))
+    assert (await address.find_address(8899))["problem"] == "no_tailscale"

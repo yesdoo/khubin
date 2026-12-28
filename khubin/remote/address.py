@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 from typing import Any, Iterator
 
 from .. import host
@@ -21,11 +22,12 @@ async def find_address(port: int = 8899) -> dict:
     """{"origin", "owner", "published", "command", "problem"}.
 
     `origin` is the page's address, or the one it will have once `command` was run. `problem` is empty or one of
-    no_tailscale, signed_out, no_https (certificates are off for this tailnet), no_owner (the computer belongs to a tag,
+    no_tailscale, no_answer (it is there and says nothing useful), signed_out, no_https (certificates are off for this tailnet), no_owner (the computer belongs to a tag,
     not to a person), public (this address is open to the whole internet; the page refuses such visitors).
     """
     status, serve = await asyncio.gather(_ask("status", "--json"), _ask("serve", "status", "--json"))
-    return read(status, serve or {}, port)
+    answer = read(status, serve or {}, port)
+    return answer | {"problem": "no_answer"} if status is None and host.tailscale()[0] else answer
 
 
 async def _ask(*what: str) -> dict | None:
@@ -33,7 +35,9 @@ async def _ask(*what: str) -> dict | None:
     if not program:
         return None
     try:
-        p = await asyncio.create_subprocess_exec(program, *what, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
+        # On a Mac app and command are one program. Without the variables of a terminal it opens as the app and never answers:
+        # Khubin, opened with a double click, has none of them.
+        p = await asyncio.create_subprocess_exec(program, *what, env=os.environ | {"TAILSCALE_BE_CLI": "1"}, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
                                                  stderr=asyncio.subprocess.DEVNULL, **host.spawn())
         try:
             out, _ = await asyncio.wait_for(p.communicate(), 5)

@@ -132,6 +132,8 @@ MORE: dict[str, tuple[str, str]] = {
     "remote_checking": ("กำลังตรวจ", "Checking"),
     "remote_no_tailscale": ("เครื่องนี้ต้องมี Tailscale ซึ่งเป็นแอปที่ต่อเครื่องของคุณเองเข้าหากัน และล็อกอินไว้ก่อน มือถือหรือ Mac จึงจะเข้ามาได้ ติดตั้งได้ที่ tailscale.com/download",
                             "This computer needs Tailscale, an app that connects your own devices with each other, signed in, before your phone or Mac can reach it. Get it at tailscale.com/download"),
+    "remote_no_answer": ("มี Tailscale ในเครื่องนี้ แต่ยังไม่ตอบ เปิดแอป Tailscale ให้ขึ้นว่าเชื่อมต่อแล้ว แล้วตรวจอีกครั้ง",
+                         "Tailscale is on this computer but does not answer. Open the Tailscale app until it says it is connected, then check again"),
     "remote_signed_out": ("ยังไม่ได้ล็อกอิน Tailscale ในเครื่องนี้", "Tailscale is not signed in on this computer"),
     "remote_no_https": ("ต้องเปิด HTTPS Certificates ในหน้าผู้ดูแล Tailscale ก่อน", "Turn on HTTPS Certificates in the Tailscale admin console first"),
     "remote_no_owner": ("ใน Tailscale เครื่องนี้เป็นของ tag ไม่ใช่ของคน จึงไม่รู้ว่าใครเป็นเจ้าของ ล็อกอิน Tailscale ในเครื่องนี้ด้วยบัญชีของคุณก่อน",
