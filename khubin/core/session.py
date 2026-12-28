@@ -297,7 +297,7 @@ class Session:
         self._unpause()
         self.unmark()
         self.guard.new_request()
-        t = Task([said], n=next(self._ids), asked_again_at=self.settings["go_on_after"], notes=list(self.aside))
+        t = Task([said], n=next(self._ids), notes=list(self.aside))
         if said.finished:
             t.committed.set()
         self.show(THINKING, self.tr("looking"))
@@ -565,8 +565,8 @@ class Session:
                 if self.paused:
                     await self._until_resumed()
                     continue
-                if t.turns >= t.asked_again_at:
-                    t.asked_again_at += self.settings["go_on_after"]
+                if t.turns - t.asked_at >= self.settings["go_on_after"]:
+                    t.asked_at = t.turns
                     if not await self.confirm(t, Ask("long", "")):
                         t.outcome = t.outcome or ("stopped", "")
                         break

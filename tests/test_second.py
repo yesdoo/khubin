@@ -755,6 +755,21 @@ def test_who_types_in_the_middle_of_a_sentence_has_said_it_once(tmp_path, over, 
     scene(tmp_path, script, lambda text: "done\n" if over else "wait 30000\ndone\n")
 
 
+@pytest.mark.parametrize("before,after,asked_at", [(500, 5, 5), (5, 500, None), (40, 40, 40)])
+def test_how_long_it_goes_on_can_be_changed_while_it_does(tmp_path, before, after, asked_at):
+    n = iter(range(1000))
+
+    async def script(w):
+        w.elsewhere = False
+        w.settings.set("go_on_after", before)
+        w.s.submit("sort all files")
+        await w.until(lambda: w.s.task.turns == 3, 10)
+        w.settings.set("go_on_after", after)
+        await w.until(lambda: w.cards or w.s.task.turns == 60, 60)
+        assert bool(w.cards) is (asked_at is not None) and w.s.task.turns == (asked_at or 60)
+    scene(tmp_path, script, lambda text: f'click {next(n)} 1 "x"\nlook\n', first_delay=.1)
+
+
 # ---------------------------------------------------------------- a service that does not answer
 
 
