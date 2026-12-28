@@ -1,0 +1,30 @@
+name: try lock
+on: { push: { branches: [try-lock] } }
+permissions: { contents: read }
+jobs:
+  lock:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, windows-2025, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", PYTHONUNBUFFERED: "1", PYTHONFAULTHANDLER: "1" }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: |
+          python -m pip install --disable-pip-version-check -q -r requirements-dev.txt
+          case "$RUNNER_OS" in
+            macOS) python -m pip install --disable-pip-version-check -q -r packaging/mac/requirements.in ;;
+            Windows) python -m pip install --disable-pip-version-check -q -r packaging/win/requirements.in ;;
+          esac
+      - name: the core, the driver and the doctor with played helpers
+        timeout-minutes: 8
+        if: always()
+        run: |
+          python -m pytest -q -p no:cacheprovider -n 3 --dist loadfile --timeout 200 --durations=5 tests/test_locked.py tests/test_session.py tests/test_app.py tests/test_second.py tests/test_scenes.py \
+            tests/test_doctor.py tests/test_report.py tests/test_hearing.py tests/test_promises.py tests/driver --ignore=tests/driver/linux 2>&1 | tail -25
+      - name: the real lock screen
+        timeout-minutes: 5
+        if: always()
+        run: mkdir -p out; python -m pytest -q -s -ra -p no:cacheprovider --timeout 90 tests/real/test_locked.py 2>&1 | tee out/locked.txt; exit ${PIPESTATUS[0]}
