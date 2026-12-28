@@ -53,9 +53,15 @@ def keep(name: str, key: str) -> bool:
         return False
 
 
-def forget(name: str) -> None:
+def forget(name: str) -> bool:
+    """False: the store does not let go of it."""
     _unsaved.pop(name, None)
-    host.secret_delete(name)
+    try:
+        host.secret_delete(name)
+        return True
+    except OSError as e:
+        log.error("the key could not be deleted: %s", e)
+        return False
 
 
 def on_a_desk() -> dict[str, Any]:

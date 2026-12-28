@@ -123,6 +123,7 @@ async def once_allowed(work: Callable[[], Awaitable[T]], tell: Tell) -> T:
 GOOD: Both = ("ใช้ได้แล้ว", "It works")
 NOT_SAVED: Both = ("ใช้ได้แล้ว แต่บันทึกไม่ได้ ดูว่าดิสก์เต็มหรือไม่", "It works, but could not be saved. Is the disk full?")
 GONE: Both = ("เลิกเชื่อมต่อแล้ว", "Disconnected")
+NOT_GONE: Both = ("เลิกเชื่อมต่อแล้ว แต่ลบคีย์ออกจากเครื่องนี้ไม่ได้", "Disconnected, but the key could not be deleted from this computer")
 
 # How keys begin. Only what cannot be anything else: "sk-" alone is used by many.
 WHOSE = (("sk-ant-", "Claude"), ("sk-or-", "OpenRouter"), ("sk-proj-", "OpenAI"), ("sk-svcacct-", "OpenAI"), ("gsk_", "Groq"), ("xai-", "xAI"), ("AIza", "Google Gemini"),

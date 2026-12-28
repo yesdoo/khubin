@@ -32,7 +32,7 @@ from .ways.net import at_home
 from .ways.openai_protocol import LIST, ServiceError
 from .ways.purse import Purse
 from .ways.transcribe import THAI, WORDS, Line, believed, length, service_at
-from .ways.way import GONE, Step, Taken
+from .ways.way import GONE, NOT_GONE, Step, Taken
 
 log = logging.getLogger("khubin")
 # Seconds in which nobody asks a service that has failed: from the second time on, longer each time; or at once the long one, when only the person can help.
@@ -346,12 +346,13 @@ class Hearing:
             self.tell()
 
     async def _disconnect(self, way: str) -> None:
-        """Forgets the key for speech, but never the one with which an AI is asked at the same service."""
-        s = WHO[way].service
-        if base := s.base if s else self.settings["hearing"]["of"].get(way, {}).get("address"):
-            await asyncio.to_thread(keys.forget, hearers.key_name(base))
-        h, self._said = self.settings["hearing"], (way, Taken(False, GONE))
+        """Forgets the key for speech, but never the one with which an AI is asked at the same service. First nobody is sent there any more: the store of keys
+        may take its time, or refuse."""
+        s, h, self._said = WHO[way].service, self.settings["hearing"], (way, Taken(False, GONE))
         self._set("own" if h["way"] == way else h["way"], {k: v for k, v in h["of"].items() if k != way})
+        base = s.base if s else h["of"].get(way, {}).get("address")
+        if base and not await asyncio.to_thread(keys.forget, hearers.key_name(base)):
+            self._said = way, Taken(False, NOT_GONE, code="unknown")
         await self._look_for_keys()
         self.tell()
 

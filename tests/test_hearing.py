@@ -6,6 +6,7 @@ import gc
 import json
 import logging
 import random
+import threading
 import time
 from dataclasses import replace
 from urllib.parse import urlsplit
@@ -229,6 +230,25 @@ async def test_leaving_never_takes_the_key_of_the_ai_away(window, far):
         await window.do(do="disconnect", way="openai")
         assert window.now["chosen"] == "own" and window.now["said"]["says"] == "Disconnected" and window.settings["hearing"]["of"] == {}
         assert host.secret_get(f"speech {base}") is None and host.secret_get("openai") == "sk-1" and window.way("openai")["connected"]
+
+
+@pytest.mark.parametrize("full", [False, True], ids=["a store that takes its time", "a store that refuses"])
+async def test_who_has_left_is_told_nothing_more_whatever_the_store_of_keys_does(window, used, monkeypatch, full):
+    delete, waits = host.secret_delete, threading.Event()
+
+    def slowly(name):
+        waits.wait(5)
+        if full:
+            raise OSError(28, "No space left on device")
+        delete(name)
+    monkeypatch.setattr(host, "secret_delete", slowly)
+    window.hearing.do({"do": "disconnect", "way": "openrouter"})
+    await asyncio.sleep(0.05)
+    assert await window.ask() is None and not window.hearing.elsewhere and window.settings["hearing"] == {"way": "own", "of": {}}
+    waits.set()
+    await window.done()
+    assert await window.ask() is None and not used.asked and window.way("openrouter")["connected"] is full
+    assert window.now["said"]["says"] == "Disconnected" + ", but the key could not be deleted from this computer" * full
 
 
 async def test_a_key_that_they_have_taken_away_from_the_ai_is_gone_here_too(window, far):
