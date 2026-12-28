@@ -1,0 +1,53 @@
+Khubin
+Copyright 2026 the Khubin authors
+
+Khubin is under the MIT licence (see LICENSE). What follows is by others and keeps its own terms. The downloads for macOS and Windows have all texts in
+their folder "licences", with a list of every part in OVERVIEW.txt.
+
+
+Models that Khubin fetches from their makers when it is first used. They are not part of the download.
+
+  Speech recognition
+      Powered by Pruksa Thai ASR by Genius-Tree Co., Ltd. (https://huggingface.co/geniustree/pruksa)
+      Pruksa v3.0, Copyright (c) 2026 Genius-Tree Co., Ltd., under the Creative Commons Attribution-ShareAlike 4.0 International licence,
+      https://creativecommons.org/licenses/by-sa/4.0/ . Khubin uses the files unchanged; it takes the decoder apart in the computer's memory only.
+      It builds on Pathumma ASR RNNT 0.6B by NECTEC / NSTDA and on Parakeet RNNT 0.6B by NVIDIA NeMo and Suno.ai (both CC BY 4.0), and on
+      NVIDIA NeMo (Apache 2.0). The makers' own notice is stored beside the model as PRUKSA_NOTICE.
+  Voice detection
+      Silero VAD, Copyright (c) 2020-present Silero Team, MIT, https://github.com/snakers4/silero-vad
+  Reading the text on buttons
+      PP-OCRv6_tiny_det and th_PP-OCRv5_mobile_rec, Copyright (c) PaddlePaddle Authors, Apache 2.0, https://huggingface.co/PaddlePaddle
+      OpenThai2.2-OCR-Text by iApp Technology, Apache 2.0, https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127 ; its notice is stored beside it.
+  The AI that runs on the computer itself, only for people who choose it
+      llama.cpp, Copyright (c) 2023-2026 The ggml authors, MIT, https://github.com/ggml-org/llama.cpp
+      Qwen3.5 4B by the Qwen team of Alibaba Cloud, converted by ggml-org, Apache 2.0, https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF
+
+
+In the downloads for macOS and Windows
+
+  Python, Copyright (c) 2001 Python Software Foundation. All rights reserved. PSF License Version 2
+  ONNX Runtime, Copyright (c) Microsoft Corporation, MIT. It contains Eigen, under the Mozilla Public License 2.0, unchanged; its source is at
+      https://gitlab.com/libeigen/eigen . See ThirdPartyNotices.txt in the text about ONNX Runtime.
+  NumPy, Copyright (c) NumPy Developers, BSD 3-Clause. It contains OpenBLAS (BSD 3-Clause), LAPACK (BSD 3-Clause) and the GCC runtime library (GPL 3 with the
+      GCC Runtime Library Exception, which allows this use).
+  Pillow, MIT-CMU. This software is based in part on the work of the Independent JPEG Group. Portions of this software are copyright (c) The FreeType
+      Project (https://www.freetype.org). All rights reserved.
+  This product includes software developed by the OpenSSL Project for use in the OpenSSL Toolkit (https://openssl.org), Apache 2.0.
+  aiohttp and the packages around it, cryptography and others: see OVERVIEW.txt.
+  IBM Plex Sans Thai, Copyright 2019 IBM Corp. (in the font files), Copyright (c) 2017 IBM Corp. with Reserved Font Name "Plex" (in IBM's licence),
+      SIL Open Font License 1.1
+  macOS only: PyObjC, Copyright 2003-2025 Ronald Oussoren and others, MIT
+  Windows only: PyWinRT, Copyright (c) Microsoft Corporation, (c) 2021-2026 David Lechner, MIT. WebView2Loader.dll, Copyright (c) Microsoft
+      Corporation, BSD 3-Clause. msvcp140.dll, msvcp140_1.dll, vcruntime140.dll and vcruntime140_1.dll are the Microsoft Visual C++ runtime,
+      passed on unchanged. The installer is made with Inno Setup, Copyright (C) 1997-2026 Jordan Russell, Portions Copyright (C) 2000-2026 Martijn Laan,
+      https://jrsoftware.org
+
+
+Sentences
+
+  The test sentence for speech recognition (khubin/core/ways/clear_the_cache.wav) and those in tests/ are spoken by a computer, VoxCPM2 by OpenBMB (Apache 2.0),
+  with made-up voices; no real person.
+
+
+Names of products, companies and sites belong to their owners and stand here only to say what is meant. Khubin is not made, endorsed or supported by
+Anthropic, Genius-Tree, NECTEC, iApp, Microsoft, Apple or any other company named here.
