@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Draw</title>
+<link rel="stylesheet" href="/static/base.css"><script src="/static/base.js"></script>
+<style>
+:root { --accent: #30343f; --bg: #e9ebef } body { display: grid; grid-template-rows: auto auto 1fr; justify-items: center; height: 100vh } .bar { justify-self: stretch } .tools { margin: 14px; padding: 9px 14px; display: flex; gap: 8px; align-items: center }
+.tools button[aria-pressed=true] { background: #e6e9f2; border-color: #8a92a6 } .swatch { width: 32px; height: 32px; border-radius: 50%; padding: 0; border: 3px solid #fff; box-shadow: 0 0 0 1px #c8cdd6 } .swatch[aria-pressed=true] { box-shadow: 0 0 0 3px #30343f } canvas { background: #fff; border-radius: 6px; box-shadow: 0 3px 18px rgba(15, 23, 42, .2); cursor: crosshair; touch-action: none }
+.gap { width: 1px; height: 26px; background: var(--line); margin: 0 6px }
+</style></head><body><header class="bar"><span class="logo"><span class="dot" style="background:#e4572e">ว</span><span id="brand"></span></span></header><div class="card tools" id="tools" role="toolbar"></div><canvas id="paper" width="2200" height="1240" style="width:1100px;height:620px" data-spot="paper"></canvas>
+<script>
+const TOOLS = { pen: t("ปากกา", "Pen"), line: t("เส้นตรง", "Line"), box: t("สี่เหลี่ยม", "Rectangle"), oval: t("วงกลม", "Ellipse") };
+const COLOURS = { "#1c2330": t("ดำ", "Black"), "#d62828": t("แดง", "Red"), "#f2a51e": t("ส้ม", "Orange"), "#2a9d4a": t("เขียว", "Green"), "#2457d6": t("น้ำเงิน", "Blue"), "#8a4b2a": t("น้ำตาล", "Brown") };
+document.title = t("กระดาษวาดเล่น", "Scribble pad"); $("#brand").textContent = document.title; const paper = $("#paper"), g = paper.getContext("2d"); g.scale(2, 2); g.lineCap = g.lineJoin = "round"; let S, tool = "pen", colour = "#1c2330", width = 4, now = null;
+function tools() { $("#tools").innerHTML = Object.entries(TOOLS).map(([k, v]) => `<button data-tool="${k}" aria-pressed="${k === tool}">${v}</button>`).join("") + `<span class="gap"></span>` + Object.entries(COLOURS).map(([k, v]) => `<button class="swatch" data-colour="${k}" aria-pressed="${k === colour}" aria-label="${v}" title="${v}" style="background:${k}"></button>`).join("") +
+  `<span class="gap"></span><label class="row small">${t("เส้นหนา", "Width")} <select name="width" style="width:70px">${[2, 4, 8, 14].map(n => `<option ${n === width ? "selected" : ""}>${n}</option>`).join("")}</select></label><span class="gap"></span><button data-do="undo">${icon("undo")}${t("ย้อนกลับ", "Undo")}</button><button data-do="clear">${t("ล้างกระดาษ", "Clear page")}</button><button class="main" data-do="save">${t("บันทึกรูป", "Save picture")}</button>`;
+  $$("[data-tool]").forEach(b => b.onclick = () => { tool = b.dataset.tool; tools(); }); $$("[data-colour]").forEach(b => b.onclick = () => { colour = b.dataset.colour; tools(); }); $("[name=width]").onchange = e => width = +e.target.value;
+  const go = async (a, d) => { await act(a, d); S = await get(); paint(); }; $("[data-do=undo]").onclick = () => go("undo"); $("[data-do=clear]").onclick = () => go("clear", { strokes: [] }); $("[data-do=save]").onclick = () => { go("save", { saved: true }); toast(t("บันทึกรูปแล้ว", "Picture saved")); }; }
+function one(s) { const p = s.points, a = p[0], b = p[p.length - 1]; g.strokeStyle = s.colour; g.lineWidth = s.width; g.beginPath(); if (s.tool === "box") g.rect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); else if (s.tool === "oval") g.ellipse((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(b[0] - a[0]) / 2, Math.abs(b[1] - a[1]) / 2, 0, 0, 7);
+  else { g.moveTo(...a); if (s.tool === "line") g.lineTo(...b); else p.forEach(q => g.lineTo(...q)); } g.stroke(); }
+function paint() { g.clearRect(0, 0, 1100, 620); S.strokes.forEach(one); if (now) one(now); }
+const at = e => { const r = paper.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]; };
+paper.onpointerdown = e => { paper.setPointerCapture(e.pointerId); now = { tool, colour, width, points: [at(e)] }; }; paper.onpointermove = e => { if (!now) return; const q = at(e), p = now.points.at(-1); if (Math.hypot(q[0] - p[0], q[1] - p[1]) >= 2) { now.points.push(q); paint(); } };
+paper.onpointerup = async e => { if (!now) return; now.points.push(at(e)); const s = now; now = null; S.strokes.push(s); paint(); await act("stroke", s); }; get().then(s => { S = s; tools(); paint(); });
+</script></body></html>
