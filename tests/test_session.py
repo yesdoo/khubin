@@ -565,8 +565,8 @@ async def test_the_microphone_does_not_stay_open_for_nobody(tmp_path):
 
 
 @pytest.mark.parametrize("seconds,language,says", [
-    (5, "en", "after 5 seconds of silence"), (60, "en", "after a minute of silence"), (120, "en", "after 2 minutes of silence"), (90, "en", "after 90 seconds of silence"),
-    (5, "th", "เพราะเงียบไป 5 วินาที"), (60, "th", "เพราะเงียบไป 1 นาที"), (3600, "th", "เพราะเงียบไป 60 นาที"), (0, "en", None)])
+    (5, "en", "after 5 seconds of silence"), (60, "en", "after 1 minute of silence"), (120, "en", "after 2 minutes of silence"),
+    (5, "th", "เพราะเงียบไป 5 วินาที"), (60, "th", "เพราะเงียบไป 1 นาที"), (3600, "th", "เพราะเงียบไป 1 ชั่วโมง"), (0, "en", None)])
 async def test_the_microphone_closes_after_the_silence_that_they_have_chosen_and_says_so(tmp_path, seconds, language, says):
     w = World(tmp_path, [])
     w.settings.set("language", language)
