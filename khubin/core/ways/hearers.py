@@ -58,6 +58,9 @@ NO_ADDRESS = (("นี่ไม่ใช่ที่อยู่ที่ใช�
 NO_PORT = ("ใส่พอร์ตต่อท้ายด้วย เช่น :8080", "Add its port, for example :8080")
 LET_US_IN = ("เปิดโปรแกรมบนเครื่องนั้น และตั้งให้ทั้งโปรแกรมและไฟร์วอลล์รับเครื่องอื่นในวงแลน",
              "Start the program on that computer. The program and the firewall there have to accept other computers in your network")
+NO_MODEL = (("โปรแกรมที่นั่นยังไม่มีรุ่นที่ฟังเสียงได้", "The program there has no model that can hear yet"),
+            ("โหลดรุ่นไว้ในโปรแกรมนั้นก่อน เช่น Ollama ให้พิมพ์ ollama pull gemma4:e2b", "Fetch one for it first. For Ollama type: ollama pull gemma4:e2b"))
+WHEN_LOADED = ("รอให้โหลดเสร็จ แล้วลองอีกครั้ง ครั้งแรกอาจต้องดาวน์โหลดหลาย GB", "Wait until it is done, then try again. The first time it may fetch some GB")
 LM_STUDIO = ("LM Studio แปลงเสียงเป็นข้อความไม่ได้ ใช้ llama.cpp หรือ Ollama แทน", "LM Studio cannot turn speech into text. Use llama.cpp or Ollama instead")
 ONLINE = ("ดูว่าเครื่องนี้ต่ออินเทอร์เน็ตอยู่ แล้วลองใหม่", "Check the internet connection of this computer, then try again")
 LATER = ("รอสักครู่แล้วลองใหม่", "Wait a moment, then try again")
@@ -135,12 +138,16 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
             taken.fix = taken.fix if taken.choices or taken.fix != ANOTHER else NO_OTHER
     except ServiceError as e:
         taken = refused(e)
-        if e.about in ("model", "deaf", "privacy", "verify"):
+        if e.about in ("request", "model", "deaf") and not line.model:
+            taken.says, taken.fix = NO_MODEL            # its list is empty, or nobody in it hears
+        elif e.about in ("model", "deaf", "privacy", "verify"):
             taken.choices = await _others(who, line, key)
             if who.service and not taken.choices and taken.fix == ANOTHER:       # with an address of their own they may know another one by name
                 taken.fix = NO_OTHER
         elif e.about == "address" and line.at_home and urlsplit(s.base).port == 1234:
             taken.fix = LM_STUDIO
+        elif e.about == "loading":
+            taken.fix = WHEN_LOADED
         elif e.about == "not_running" and not urlsplit(s.base).port:
             taken.fix = NO_PORT
         elif e.about == "not_running" and not is_here(s.base):
@@ -202,16 +209,23 @@ async def awake(line: Line, key: str) -> None:
 
 
 async def _ready(line: Line, work: Callable[[], Awaitable[T]], seconds: float) -> T:
-    """What somebody answers who may still be loading a model."""
+    """What somebody answers who may still be loading a model. When that takes too long the person hears that, and not that it is slow."""
+    loads: ServiceError | None = None
+
     async def go_on() -> T:
+        nonlocal loads
         while True:
             try:
                 return await work()
             except ServiceError as e:
                 if e.about != "loading":
                     raise
+                loads = e
             await asyncio.sleep(1)
-    return await within(seconds, go_on(), line)
+    try:
+        return await within(seconds, go_on(), line)
+    except ServiceError as e:
+        raise loads if loads and e.about == "slow" else e
 
 
 async def within(seconds: float, work: Awaitable[T], line: Line) -> T:

@@ -271,6 +271,7 @@ INVENTED = re.compile(r"(?:ขอบคุณ(?:ที่|สำหรับ(?:�
                       r"subtitles by\b.*)(?:\s*(?:นะ|ครับ|ค่ะ|คะ|จ้า))*[\s.!]*", re.I)
 THANKS = re.compile(r"(?:ขอบคุณ(?:มาก|นะ|ครับ|ค่ะ|คะ)*|thankyou(?:verymuch|somuch)?|thanks|you|bye)+")
 LOOP = re.compile(r"(\d*\D.{1,28}?)\1{4,}")                                 # ครับครับครับครับครับ, but not 1000000000
+WE_WRITE = re.compile(r"[a-z\d฀-๿]*")
 LITTLE = {"yes", "no", "pause", "resume", "clear", "mute", "murmur"}        # see quick.word_for. A "stop" always counts
 
 
@@ -285,9 +286,14 @@ def _letters(text: str) -> str:
     return re.sub(r"[^\w฀-๿]|_", "", text.lower())
 
 
+def _said(letters: str) -> int:
+    """How many letters that has when it is written as it is spoken: 1290 has 4 and is said with 22."""
+    return len(letters) + 5 * sum(map(str.isdigit, letters))
+
+
 def believed(text: str, own: str, seconds: float) -> str:
     """What may count of it, "" for nothing, and then ours counts. Recognisers find words in noise, say one thing without end, or keep only the last word of
-    a sentence. Ours has heard the same sound: what both have heard is real."""
+    a sentence, or its first half: Whisper often ends at a short silence. Ours has heard the same sound: what both have heard is real."""
     if not INVENTED.search(own):
         text = INVENTED.sub("", text).strip()
     t, o = _letters(text), _letters(own)
@@ -297,7 +303,12 @@ def believed(text: str, own: str, seconds: float) -> str:
         return ""
     if len(t) > 2 * len(o) + 20 and not any(o[i:i + 4] in t for i in range(max(1, len(o) - 3))):        # much more than ours, and nothing of ours in it
         return ""
-    return "" if len(o) > 1.5 * len(t) and quick.word_for(text) in LITTLE else text
+    if (word := quick.word_for(text)) == "stop":
+        return text
+    # Of 680 answers of eight models to one whole sentence three had less than 60 % of our letters, and those were rubbish. With a silence in the middle a small
+    # Whisper lost one half 9 times in 20. Of a language that ours cannot write it says nothing
+    halved = len(o) > 11 and _said(t) < 0.6 * _said(o) and WE_WRITE.fullmatch(t)
+    return "" if halved or len(o) > 1.5 * len(t) and word in LITTLE else text
 
 
 # ---------------------------------------------------------------- the test sentence

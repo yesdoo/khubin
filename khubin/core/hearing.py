@@ -53,6 +53,7 @@ class InUse:
     failed: int = 0                     # sentences in a row
     resting: asyncio.TimerHandle | None = None
     doubted: bool = False               # nobody waits for it before it has answered once
+    told: bool = False                  # they know that it does not answer at the moment
     waking: asyncio.Task | None = None
     tried_at: float = 0                 # when it last answered or was woken, by the clock on the wall: the other one stands still while a laptop sleeps
 
@@ -155,8 +156,9 @@ class Hearing:
             use.doubted, use.resting = True, asyncio.get_running_loop().call_later(rest, self._rested, use)
         elif e.about in ("slow", "loading") and use.line.at_home:
             self._rouse(use)                            # it may only have to load its model, and goes on with that when somebody waits for it
-        if time.monotonic() - self._told_at.get(e.about, float("-inf")) > NOT_TWICE:
-            self._told_at[e.about] = time.monotonic()
+        use.told = use.told and use.failed > 1          # whoever dies in the middle of a sentence is a broken line now, and nobody at the next one
+        if not (use.told and e.about in PASSES) and time.monotonic() - self._told_at.get(e.about, float("-inf")) > NOT_TWICE:
+            self._told_at[e.about], use.told = time.monotonic(), True
             self._say(self._in_words(_both(e.says, MEANWHILE)))
         self.tell()
 

@@ -213,6 +213,28 @@ async def test_a_server_that_still_loads_its_model(home, monkeypatch):
         slept.clear()
 
 
+@pytest.mark.parametrize("kind", ["ollama", "speaches", "whisperasr", "llamacpp"])
+async def test_a_program_without_a_model_that_hears(home, monkeypatch, kind):
+    """As it is right after it was installed, or with models that only read and write."""
+    only_writes = '{"data":[{"id":"gemma3:270m"}]}', '{"models":[{"name":"gemma3:270m","capabilities":["completion"]}]}'
+    llamacpp = 501, '{"error":{"code":501,"message":"The current model does not support audio input.","type":"not_supported_error"}}'
+    for lists in ({"/v1/models": '{"object":"list","data":[]}'}, dict(zip(("/v1/models", "/api/tags"), only_writes))):
+        monkeypatch.setitem(KINDS, kind, replace(KINDS[kind], lists=lists, nameless=KINDS[kind].nameless or llamacpp))
+        async with StandIn(kind) as s:
+            t = await connect(WHO["other"], {"address": s.address}, {}, True, nothing)
+            assert not t.kept and t.says[1] == "The program there has no model that can hear yet" and "ollama pull gemma4:e2b" in t.fix[0] and not t.choices
+
+
+async def test_a_server_that_still_fetches_its_model_is_not_called_slow(home, monkeypatch):
+    """llama.cpp says so while it downloads, for minutes. With the address alone, and with a model."""
+    monkeypatch.setattr(hearers, "LIST_AT_HOME", 0.2)
+    monkeypatch.setattr(hearers, "TRY_AT_HOME", 0.2)
+    for given in ({}, {"model": "m"}):
+        async with StandIn("llamacpp", loading=1000) as s:
+            t = await connect(WHO["other"], {"address": s.address, **given}, {}, True, nothing)
+            assert not t.kept and t.says[1] == f"127.0.0.1:{s.port} is still loading its model" and "then try again" in t.fix[1]
+
+
 async def test_the_time_is_that_of_a_model_that_is_awake_and_nobody_is_taken_for_whom_nobody_waits(home, monkeypatch):
     async with StandIn("ollama", late=[0.5, 0.1]) as s:
         t = await connect(WHO["other"], {"address": s.address}, {}, True, nothing)

@@ -216,7 +216,8 @@ async def test_the_bar_gives_the_keyboard_back_when_the_ai_asks(ui):
     before = len(caught(ui.desk))
     ui.cast("aside", n=1, on=True)
     ui.cast("aside", n=2, on=False)
-    await ui.wait("aside_done", since=0)
+    while ui.got("aside_done")[-1:] != [{"n": 2}]:      # on a busy computer the first one is answered as well
+        await asyncio.sleep(0.01)
     ui.person(["type", "x"])
     assert ui.active() == EDITOR and ui.got("keyboard")[-1] == {"on": False} and ui.got("aside_done")[-1] == {"n": 2}
     await asyncio.sleep(0.2)
