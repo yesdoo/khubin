@@ -1000,6 +1000,35 @@ async def test_a_server_on_this_computer_and_the_models_of_another_are_one_click
     assert json.loads((await settings.heard("hearing", count=3))["value"]) == {"address": "192.168.1.20:8080", "key": "", "model": "qwen3-asr-1.7b"}
 
 
+async def test_another_computer_does_not_get_the_model_of_the_one_before(settings):
+    """The page shows the address and the model that they have used last. Only the address was changed, and the new server was asked for a model of the old one."""
+    of = {"address": "http://192.168.1.20:8080/v1", "model": "gemma4:e4b"}
+    page = hearing("address", "th")["page"]
+    page["fields"] = [{**f, "value": of.get(f["id"], "")} for f in page["fields"]]
+    who_hears(settings, "address", page=page)
+    await section(settings, "voice")
+    fields = "[...document.querySelectorAll('.wish input')]"
+    assert await settings.js(f"{fields}.map((e) => e.value)") == [of["address"], "", of["model"]]
+    await settings.js(f"it.write({fields}[0], '192.168.1.30:8000')")
+    assert await settings.js(f"{fields}.map((e) => e.value)") == ["192.168.1.30:8000", "", ""]
+    who_hears(settings, "connecting")
+    who_hears(settings, "address", page={**page, "trouble": "ไม่ตอบ"})
+    assert await settings.until(f"$('.trouble') && JSON.stringify({fields}.map((e) => e.value))") == '["192.168.1.30:8000","",""]', "and it does not come back"
+    assert await settings.js(f"document.activeElement === {fields}[0]")
+    await settings.js(f"(it.write({fields}[2], 'mine'), it.write({fields}[0], '192.168.1.40:8000'), 1)")
+    assert await settings.js(f"{fields}[2].value") == "mine", "what they have typed themselves is theirs"
+
+
+async def test_the_keyboard_goes_to_the_key_that_nobody_has_typed(settings):
+    page = hearing("address", "th")["page"]
+    who_hears(settings, "address")
+    await section(settings, "voice")
+    await settings.js("it.write(document.querySelector('.wish input'), '192.168.1.20:8080')")
+    who_hears(settings, "connecting")
+    who_hears(settings, "address", page={**page, "trouble": "ยังไม่ได้ใส่คีย์", "fields": [{**f, "wanted": f["id"] == "key"} for f in page["fields"]]})
+    assert await settings.until("$('.trouble') && document.activeElement.type") == "password"
+
+
 async def test_a_model_that_is_gone_is_replaced_by_another_with_the_same_key(settings):
     who_hears(settings, "key")
     await section(settings, "voice")

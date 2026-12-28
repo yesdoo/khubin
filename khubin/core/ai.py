@@ -84,7 +84,7 @@ class AI:
                 "consent": self._in_words(c.says) if c and c.id not in ai["agreed"] else "",
                 "fetching": None if not busy else -1 if busy[1].share is None else busy[1].share, "ai_says": self._in_words(busy[1].says) if busy else "",
                 "address": busy[1].address if busy else "", "trouble": self._in_words(trouble), "choices": tuple(said[1].choices) if said else (),
-                "offers": tuple((o["address"], o["name"], m) for o in self._offers.get("local", []) for m in o["models"])}
+                "offers": tuple((o["address"], o["name"], m) for o in self._offers.get("local", []) for m in o["models"]), "wants_key": bool(said) and said[1].code == "no_key"}
 
     @staticmethod
     def _on_a_page(w: Way, t: Taken) -> Both:

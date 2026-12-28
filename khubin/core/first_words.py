@@ -375,7 +375,7 @@ HEARERS: tuple[Way, ...] = (
     Way("other", ("บริการอื่น หรือคอมพิวเตอร์ในวงแลน", "Another service, or a computer in your network"),
         ("มีที่อยู่ก็ใช้ได้ เช่น คอมพิวเตอร์อีกเครื่องที่บ้านหรือที่ทำงาน", "All it needs is an address, for example of a computer at home or at work."),
         once=("มีที่อยู่ไว้แล้ว กดเพื่อใช้ได้เลย", "Its address is here already: one click."),
-        fields=(("address", ("ที่อยู่ เช่น 192.168.1.20:8080 หรือ https://…/v1", "Address, for example 192.168.1.20:8080 or https://…/v1")),
-                ("key", ("คีย์ (เว้นว่างได้ถ้าไม่ต้องใช้)", "Key (leave it empty if none is needed)")),
+        fields=(("address", ("ที่อยู่ เช่น 192.168.1.20:8080 หรือ https://…/v1", "Address, like 192.168.1.20:8080 or https://…/v1")),
+                ("key", ("คีย์ (เว้นว่างได้ถ้าไม่ต้องใช้ หรือ AI ใช้คีย์นี้อยู่แล้ว)", "Key (empty if none is needed, or your AI uses it already)")),
                 ("model", ("ชื่อรุ่น (เว้นว่างเพื่อเลือกจากรายการ)", "Name of the model (leave it empty to choose from a list)")))),
 )

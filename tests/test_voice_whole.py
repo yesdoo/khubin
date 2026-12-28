@@ -93,6 +93,25 @@ async def test_a_server_at_home_is_found_wanting_and_found_again(page, language)
         assert not await p.locator(".card").count()
 
 
+async def test_another_server_with_a_key(page):
+    """From one computer at home to another: only the address is typed, and then the key that this one wants."""
+    n, p = await page()
+    async with StandIn("ollama") as s, StandIn("speaches", key="home-key") as other:
+        for server in (s, other):
+            await p.click("[data-key=change]")
+            await p.click(".ways button >> nth=3")
+            await p.wait_for_selector(".wish input:focus")
+            await p.fill(".wish input >> nth=0", f"127.0.0.1:{server.port}")
+            await p.press(".wish input >> nth=0", "Enter")
+            if server is s:
+                await p.wait_for_selector(".used:has-text('gemma4:e2b')")
+        assert "There is no key for 127.0.0.1" in await p.inner_text(".trouble")
+        await n.d.type("home-key")                                          # the keyboard is there already
+        await n.d.key("Return")
+        await p.wait_for_selector(".used:has-text('Systran/faster-whisper-small')")
+        assert not [a for a in other.asked if a.fields.get("model") == ["gemma4:e2b"]] and host.secret_get(f"speech {other.address}") == "home-key"
+
+
 async def test_a_key_that_is_wrong_a_model_that_is_gone_and_what_it_has_cost(page, openrouter):
     n, p = await page()
     async with StandIn("openrouter", key=KEY, says="open the mail of Anan") as s:

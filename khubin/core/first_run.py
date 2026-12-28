@@ -45,6 +45,7 @@ class Facts:
     trouble: str = ""                   # in the person's language: what did not work, or is wrong although it is connected
     choices: tuple[str, ...] = ()       # models: one of them has to be named
     offers: tuple[tuple[str, str, str], ...] = ()       # models that run on this computer: (address, program, model)
+    wants_key: bool = False             # what was wrong is that nobody has typed one
     # what the system allows
     screen: str = "yes"                 # yes | no | asking (macOS shows its second question)
     control: str = "all"                # all | some (macOS 27.3: "Choose Apps") | none
@@ -183,7 +184,7 @@ class First:
             if out["step"] == "hear" and f.choices:             # the model that we have asked for is not to be had: the steps are done, another one is wanted
                 out |= {"steps": [], "note": "", "choices": self._models(f), "choose": self._say("choose_model")}
         elif which in ("ai_other", "hear_other") and way:
-            out |= {"fields": [{"id": id, "text": self._t(name, {}), "hidden": id == "key", "need": id == "address", "value": f.other.get(id, "")} for id, name in way.fields], "send": self._say("connect"),
+            out |= {"fields": [{"id": id, "text": self._t(name, {}), "hidden": id == "key", "need": id == "address", "wanted": id == "key" and f.wants_key, "value": f.other.get(id, "")} for id, name in way.fields], "send": self._say("connect"),
                     "choices": self._models(f), "choose": self._say("choose_model")}
             if which == "hear_other" and f.choices:
                 out["note"] = ""                                # they have read it, and the list needs the room

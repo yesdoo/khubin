@@ -115,7 +115,12 @@ function fields(p, act, card) {
     box.dispatchEvent(new Event("input"));
     send.act();
   } };
-  const wrong = p.trouble && boxes.find(([f]) => f.id === wrote);                           // what they have written last is what they will want to change
+  const [model, its] = boxes.find(([f]) => f.id === "model");
+  boxes.find(([f]) => f.id === "address")[1].addEventListener("input", () => {             // another computer: the model of the one before is none of its own
+    if (model.value && its.value === model.value) typed.set(`${p.step} ${p.way} model`, its.value = "");
+  });
+  // the key that it wants and nobody has typed, or else what they have written last: that is what they will want to change
+  const wrong = p.trouble && (boxes.find(([f, box]) => f.wanted && !box.value) ?? boxes.find(([f]) => f.id === wrote));
   card.begin = () => (wrong || (boxes.find(([, box]) => !box.value) ?? boxes[0]))[1].focus({ preventScroll: true });
   return boxes.map(([, box]) => el("div.wish", {}, box));
 }
