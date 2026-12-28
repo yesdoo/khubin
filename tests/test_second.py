@@ -27,7 +27,7 @@ class World(fakes.World):
     def __init__(self, folder, answers, slow=1.0, hears=lambda really: really, **more):
         super().__init__(folder, answers, **more)
         self.s.second.hearing = self
-        self.slow, self.hears, self.n = slow, hears, 0          # slow: seconds until it answers, or a function from what was said to that; hears: what it makes of it
+        self.slow, self.hears, self.n = slow, hears, 0          # both may depend on what was said: seconds until it answers; what it makes of it
         self.questions, self.begun, self.t0 = [], [], now()
         run = self.s._run
 
@@ -388,8 +388,8 @@ def test_a_remark_from_before_is_no_answer_to_the_ai(tmp_path, asks):
         assert not w.s.second.waiting
         await asyncio.sleep(12)
         assert w.s._question_kind == asks and w.told == ["fill in the form"]
-    scene(tmp_path, script, lambda text: 'done "submitted"\n' if "ได้เลย" in text or "step is done" in text else {
-        "ask": 'ask "Shall I accept the terms and submit it?"\n', "guide": 'guide 100 200 30 "Accept the terms"\n', "long": "look\n"}[asks], slow=6.0, first_delay=2.8)
+    line = {"ask": 'ask "Shall I accept the terms and submit it?"\n', "guide": 'guide 100 200 30 "Accept the terms"\n', "long": "look\n"}[asks]
+    scene(tmp_path, script, lambda text: 'done "submitted"\n' if "ได้เลย" in text or "step is done" in text else line, slow=6.0, first_delay=2.8)
 
 
 def test_what_they_say_while_the_button_is_being_read_comes_before_the_question(tmp_path):
@@ -526,7 +526,8 @@ def test_a_cough_after_the_sentence_is_no_new_question(tmp_path):
         w.tell("final", "ช่วย เปิดเมล ของอนันต์", new=False)
         await w.finished(20)
         assert len(w.questions) == len(w.asked) == 1 and w.told == ["ช่วย เปิดเมล ของอนันต์"]
-    scene(tmp_path, script, lambda text: 'click 5 5 "x"\ndone "ok"\n', slow=.4, hears=lambda really: "ขอบคุณที่รับชมครับ" if "cough" in really else really, first_delay=1.5)
+    scene(tmp_path, script, lambda text: 'click 5 5 "x"\ndone "ok"\n', slow=.4, first_delay=1.5,
+          hears=lambda really: "ขอบคุณที่รับชมครับ" if "cough" in really else really)
 
 
 def test_the_same_words_a_second_time_are_a_new_question(tmp_path):
@@ -566,7 +567,8 @@ def test_a_long_piece_is_asked_about_once_at_its_end(tmp_path):
         await asyncio.sleep(.352)
         w.tell("final", own, new=False)
         await w.finished(20)
-        assert [len(q[0].split()) for q in w.questions] == [1, 2, 3, 5] and not any("pert" in text for text in w.asked) and w.told == ["part1 part2 part3 part4 part5"]
+        assert [len(q[0].split()) for q in w.questions] == [1, 2, 3, 5]
+        assert not any("pert" in text for text in w.asked) and w.told == ["part1 part2 part3 part4 part5"]
     scene(tmp_path, script, lambda text: 'open "x"\nlook\n' if "may still be talking" in text else "done\n", slow=.5, first_delay=.8)
 
 
@@ -892,7 +894,8 @@ class Ears(R.Ears):
         said, really, bad, sound = "", "", r.random() < .5, w.service.elsewhere
         if R.TOKEN.search(" ".join(words)):             # who cannot come to the point speaks for longer than LONG
             words = [x for word in words for x in (word, *["well"] * w.filler)]
-        ours = [x if R.TOKEN.search(x) or not (bad and r.random() < .6) else x.translate(str.maketrans("aeiou", "eioua")) if x.isascii() else x[:-1] + "ษ" for x in words]
+        ours = [x if R.TOKEN.search(x) or not (bad and r.random() < .6) else x.translate(str.maketrans("aeiou", "eioua")) if x.isascii() else x[:-1] + "ษ"
+                for x in words]
 
         def tell(kind, text="", new=False, cut=False):
             if self.alive and self.life is life:        # otherwise they crashed in the middle of it
@@ -924,9 +927,11 @@ class Judge(R.Judge):
 
     def __init__(self, w):
         super().__init__(w)
-        self.heard_of, self.finished, self.passed = set(), {}, []       # sentences, by the moment they began: a word of them was heard; when their end came; gone on to the session
-        self.over, self.spoilt, self.typed_in = set(), set(), set()     # said before a stop; of which the service has lost what matters; they have also written something meanwhile
-        self.came, self.answers, self.tasks, self.hand_at, self.spoke_at = {}, [], [], -1.0, -1.0       # when each wish came; what was written as an answer; ...; when a hand took over
+        # Sentences, by the moment they began: a word of them was heard; when their end came; gone on to the session; said before a stop; of which the
+        # service has lost what matters; in the middle of which they have also written something.
+        self.heard_of, self.finished, self.passed, self.over, self.spoilt, self.typed_in = set(), {}, [], set(), set(), set()
+        self.came, self.answers, self.tasks = {}, [], []                # when each wish came; what was written as an answer
+        self.hand_at, self.spoke_at = -1.0, -1.0                        # when a hand took over; when a voice was heard
         self.going, self.fault = None, self.wrong                       # the sentence that the session is hearing right now
 
     def wrong(self, kind, *more):

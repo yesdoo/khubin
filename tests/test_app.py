@@ -49,12 +49,16 @@ async def running(home, monkeypatch):
     await asyncio.wait_for(task, 10)
 
 
-def seen(app, helper, event):
+def log(app, helper):
+    """What it was told. It is still writing: of a line that goes over the end of a page of the file, the first half can be read a moment before the rest."""
     try:
-        lines = [json.loads(x) for x in open(app.tmp / f"log.{helper}")]
+        return [json.loads(x) for x in open(app.tmp / f"log.{helper}") if x.endswith("\n")]
     except FileNotFoundError:
         return []
-    return [p for e, p in lines if e == event]
+
+
+def seen(app, helper, event):
+    return [p for e, p in log(app, helper) if e == event]
 
 
 async def ask(method, **p):
@@ -485,9 +489,11 @@ def test_a_damaged_settings_file_is_put_aside(tmp_path):
     ("sentence_end_s", 0.6, [0.4, 1, 3.0], [0, 0.39, 3.1, "1", True, float("nan")]),
     ("hand_wait_s", 1.6, [0.5, 2, 10], [0, 0.4, 10.5, True]),
     ("sensitivity", "normal", ["low", "high"], ["", "loud", 1, None]),
-    ("hearing", {"way": "own", "of": {}}, [{"way": "openrouter", "of": {"openrouter": {"model": "m", "seconds": 0.8}}}, {"way": "other", "of": {"other": {"address": "http://10.0.0.5:8000/v1", "model": "m"}, "openai": {}}}],
-     ["openai", {"way": "openai"}, {"way": "somebody", "of": {}}, {"way": "own", "of": {"somebody": {}}}, {"way": "own", "of": {"other": "http://10.0.0.5"}}, {"way": "own", "of": {"other": {"key": "sk-1"}}},
-      {"way": "own", "of": {"other": {"model": "m" * 501}}}, {"way": "own", "of": {"other": {"seconds": -1}}}, {"way": "own", "of": {}, "key": "sk-1"}])])
+    ("hearing", {"way": "own", "of": {}},
+     [{"way": "openrouter", "of": {"openrouter": {"model": "m", "seconds": 0.8}}}, {"way": "other", "of": {"other": {"address": "http://10.0.0.5:8000/v1", "model": "m"}, "openai": {}}}],
+     ["openai", {"way": "openai"}, {"way": "somebody", "of": {}}, {"way": "own", "of": {"somebody": {}}}, {"way": "own", "of": {"other": "http://10.0.0.5"}},
+      {"way": "own", "of": {"other": {"key": "sk-1"}}}, {"way": "own", "of": {"other": {"model": "m" * 501}}}, {"way": "own", "of": {"other": {"seconds": -1}}},
+      {"way": "own", "of": {}, "key": "sk-1"}])])
 def test_what_can_be_set_about_listening_and_waiting(tmp_path, key, default, good, bad):
     s = Settings(tmp_path / "settings.json")
     assert s[key] == default
@@ -615,7 +621,7 @@ def on_monitor(app, id_, x):
 
 async def test_the_bar_is_told_on_which_monitor_it_belongs_before_it_is_shown(running):
     def told():
-        return [(e, p) for e, p in map(json.loads, open(running.tmp / "log.ui")) if e in ("screen", "show")]
+        return [(e, p) for e, p in log(running, "ui") if e in ("screen", "show")]
     running.show()
     await until(lambda: told())
     assert told() == [("show", {"focus": True, "age": 0})], "there is one screen, and nothing to say about it"
@@ -652,7 +658,7 @@ async def test_the_first_request_from_a_terminal_finds_the_bar_open(running, way
     w.write(b'{"id":1,"m":"%s","p":{"focus":false}}\n{"id":2,"m":"submit","p":{"text":"do it for me"}}\n' % way.encode())
     await until(lambda: running.session.log)
     w.close()
-    said = [e for e, p in map(json.loads, open(running.tmp / "log.ui")) if e in ("show", "screen") or p.get("state") == "thinking"]
+    said = [e for e, p in log(running, "ui") if e in ("show", "screen") or p.get("state") == "thinking"]
     assert said[:3] == ["screen", "show", "state"]
 
 
@@ -800,7 +806,7 @@ async def test_a_new_driver_hears_who_has_the_keyboard_and_that_the_ai_is_at_wor
     running.children["driver"].cast("die")
     await until(lambda: len(seen(running, "driver", "keyboard")) == 2)
     assert seen(running, "driver", "keyboard")[-1] == {"on": True} and seen(running, "driver", "arm") == [{"on": True, "moves": False}] * 2
-    order = [e for e, _ in map(json.loads, open(running.tmp / "log.driver"))]
+    order = [e for e, _ in log(running, "driver")]
     assert order[::-1].index("keyboard") < order[::-1].index("own"), "it has to know the bar first"
     running.session.arm(False)
     running.children["driver"].cast("die")
@@ -849,12 +855,12 @@ def service(monkeypatch):
 async def chosen(app, **answers):
     app.hearing.elsewhere, app.hearing.answers = True, {k.replace("_", " "): v for k, v in answers.items()}
     app.change("hearing", {"way": "openai", "of": {}})
-    await until(lambda: seen(app, "ears", "tune")[-1]["sound"])
+    await until(lambda: any(told["sound"] for told in seen(app, "ears", "tune")))
 
 
 async def test_the_ears_are_told_how_to_listen_after_each_hello_and_with_each_change(service, running):
     usual = {"end_ms": 600, "sense": "normal", "sound": False}
-    assert seen(running, "ears", "tune") == [usual]
+    await until(lambda: seen(running, "ears", "tune") == [usual])
     for key, value in (("sentence_end_s", 1.25), ("sensitivity", "low"), ("sensitivity", "low"), ("mic_off_s", 30), ("sensitivity", "loud")):
         running.change(key, value)
     await chosen(running)
@@ -865,8 +871,9 @@ async def test_the_ears_are_told_how_to_listen_after_each_hello_and_with_each_ch
     await until(lambda: running.session.mic_on)
     running.children["ears"].cast("die")
     await until(lambda: len(seen(running, "ears", "listen")) == 2)
-    order = [e for e, _ in map(json.loads, open(running.tmp / "log.ears"))]
-    assert seen(running, "ears", "tune")[4:] == [slow] and order.index("tune", order.index("die")) < order.index("listen", order.index("die")), "before they hear anything"
+    order = [e for e, _ in log(running, "ears")]
+    after = order[order.index("die"):]
+    assert seen(running, "ears", "tune")[4:] == [slow] and after.index("tune") < after.index("listen"), "before they hear anything"
     running.hearing.elsewhere = False                   # it has failed, and rests for a while
     running._tell_hearing(**running.hearing.told())
     await until(lambda: seen(running, "ears", "tune")[-1]["sound"] is False)
@@ -874,8 +881,8 @@ async def test_the_ears_are_told_how_to_listen_after_each_hello_and_with_each_ch
 
 async def test_the_service_hears_the_sound_and_its_words_count(service, running):
     await chosen(running, open_the_male="open the mail")
-    for event, p, data in (("speech_start", {}, None), ("partial", {"text": "open the"}, None), ("pause", {"text": "open the", "n": 1}, b"the first half"), ("pause", {"text": "open the male", "n": 2}, b"sound"),
-                           ("final", {"text": "open the male", "n": 2}, None)):
+    for event, p, data in (("speech_start", {}, None), ("partial", {"text": "open the"}, None), ("pause", {"text": "open the", "n": 1}, b"the first half"),
+                           ("pause", {"text": "open the male", "n": 2}, b"sound"), ("final", {"text": "open the male", "n": 2}, None)):
         running._on_ears(event, p, data)
     assert not running.session.busy
     await until(lambda: running.session.log)
@@ -957,7 +964,8 @@ class Page:
         return {"step": only, "ears": facts.ears, "way": self.way}
 
     def press(self, do, facts, value, only):
-        return {"key": [("connect", json.dumps({"way": "openai", "key": value}))], "way": [("choose", value)], "page": [("page", "https://example.com/keys")], "back": [("cancel", "")]}[do] if only == "hear" else []
+        assert only == "hear"
+        return [{"key": ("connect", json.dumps({"way": "openai", "key": value})), "way": ("choose", value), "page": ("page", "https://example.com/keys"), "back": ("cancel", "")}[do]]
 
 
 async def test_the_settings_can_look_and_choose_who_listens(service, running, monkeypatch):
@@ -968,7 +976,8 @@ async def test_the_settings_can_look_and_choose_who_listens(service, running, mo
     running._on_ui("hearing", {"do": "disconnect", "way": "openai"}, None)
     for do, value in (("page", ""), ("key", "sk-1"), ("way", "own"), ("back", "")):
         running._on_ui("hearing", {"press": do, "value": value}, None)
-    assert running.hearing.wishes == [{"do": "look"}, {"do": "disconnect", "way": "openai"}, {"do": "connect", "way": "openai", "key": "sk-1"}, {"do": "choose", "way": "own"}, {"do": "cancel", "way": ""}]
+    assert running.hearing.wishes == [{"do": "look"}, {"do": "disconnect", "way": "openai"}, {"do": "connect", "way": "openai", "key": "sk-1"},
+                                      {"do": "choose", "way": "own"}, {"do": "cancel", "way": ""}]
     assert opened == ["https://example.com/keys"]
     await until(lambda: len(seen(running, "ui", "hearing")) == 4)
     assert seen(running, "ui", "hearing")[-1] == {**running.hearing.told(), "here": True, "page": {"step": "hear", "ears": "here", "way": "openai"}}
