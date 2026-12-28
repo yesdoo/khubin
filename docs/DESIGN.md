@@ -454,9 +454,11 @@ Nobody can be chosen before the test sentence has come back from them ("ล้�
 whether they know Thai, which they need not when the person speaks English to us, and whether they answer within 5 s; not
 whether they are good. For that there were 40 sentences in Thai with English names in them, spoken by a computer: of 100
 letters ours, which knows these names, got 8 wrong, Qwen3-ASR 1.7B 9, Whisper large-v3 10, its turbo 16, medium 29, small 32.
-Eight programs were tried; `tests/ways/fake_hearing.py` says back what they have answered. Five of them, on four slow cores
-without a graphics card, give the words of a short sentence 0.7 s (llama.cpp with Qwen3-ASR 0.6B) to 3.6 s (speaches with
-Whisper small) after its end, and ours come after 0.4 s (`python -m tests.real.hearers --aloud`). Meanwhile the bar shows ours.
+Eight programs were tried; `tests/ways/fake_hearing.py` says back what they have answered.
+
+Ours come 0.4 s after the end of a sentence. On four slow cores without a graphics card five of these programs need 0.7 s for a
+short one (llama.cpp with Qwen3-ASR 0.6B) to 3.6 s (speaches with Whisper small), as `python -m tests.real.hearers --aloud`
+measures it. Meanwhile the bar shows ours, with three dots.
 
 The key lies in the store of the system as `speech <base>`. When there is none, the key counts with which the AI is asked at
 the same service, and then the budget of that AI counts for both.

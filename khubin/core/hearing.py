@@ -96,7 +96,7 @@ class Hearing:
                 key, purses = await self._key_and_purses(use)
                 cost = use.line.price * seconds         # also when it is broken off: it has been asked
                 text, cost = await use.line.transcribe(sound, key, bool(THAI.search(own)))
-            use.failed, use.told = 0, False
+            use.failed = 0
             self._works(use)
             words = believed(text, own, seconds) or None
         except TimeoutError:
@@ -155,8 +155,8 @@ class Hearing:
             use.doubted, use.resting = True, asyncio.get_running_loop().call_later(rest, self._rested, use)
         elif e.about in ("slow", "loading") and use.line.at_home:
             self._rouse(use)                            # it may only have to load its model, and goes on with that when somebody waits for it
-        known = use.told and e.about in PASSES          # whoever dies in the middle of a sentence is a broken line now, and nobody at the next one
-        if not known and time.monotonic() - self._told_at.get(e.about, float("-inf")) > NOT_TWICE:
+        use.told = use.told and use.failed > 1          # whoever dies in the middle of a sentence is a broken line now, and nobody at the next one
+        if not (use.told and e.about in PASSES) and time.monotonic() - self._told_at.get(e.about, float("-inf")) > NOT_TWICE:
             self._told_at[e.about], use.told = time.monotonic(), True
             self._say(self._in_words(_both(e.says, MEANWHILE)))
         self.tell()
@@ -265,7 +265,7 @@ class Hearing:
         """They are in the settings: whoever had been given up gets another chance. And what may have changed: keys, and what runs on this computer."""
         self._told_at.clear()
         if use := self._in_use():
-            use.failed, use.doubted, use.told = 0, False, False
+            use.failed, use.doubted = 0, False
             self._rested(use)
         await self._look_for_keys()
         self.tell()

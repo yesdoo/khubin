@@ -58,11 +58,11 @@ NO_ADDRESS = (("นี่ไม่ใช่ที่อยู่ที่ใช�
 NO_PORT = ("ใส่พอร์ตต่อท้ายด้วย เช่น :8080", "Add its port, for example :8080")
 LET_US_IN = ("เปิดโปรแกรมบนเครื่องนั้น และตั้งให้ทั้งโปรแกรมและไฟร์วอลล์รับเครื่องอื่นในวงแลน",
              "Start the program on that computer. The program and the firewall there have to accept other computers in your network")
-LM_STUDIO = ("LM Studio แปลงเสียงเป็นข้อความไม่ได้ ใช้ llama.cpp หรือ Ollama แทน", "LM Studio cannot turn speech into text. Use llama.cpp or Ollama instead")
 NO_MODEL = (("โปรแกรมที่นั่นยังไม่มีรุ่นที่ฟังเสียงได้", "The program there has no model that can hear yet"),
             ("โหลดรุ่นไว้ในโปรแกรมนั้นก่อน เช่น Ollama ให้พิมพ์ ollama pull gemma4:e2b", "Fetch one for it first. For Ollama type: ollama pull gemma4:e2b"))
-CHOOSE = ("เลือกรุ่นที่จะใช้", "Choose a model")
 WHEN_LOADED = ("รอให้โหลดเสร็จ แล้วลองอีกครั้ง ครั้งแรกอาจต้องดาวน์โหลดหลาย GB", "Wait until it is done, then try again. The first time it may fetch some GB")
+LM_STUDIO = ("LM Studio แปลงเสียงเป็นข้อความไม่ได้ ใช้ llama.cpp หรือ Ollama แทน", "LM Studio cannot turn speech into text. Use llama.cpp or Ollama instead")
+CHOOSE = ("เลือกรุ่นที่จะใช้", "Choose a model")
 LISTENS = ("กำลังให้ลองฟังประโยคทดสอบ", "It is listening to a test sentence")
 LISTENS_AT_HOME = ("กำลังให้ลองฟังประโยคทดสอบ ถ้าต้องโหลดรุ่นก่อน อาจใช้เวลาถึงหนึ่งนาที",
                    "It is listening to a test sentence. If it has to load its model first, this may take up to a minute")
@@ -130,10 +130,10 @@ async def connect(who: Who, given: Mapping[str, str], before: Mapping[str, str],
             taken.says, taken.fix = NO_MODEL            # its list is empty, or nobody in it hears
         elif e.about in ("model", "deaf", "privacy", "verify"):
             taken.choices = await _others(who, line, key)
-        elif e.about == "loading":
-            taken.fix = WHEN_LOADED
         elif e.about == "address" and line.at_home and urlsplit(s.base).port == 1234:
             taken.fix = LM_STUDIO
+        elif e.about == "loading":
+            taken.fix = WHEN_LOADED
         elif e.about == "not_running" and not urlsplit(s.base).port:
             taken.fix = NO_PORT
         elif e.about == "not_running" and not is_here(s.base):
