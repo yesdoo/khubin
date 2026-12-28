@@ -20,7 +20,7 @@ from khubin.core.first_run import Facts
 from khubin.core.settings import Settings
 from khubin.core.ways import hearers, net, openai_protocol, transcribe
 from khubin.core.ways.hearers import WHO
-from khubin.core.ways.openai_protocol import KNOWN, OPENAI
+from khubin.core.ways.openai_protocol import KNOWN, OPENAI, ServiceError
 from tests.pace import SLOW
 from tests.ways.fake_hearing import KINDS, StandIn, Trouble, raw
 
@@ -346,6 +346,23 @@ async def test_a_computer_that_was_switched_off_is_found_again_and_nobody_waits_
     await window.done()
     assert window.now["trouble"] == "" and await window.ask() == WORDS and len(window.said) == 1
     await s.stop()
+
+
+async def test_who_dies_in_the_middle_of_a_sentence_is_told_of_once(window, at_home, monkeypatch):
+    """First the line breaks, and at the next sentence nobody is there: for the person that is one thing. That they have to do something is another."""
+    works, about = transcribe.Line.transcribe, iter(("line", "not_running", "line", "key"))
+
+    async def no(self, *_a, **_k):
+        raise ServiceError("network", "", next(about)).worded(self.service, self.model, transcribe.WORDS)
+    monkeypatch.setattr(transcribe.Line, "transcribe", no)
+    assert [await window.ask() for _ in range(3)] == [None] * 3 and not window.hearing.elsewhere
+    assert window.said == [f"There is no connection to 127.0.0.1:{at_home.port}. {FOR_NOW}"] and window.now["trouble"].startswith("Nobody answers")
+    window.hearing._rested(window.hearing._use)
+    window.hearing._use.doubted = False
+    monkeypatch.setattr(transcribe.Line, "transcribe", works)
+    assert await window.ask() == WORDS
+    monkeypatch.setattr(transcribe.Line, "transcribe", no)
+    assert [await window.ask() for _ in range(2)] == [None] * 2 and len(window.said) == 2 and "does not accept this key" in window.said[1]
 
 
 async def test_a_computer_that_is_back_is_found_as_soon_as_the_microphone_opens(window, monkeypatch):
