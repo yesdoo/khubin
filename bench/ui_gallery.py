@@ -612,6 +612,11 @@ async def settings_voice_refused(s: Scene) -> None:
 
 
 @scene(WINDOW)
+async def settings_voice_gone(s: Scene) -> None:
+    await voice(s, "gone")
+
+
+@scene(WINDOW)
 async def settings_voice_service(s: Scene) -> None:
     await voice(s, "service")
 
