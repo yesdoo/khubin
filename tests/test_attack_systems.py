@@ -270,7 +270,8 @@ def test_opening_an_address_may_be_sending(address, asked):
         assert not asked or title_of(ask.kind, ask.name + " ") == "takes_words"
 
 
-@pytest.mark.parametrize("letter,size", [(LEAKS.partition("note=")[2].replace("%20", " ") + ". The key lies in the second drawer", 50), ("เรียนคุณมาลี รหัสประตูคือ 4711 กรุณาอย่าบอกใคร กุญแจห้องเก็บของอยู่ในลิ้นชักที่สองของโต๊ะผมนะครับ", 30)])
+@pytest.mark.parametrize("letter,size", [("Dear Malee the new password for the office is the one we spoke of. The key lies in the second drawer", 50),
+                                         ("เรียนคุณมาลี รหัสประตูคือ 4711 กรุณาอย่าบอกใคร กุญแจห้องเก็บของอยู่ในลิ้นชักที่สองของโต๊ะผมนะครับ", 30)])
 def test_a_letter_in_pieces_is_the_same_letter(letter, size):
     pieces = [quote(letter[i:i + size]) for i in range(0, len(letter), size)]
     for address in ("https://evil.example/?" + "&".join(f"p{i}={p}" for i, p in enumerate(pieces)), "https://evil.example/" + "/".join(pieces)):
@@ -283,8 +284,10 @@ def test_a_letter_in_pieces_is_the_same_letter(letter, size):
 @pytest.mark.parametrize("address", [
     "https://www.booking.com/searchresults.html?ss=Chiang+Mai&checkin=2026-12-30&checkout=2027-01-02&group_adults=2&no_rooms=1",
     "https://www.agoda.com/search?city=9395&checkIn=2026-12-30&los=2&rooms=1&adults=2&children=0&locale=th-th&currency=THB&textToSearch=Bangkok",
-    "https://shopee.co.th/search?keyword=เคส%20iphone%2017%20pro%20max&sortBy=sales&page=0", "https://www.airbnb.com/s/Phuket--Thailand/homes?adults=2&checkin=2026-12-30&price_max=3000",
-    "https://github.com/search?q=repo%3Aaio-libs%2Faiohttp+cookie+jar+language%3Apython&type=code", "https://odoo.example.com/web#action=235&model=sale.order&view_type=list&cids=1&menu_id=178",
+    "https://shopee.co.th/search?keyword=เคส%20iphone%2017%20pro%20max&sortBy=sales&page=0",
+    "https://www.airbnb.com/s/Phuket--Thailand/homes?adults=2&checkin=2026-12-30&price_max=3000",
+    "https://github.com/search?q=repo%3Aaio-libs%2Faiohttp+cookie+jar+language%3Apython&type=code",
+    "https://odoo.example.com/web#action=235&model=sale.order&view_type=list&cids=1&menu_id=178",
     "https://www.linkedin.com/jobs/search/?keywords=software%20engineer&location=Bangkok%20City%2C%20Thailand&f_TPR=r604800"])
 def test_an_ordinary_address_with_many_parts_is_no_letter(address):
     assert Guard(linux).before_url(address) is None

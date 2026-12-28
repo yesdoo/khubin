@@ -30,6 +30,7 @@ SOUND = bytes(range(256)) * 375                          # 3 s
 OWN, WORDS = "เปิดเมลของอะนัน", "เปิดเมลของ Anan"
 FOR_NOW = "Khubin listens by itself for now"
 NO_CREDIT = Trouble(402, {"error": {"code": 402, "message": "Insufficient credits"}})
+TOO_MANY = Trouble(429, {"error": {"code": 429, "message": "Rate limit reached"}})
 A_SENTENCE = 3 / 36000                                   # dollars, at the stand-in for OpenRouter
 
 
@@ -251,7 +252,7 @@ async def test_who_has_left_is_told_nothing_more_whatever_the_store_of_keys_does
     assert window.now["said"]["says"] == "Disconnected" + ", but the key could not be deleted from this computer" * full
 
 
-@pytest.mark.parametrize("trouble", [Trouble(500, "Internal Server Error"), NO_CREDIT, Trouble(429, {"error": {"code": 429, "message": "Rate limit reached"}})], ids=["broken", "no credit", "too many"])
+@pytest.mark.parametrize("trouble", [Trouble(500, "Internal Server Error"), NO_CREDIT, TOO_MANY], ids=["broken", "no credit", "too many"])
 async def test_what_they_say_goes_to_nobody_who_has_failed(window, trouble):
     """They try another address, it does not work, and the page says so. The next sentence went there all the same, and the one that worked was gone."""
     async with StandIn("speaches", key="key-a", says=WORDS) as a, StandIn("speaches", trouble=[trouble] * 9) as b:
@@ -259,7 +260,8 @@ async def test_what_they_say_goes_to_nobody_who_has_failed(window, trouble):
         was = window.settings["hearing"]
         await window.do(do="connect", way="other", address=b.address, key="key-b", model="Systran/faster-whisper-small")
         assert not window.now["said"]["ok"] and window.settings["hearing"] == was
-        assert host.secret_get(f"speech {a.address}") == "key-a" and host.secret_get(f"speech {b.address}") is None, "and no key stays for an address that stands nowhere"
+        assert host.secret_get(f"speech {a.address}") == "key-a"
+        assert host.secret_get(f"speech {b.address}") is None, "no key stays for an address that stands nowhere"
         b.asked.clear()
         assert await window.ask() == WORDS and not b.asked
         await window.do(do="choose", way="own")
@@ -287,7 +289,8 @@ async def test_the_key_of_an_address_goes_with_it(window):
         host.secret_put(f"speech {WHO['openrouter'].service.base}", KEY)
         window.settings.set("hearing", {"way": "own", "of": {"other": {"address": WHO["openrouter"].service.base, "model": "m", "seconds": 1}}})
         await take(window, b, model="Systran/faster-whisper-small")
-        assert host.secret_get(f"speech {b.address}") == "key-b" and host.secret_get(f"speech {WHO['openrouter'].service.base}") == KEY, "that one is also under its own name"
+        assert host.secret_get(f"speech {b.address}") == "key-b"
+        assert host.secret_get(f"speech {WHO['openrouter'].service.base}") == KEY, "that one also stands under its own name"
         await take(window, a, model="Systran/faster-whisper-small")
         assert host.secret_get(f"speech {b.address}") is None
 
@@ -718,9 +721,11 @@ async def test_to_whom_a_sentence_goes_whatever_they_press(window, far, monkeypa
     r = random.Random(seed)
     monkeypatch.setattr(H, "REST", 0.02)
     monkeypatch.setattr(H, "LONG_REST", 0.05)
-    troubles = [NO_CREDIT, Trouble(429, {"error": {"code": 429, "message": "Rate limit reached"}}), Trouble(404, "<h1>Not Found</h1>"), Trouble(200, {"text": ""})]
-    models = {"speaches": ["Systran/faster-whisper-small", "nope", ""], "localai": ["small-q5", "nope", ""], "openrouter": list(WHO["openrouter"].models), "openai": ["gpt-transcribe"]}
-    there = {name: StandIn(name, key=key, says=WORDS) for name, key in (("speaches", "key-a"), ("localai", "key-b"), ("openrouter", KEY), ("openai", "sk-proj-1"))}
+    troubles = [NO_CREDIT, TOO_MANY, Trouble(404, "<h1>Not Found</h1>"), Trouble(200, {"text": ""})]
+    models = {"speaches": ["Systran/faster-whisper-small", "nope", ""], "localai": ["small-q5", "nope", ""],
+              "openrouter": list(WHO["openrouter"].models), "openai": ["gpt-transcribe"]}
+    keys = {"speaches": "key-a", "localai": "key-b", "openrouter": KEY, "openai": "sk-proj-1"}
+    there = {name: StandIn(name, key=key, says=WORDS) for name, key in keys.items()}
     good, typed, connect = set(), {name: {""} for name in there}, hearers.connect
 
     async def noted(who, *a):
@@ -734,19 +739,21 @@ async def test_to_whom_a_sentence_goes_whatever_they_press(window, far, monkeypa
         for _ in range(60):
             name, s = r.choice(list(there.items()))
             s.trouble = [r.choice(troubles)] * r.randint(1, 3) if r.random() < .45 else []
-            what, way, key = r.choice(["connect"] * 3 + ["ask"] * 3 + ["choose", "model", "disconnect", "cancel", "look", "own"]), name if name in WHO else "other", r.choice([s.key, s.key, "", "wrong"])
+            what = r.choice(["connect"] * 3 + ["ask"] * 3 + ["choose", "model", "disconnect", "cancel", "look", "own"])
+            way, key, model = name if name in WHO else "other", r.choice([s.key, s.key, "", "wrong"]), r.choice(models[name])
             if what == "ask":
                 assert await window.ask() in (None, WORDS)
             elif what == "own":
                 window.hearing.do({"do": "choose", "way": "own"})
             else:
                 typed[name].add(key if what == "connect" else "")
-                window.hearing.do({"do": what, "way": way} | {"connect": {"key": key, "model": r.choice(models[name]), "address": s.address}, "model": {"model": r.choice(models[name])}}.get(what, {}))
+                more = {"connect": {"key": key, "model": model, "address": s.address}, "model": {"model": model}}
+                window.hearing.do({"do": what, "way": way} | more.get(what, {}))
             await (window.done() if r.random() < .7 else asyncio.sleep(r.choice([0, .001, .01])))
             for name, s in there.items():
                 for x in s.asked:
                     key, model = x.headers.get("Authorization", "").removeprefix("Bearer "), x.fields.get("model", [""])[0]
                     assert key in typed[name] and (x.sound != SOUND or (s.address, key, model) in good), (name, key, model)
                 s.asked.clear()
-            assert not any(k in (host.config_dir() / "settings.json").read_text("utf-8") for keys in typed.values() for k in keys if k)
+            assert not any(k in (host.config_dir() / "settings.json").read_text("utf-8") for k in keys.values())
         await window.done()
