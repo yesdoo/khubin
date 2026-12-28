@@ -913,15 +913,14 @@ async def test_a_sentence_that_the_line_has_cut_off_approves_nothing(running):
 
 
 @pytest.mark.parametrize("what", ["the ears die", "new ears", "the microphone is gone", "ours is chosen", "another service is chosen"])
-async def test_nothing_that_was_said_is_lost_when_the_line_to_the_service_makes_no_sense_any_more(service, running, what):
+async def test_nothing_that_was_said_waits_for_a_service_that_nobody_listens_to_any_more(service, running, monkeypatch, what):
     await chosen(running)
     running.hearing.slow = 1000
     running._on_ears("speech_start", {}, None)
     running._on_ears("final", {"text": "open the male", "n": 1}, b"sound")
     assert running.second.waiting and not running.session.busy
-    if what == "the ears die":
-        running.children["ears"].cast("die")
-        await until(lambda: not running.children["ears"].alive)
+    if what == "the ears die":                          # too often, and no new ones come
+        await give_up(running, "ears", monkeypatch)
     elif what == "new ears":                            # the model has just arrived: that is no death, and nobody tells of one
         await running.restart("ears")
     elif what == "the microphone is gone":
