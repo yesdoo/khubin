@@ -17,6 +17,7 @@
 
 - **ภาพคือทุกอย่างที่เห็นบนจอตอนนั้น** รวมถึงแชต อีเมล และรหัสผ่านที่เปิดค้างไว้ ปิดสิ่งที่ไม่อยากให้เห็นก่อนสั่งงาน
 - **ถ้าใช้ AI ในเครื่องของคุณเอง** และให้คู่บินฟังเสียงเอง ไม่มีอะไรในตารางนี้ออกจากเครื่อง
+- **เมื่อหน้าจอล็อก** ไมโครโฟนของเครื่องนี้ปิดเองภายในไม่กี่วินาที และเปิดอีกครั้งเมื่อปลดล็อก เว้นแต่เงียบมานานจนถึงเวลาที่จะปิดเองอยู่แล้ว
 - **ถ้าเปิด “บันทึกละเอียด”** ในการตั้งค่า บันทึกจะมีสิ่งที่คุณสั่งและทุกขั้นที่ทำด้วย เปิดเฉพาะตอนหาสาเหตุปัญหา
 - **คนอื่นที่อยู่บนจอ** ลูกค้า เพื่อนร่วมงาน คนไข้ ไม่ได้เลือก AI นี้เอง ในที่ทำงาน ถามคนที่ดูแลเรื่องข้อมูลก่อน
 
@@ -76,6 +77,7 @@ So this goes straight from your computer to the AI company that you have chosen,
 
 - **A picture holds everything that can be seen at that moment**, a chat, a mail, a password left open. Close first what nobody should see.
 - **With an AI on your own computer** and Khubin's own speech recognition nothing in this table leaves it.
+- **When the screen is locked** the microphone of this computer closes within a few seconds. It opens again with the screen, unless nobody has spoken for so long that it would have closed by itself.
 - **With "Detailed log" switched on** the log also holds what you asked for and every step. Use it only to find the cause of a problem.
 - **Other people on your screen**, customers, colleagues, patients, have not chosen this AI. At work, ask whoever looks after data protection first.
 

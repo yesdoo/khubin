@@ -117,6 +117,7 @@ async def test_a_stranger_who_has_that_address_by_now_hears_nothing_of_them(runn
     async with StandIn("speaches", says=THEIRS) as service:
         me = Speaker(running, service)
         await me.begins(monkeypatch, late=0)
+        running.change("mic_off_s", 0)
         now = time.time
         monkeypatch.setattr(time, "time", lambda: now() + 3 * 3600)
         service.trouble = [Trouble(404, "<h1>Not Found</h1>")] * 9

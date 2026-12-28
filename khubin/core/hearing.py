@@ -225,6 +225,11 @@ class Hearing:
         return {"chosen": self.settings["hearing"]["way"], "ways": [self._way(id_, w) for id_, w in WHO.items()], "trouble": self._in_words(self._trouble()),
                 "said": {"way": way, "ok": t.kept, "says": self._in_words(t.says), "fix": self._in_words(t.fix), "code": t.code} if t else None}
 
+    def status(self) -> dict[str, str]:
+        """For the command line and a report: who is chosen, and what is wrong with them at the moment, as a code of ours and in words for the person."""
+        use, says = self._in_use(), self._in_words(self._trouble())
+        return {"way": self.settings["hearing"]["way"], "trouble": use.trouble.about if use and use.trouble else "address" if says else "", "says": says}
+
     def _way(self, id_: str, w: Who) -> dict[str, Any]:
         about = self.settings["hearing"]["of"].get(id_, {})
         address, model = about.get("address", ""), about.get("model", "") or next(iter(w.models), "")

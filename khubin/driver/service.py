@@ -341,6 +341,10 @@ class Service:
                 raise Refused("blind", "the person would not be noticed")
             self.stop.wait(0.005, gen)
 
+    def do_locked(self) -> dict:
+        """Asked every few seconds while the microphone is open."""
+        return {"by": self.here.locked()}
+
     def _not_locked(self) -> None:
         if by := self.here.locked():
             raise Refused("locked", "the screen is locked", by=by)

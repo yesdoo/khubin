@@ -107,6 +107,8 @@ Requests (answers may fail with the codes in brackets):
   work it is the one that its pictures show
 - `allowed {}` -> `{screen:bool, control:bool}`: has the system been told that we may see the screen, and use mouse and keyboard?
 - `allow {what:"screen|control"}` -> `{}`: let the system ask the person, or open the page where it is switched on
+- `locked {}` -> `{by:""|"lock"|"uac"}`: is the screen locked, or dark, or behind a screen saver, or does Windows ask for a permission? Takes about a
+  millisecond. When GNOME is too busy to say so, its last answer counts
 - `stream {on, fps, max, q}` -> `{}`; then `frame` events with JPEG bytes, only when the picture changed
 
 Events to the driver:
@@ -118,8 +120,8 @@ Events to the driver:
   screen px per css px, which the driver can only guess by itself
 - `aside_done {n}`: our own windows let the mouse through, or do not any more, as `aside {n, on}` had asked
 - `keyboard {on}`: our bar has the keyboard, or no longer. From our own ui, for a system where nobody else can see that
-- `awake {on}`: keep the desktop from locking the screen, while a request runs, somebody speaks or a phone is connected. Not for a question or a
-  microphone that has been open for more than 5½ minutes without an answer or a voice
+- `awake {on}`: keep the desktop from locking the screen, while a request runs, somebody speaks or a phone is connected. Not for a question, a paused
+  request or an open microphone after 5½ minutes without an answer, a hand or a voice
 - `watch {clicks, changes}`: report the person's clicks (`person_click`, used when teaching) and large changes of the
   screen (`changed {share}`, at most 4 per second; used to clear drawings)
 
@@ -416,6 +418,15 @@ writes in the middle of a sentence has said it once: its end takes the place of 
 ours is not given up while somebody answers it, however short they have set `answer_wait_s`: they have 30 s from their last word or letter, up to
 the five minutes that everybody gets who has changed nothing.
 
+**A locked screen.** Behind it nobody sees that we listen, and with a service chosen whatever is said in the room would go on being sent there. So the
+core asks the driver whether the screen is locked: when the microphone of this computer opens, and every 3 s from then on. A locked one closes it,
+without a word and not for good (`mic_waits`): what was being said breaks off as with a microphone that is lost, a service gets no more of it, and new
+ears do not open it either. It opens again with the screen when it would be open if nobody had locked that: the bar is still there, nobody has switched
+the microphone off, and the last voice is not longer ago than `mic_off_s`, for which the time that a laptop has slept counts too. The question of
+Windows for a permission changes nothing, nor does a driver that is slow, starting or gone. The microphone of a phone stays open, because whoever
+speaks into it sees its page. `tests/test_locked.py` lets two of us live through the same at random, one of them with a screen that is locked now and
+then: whenever it is open, both are alike.
+
 **A second hearing.** Our recogniser always listens: it cuts the sound into sentences, finds the words that are shown meanwhile, and
 understands plain commands. When the person has chosen a service as well (the setting `hearing`), that one hears each sentence once more
 as soon as they fall silent, and its words count. Everything that the ears report goes through `second.py`, in order. While ours is
@@ -482,8 +493,9 @@ asked anything for 45 minutes, a fresh warm session takes over with a short text
 `host.serve` and `host.connect`. The `khubin` command and the tests use it. Requests: `submit {text}`, `stop {}`, `resume {}`, `answer {yes, all:false}`, `reply {text}`, `toggle {}`,
 `show {focus:true}`, `hide {}`, `set {key, value}` (a setting), `quit {}`, `history {}` -> `{items}` (as in the UI
 protocol), `speech {kind:"partial|pause|final", text}` (what the ears would send; for tests), `status {}` -> `{ready, state,
-text, task, gen, model, pid, version, parts, trouble, ears, mics, remote, update}`, `update {}` (get the newest version), `watch {}` -> `{}` and from then on these
-events:
+text, task, gen, model, pid, version, parts, trouble, ears, hearing:{way, trouble, says}, mics, remote, update}` (`hearing`: who turns speech into
+words, and what is wrong with them, as a code of ours and in words for the person), `update {}` (get the newest version), `watch {}` -> `{}` and from
+then on these events:
 
 - `state {state, text}`
 - `action {n, verb, label, x, y, ok, err, ms, at_ms}` (`at_ms` counts from the request)
@@ -563,7 +575,7 @@ The voice waits in the page and not in the line, so that Stop, answers and typed
 | `remote` | `{"on":false,"devices":[]}` | the page for phone and Mac |
 | `start_early` | `true` | begin with steps that can be undone while the person is still talking |
 | `hearing` | `{"way":"own","of":{}}` | who turns speech into words: `own`, `openrouter`, `openai` or `other`, and what belongs to each of them: address, model, and how many seconds the test sentence took. A key never stands here |
-| `mic_off_s` | `60` | the microphone closes after so many seconds without a voice, 5 to 3600; `0`: never by itself |
+| `mic_off_s` | `60` | the microphone closes after so many seconds without a voice, 5 to 3600, but not while a request is at work or asks something; `0`: never by itself |
 | `sentence_end_s` | `0.6` | so much silence ends a sentence, 0.4 to 3. But "stop", "wait", "no" and "stop listening" count at once |
 | `sensitivity` | `"normal"` | how readily a sound is taken for a voice: `low`, `normal`, `high` |
 | `answer_wait_s` | `300` | how long a question waits before the request is given up, 30 to 3600 |
@@ -609,4 +621,5 @@ On virtual desktops like the target machine, with GNOME's animations on, real pr
 - `./install.sh` takes 11 s with a fast line. The speech recognition comes later, while one goes on.
 
 Not measured, because no test may touch the person's own desktop and none of these was at hand: their real screen and its
-graphics card, a real phone, a real microphone, AnyDesk, the page through `tailscale serve`, a real lock screen.
+graphics card, a real phone, a real microphone, AnyDesk, the page through `tailscale serve`. The lock screen of GNOME is tried on a virtual desktop
+(`tests/driver/linux/test_lock.py`), those of macOS and Windows on real machines (`tests/real/test_locked.py`).

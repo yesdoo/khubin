@@ -18,6 +18,9 @@ class Hearing:
     def told(self):
         return {"chosen": self.settings["hearing"]["way"], "ways": [], "said": None, "trouble": ""}
 
+    def status(self):
+        return {"way": self.settings["hearing"]["way"], "trouble": "", "says": ""}
+
     def facts(self):
         return {"consent": "", "address": "", "connected": ("own",), "other": {}, "fetching": None, "ai_says": "", "trouble": "", "choices": (), "offers": ()}
 

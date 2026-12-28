@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import suppress
+from urllib.parse import urlsplit
 
 from . import host
 from .core.brain import BrainError, Check, chosen, load, own_file
@@ -33,6 +35,31 @@ def _ai() -> list[Check]:
         return own + [Check(False, *(e.says or TEXTS.get(e.code) or (str(e), str(e))), e.fix or TEXTS.get(e.code + "_sub", ""))]
     except Exception as e:                      # somebody's own file may do anything
         return own + [Check(False, f"ตรวจไม่ได้: {e!r}", f"It cannot be checked: {e!r}")]
+
+
+def hearing(status: dict) -> Check:
+    """Who turns speech into words, by the name that the person knows. status: what the running Khubin says, for only that one knows whether they do so at the
+    moment. A report that everybody can read hears which way it is, never whose address."""
+    from .core.ways.hearers import WHO
+    from .core.ways.net import at_home
+    from .core.ways.openai_protocol import ServiceError
+    from .core.ways.transcribe import service_at
+    chosen = Settings()["hearing"]
+    way = chosen["way"]
+    (th, en), told = WHO[way].name, way
+    if way == "other":
+        with suppress(ServiceError):                        # nobody can have entered such an address but in the file of the settings
+            s = service_at(chosen["of"].get(way, {}).get("address", ""))
+            th = en = s.name
+            told = f"other {'at home' if at_home(urlsplit(s.base).hostname or '') else 'on the internet'}"
+    says = (status.get("hearing") or {}).get("says", "")
+    if way == "own":
+        lines = "คู่บินแปลงเสียงเป็นข้อความเอง", "Khubin itself turns speech into words"
+    elif says:
+        lines = f"ตอนนี้ {th} แปลงเสียงเป็นข้อความให้ไม่ได้ คู่บินฟังเองแทน", f"{en} does not turn speech into words at the moment. Khubin listens by itself"
+    else:
+        lines = f"แปลงเสียงเป็นข้อความด้วย {th}", f"Speech is turned into words by {en}"
+    return Check(None if says else True, *lines, says, f"Speech recognition by {told}")
 
 
 async def helper(name: str) -> tuple[dict | None, str]:
@@ -103,15 +130,16 @@ def phone() -> Check:
     return Check(None, "ยังไม่ได้เปิดทางให้มือถือและ Mac", "Not yet reachable from phone and Mac", where.get("command", ""))
 
 
-def checks(running: bool = False) -> list[Check]:
-    """running: asked by the Khubin that runs, which knows itself how its helpers are."""
+def checks(status: dict, running: bool = False) -> list[Check]:
+    """status: what the Khubin that runs says of itself. running: it is that one which asks, and knows how its helpers are."""
     first = session()
-    return [first, *ai(), *([] if running else asyncio.run(helpers())), eyes(), phone()] if first.ok else [first]
+    return [first, *ai(), hearing(status), *([] if running else asyncio.run(helpers())), eyes(), phone()] if first.ok else [first]
 
 
 def main() -> int:
+    from .cli import status
     thai = Settings()["language"] == "th"
-    found = checks()
+    found = checks(status())
     for c in found:
         print("\n".join(c.lines(thai)))
     bad = [c for c in found if c.ok is False]

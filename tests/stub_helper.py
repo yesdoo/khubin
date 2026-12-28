@@ -16,6 +16,7 @@ HELLO = {"driver": {"screen": [3840, 2160], "scale": 2, "wm": "stub", "a11y": Fa
          "ears": {"ready": False, "engine": "stub", "mics": [], "error": None}}
 HEADSET = os.environ["STUB_LOG"] + ".headset"           # there is a microphone as long as this file exists; "denied" in it: it may not be used
 WHERE = os.environ["STUB_LOG"] + ".where"               # the monitor with the program in front; "hang" in it: nobody ever says
+LOCKED = os.environ["STUB_LOG"] + ".locked"             # what the lock screen is; "hang" as well, "old": a driver that does not know this question
 frame = 0
 for m, _ in conn.messages():
     if "e" in m:
@@ -41,6 +42,12 @@ for m, _ in conn.messages():
     elif m["m"] == "where" and os.path.exists(WHERE):
         if (where := open(WHERE).read()) != "hang":
             conn.answer(m["id"], json.loads(where))
+    elif m["m"] == "locked":
+        by = open(LOCKED).read() if os.path.exists(LOCKED) else ""
+        if by == "old":
+            conn.fail(m["id"], "bad", "unknown request locked")
+        elif by != "hang":
+            conn.answer(m["id"], {"by": by})
     elif m["m"] == "focused":
         conn.answer(m["id"], {"app": "Google-chrome", "window": "x"})
     else:

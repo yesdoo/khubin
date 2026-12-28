@@ -36,6 +36,14 @@ class Line:
                 yield m["e"], m["p"]
 
 
+def status() -> dict:
+    """What the Khubin that runs says of itself, {} when none does."""
+    try:
+        return Line().ask("status")
+    except (NotRunning, RuntimeError, OSError):
+        return {}
+
+
 def complain(key: str) -> str:
     """Say what is wrong, in the person's language."""
     from .core.settings import Settings

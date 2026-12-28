@@ -6,6 +6,7 @@ import pytest
 
 from khubin import doctor, host
 from khubin.core.brain import BrainError, Check, ScriptedBrain
+from khubin.core.settings import Settings
 from khubin.core.texts import TEXTS
 
 
@@ -56,6 +57,23 @@ async def test_what_the_system_does_not_allow_yet_is_told(monkeypatch, allowed):
     bad = [c for c in await doctor.helpers() if c.ok is False]
     assert [c.en for c in bad] == [TEXTS[f"not_allowed_{what}"][1] for what in ("screen", "control") if allowed.get(what) is False]
     assert all(len(c.lines(True)) == 2 for c in bad)
+
+
+@pytest.mark.parametrize("way, of, names, told", [
+    ("own", {}, ("คู่บินแปลงเสียงเป็นข้อความเอง", "Khubin itself"), "own"),
+    ("openrouter", {"openrouter": {"model": "microsoft/mai-transcribe-2"}}, ("OpenRouter", "OpenRouter"), "openrouter"),
+    ("openai", {}, ("OpenAI", "OpenAI"), "openai"),
+    ("other", {"other": {"address": "http://192.168.1.77:8000/v1", "model": "somchai-whisper"}}, ("192.168.1.77:8000", "192.168.1.77:8000"), "other at home"),
+    ("other", {"other": {"address": "https://ears.somchai.example/v1"}}, ("ears.somchai.example", "ears.somchai.example"), "other on the internet"),
+    ("other", {}, ("บริการอื่น", "Another service"), "other")])         # somebody has written that into the file
+def test_who_turns_speech_into_words_is_named_here_and_in_a_report_only_the_way(home, way, of, names, told):
+    Settings().set("hearing", {"way": way, "of": of})
+    check = doctor.hearing({})
+    assert check.ok and all(name in said(check, thai) for name, thai in zip(names, (True, False))) and check.told == f"Speech recognition by {told}"
+    why = "ใช้เครดิตหมดแล้ว"                                              # the running Khubin says it in the person's language
+    check = doctor.hearing({"hearing": {"way": way, "trouble": "credit", "says": why}})
+    assert check.ok is None and check.told == f"Speech recognition by {told}"
+    assert all(name in lines[0] and why in lines[1] for name, lines in zip(names, (check.lines(True), check.lines(False))))
 
 
 def test_a_file_of_ones_own_is_named_and_what_it_says_is_believed(home, monkeypatch):

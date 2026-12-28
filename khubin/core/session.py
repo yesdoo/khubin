@@ -38,7 +38,8 @@ DRAFT_HOLD = 4.0                # while the person types into our bar, keep our 
 SENTENCE_LOST = 5               # seconds without a sound from the ears before half a sentence counts as a whole one
 TO_FINISH = 30                  # seconds from the last word or letter of somebody who has begun to answer, however short they have set the time for it
 FIRST_WORDS = 0.25, 5           # seconds between which a slow computer may not know yet what they have begun to say. Later it is music, or a machine
-LEFT = 330                      # seconds without a voice or an answer after which nobody seems to be there any more
+LEFT = 330                      # seconds without a voice, a hand or an answer after which nobody seems to be there any more
+NEVER = float("-inf")           # not 0: that was when the computer was started, which may be a minute ago
 # Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
 OFFER_ALL = {"send", "delete", "publish", "cancel", "answer"}
@@ -63,6 +64,7 @@ class Session:
         self.mic_on = False
         self.mic_from = ""                              # "phone" or "laptop" when it is the microphone of a paired device
         self.muted = False                              # switched off on purpose, or because it was quiet: it does not open by itself then
+        self.mic_waits = False                          # closed only because the screen is locked: it opens again with that
         self.mic_here = False                           # this computer has a microphone that can be used
         self.scale = 1.0                                # css px to screen px, reported by the driver at the start
         self.where: dict = {}                           # the monitor that the driver works on, in the places of the desktop
@@ -79,11 +81,12 @@ class Session:
         self._allowing: asyncio.Task | None = None      # the system is asked to let the person allow us something
         self._resumed = asyncio.Event()
         self._ids = itertools.count(1)
-        self._hand_at = 0.0                             # when the person last touched mouse or keyboard
+        self._hand_at = NEVER                           # when the person last touched mouse or keyboard
         self._soft_pause = False
         self._draft_at = 0.0
         self._submitted_at = 0.0
-        self._voice_at = 0.0                            # the last sound of a voice
+        self._voice_at = NEVER                          # the last sound of a voice
+        self._behind = time.time() - time.monotonic()   # how far our clock is behind the one on the wall: more after a sleep of the computer
         self._answered_at = 0.0                         # when a question of ours was answered last
         self._sentence_at = 0.0                         # when the sentence that is being spoken began, 0 between two
         self._half = ""                                 # what was heard so far of the sentence that is being spoken
@@ -107,11 +110,12 @@ class Session:
 
     @property
     def at_work(self) -> bool:
-        """The screen must not lock itself, although perhaps nobody touches anything. But a question may wait for an hour and a microphone stay open for ever,
-        and the computer of somebody who has left has to lock itself all the same."""
-        if self.busy and not self._card:
+        """The screen must not lock itself, although perhaps nobody touches anything. But a question may wait for an hour, a request stay paused and a
+        microphone open for ever, and the computer of somebody who has left has to lock itself all the same."""
+        if self.busy and not (self._card or self.paused):
             return True
-        return (self.busy or self.mic_on) and time.monotonic() - max(self._voice_at, self._card.opened if self._card else 0.0) < LEFT
+        there = max(self._voice_at, self._hand_at, self._card.opened if self._card else NEVER)
+        return (self.busy or self.mic_on) and time.monotonic() - there < LEFT
 
     @property
     def card_info(self) -> dict | None:
@@ -206,7 +210,7 @@ class Session:
             return
         if spoken and 0 < self._sentence_at < self._answered_at and quick.word_for(text) == "yes":
             return                                      # before its end was there they have pressed the button as well
-        if word == "mute" and self.mic_on:
+        if word == "mute" and (self.mic_on or self.mic_waits):
             self.mic(False)
             return
         if self._card and self._answered_with(text, word, spoken, cut, own):
@@ -409,15 +413,17 @@ class Session:
         while self.second.waiting or writing and self._drafting:
             await asyncio.sleep(0.05)
 
-    def mic(self, on: bool, source: str = "mic", dropped: bool = False, broken: bool = False, device: str = "") -> None:
+    def mic(self, on: bool, source: str = "mic", dropped: bool = False, broken: bool = False, device: str = "", locked: bool = False) -> None:
         """dropped: the phone has gone away in the middle of whatever they were saying. broken: nobody wants this, but the
-        ears or the microphone have failed. device: the name of the phone or computer that they speak into, with source "remote"."""
-        self.mic_on = on
+        ears or the microphone have failed. device: the name of the phone or computer that they speak into, with source "remote".
+        locked: only as long as the screen is, and whatever they were saying breaks off too."""
+        self.mic_on, self.mic_waits = on, locked
         self.mic_from = "" if not on or source == "mic" else "laptop" if COMPUTER.search(device) else "phone"
-        if not broken:
+        if not (broken or locked):
             self.muted = not on
-        self._voice_at = time.monotonic()
-        self.ears.cast("listen", on=on, source=source, mic=self.settings["mic"], dropped=dropped)
+        if not locked:                                  # the silence goes on: when it has been long enough, it does not open again
+            self._voice_at = time.monotonic()
+        self.ears.cast("listen", on=on, source=source, mic=self.settings["mic"], dropped=dropped or locked)
         self.second.settle()
         self.tell_mic()
         if self.paused and self.state == PAUSED:
@@ -430,12 +436,16 @@ class Session:
 
     def tick(self) -> None:
         """Called about once a second: the microphone does not stay open for nobody."""
+        before, self._behind = self._behind, time.time() - time.monotonic()
+        self._voice_at -= max(0.0, self._behind - before)               # while a laptop sleeps nobody speaks either
         if self.second.waiting:
             return
         quiet, most = time.monotonic() - self._voice_at, self.settings["mic_off_s"]
-        if most and self.mic_on and not self.busy and not self._card and quiet > most:
+        if most and (self.mic_on or self.mic_waits) and (self.paused or not self.busy) and not self._card and quiet > most:
+            listened = self.mic_on
             self.mic(False)
-            self.ui.cast("say", text=self.tr("mic_quiet", lasting(self.settings["language"], most)))
+            if listened:                                # behind a locked screen it was off already, and nobody has to hear of it
+                self.ui.cast("say", text=self.tr("mic_quiet", lasting(self.settings["language"], most)))
         if quiet > SENTENCE_LOST:
             self._sentence_ends_here()
 
@@ -514,6 +524,7 @@ class Session:
 
     def _pause(self, soft: bool) -> None:
         self.paused, self._soft_pause = True, soft
+        self._voice_at = time.monotonic()               # they may want to say how it goes on: keep listening for a while
         self._resumed.clear()
         self.arm(False)
         self._break_off()

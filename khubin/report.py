@@ -163,8 +163,10 @@ def text(system: str, checks: Iterable[tuple[bool | None, str]], status: dict[st
     if status:
         parts = status.get("parts") or {}
         down = [n for n, alive in parts.items() if not alive]
+        heard = status.get("hearing") or {}
         out.append(f"running: state {_ours(status.get('state'))}, trouble {_ours(status.get('trouble')) or 'none'}, ears {_ours(status.get('ears')) or 'fine'}, "
-                   f"{int(status.get('mics') or 0)} microphones, not running: {', '.join(map(_ours, down)) or 'none'}")
+                   f"hearing {_ours(heard.get('trouble')) or 'fine'}, {int(status.get('mics') or 0)} microphones, "
+                   f"not running: {', '.join(map(_ours, down)) or 'none'}")
     else:
         out.append("not running")
     out += [f"{ {True: 'yes ', False: 'NO  ', None: '-   '}[ok] }{plain(what)}" for ok, what in checks]
@@ -215,16 +217,12 @@ def last_lines(folder: Path, n: int = 2000) -> list[str]:
 
 def collect(status: dict[str, Any] | None = None) -> tuple[str, str]:
     """The report of this computer, and its system. It takes some seconds. status: that of the running Khubin, when it asks itself."""
-    from . import doctor, host
-    from .cli import Line, NotRunning
+    from . import cli, doctor, host
     running = status is not None
     if not running:
-        try:
-            status = Line().ask("status")
-        except (NotRunning, RuntimeError, OSError):
-            status = {}
+        status = cli.status()
     system = host.machine()
-    return text(system, [(c.ok, c.told or c.en) for c in doctor.checks(running)], status, last_lines(host.state_dir())), system
+    return text(system, [(c.ok, c.told or c.en) for c in doctor.checks(status, running)], status, last_lines(host.state_dir())), system
 
 
 def main() -> int:

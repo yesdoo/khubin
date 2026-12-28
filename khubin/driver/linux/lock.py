@@ -7,7 +7,8 @@ from __future__ import annotations
 import sys
 from typing import Any
 
-BUSES = (("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver"), ("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver"))
+# Who knows whether the screen is locked. The last one is KDE's; elsewhere somebody may answer there who does not know.
+BUSES = tuple((f"org.{who}.ScreenSaver", f"/org/{who}/ScreenSaver") for who in ("gnome", "cinnamon", "mate", "xfce", "freedesktop"))
 IDLE = 8                        # for GNOME's session manager: do not call the session idle
 
 
@@ -73,10 +74,12 @@ class Lock:
     def __init__(self) -> None:
         self._bus: Any = None
         self._where: tuple[str, str] | None = None
-        self._none = False              # nobody on this desktop locks a screen, or nobody tells
+        self._none = False              # there is no bus on which to ask
+        self._said = False              # the last answer
 
     def is_on(self) -> bool:
-        """Asks the desktop; takes about a millisecond. False when nobody can tell."""
+        """Asks the desktop; takes about a millisecond. When it is too busy to answer, what it said last counts: a locked screen has not become an open one.
+        False when nobody can tell."""
         if self._none:
             return False
         from gi.repository import Gio, GLib
@@ -85,14 +88,14 @@ class Lock:
         except GLib.Error:
             self._none = True
             return False
+        patience = 1000 if self._said else 150          # ms: every step waits for it, but behind a locked screen nobody is in a hurry
         for where in (self._where,) if self._where else BUSES:
             try:
-                got = self._bus.call_sync(*where, where[0], "GetActive", None, GLib.VariantType("(b)"), Gio.DBusCallFlags.NO_AUTO_START, 150)
+                got = self._bus.call_sync(*where, where[0], "GetActive", None, GLib.VariantType("(b)"), Gio.DBusCallFlags.NO_AUTO_START, patience)
             except GLib.Error as e:
-                if self._where or not e.matches(Gio.dbus_error_quark(), Gio.DBusError.SERVICE_UNKNOWN):
-                    return False        # busy, or being restarted: ask again with the next picture
-                continue
-            self._where = where
-            return bool(got.unpack()[0])
-        self._none = True
+                if e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.TIMED_OUT) or e.matches(Gio.dbus_error_quark(), Gio.DBusError.NO_REPLY):
+                    return self._said
+                continue                # another desktop, or it has only begun, or is being restarted: ask again with the next picture
+            self._where, self._said = where, bool(got.unpack()[0])
+            return self._said
         return False

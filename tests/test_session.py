@@ -1,4 +1,6 @@
 import asyncio
+import time
+import types
 
 import pytest
 
@@ -432,7 +434,6 @@ async def test_problem_with_the_key_is_shown_and_can_be_retried(tmp_path):
 
 
 async def test_the_usage_limit_says_when_it_is_over(tmp_path):
-    import time
     w = World(tmp_path, [BrainError("limit", "five hour", resets_at=int(time.time()) + 3600)])
     w.s.submit("go")
     await w.finished()
@@ -783,6 +784,61 @@ async def test_the_computer_of_somebody_who_has_left_locks_itself_although_we_st
     assert w.s.busy and not w.s.at_work
     w.s.voice()
     assert w.s.at_work
+
+
+@pytest.mark.parametrize("how", ["a click", "wait"])
+async def test_and_so_does_the_computer_of_somebody_who_has_left_a_paused_request(tmp_path, how):
+    """They took the mouse and then went home, and the screen stayed on and open all night."""
+    w = World(tmp_path, ['click 1 1 "a"\nlook\n'] * 99, per_line=0.02)
+    w.s.submit("clean up")
+    await w.until(lambda: w.driver.acts)
+
+    def later(seconds):
+        w.s._voice_at, w.s._hand_at = w.s._voice_at - seconds, w.s._hand_at - seconds
+    later(9999)
+    w.s.takeover("button") if how == "a click" else w.s.submit("wait")
+    assert w.s.paused and w.s.at_work
+    later(300)
+    assert w.s.at_work
+    later(100)
+    assert w.s.busy and not w.s.at_work
+    for back in (lambda: w.s.hand("move"), w.s.voice):
+        back()
+        assert w.s.at_work, "they are back"
+        later(400)
+        assert not w.s.at_work
+    w.s.resume()
+    assert w.s.at_work, "it goes on, and is done also when nobody is there"
+    w.s.stop()
+
+
+async def test_that_the_computer_has_just_been_started_is_no_sign_of_anybody(tmp_path, monkeypatch):
+    """Its clock begins at 0, and 0 stood for "never": in the first minutes that counted as a moment ago."""
+    started = time.monotonic() - 120
+    monkeypatch.setattr(S, "time", types.SimpleNamespace(time=time.time, monotonic=lambda: time.monotonic() - started))
+    w = World(tmp_path, [])
+    w.s.mic(True)
+    assert w.s.at_work
+    w.s._voice_at -= 400
+    assert not w.s.at_work
+
+
+async def test_a_microphone_does_not_stay_open_for_a_request_that_is_paused(tmp_path):
+    """They took the mouse and left, and whatever was said in the room for the rest of the day was heard and let the AI go on."""
+    w = World(tmp_path, ['click 1 1 "a"\nlook\n'] * 99, per_line=0.02)
+    w.s.mic(True)
+    w.s.submit("clean up")
+    await w.until(lambda: w.driver.acts)
+    for paused in (False, True):
+        w.s._voice_at -= 100
+        w.s.tick()
+        assert w.s.mic_on is not paused, "as long as it works somebody may want to say stop"
+        if not paused:
+            w.s.takeover("button")
+            w.s.tick()
+            assert w.s.mic_on and w.s.sub == TEXTS["paused_sub"][1], "they may want to say how it goes on"
+    assert w.s.paused and (w.s.state, w.s.sub) == (S.PAUSED, TEXTS["paused_sub_deaf"][1])
+    w.s.stop()
 
 
 async def test_typing_into_the_bar_in_the_middle_holds_the_next_step(tmp_path, monkeypatch):

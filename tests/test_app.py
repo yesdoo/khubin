@@ -50,9 +50,10 @@ async def running(home, monkeypatch):
 
 
 def log(app, helper):
-    """What it was told. It is still writing: of a line that goes over the end of a page of the file, the first half can be read a moment before the rest."""
+    """What it was told. It is still writing: of a line that goes over the end of a page of the file, the first half can be read a moment before the rest. So all
+    is read in one go: line by line, that rest would be the next line."""
     try:
-        return [json.loads(x) for x in open(app.tmp / f"log.{helper}") if x.endswith("\n")]
+        return [json.loads(x) for x in (app.tmp / f"log.{helper}").read_text().split("\n")[:-1]]
     except FileNotFoundError:
         return []
 
@@ -85,6 +86,9 @@ async def test_everything_starts_and_knows_each_other(running):
     assert own["bar"] == [11] and own["overlay"] == 12 and 11 in own["windows"]
     assert seen(running, "driver", "hotkey")[-1] == {"open": host.DEFAULTS["hotkey"]}
     assert seen(running, "ui", "mic")[-1] == {"on": False, "available": False, "from": ""}
+    running.change("hearing", {"way": "other", "of": {}})
+    st = (await ask("status"))["r"]["hearing"]
+    assert (st["way"], st["trouble"]) == ("other", "address") and "ที่อยู่" in st["says"], "nobody could have chosen that in the settings"
 
 
 async def test_a_request_through_the_command_is_done_and_can_be_watched(running):

@@ -38,6 +38,7 @@ RESTARTS = 3                    # a helper may die this often in a minute before
 PULSE = 10                      # seconds between two questions whether the helpers are still alive
 STUCK = 1_000_000               # bytes that wait for somebody who watches but does not read
 AT_ONCE = 0.3                   # seconds that the bar waits to hear on which monitor it is wanted. It takes a few thousandths
+LOCK = 3                        # seconds between two questions whether the screen is locked, while the microphone is open or waits for that
 
 
 def start_log() -> None:
@@ -92,6 +93,7 @@ class App:
         self.mic_denied = False                         # the system does not let us use the microphone
         self.mic_source, self.mic_device = "mic", ""    # or "remote": the microphone of a paired device, and its name
         self._switching = asyncio.Lock()
+        self._one_question = asyncio.Lock()             # about the locked screen: an older answer must not come after a newer one
         self.ready = asyncio.Event()                    # every part has answered once, or has failed to
         self.quitting = asyncio.Event()
         self._chores: set[asyncio.Task] = set()
@@ -184,10 +186,13 @@ class App:
         await ways.close()                              # after the conversations
 
     async def _tick(self) -> None:
-        felt = time.monotonic()
+        felt = asked = time.monotonic()
         while True:
             await asyncio.sleep(1)
             self.session.tick()
+            if time.monotonic() - asked >= LOCK and (self._listens_here or self.session.mic_waits):
+                asked = time.monotonic()
+                self.later(self._ask_about_lock())
             at_work = self.session.at_work or bool(self.remote and self.remote.connected)
             if at_work != self._awake:
                 self._awake = at_work
@@ -402,6 +407,8 @@ class App:
         elif event in ("partial", "pause", "final"):
             if event == "pause" and here and self.welcome.listens:           # those words are for the window: nothing may begin with them
                 event = "partial"
+            if self.session.mic_waits:                  # the end of what was being said when the screen was locked: no service gets that any more
+                data = None
             self.second.hear(event, data, text=p.get("text", ""), cut=bool(p.get("cut")), n=p.get("n", 0))
         elif event == "trouble":
             log.warning("ears: %s %s", p.get("code"), p.get("msg"))
@@ -669,13 +676,35 @@ class App:
             self.ui.cast("show", focus=focus, age=0)
 
     async def _find_screen(self) -> None:
-        """On which monitor is the work now? A driver that is starting, or gone, does not hold up the bar."""
+        """On which monitor is the work now? The bar does not wait for that for long."""
+        self.session.screen_is(await self._ask_driver("where", AT_ONCE))
+
+    async def _ask_driver(self, what: str, seconds: float) -> dict:
+        """The answer of the driver, {} from one that is starting, slow or gone: nobody brings it back for this, or waits for it."""
         driver = self.children.get("driver")
         if driver and driver.alive and "driver" not in self.starting:
             try:
-                self.session.screen_is(await driver.call("where", timeout=AT_ONCE))
+                return await driver.call(what, timeout=seconds)
             except WireError:
                 pass
+        return {}
+
+    @property
+    def _listens_here(self) -> bool:
+        """The microphone of this computer is open, and not that of a phone."""
+        return self.session.mic_on and self.mic_source == "mic"
+
+    async def _ask_about_lock(self) -> None:
+        """Behind a locked screen nobody sees that we listen, so this microphone closes, and opens again with the screen, unless it would be closed by then all
+        the same: `mic_waits` ends with whatever closes one. Without an answer, or while Windows only asks for a permission ("uac"), all stays as it is."""
+        async with self._one_question:
+            by = (await self._ask_driver("locked", 2)).get("by")
+        if by == "lock" and self._listens_here:
+            self.second.flush()
+            self.session.mic(False, locked=True)
+        elif by == "" and self.session.mic_waits:
+            self.session.mic_waits = False
+            self.listen_here(True)
 
     async def _open_ears(self) -> None:
         if self._opening:
@@ -685,8 +714,9 @@ class App:
             self._listen_if_wanted()
 
     def _listen_if_wanted(self) -> None:
-        first = self.welcome.first                      # a microphone that nobody has asked for would be a bad first meeting
-        if (first.done or "voice" in first.past) and self.settings["listen_on_open"] and self.ears_ready and self.mics and not self.session.mic_on and not self.session.muted:
+        first, s = self.welcome.first, self.session     # a microphone that nobody has asked for would be a bad first meeting
+        wanted = (first.done or "voice" in first.past) and self.settings["listen_on_open"] and not (s.mic_on or s.muted or s.mic_waits)
+        if wanted and self.ears_ready and self.mics:
             self.listen_here(True)
 
     async def _count_mics(self) -> None:
@@ -713,7 +743,7 @@ class App:
 
     def hide(self) -> None:
         self.visible = False
-        if self.session.mic_on and self.mic_source == "mic":       # that of a phone has nothing to do with the bar here
+        if self._listens_here or self.session.mic_waits:           # that of a phone has nothing to do with the bar here
             self.listen_here(False)
         self.ui.cast("hide")
 
@@ -730,6 +760,7 @@ class App:
         self.session.mic(on)
         if on:
             self.hearing.wake()
+            self.later(self._ask_about_lock())          # it may have been a terminal, or new ears, that opened it behind a locked screen
 
     def _why_deaf(self) -> str:
         if self.models.state != "here":
@@ -926,7 +957,7 @@ class App:
         elif method == "status":
             return {"ready": self.ready.is_set(), "state": s.state, "text": s.text, "task": s.task.n if s.busy else None, "gen": s.gen, "model": self.model_name(), "pid": os.getpid(),
                     "version": __version__, "parts": {n: c.alive for n, c in self.children.items()}, "trouble": s.trouble_code, "ears": self.ears_error,
-                    "mics": len(self.mics), "remote": self.remote is not None, "update": self.updates.now}
+                    "hearing": self.hearing.status(), "mics": len(self.mics), "remote": self.remote is not None, "update": self.updates.now}
         else:
             raise KeyError(method)
         return {}
