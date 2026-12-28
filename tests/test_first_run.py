@@ -3,11 +3,12 @@ import itertools
 import json
 import re
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from khubin.core.first_run import AGREED, LINUX, MAC, WINDOWS, Facts, First, pane
-from khubin.core.first_words import HEARERS, OWN, PRIVACY, WAYS, WORDS
+from khubin.core.first_words import HEARERS, OWN, PRIVACY, RECIPE, WAYS, WORDS
 
 FRESH_MAC = dict(system=MAC, version=(27, 3), screen="no", control="none", mic="unasked", ears="fetching", share=0.0)
 FRESH_WINDOWS = dict(system=WINDOWS, version=(10, 0), mic="unasked", ears="fetching", share=0.0)
@@ -400,6 +401,14 @@ def test_where_the_data_goes_can_be_read_before_anything_is_chosen():
         assert first.view(f)["privacy"] and first.press("privacy", f) == [("page", PRIVACY)]
 
 
+def test_how_a_computer_of_ones_own_learns_to_listen_stands_where_its_address_is_asked_for():
+    first, f = First("en", ways=HEARERS), Facts(**{**FRESH_MAC, "ears": "here"})
+    assert "recipe" not in first.view(f, "hear")
+    first.press("way", f, "other", "hear")
+    assert first.view(f, "hear")["recipe"] and first.press("recipe", f, "", "hear") == [("page", RECIPE)]
+    assert (Path(__file__).parents[1] / RECIPE.partition("/blob/main/")[2]).is_file()
+
+
 def test_while_the_ai_is_being_connected():
     first, f = First("en", AGREED, ["try"], ways=WAYS), dict(FRESH_WINDOWS)
     browser = first.view(Facts(**f, fetching=-1, ai_says="Allow it in your browser"))
@@ -512,7 +521,7 @@ def test_all_words_are_used():
     used = {"watch", "next", "not_worked", "fetching_ai", "fetching_ears", "no_ears", "pane_screen", "pane_273", "pane_27", "pane_26",
             "ai_key", "ai_other", "ai_local", "privacy", "paste", "connect", "agree", "more_ways", "some_ai", "connected", "own_model", "running", "no_browser",
             "no_browser_how", "paste_address", "start_over", "wrong_address", "collecting", "copy", "copy_again", "choose_model", "no_ears_network", "no_ears_no_room", "has_voice_soon",
-            "hear_other", "running_here", "trying_ears", "some_service", "goes_off", "stays_on"}
+            "hear_other", "running_here", "trying_ears", "some_service", "goes_off", "stays_on", "recipe"}
     used |= {f"has_{no}{x}" for no in ("", "no_") for x in ("ai", "screen", "control", "voice")}
     for step, f in every_page():
         used.add(First()._which(step, f))

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
-from .first_words import BESIDE, HERE, HEARERS, OWN, PRIVACY, SENT, WORDS, Way
+from .first_words import BESIDE, HERE, HEARERS, OWN, PRIVACY, RECIPE, SENT, WORDS, Way
 from .texts import lasting
 
 AGREED = 1                              # raise it when what is sent, or to whom, changes: then everybody is asked again
@@ -186,6 +186,8 @@ class First:
         elif which in ("ai_other", "hear_other") and way:
             out |= {"fields": [{"id": id, "text": self._t(name, {}), "hidden": id == "key", "need": id == "address", "wanted": id == "key" and f.wants_key, "value": f.other.get(id, "")} for id, name in way.fields], "send": self._say("connect"),
                     "choices": self._models(f), "choose": self._say("choose_model")}
+            if which == "hear_other":
+                out["recipe"] = self._say("recipe")
             if which == "hear_other" and f.choices:
                 out["note"] = ""                                # they have read it, and the list needs the room
             elif which == "hear_other" and f.offers:
@@ -289,8 +291,8 @@ class First:
         if do == "language" and value in ("th", "en"):
             self.language = value
             return [("language", value)]
-        if do == "privacy":
-            return [("page", PRIVACY)]
+        if do in ("privacy", "recipe"):
+            return [("page", PRIVACY if do == "privacy" else RECIPE)]
         if do in ("start", "start_later") and step == "hello":
             self.agreed = AGREED
             return [("fetch", "ears" if do == "start" else "eyes")]         # only now anything is fetched

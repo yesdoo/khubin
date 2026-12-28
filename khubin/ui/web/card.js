@@ -27,7 +27,7 @@ const cardParts = (p, act, box, head) => [
   p.browser && [{ browser: p.browser }, () => [browser(p.browser, act)]],
   p.report && [{ report: p.report }, () => [told(p)]],
   p.note && [{ note: p.note }, () => [el("p.small", { lines: p.note })]],
-  p.privacy && [{ privacy: p.privacy }, () => [el("button.link", { type: "button", text: p.privacy, on: { click: () => act("privacy") } })]],
+  ...["privacy", "recipe"].map((to) => p[to] && [{ [to]: p[to] }, () => [el("button.link", { type: "button", text: p[to], on: { click: () => act(to) } })]]),
 ].filter(Boolean);
 
 /** Put a page into its box, below a title: head is "h1" or "h2". What shows the same as before is not touched: the core has news at any time, and somebody may

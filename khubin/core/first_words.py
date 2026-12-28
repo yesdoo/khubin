@@ -50,6 +50,7 @@ class Way:
 
 
 PRIVACY = "https://github.com/yesdoo/khubin/blob/main/PRIVACY.md"
+RECIPE = "https://github.com/yesdoo/khubin/blob/main/docs/speech-at-home.md"        # how to let a computer of one's own listen
 OWN = "own"                             # the speech recognition that comes with the program
 
 LATER: Button = ("skip", ("ไว้ทีหลัง", "Not now"))
@@ -254,6 +255,7 @@ WORDS: dict[str, Words] = {
     "connect": Words(("เชื่อมต่อ", "Connect")),
     "agree": Words(("ยอมรับและเชื่อมต่อ", "Agree and connect")),
     "privacy": Words(("ข้อมูลไปไหนบ้าง", "What leaves your computer")),
+    "recipe": Words(("วิธีตั้งคอมพิวเตอร์ของคุณเอง", "How to set up a computer of your own")),
     "more_ways": Words(("วิธีอื่น", "More ways")),
     "some_ai": Words(("AI ที่คุณเลือก", "the AI that you choose")),
     "watch": Words(("ดูที่หน้าจอ", "Watch your screen")),
