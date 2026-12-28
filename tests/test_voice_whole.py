@@ -45,6 +45,29 @@ def openrouter(monkeypatch):
     return at
 
 
+async def test_a_microphone_that_is_open_again_is_not_said_to_be_off(newcomer):  # noqa: F811
+    """Whoever is cut short presses the button at once. For seconds the bar said both: "Listening", and below it that the microphone is off."""
+    n = newcomer(mics=[{"id": "m", "name": "Mic"}])
+    n.app.welcome.first.done, n.app.models.state = True, "here"
+    n.app.change("mic_off_s", 5)
+    n.app.arrive()
+    n.app._ears_state(True, "")
+    bar = n.d.app.bar.page.view.page
+    n.s.mic(True)
+    n.s._voice_at -= 6
+    n.s.tick()
+    await bar.wait_for_selector("#bubble.on:has-text('Microphone off after 5 seconds of silence')")
+    await bar.click("#mic")
+    await n.d.until(lambda: n.s.mic_on)
+    await bar.wait_for_selector("body.line")
+    assert not await bar.locator("#bubble.on").count()
+    n.app.ui.cast("say", text="The answer of the AI")
+    n.s.mic(False)
+    n.s.mic(True)
+    await n.d.rest()
+    assert await bar.inner_text("#bubble.on") == "The answer of the AI", "that one stays"
+
+
 @pytest.mark.parametrize("language", ["en", "th"])
 async def test_a_server_at_home_is_found_wanting_and_found_again(page, language):
     n, p = await page(language)

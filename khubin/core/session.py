@@ -393,7 +393,7 @@ class Session:
         quiet, most = time.monotonic() - self._voice_at, self.settings["mic_off_s"]
         if most and self.mic_on and not self.busy and not self._card and quiet > most:
             self.mic(False)
-            self.ui.cast("say", text=self.tr("mic_quiet", lasting(self.settings["language"], most)))
+            self.ui.cast("say", text=self.tr("mic_quiet", lasting(self.settings["language"], most)), until="mic")
         if quiet > SENTENCE_LOST:
             self._sentence_ends_here()
 
