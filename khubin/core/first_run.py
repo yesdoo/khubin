@@ -9,15 +9,18 @@ The order follows from four rules:
 - The first permission is the small one. With pictures alone Khubin can already show where things are.
 - Nothing blocks. "Not now" always leads on, and whatever is missing can be put right later.
 
-Each page can also be shown alone: when a request needs what is missing, and the one of the AI in the settings.
+Each page can also be shown alone: when a request needs what is missing, and in the settings the one of the AI ("ai") and the one of the speech
+recognition ("hear"). That one has no place in the start: ours is there, and good enough for everybody.
 """
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
-from .first_words import BESIDE, PRIVACY, WORDS, Way
+from .first_words import BESIDE, HERE, HEARERS, OWN, PRIVACY, SENT, WORDS, Way
+from .texts import lasting
 
 AGREED = 1                              # raise it when what is sent, or to whom, changes: then everybody is asked again
 MAC, WINDOWS, LINUX = "mac", "win", "linux"         # as host.NAME calls them
@@ -28,7 +31,7 @@ class Facts:
     """What is true now. welcome.py fills this in again whenever something may have changed, at least every 2 seconds."""
     system: str = LINUX
     version: tuple[int, int] = (0, 0)   # of macOS, for the names that it has changed three times
-    # the AI, as AI.facts() in ai.py tells it
+    # the AI, as AI.facts() in ai.py tells it. For the page "hear" the same is told of the speech recognition, by Hearing.facts() in hearing.py
     ai: bool = False                    # one is connected and may be used
     ai_name: str = ""                   # who gets the pictures and the words
     local: bool = False                 # it runs on this computer: nobody gets them
@@ -50,6 +53,8 @@ class Facts:
     ears: str = "here"                  # the speech recognition: here | off (put off) | fetching | failed
     share: float = 1.0                  # of it that has arrived
     ears_why: str = ""                  # why it has failed: network | no_room | something else
+    hearing: dict[str, Any] = field(default_factory=dict)       # the setting: who turns speech into words, {way, of: {id: {address, ...}}}
+    mic_off_s: int = 60                 # the microphone goes off after so many seconds without a voice; 0: never by itself
     hotkey: tuple[str, ...] = ()        # as the settings write it: "super", "j"
     away: bool = False                  # macOS runs us from where we were downloaded: nothing would last
     report: str = ""                    # what "Report a problem" would tell
@@ -62,8 +67,9 @@ class First:
     agreed: int = 0
     past: list[str] = field(default_factory=list)
     done: bool = False
-    ways: tuple[Way, ...] = ()          # the AIs that can be connected, best first
+    ways: tuple[Way, ...] = ()          # the AIs that can be connected, best first; or those who can listen
     way: str = ""                       # the one whose page is open
+    candidate: str = ""                 # of those who can listen: the one that is being tried, or has just been. What went wrong is about that one
     elsewhere: bool = False             # they do not agree, and want to see the others
     asked: str = ""                     # the practice request that runs now
     failed: str = ""                    # and why the last one did not work
@@ -122,9 +128,11 @@ class First:
         if not step:
             return out
         which, way = self._which(step, f), self._way()
-        words = WORDS[which]
-        args = {"ai": f.ai_name or self._say("some_ai"), "pane": pane(f.version, self.language), "screen": self._say("pane_screen"), "who": way.who if way else ""}
-        out |= {"title": self._t(words.title, args), "lines": [self._t(x, args) for x in words.lines if not (x is BESIDE and f.local)],
+        words, hearer = WORDS[which], self._hearer(f)
+        args = {"ai": f.ai_name or self._say("some_ai"), "pane": pane(f.version, self.language), "screen": self._say("pane_screen"), "who": way.who if way else "",
+                "hearer": hearer, "quiet": self._say("goes_off", time=lasting(self.language, f.mic_off_s)) if f.mic_off_s else self._say("stays_on")}
+        lines = [SENT if x is HERE and hearer else x for x in words.lines if not (x is BESIDE and f.local)]
+        out |= {"title": self._t(words.title, args), "lines": [self._t(x, args) for x in lines],
                 "steps": [self._t(x, args) for x in words.steps], "note": self._t(words.note, args) if words.note else "",
                 "main": self._button(words.main, args), "other": self._button(words.other, args)}
         if step == "hello" and f.ears == "here":
@@ -137,10 +145,10 @@ class First:
                 out["trouble"] = self.failed
         if step == "try":
             out["examples"] = [self._t(x, args) for x in words.examples]
-        if step in ("hello", "ai"):
+        if step in ("hello", "ai", "hear"):
             out["privacy"] = self._say("privacy")               # OpenAI asks for it beside its button, and everybody should find it here
-        if step == "ai":
-            self._view_ai(out, which, way, f)
+        if step in ("ai", "hear"):
+            self._view_ways(out, which, way, f)
         elif f.trouble and step in ("see", "show") and not self.asked and not self.failed:
             out["trouble"] = f.trouble                          # it is connected, but there is no credit yet, or the like
         if which == "voice_wait":
@@ -153,12 +161,13 @@ class First:
             out |= {"report": f.report, "copy": self._say("copy")} if f.report else {"progress": {"text": self._say("collecting"), "share": -1}, "main": None}
         return out
 
-    def _view_ai(self, out: dict[str, Any], which: str, way: Way | None, f: Facts) -> None:
+    def _view_ways(self, out: dict[str, Any], which: str, way: Way | None, f: Facts) -> None:
+        """What the pages of the AI and those of the speech recognition have in common: whom to choose, a key, an address."""
         out["way"] = self.way
-        if f.trouble and which != "ai_wait":
+        if f.trouble and which not in ("ai_wait", "hear_wait") and not (out["step"] == "hear" and way and not self._blamed(way, f)):
             out["trouble"] = f.trouble
-        if which == "ai":
-            out["ways"] = [{"id": w.id, "name": self._t(w.name, {}), "sub": self._say("connected") if w.id in f.connected else self._t(w.sub, {}),
+        if which in ("ai", "hear"):
+            out["ways"] = [{"id": w.id, "name": self._t(w.name, {}), "sub": self._t((w.once or WORDS["connected"].title) if w.id in f.connected else w.sub, {}),
                             "best": w.best, "more": w.more} for w in self.ways]
             out["more"] = self._say("more_ways")
         elif which == "ai_consent":
@@ -167,11 +176,15 @@ class First:
             note = self._t(way.note, {}) if way.note else ""
             out |= {"lines": [note if way.agree else self._t(way.sub, {})], "steps": [self._t(x, {}) for x in way.steps], "note": "" if way.agree else note,
                     "field": self._say("paste"), "send": self._say("agree" if way.agree else "connect")}        # what they agree to stands first, never below the edge
-        elif which == "ai_other" and way:
+        elif which in ("ai_other", "hear_other") and way:
             out |= {"fields": [{"id": id, "text": self._t(name, {}), "hidden": id == "key", "need": id == "address", "value": f.other.get(id, "")} for id, name in way.fields], "send": self._say("connect"),
                     "choices": [{"id": m, "text": m} for m in f.choices], "choose": self._say("choose_model")}
+            if which == "hear_other" and f.choices:
+                out["note"] = ""                                # they have read it, and the list needs the room
+            elif which == "hear_other" and f.offers:
+                out |= {"offers": self._running(f), "offered": self._say("running_here")}
         elif which == "ai_local" and f.offers:                  # it is on this computer already: one click instead of gigabytes
-            out["choices"] = [{"id": json.dumps({"address": address, "model": model}), "text": self._say("running", model=model, program=program)} for address, program, model in f.offers]
+            out["choices"] = self._running(f)
             out["main"]["text"] = self._say("own_model")
         elif which == "ai_wait":
             out["progress"] = {"text": f.ai_says or self._say("fetching_ai", ai=f.ai_name or self._say("some_ai")), "share": f.fetching}
@@ -182,6 +195,25 @@ class First:
                                   "over": self._say("start_over"), "copy": self._say("copy")}
             if f.trouble:
                 out["trouble"] = f.trouble
+        elif which == "hear_wait":
+            out["progress"] = {"text": f.ai_says or self._say("trying_ears"), "share": f.fetching}
+
+    def _running(self, f: Facts) -> list[dict[str, str]]:
+        """What runs on this computer already and could be used."""
+        return [{"id": json.dumps({"address": address, "model": model}), "text": self._say("running", model=model, program=program)}
+                for address, program, model in f.offers]
+
+    def _blamed(self, w: Way, f: Facts) -> bool:
+        """Is the trouble about this one? It is about the one that they have just tried, or else about the one in use."""
+        return w.id == (self.candidate or f.hearing.get("way"))
+
+    def _hearer(self, f: Facts) -> str:
+        """Who gets the sound of what they say. "" as long as it stays on this computer."""
+        chosen = f.hearing.get("way") or OWN
+        if chosen == OWN:
+            return ""
+        address = str(f.hearing.get("of", {}).get(chosen, {}).get("address") or "")
+        return next((w.who for w in HEARERS if w.id == chosen), "") or urlsplit(address).hostname or self._say("some_service")
 
     def _which(self, step: str, f: Facts) -> str:
         """The page that fits: some steps look different from system to system, and from version to version."""
@@ -191,13 +223,15 @@ class First:
             return "control_273" if f.version >= (27, 3) else "control_switch"
         if step == "see" and f.screen == "asking":
             return "see_again"
-        if step == "ai":
+        if step in ("ai", "hear"):
             way = self._way()
+            if step == "hear" and f.ears != "here":
+                return "hear_first"
             if f.fetching is not None:
-                return "ai_wait"
+                return f"{step}_wait"
             if way:
-                return "ai_key" if way.page else "ai_other" if way.fields else "ai_local"
-            return "ai_consent" if f.consent and not self.elsewhere else "ai"
+                return "ai_key" if way.page else f"{step}_other" if way.fields else "ai_local"
+            return "ai_consent" if step == "ai" and f.consent and not self.elsewhere else step
         if step == "voice":
             if f.ears != "here":
                 return "voice_fetch" if f.ears == "off" else "voice_wait"
@@ -247,7 +281,9 @@ class First:
         if do == "tried" and step == "try":
             self._leave("try")
             return []
-        if step == "ai" and (orders := self._press_ai(do, value, f)) is not None:
+        if step in ("ai", "hear") and (orders := self._press_ways(step, do, value, f)) is not None:
+            if step == "hear" and orders:
+                self.candidate = {"connect": self.way, "choose": value, "cancel": ""}.get(orders[0][0], self.candidate)
             return orders
         if do == "allow" and step in ("see", "control"):
             return [("ask", "screen" if step == "see" else "control")]
@@ -278,9 +314,13 @@ class First:
             return [("speak", "no")]
         return None
 
-    def _press_ai(self, do: str, value: str, f: Facts) -> list[tuple[str, str]] | None:
+    def _press_ways(self, step: str, do: str, value: str, f: Facts) -> list[tuple[str, str]] | None:
         way = self._way()
+        if step == "hear" and do not in ("way", "go", "page", "key", "back", "cancel"):
+            return None                                         # nobody agrees to anything there, and no browser signs them in
         if do == "way" and (new := next((w for w in self.ways if w.id == value), None)):
+            if step == "hear":
+                return self._press_hearer(new, f)
             if new.id in f.connected and not f.trouble:         # with trouble they want to put it right
                 return [("choose", new.id)]
             self.way = new.id if new.own_page else ""
@@ -290,7 +330,7 @@ class First:
         if do == "elsewhere":
             self.elsewhere = True
             return []
-        if do == "go" and way and way.asks:
+        if do == "go" and way and (way.asks or step == "hear" and self._offered(value, f)):
             return [("connect", json.dumps({"way": way.id, **self._offered(value, f)}))]
         if do == "page" and way and way.page:
             return [("page", way.page)]
@@ -307,9 +347,19 @@ class First:
             return [("cancel", "")]
         return None
 
+    def _press_hearer(self, new: Way, f: Facts) -> list[tuple[str, str]]:
+        """Ours, or one whose key we have, is one click away. For the one in use the page opens, where its key or its address can be changed, and also
+        for one that has just been tried and does not work."""
+        failed = bool(f.trouble) and new.id == self.candidate
+        if new.id == OWN or new.id in f.connected and new.id != f.hearing.get("way") and not failed:
+            self.way = ""
+            return [("choose", new.id)]
+        self.way = new.id
+        return [("cancel", "")]
+
     @staticmethod
     def _offered(value: str, f: Facts) -> dict[str, str]:
-        """One of the models that run already, {} for our own."""
+        """One of the models that run already, {} for none of them."""
         return next(({"address": a, "model": m} for a, _, m in f.offers if value == json.dumps({"address": a, "model": m})), {})
 
     @staticmethod
