@@ -30,3 +30,10 @@ def test_a_program_that_crashes_does_not_lock_the_screen(s):
     assert s.is_locked()
     s.says = None
     assert s.is_locked()
+
+
+def test_a_dark_screen_counts_as_locked_at_once(s):
+    """The display had been sent to sleep, and for the next five minutes macOS 26.7 and 27.0 called neither the screen locked nor the lock screen the program in front."""
+    standin.S.front, standin.S.windows = 10, [window(5, 10, "Notes")]
+    s.Q.CGDisplayIsAsleep = lambda display: True
+    assert s.is_locked()

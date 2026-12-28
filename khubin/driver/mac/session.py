@@ -21,10 +21,11 @@ def is_there() -> bool:
 
 
 def is_locked() -> bool:
-    """Also while the screen saver runs or the screen is dark: the lock screen is in front then, even when it wants no password. macOS 15 says the same when
-    the program in front has crashed and no other takes its place, but then the lock screen shows no window."""
+    """Also while the screen saver runs: the lock screen is in front then, even when it wants no password. macOS 15 says the same when the program in front has
+    crashed and no other takes its place, but then the lock screen shows no window. And while the display sleeps, although macOS locks it only some minutes
+    later: there is nothing to see."""
     session = Q.CGSessionCopyCurrentDictionary()
-    if session is None or session.get("CGSSessionScreenIsLocked"):
+    if session is None or session.get("CGSSessionScreenIsLocked") or Q.CGDisplayIsAsleep(Q.CGMainDisplayID()):
         return True
     front = skylight.front_pid()
     return any(s in whose.path(front) for s in SHIELD) and any(s.pid == front for s in windows.on_screen())
