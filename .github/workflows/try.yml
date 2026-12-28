@@ -1,0 +1,31 @@
+name: Real speech programs
+on: { push: { branches: [try-real-hearers4] } }
+permissions: { contents: read }
+defaults: { run: { shell: bash } }
+env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", KHUBIN_MODELS: "${{ github.workspace }}/models" }
+jobs:
+  ubuntu:
+    strategy: { fail-fast: false, matrix: { program: [llamacpp, speaches, whispercpp, localai] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Python
+        timeout-minutes: 6
+        run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -q -y --no-install-recommends python3-venv python3-gi python3-dbus python3-pil gir1.2-gtk-3.0 > /dev/null
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"; echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check -q -r requirements-dev.txt; lscpu | grep -E "Model name|^CPU\(s\)"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: models, key: "models-${{ hashFiles('tools/fetch_*.py', 'khubin/core/eyes.py') }}", enableCrossOsArchive: true }
+      - run: python tools/fetch_ears_model.py | tail -1
+        timeout-minutes: 6
+      - run: python -u -m tests.real.hearers ${{ matrix.program }} --aloud
+        timeout-minutes: 24
+      - name: Two sentences in one, does it lose a part?
+        if: always()
+        timeout-minutes: 6
+        run: |
+          docker start hears || sudo systemctl start ollama; sleep 8
+          case ${{ matrix.program }} in ollama) A="127.0.0.1:11434 gemma4:e2b" ;; llamacpp) A="127.0.0.1:8080 x" ;; speaches) A="127.0.0.1:8000 Systran/faster-whisper-small" ;; whispercpp) A="127.0.0.1:8080/inference x" ;; localai) A="127.0.0.1:8080 whisper-base-q5_1" ;; esac
+          python -u parts.py $A || true
