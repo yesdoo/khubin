@@ -606,4 +606,5 @@ On virtual desktops like the target machine, with GNOME's animations on, real pr
 - `./install.sh` takes 11 s with a fast line. The speech recognition comes later, while one goes on.
 
 Not measured, because no test may touch the person's own desktop and none of these was at hand: their real screen and its
-graphics card, a real phone, a real microphone, AnyDesk, the page through `tailscale serve`, a real lock screen.
+graphics card, a real phone, a real microphone, AnyDesk, the page through `tailscale serve`. The lock screen of GNOME is tried on a virtual desktop
+(`tests/driver/linux/test_lock.py`), those of macOS and Windows on real machines (`tests/real/test_locked.py`).
