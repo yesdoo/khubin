@@ -608,7 +608,7 @@ async def test_a_number_ends_where_the_core_ends_it(settings, key):
 async def test_who_never_wants_it_off_switches_that_off_and_the_number_is_kept(settings):
     row = await tuned(settings, mic_off_s=300)
     switch, number = f"{row}.querySelector('[role=switch]')", f"it.see({row}.querySelector('.stepper'))"
-    place = f"[{switch}.offsetLeft, {switch}.offsetTop, {row}.offsetHeight]"
+    place = f"((r, s) => [s.left - r.left, s.top - r.top, r.height].map(Math.round))({row}.getBoundingClientRect(), {switch}.getBoundingClientRect())"        # the page may still be gliding in
     await settings.js("($('#sheet').style.width = '400px', 1)")                             # a narrow window, in which the number stands below its name
     before = await settings.js(place)
     await settings.js(f"it.press({switch})")
@@ -670,7 +670,7 @@ async def test_the_page_about_the_voice_in_every_state(engine, language):
                 assert (w["set_listen"] in seen) is not (opens or change), f"{state}: what one can choose has the page for itself"
                 if opens or change:
                     assert said["page"]["title"] in seen
-                    end = await p.js("((b) => b.offsetTop + b.offsetHeight)($('.ends').lastElementChild)")
+                    end = await p.js("$('.ends').lastElementChild.getBoundingClientRect().bottom + $('#page').scrollTop")
                     assert end <= 680 or said["chosen"] != "own", f"{state}: its buttons lie {end - 680} px below the edge"
                 elif state == "missing":
                     assert "40%" in seen and seen.count(said["page"]["lines"][0]) == 1 and w["hear_change"] not in seen and said["page"]["title"] not in seen
