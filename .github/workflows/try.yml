@@ -1,0 +1,40 @@
+name: What winget says
+on: { push: { branches: [try-real-winget] } }
+permissions: { contents: read }
+defaults: { run: { shell: pwsh } }
+jobs:
+  winget:
+    strategy: { fail-fast: false, matrix: { system: [windows-2025, windows-11-arm] } }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 12
+    steps:
+      - name: Is it there
+        timeout-minutes: 3
+        run: |
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Get-AppxPackage -AllUsers Microsoft.DesktopAppInstaller | Format-List Name, Version, Status
+            Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction Continue
+            Start-Sleep 5
+          }
+          Get-Command winget -ErrorAction SilentlyContinue | Format-List Source
+          exit 0
+      - name: The recipe, word for word, and nobody answers what it may ask
+        timeout-minutes: 3
+        run: |
+          $p = Start-Process -FilePath cmd.exe -ArgumentList '/c','winget install llama.cpp < NUL > one.txt 2>&1' -PassThru -WindowStyle Hidden
+          if (-not $p.WaitForExit(120000)) { 'STILL RUNNING after 120 s'; taskkill /F /T /PID $p.Id | Out-Null }
+          "ended with $($p.ExitCode)"; Get-Content one.txt -Encoding utf8 | Select-Object -Last 60
+          exit 0
+      - name: Only Microsoft's own list of free programs
+        if: always()
+        timeout-minutes: 5
+        run: |
+          $p = Start-Process -FilePath cmd.exe -ArgumentList '/c','winget install llama.cpp --source winget < NUL > two.txt 2>&1' -PassThru -WindowStyle Hidden
+          if (-not $p.WaitForExit(240000)) { 'STILL RUNNING after 240 s'; taskkill /F /T /PID $p.Id | Out-Null }
+          "ended with $($p.ExitCode)"; Get-Content two.txt -Encoding utf8 | Where-Object { $_ -notmatch '█|▒' } | Select-Object -Last 60
+          winget list llama.cpp --source winget
+          "in this window: $((Get-Command llama-server -ErrorAction SilentlyContinue).Source)"
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          "in a new one: $((Get-Command llama-server -ErrorAction SilentlyContinue).Source)"
+          llama-server --version
+          exit 0
