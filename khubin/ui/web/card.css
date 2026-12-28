@@ -1,0 +1,72 @@
+/* What a page of the start consists of, and the page that connects an AI in the settings. */
+.card p { margin: 0 0 10px; }
+.card .steps { margin: 18px 0 0; padding: 0; list-style: none; counter-reset: step; display: block; }
+.card .steps li { counter-increment: step; position: relative; padding: 7px 0 7px 42px; }
+.card .steps li::before { content: counter(step); position: absolute; left: 0; top: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--fill-more); }
+.card p.small { margin: 20px 0 0; font-size: 13px; line-height: 21px; color: var(--quiet); }
+.card .trouble { margin: 14px 0 0; color: var(--warn); }
+
+/* Something to try: looks like the bar that it will be said to later. */
+.wish { width: 100%; min-height: 48px; margin-top: 18px; padding: 8px 8px 8px 18px; border-radius: 24px; display: flex; align-items: center; gap: 12px; text-align: left; background: var(--fill); box-shadow: inset 0 0 0 1px var(--rim); }
+.wish > span, .wish > input { flex: 1; min-width: 0; }
+.wish > input { height: 32px; background: none; }
+.wish:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.wish .go { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
+.wish .go:hover { background: color-mix(in srgb, var(--accent), white 16%); }
+
+.examples { height: 176px; margin-top: 18px; padding: 6px 0; border-radius: 16px; overflow: hidden; background: rgb(var(--ink) / .045); box-shadow: inset 0 0 0 1px rgb(var(--ink) / .06); }
+.examples div { padding: 9px 18px; color: var(--quiet); }
+
+.ways { margin-top: 18px; display: grid; gap: 8px; }
+.ways button { width: 100%; padding: 13px 18px; border-radius: 16px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; text-align: left; background: rgb(var(--ink) / .045); box-shadow: inset 0 0 0 1px rgb(var(--ink) / .06); }
+.ways button:hover { background: var(--fill); }
+.ways .best { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.ways small { grid-column: 1; font-size: 13px; line-height: 20px; color: var(--quiet); }
+.ways .icon { grid-row: 1 / 3; grid-column: 2; color: var(--quiet); transform: rotate(-90deg); }
+
+.ways .rest { display: block; justify-self: start; width: auto; padding: 8px 18px; color: var(--quiet); background: none; box-shadow: none; }
+.ways .rest:hover { color: var(--text); background: rgb(var(--ink) / .05); }
+
+.card .link { margin-top: 12px; padding: 0; font-size: 13px; line-height: 21px; color: var(--quiet); text-decoration: underline; text-underline-offset: 3px; background: none; }
+.card .link:hover { color: var(--text); }
+.card > .link:not(:last-child) { margin-right: 20px; }
+.wish + .wish { margin-top: 10px; }
+
+.loading { margin-top: 18px; font-size: 13px; line-height: 20px; color: var(--quiet); }
+.loading .meter i { background: var(--accent); }
+.loading .meter.open i { width: 30%; animation: to-and-fro 1.6s ease-in-out infinite alternate; }
+@keyframes to-and-fro { to { transform: translateX(233%); } }
+@media (prefers-reduced-motion: reduce) { .loading .meter.open i { width: 100%; opacity: .5; } }     /* a third that stands still says: a third is done */
+
+.has { margin-top: 20px; display: grid; gap: 6px; }
+.has div { display: flex; align-items: center; gap: 10px; }
+.has .icon { color: var(--good); }
+.has .no { color: var(--quiet); }
+.has .no .icon { color: var(--quiet); }
+.card .keys { margin: 16px 0 0; }
+.card .keys kbd { font-size: 16px; line-height: 38px; min-width: 42px; padding: 0 12px; }
+
+.card [hidden] { display: none; }
+.card .choose { margin: 20px 0 0; font-weight: 600; }
+.few { margin-top: 10px; }
+.few button { padding: 10px 18px; }
+.few b { font-weight: 400; overflow-wrap: anywhere; }
+
+.browser p { margin: 12px 0 0; font-size: 13px; line-height: 21px; color: var(--quiet); }
+.browser .wish { margin-top: 10px; }
+.browser code { max-height: 60px; overflow-y: auto; }
+
+.told { max-height: 232px; margin: 14px 0 10px; padding: 12px 16px; border-radius: 12px; overflow: auto; font: 12px/19px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; background: rgb(var(--ink) / .06); -webkit-user-select: text; user-select: text; cursor: text; }
+
+/* ---- in the settings: smaller, and its buttons right below it */
+#sheet .card { max-width: 560px; }
+#sheet .ends, #sheet .trouble { scroll-margin: 24px; }
+#sheet .ends { max-width: 560px; min-height: 40px; margin-top: 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#sheet .ends .accent { margin-left: auto; }
+.how.two { display: flex; flex-wrap: wrap; gap: 8px; }
+.how.pile { display: grid; gap: 8px; }
+.row > .loading { flex: 1 1 100%; margin-top: 6px; }
+.money { width: 140px; height: 38px; padding: 0 14px; border-radius: 12px; display: flex; align-items: center; gap: 6px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
+.money:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.money span { color: var(--quiet); }
+.money input { flex: 1; min-width: 0; height: 100%; background: none; }
