@@ -2,6 +2,7 @@
 import asyncio
 import inspect
 import json
+import os
 import socket
 import sys
 import time
@@ -550,6 +551,21 @@ def test_the_purse(tmp_path, monkeypatch):
     assert (p.today, p.month, p.empty) == (0, 0, False)
     (tmp_path / "spent.json").write_text("{broken")
     assert Purse(tmp_path / "spent.json").month == 0
+
+
+def test_what_cannot_be_written_down_leaves_nothing_behind(tmp_path, monkeypatch):
+    """Windows does not put a new file in the place of one that somebody just reads. The sum counts all the same, and is written with the next sentence."""
+    p, replace = Purse(tmp_path / "spent.json"), os.replace
+
+    def refused(*_):
+        raise PermissionError(13, "Access is denied")
+    monkeypatch.setattr(os, "replace", refused)
+    for _ in range(3):
+        p.add(0.1)
+    assert not list(tmp_path.iterdir())
+    monkeypatch.setattr(os, "replace", replace)
+    p.add(0.1)
+    assert [f.name for f in tmp_path.iterdir()] == ["spent.json"] and round(Purse(tmp_path / "spent.json").month, 6) == 0.4
 
 
 def test_a_budget_that_is_taken_back_warns_no_more():

@@ -10,6 +10,7 @@ from dataclasses import replace
 
 import pytest
 
+from khubin.core import quick
 from khubin.core.ways import net, transcribe
 from khubin.core.ways.openai_protocol import HOPELESS, KNOWN, OPENAI, ServiceError
 from khubin.core.ways.transcribe import ENOUGH, KEEP_NOTHING, SAYS, WORDS, Line, alike, begun, believed, length, one_line, service_at, spoken, that_hear
@@ -443,6 +444,14 @@ def test_only_the_invention_at_the_end_goes():
 def test_one_line_that_breaks_nothing(came, line):
     assert one_line(came) == line
     line.encode()
+
+
+def test_a_word_is_written_as_everybody_writes_it():
+    """The sentence with "คำสั่ง" came so from Whisper large-v3 and from Gemma 4, on 28 December 2026. A stop that only a service has heard counts."""
+    am, halves = "\u0e33", "\u0e4d\u0e32"
+    assert one_line("เปิดเทอร์มินอลแล้วพิมพ์ค" + halves + "สั่งอัปเดตเครื่อง") == "เปิดเทอร์มินอลแล้วพิมพ์ค" + am + "สั่งอัปเดตเครื่อง"
+    assert one_line("น\u0e49" + halves) == one_line("น\u0e4d\u0e49\u0e32") == "น\u0e49" + am
+    assert quick.word_for(one_line("หยุดท" + halves + "งาน")) == "stop" and quick.word_for(one_line("ไม่ท" + halves)) == "no"
 
 
 async def test_whatever_comes_is_one_clean_line_or_an_error_with_words(home):

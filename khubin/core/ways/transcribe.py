@@ -265,6 +265,7 @@ def _wav(sound: bytes) -> bytes:
 
 THAI = re.compile(r"[฀-๿]")
 GAP = re.compile(r"(?<=[฀-๿]) (?=[฀-๿])")
+AM = re.compile("\u0e4d([\u0e48-\u0e4b]?)\u0e32")                 # \u0e33 in two halves, perhaps with the mark of a tone between them
 IN_BRACKETS = re.compile(r"[\[(（【♪*][^\])）】]*[\])）】♪*]")              # so Whisper writes what is no speech: [BLANK_AUDIO], (Music)
 # What recognisers hear in noise and silence: they have learned from the subtitles of videos.
 INVENTED = re.compile(r"(?:ขอบคุณ(?:ที่|สำหรับ(?:การ)?)(?:รับชม|ติดตาม)(?:รับ)?(?:ชม)?|โปรดติดตามตอนต่อไป|thank(?:s| you)(?: so much| very much)? for (?:watching|listening)|"
@@ -276,8 +277,9 @@ LITTLE = {"yes", "no", "pause", "resume", "clear", "mute", "murmur"}        # se
 
 
 def one_line(text: str) -> str:
-    """Without line ends, signs that nobody sees, and halves of an emoji, which break every pipe. Gemma puts a space behind every Thai word."""
-    t = " ".join("".join(c for c in text[:10_000] if c.isprintable() or c.isspace()).split())
+    """Without line ends, signs that nobody sees, and halves of an emoji, which break every pipe. Gemma puts a space behind every Thai word. And both it and
+    Whisper write "ำ" as two letters now and then: it looks the same, but "หยุดทำงาน" would be no stop, and nobody finds such a word in what was typed."""
+    t = AM.sub("\\1\u0e33", " ".join("".join(c for c in text[:10_000] if c.isprintable() or c.isspace()).split()))
     gaps = len(GAP.findall(t))
     return GAP.sub("", t) if gaps and len(THAI.findall(t)) < 8 * (gaps + 1) else t
 

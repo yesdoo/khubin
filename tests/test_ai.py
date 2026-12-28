@@ -173,7 +173,8 @@ async def test_a_file_of_ones_own_wins(one, home):
 
 @pytest.mark.parametrize("value", [None, {}, {"way": "x", "of": {}}, {"way": 1, "of": {}, "agreed": []}, {"way": "x", "of": {"x": 1}, "agreed": []}, {"way": "x", "of": {"x": {"key": "sk-1"}}, "agreed": []},
                                    {"way": "x", "of": {"x": {"budget": -1}}, "agreed": []}, {"way": "x", "of": {"x": {"budget": True}}, "agreed": []}, {"way": "x", "of": {"x": {"free": "yes"}}, "agreed": []},
-                                   {"way": "x", "of": {"x": {"address": 5}}, "agreed": []}, {"way": "x", "of": {}, "agreed": [5]}])
+                                   {"way": "x", "of": {"x": {"address": 5}}, "agreed": []}, {"way": "x", "of": {}, "agreed": [5]},
+                                   {"way": "other", "of": {"other": {"address": "http://[::1"}}, "agreed": []}])
 def test_settings_that_make_no_sense(home, value):
     """Above all: a key has no place in there."""
     with pytest.raises(ValueError):
