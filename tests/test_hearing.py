@@ -258,9 +258,13 @@ async def test_what_they_say_goes_to_nobody_who_has_failed(window, trouble):
         await take(window, a, model="Systran/faster-whisper-small")
         was = window.settings["hearing"]
         await window.do(do="connect", way="other", address=b.address, key="key-b", model="Systran/faster-whisper-small")
-        assert not window.now["said"]["ok"] and window.settings["hearing"] == was and host.secret_get(f"speech {a.address}") == "key-a"
+        assert not window.now["said"]["ok"] and window.settings["hearing"] == was
+        assert host.secret_get(f"speech {a.address}") == "key-a" and host.secret_get(f"speech {b.address}") is None, "and no key stays for an address that stands nowhere"
         b.asked.clear()
         assert await window.ask() == WORDS and not b.asked
+        await window.do(do="choose", way="own")
+        await window.do(do="connect", way="other", address=b.address, key="key-b", model="Systran/faster-whisper-small")
+        assert window.settings["hearing"] == {**was, "way": "own"}, "nor is one forgotten that has worked, while ours is in use"
 
 
 async def test_a_new_key_or_model_that_does_not_work_takes_the_place_of_none(window, used):
@@ -280,8 +284,12 @@ async def test_the_key_of_an_address_goes_with_it(window):
         await take(window, a, model="Systran/faster-whisper-small")
         await window.do(do="connect", way="other", address="127.0.0.1:1", key="", model="m")
         assert host.secret_get(f"speech {a.address}") == "key-a", "not for one that does not answer"
+        host.secret_put(f"speech {WHO['openrouter'].service.base}", KEY)
+        window.settings.set("hearing", {"way": "own", "of": {"other": {"address": WHO["openrouter"].service.base, "model": "m", "seconds": 1}}})
         await take(window, b, model="Systran/faster-whisper-small")
-        assert host.secret_get(f"speech {a.address}") is None and host.secret_get(f"speech {b.address}") == "key-b"
+        assert host.secret_get(f"speech {b.address}") == "key-b" and host.secret_get(f"speech {WHO['openrouter'].service.base}") == KEY, "that one is also under its own name"
+        await take(window, a, model="Systran/faster-whisper-small")
+        assert host.secret_get(f"speech {b.address}") is None
 
 
 async def test_a_key_that_they_have_taken_away_from_the_ai_is_gone_here_too(window, far):

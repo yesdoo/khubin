@@ -340,11 +340,14 @@ class Hearing:
         if taken.kept:
             self._change_over()                         # also when nothing but the key is new
             self._told_at.clear()
-        if taken.kept or taken.about and way != h["way"]:       # also when it only lacks credit: then nobody has to type it again. But who is in use stays as they are
-            before = h["of"].get(way, {})
+        before = h["of"].get(way, {})
+        # Also when it only lacks credit: then nobody has to type it again. But it does not take the place of one that is in use, or has worked before.
+        if taken.kept or taken.about and way != h["way"] and "seconds" not in before:
             self._set(way if taken.kept else h["way"], {**h["of"], way: {**before, **taken.about}})
-            if (old := before.get("address")) and old != taken.about["address"]:
-                await asyncio.to_thread(keys.forget, hearers.key_name(old))         # that address stands nowhere any more, and nobody could ask us to forget its key
+        # An address that stands nowhere any more takes its key along: nobody could ask us to forget it. OpenRouter and OpenAI have an entry of their own.
+        stays = {self.settings["hearing"]["of"].get(way, {}).get("address"), *(w.service.base for w in WHO.values() if w.service), None}
+        for left in {before.get("address"), taken.about.get("address")} - stays:
+            await asyncio.to_thread(keys.forget, hearers.key_name(left))
         await self._look_for_keys()
         self.tell()
         if way == "other" and taken.kept:
