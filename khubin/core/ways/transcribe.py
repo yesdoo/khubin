@@ -28,12 +28,11 @@ import aiohttp
 from .. import quick
 from . import openai_protocol as openai
 from .net import at_home, tidy, trusted, way_out
-from .openai_protocol import CONNECT, IDLE, Service, ServiceError, explain, is_name, named_price, service_for
+from .openai_protocol import CONNECT, IDLE, MOST_MODELS, Service, ServiceError, explain, is_name, named_price, service_for, whole
 
 RATE = 32_000                   # bytes of sound in a second
 KEEP_AT_HOME = 4                # seconds: most programs at home hang up after 5 without a question, and to call them again takes a thousandth
 LONGEST = 1_000_000             # bytes of an answer; the list of everything that OpenRouter has takes half of it
-MOST_MODELS = 500               # among more nobody finds one, and the page would take seconds to show them
 DOLLARS_A_MINUTE = {("OpenAI", "gpt-transcribe"): 0.0045}       # for those who do not name it: developers.openai.com/api/docs/pricing, 28 December 2026
 UNKNOWN = 0.006 / 60            # dollars a second, when nobody names a price and there is a budget to be kept: rather too much than too little
 # Whoever offers these through OpenRouter keeps no sound (openrouter.ai/api/v1/endpoints/zdr), and that is what we tell the person.
@@ -201,17 +200,12 @@ class Line:
         try:
             async with self._session().request("GET" if form is None else "POST", address, data=form, proxy=way_out(address), allow_redirects=False,
                                                headers={"Authorization": f"Bearer {tidy(key)}"} if key else {}) as r:
-                body = b""
-                async for piece in r.content.iter_any():
-                    body += piece
-                    if len(body) > LONGEST:
-                        raise ServiceError("unknown", "it does not stop talking", "address")
-                status, headers = r.status, r.headers
+                text, status, headers = await whole(r, LONGEST), r.status, r.headers
         except (aiohttp.ClientError, OSError) as e:                         # a TimeoutError is an OSError too
             raise openai._line_error(e, self.service) from e
         finally:
             self._used_at = time.time()
-        text, d = body.decode("utf-8", "replace"), None
+        d = None
         with suppress(ValueError, RecursionError):
             d = json.loads(text)
         if status < 300 and isinstance(d, list):

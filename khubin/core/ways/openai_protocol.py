@@ -52,6 +52,8 @@ CONNECT = 6                     # seconds until a computer takes our connection.
 LIST, LIST_AT_HOME = 15, 45     # seconds for the list of models. While a Mac asks whether we may go into the local network it holds names back, for up to 35
 SHORT_WAIT = 3.0                # seconds that the person can wait for a service that says "in a moment"
 A_YEAR = 366 * 86400            # seconds: whoever asks us to wait for longer has made a mistake
+LONGEST = 10_000_000            # bytes of a list of models or a complaint: a camera at a mistyped address goes on for ever
+MOST_MODELS = 500               # among more nobody finds one, and the page would take seconds to show them
 GRACE = 0.25                    # seconds for the last bytes, when the reader has gone after a whole line: they say what the answer has cost
 STALE = {"prewarm": 1500, "ask": 240}   # seconds: OpenAI forgets the instructions after 30 minutes, Ollama puts the model away after 5
 PICTURE = 1436                  # tokens of a picture of 1456x819: 46 x 26 patches of 32 px, times 1.2
@@ -381,6 +383,16 @@ def explain(status: int, body: str, headers: Mapping[str, str] = {}, key: str = 
 
 
 # ---------------------------------------------------------------- the stream
+
+
+async def whole(resp: aiohttp.ClientResponse, most: int = LONGEST) -> str:
+    """All of an answer. Raises ServiceError when it does not end."""
+    body = b""
+    async for piece in resp.content.iter_any():
+        body += piece
+        if len(body) > most:
+            raise ServiceError("unknown", "it does not stop talking", "address")
+    return body.decode("utf-8", "replace")
 
 
 async def _events(resp: aiohttp.ClientResponse) -> AsyncGenerator[dict, None]:
@@ -902,7 +914,7 @@ class OpenAIBrain:
         try:
             async with await self._post(body) as resp:
                 if resp.status >= 300:
-                    raise explain(resp.status, await resp.text(errors="replace"), resp.headers, self._sent)
+                    raise explain(resp.status, await whole(resp), resp.headers, self._sent)
                 new, t.heard = self.service.speaks == "responses", True
                 try:
                     async with asyncio.timeout(None) as limit, aclosing(_events(resp)) as events:
@@ -1049,7 +1061,7 @@ class OpenAIBrain:
 
 async def _get(session: aiohttp.ClientSession, service: Service, key: str, path: str) -> dict:
     async with session.get(service.base + path, headers=_with_key(key), proxy=way_out(service.base), allow_redirects=False) as r:
-        text = await r.text(errors="replace")
+        text = await whole(r)
         if r.status >= 300:
             raise explain(r.status, text, r.headers, key)
         try:

@@ -8,6 +8,7 @@ import socket
 import ssl
 import sys
 import time
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -977,6 +978,28 @@ async def test_a_key_that_is_fetched_anew_for_every_question():
         await collect(b)
         assert (await failing(b)).code == "bad_key"
         await b.close()
+
+
+@pytest.mark.parametrize("status", [200, 500])
+async def test_a_camera_at_a_mistyped_address(status):
+    """Whatever it is asked, it answers with a film that never ends."""
+    sent = 0
+
+    async def film(r, w):
+        nonlocal sent
+        await r.readuntil(b"\r\n\r\n")
+        w.write(b"HTTP/1.1 %d x\r\nContent-Type: multipart/x-mixed-replace; boundary=x\r\n\r\n" % status)
+        with suppress(ConnectionError):
+            for _ in range(150):
+                w.write(b"x" * 1_000_000)
+                sent += 1
+                await w.drain()
+        w.close()
+    server = await asyncio.start_server(film, "127.0.0.1", 0)
+    with pytest.raises(ServiceError) as e:
+        await check(service_for("127.0.0.1:%d" % server.sockets[0].getsockname()[1]))
+    assert e.value.about == "address" and e.value.says and sent < 50, f"{sent} MB were read"
+    server.close()
 
 
 async def test_a_list_with_names_that_are_none():
