@@ -37,7 +37,7 @@ PICTURE = (1456, 819)
 DRAFT_HOLD = 4.0                # while the person types into our bar, keep our hands still for this long after each letter
 SENTENCE_LOST = 5               # seconds without a sound from the ears before half a sentence counts as a whole one
 TO_FINISH = 30                  # seconds from the last word or letter of somebody who has begun to answer, however short they have set the time for it
-LEFT = 330                      # seconds without a voice or an answer after which nobody seems to be there any more
+LEFT = 330                      # seconds without a voice, a hand or an answer after which nobody seems to be there any more
 # Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
 OFFER_ALL = {"send", "delete", "publish", "cancel", "answer"}
@@ -78,7 +78,7 @@ class Session:
         self._allowing: asyncio.Task | None = None      # the system is asked to let the person allow us something
         self._resumed = asyncio.Event()
         self._ids = itertools.count(1)
-        self._hand_at = 0.0                             # when the person last touched mouse or keyboard
+        self._hand_at = 0.0                             # when the person last touched mouse or keyboard, or told us to wait
         self._soft_pause = False
         self._draft_at = 0.0
         self._submitted_at = 0.0
@@ -101,11 +101,12 @@ class Session:
 
     @property
     def at_work(self) -> bool:
-        """The screen must not lock itself, although perhaps nobody touches anything. But a question may wait for an hour and a microphone stay open for ever,
-        and the computer of somebody who has left has to lock itself all the same."""
-        if self.busy and not self._card:
+        """The screen must not lock itself, although perhaps nobody touches anything. But a question may wait for an hour, a request stay paused and a
+        microphone open for ever, and the computer of somebody who has left has to lock itself all the same."""
+        if self.busy and not (self._card or self.paused):
             return True
-        return (self.busy or self.mic_on) and time.monotonic() - max(self._voice_at, self._card.opened if self._card else 0.0) < LEFT
+        there = max(self._voice_at, self._hand_at, self._card.opened if self._card else 0.0)
+        return (self.busy or self.mic_on) and time.monotonic() - there < LEFT
 
     @property
     def card_info(self) -> dict | None:
@@ -477,7 +478,7 @@ class Session:
             self.takeover(kind)
 
     def _pause(self, soft: bool) -> None:
-        self.paused, self._soft_pause = True, soft
+        self.paused, self._soft_pause, self._hand_at = True, soft, time.monotonic()
         self._resumed.clear()
         self.arm(False)
         self._break_off()

@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 import pytest
 
@@ -432,7 +433,6 @@ async def test_problem_with_the_key_is_shown_and_can_be_retried(tmp_path):
 
 
 async def test_the_usage_limit_says_when_it_is_over(tmp_path):
-    import time
     w = World(tmp_path, [BrainError("limit", "five hour", resets_at=int(time.time()) + 3600)])
     w.s.submit("go")
     await w.finished()
@@ -783,6 +783,30 @@ async def test_the_computer_of_somebody_who_has_left_locks_itself_although_we_st
     assert w.s.busy and not w.s.at_work
     w.s.voice()
     assert w.s.at_work
+
+
+@pytest.mark.parametrize("how", ["a click", "wait"])
+async def test_and_so_does_the_computer_of_somebody_who_has_left_a_paused_request(tmp_path, how):
+    """They took the mouse and then went home, and the screen stayed on and open all night."""
+    w = World(tmp_path, ['click 1 1 "a"\nlook\n'] * 99, per_line=0.02)
+    w.s.submit("clean up")
+    await w.until(lambda: w.driver.acts)
+    w.s._hand_at = time.monotonic() - 400               # the last time was long ago
+    w.s.takeover("button") if how == "a click" else w.s.submit("wait")
+    assert w.s.paused and w.s.at_work
+    w.s._hand_at -= 300
+    assert w.s.at_work
+    w.s._hand_at -= 100
+    assert w.s.busy and not w.s.at_work
+    w.s.hand("move")
+    assert w.s.at_work, "they are back"
+    w.s._hand_at -= 400
+    w.s.voice()
+    assert w.s.at_work
+    w.s._voice_at -= 400
+    w.s.resume()
+    assert w.s.at_work, "it goes on, and is done also when nobody is there"
+    w.s.stop()
 
 
 async def test_typing_into_the_bar_in_the_middle_holds_the_next_step(tmp_path, monkeypatch):

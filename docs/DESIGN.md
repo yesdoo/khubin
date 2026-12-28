@@ -120,8 +120,8 @@ Events to the driver:
   screen px per css px, which the driver can only guess by itself
 - `aside_done {n}`: our own windows let the mouse through, or do not any more, as `aside {n, on}` had asked
 - `keyboard {on}`: our bar has the keyboard, or no longer. From our own ui, for a system where nobody else can see that
-- `awake {on}`: keep the desktop from locking the screen, while a request runs, somebody speaks or a phone is connected. Not for a question or a
-  microphone that has been open for more than 5½ minutes without an answer or a voice
+- `awake {on}`: keep the desktop from locking the screen, while a request runs, somebody speaks or a phone is connected. Not for a question, a paused
+  request or an open microphone after 5½ minutes without an answer, a hand or a voice
 - `watch {clicks, changes}`: report the person's clicks (`person_click`, used when teaching) and large changes of the
   screen (`changed {share}`, at most 4 per second; used to clear drawings)
 
