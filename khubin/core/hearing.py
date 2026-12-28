@@ -220,8 +220,8 @@ class Hearing:
     def told(self) -> dict[str, Any]:
         """
         chosen   own | openrouter | openai | other
-        ways     [{id, name, privacy, costs, connected (one click is enough), address, model, models (that can be chosen), seconds (for the test sentence) or
-                 None, spent {today, month} in dollars or None}]
+        ways     [{id, name, privacy, costs, connected (one click is enough), kept (there is something to forget: a key may lack credit), address, model,
+                 models (that can be chosen), seconds (for the test sentence) or None, spent {today, month} in dollars or None}]
         said     {way, ok, says, fix, code}: how the last attempt ended, else None
         trouble  why the chosen one does not work at the moment, "" when it does
         app.py puts `here` and `page` beside it.
@@ -241,8 +241,8 @@ class Hearing:
         home = bool(address) and at_home(urlsplit(address).hostname or "")
         costs, privacy = hearers.AT_HOME if home else (w.costs, w.privacy)
         purse = None if id_ == "own" or home else self._purse(id_)
-        return {"id": id_, "name": self._in_words(w.name), "costs": self._in_words(costs), "connected": self._connected(id_), "address": address, "model": model,
-                "privacy": self._in_words(privacy).replace("{maker}", hearers.MAKERS.get(model.partition("/")[0], model)),
+        return {"id": id_, "name": self._in_words(w.name), "costs": self._in_words(costs), "connected": self._connected(id_), "kept": bool(about),
+                "address": address, "model": model, "privacy": self._in_words(privacy).replace("{maker}", hearers.MAKERS.get(model.partition("/")[0], model)),
                 "models": list(w.models) or sorted({*self._models, model} - {""}) if id_ != "own" else [], "seconds": about.get("seconds"),
                 "spent": {"today": round(purse.today, 4), "month": round(purse.month, 4)} if purse and (w.service or purse.month) else None}
 

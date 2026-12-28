@@ -434,7 +434,8 @@ def hearing(state: str = "ours", language: str = "en", **more: Any) -> dict[str,
            "models": {"choices": ("whisper-large-v3", "whisper-large-v3-turbo", "qwen3-asr-1.7b"), "other": {"address": HOME["address"]}},
            "offers": {"offers": (("http://127.0.0.1:8000/v1", "speaches", "whisper-large-v3"),)}, "connecting": {"fetching": -1}}
     f = replace(f, **now.get(state, {}))
-    ways = [{"id": w.id, "name": say(w.name), "privacy": say(GOES[w.id]), "costs": say(COSTS[w.id]), "connected": w.id in keys, "address": "", "model": "", "seconds": None,
-             "models": listed[w.id], "spent": {"today": 0.004, "month": 0.21} if w.id == chosen == "openrouter" else None, **of.get(w.id, {})} for w in HEARERS]
+    ways = [{"id": w.id, "name": say(w.name), "privacy": say(GOES[w.id]), "costs": say(COSTS[w.id]), "connected": w.id in keys, "kept": w.id in of,
+             "address": "", "model": "", "seconds": None, "models": listed[w.id],
+             "spent": {"today": 0.004, "month": 0.21} if w.id == chosen == "openrouter" else None, **of.get(w.id, {})} for w in HEARERS]
     return {"chosen": chosen, "here": state != "missing", "ways": ways, "trouble": f.trouble if state in ("silent", "spoiled") else "", "page": first.view(f, "hear"),
             "said": {"way": chosen, "ok": True, "says": say(SAYS["good"]), "fix": "", "code": ""} if state == "good" else None, **more}

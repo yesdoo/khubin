@@ -16,7 +16,7 @@ wget -qO- https://github.com/yesdoo/khubin/releases/latest/download/install.sh |
 
 - **อัปเดต** ในคู่บิน: เมนู **⋮** > **อัปเดตเป็นรุ่น …** หรือรันบรรทัดเดิมอีกครั้ง ถ้ามีอะไรไม่สำเร็จระหว่างทาง รุ่นเดิมยังใช้ได้
 - **มีอะไรใช้ไม่ได้** รัน `khubin doctor` จะบอกว่าต้องแก้ตรงไหน
-- **ลบออก** รันบรรทัดข้างล่าง เติม ` --all` ต่อท้ายถ้าต้องการลบการตั้งค่าด้วย
+- **ลบออก** กด **เลิกเชื่อมต่อ** ทั้งในการตั้งค่า > AI และในการตั้งค่า > เสียง > เปลี่ยน ก่อน ไม่อย่างนั้นคีย์จะยังอยู่ในพวงกุญแจของเครื่อง แล้วรันบรรทัดข้างล่าง เติม ` --all` ต่อท้ายถ้าต้องการลบการตั้งค่าด้วย
 
 ```bash
 bash ~/.local/share/khubin/current/app/install.sh --uninstall
@@ -41,7 +41,7 @@ Khubin fetches its speech recognition (680 MB) by itself, once, after you have p
 
 - **Update** inside Khubin: the menu **⋮** > **Update to version …**, or run the same line again. If something goes wrong on the way, the old version still works.
 - **Something does not work?** `khubin doctor` says what to do.
-- **Remove it** with the line below. Add ` --all` if your settings should go too.
+- **Remove it**: first press **Disconnect** in Settings > AI and in Settings > Voice > Change, or the keyring keeps your keys. Then run the line below. Add ` --all` if your settings should go too.
 
 ```bash
 bash ~/.local/share/khubin/current/app/install.sh --uninstall

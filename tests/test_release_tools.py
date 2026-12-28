@@ -112,6 +112,31 @@ def test_the_page_of_a_release_tells_about_this_one(project):
     assert not release.exists() or "--notes-file packaging/notes.md" in release.read_text("utf-8")
 
 
+def test_who_sees_only_the_page_of_a_release_learns_what_it_needs_and_what_leaves_the_computer():
+    halves = (PROJECT / "packaging/notes.md").read_text("utf-8").split("\n---\n")
+    for half, readme in zip(halves, ("README.th.md", "README.md"), strict=True):
+        needs = re.search(r"Khubin-mac\.dmg\)\*\* \|.*\| (.+) \|", (PROJECT / readme).read_text("utf-8"))[1]
+        assert f"({needs})" in half and "/blob/main/PRIVACY.md)" in half, readme
+
+
+def test_how_to_open_it_the_first_time_stands_where_the_page_of_a_release_leads():
+    """The link led to the table with the downloads, and what to press when a Mac or Windows refuses stood three screens of a phone below."""
+    from tools.check_release import slug
+    links = re.findall(r"khubin(?:/blob/main/(README\.th\.md))?#([^)]+)\)", (PROJECT / "packaging/notes.md").read_text("utf-8"))
+    assert [page for page, _ in links] == ["README.th.md", ""]
+    for page, anchor in links:
+        parts = re.split(r"^## +(.+)$", (PROJECT / (page or "README.md")).read_text("utf-8"), flags=re.M)
+        there = next(text for head, text in zip(parts[1::2], parts[2::2]) if slug(head) == anchor)
+        assert "Open Anyway" in there and "Run anyway" in there, page
+
+
+def test_the_list_of_the_owner_speaks_of_what_stands_on_the_first_pages():
+    """It told them to take out a paragraph that was gone."""
+    front = "".join((PROJECT / name).read_text("utf-8") for name in ("README.md", "README.th.md"))
+    quoted = re.findall(r'\("([^"]+)…"\)', (PROJECT / "docs/RELEASE.md").read_text("utf-8"))
+    assert len(quoted) == 2 and not [q for q in quoted if q not in front]
+
+
 def test_the_project_itself():
     from khubin import update
     from tools.release_key import public_keys

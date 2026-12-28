@@ -242,7 +242,8 @@ MORE: dict[str, tuple[str, str]] = {
     "about_private": ("ระหว่างทำงานคู่บินส่งภาพหน้าจอและคำสั่งของคุณไปให้ AI ที่คุณเลือกเท่านั้น ไม่เก็บภาพหรือเสียงไว้ในเครื่อง",
                       "While a request runs, pictures of the screen and your words go to the AI that you have chosen, and to nobody else. Neither pictures nor sound are kept on this computer."),
     "about_voice": ("เสียงพูดแปลงเป็นข้อความในเครื่องนี้ ไม่ได้ส่งออกไป", "Speech becomes text on this computer, and no sound leaves it"),
-    "about_voice_sent": ("เสียงพูดส่งไปแปลงเป็นข้อความที่ {0} ตามที่คุณเลือก", "Your voice goes to {0} to be turned into text, as you have chosen"),
+    "about_voice_sent": ("ส่วนเสียงพูดส่งไปแปลงเป็นข้อความที่ {0} ตามที่คุณเลือก",
+                         "Your voice, though, goes to {0} to be turned into text, as you have chosen"),
     "set_debug_sub": ("เก็บข้อความที่สั่งและทุกขั้นที่ทำไว้ใน {0}", "Also keeps what you asked and every step in {0}"),
 }
 ALL = {**MORE, **TEXTS}                     # the core's own always win over the ones kept here

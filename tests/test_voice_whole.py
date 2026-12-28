@@ -116,6 +116,30 @@ async def test_a_server_at_home_is_found_wanting_and_found_again(page, language)
         assert not await p.locator(".card").count()
 
 
+async def test_whoever_has_just_chosen_somebody_reads_so_on_the_last_page(page):
+    """The window hears of the settings when it opens. After a service had been connected in it, it went on promising that no sound leaves this computer."""
+    n, p = await page()
+
+    async def promised():
+        await p.click("[data-section=about]")
+        said = await p.inner_text("#sheet")
+        await p.click("[data-section=voice]")
+        assert ("no sound leaves it" in said) is not (sent := "Your voice, though, goes to 127.0.0.1" in said)
+        return not sent
+    assert await promised()
+    async with StandIn("localai") as s:
+        await p.click("[data-key=change]")
+        await p.click(".ways button >> nth=3")
+        await p.fill(".wish input >> nth=0", f"127.0.0.1:{s.port}")
+        await p.press(".wish input >> nth=0", "Enter")
+        await p.wait_for_selector(".used:has-text('127.0.0.1:%d')" % s.port)
+        assert not await promised()
+        await p.click("[data-key=change]")
+        await p.click(".ways button >> nth=0")
+        await p.wait_for_selector(".used:has-text(\"Khubin's own\")")
+        assert await promised()
+
+
 async def test_whoever_closes_the_window_in_the_middle_finds_the_page_as_it_was(page, openrouter):
     """They have changed their mind about a key, and come back a day later because of the microphone: there was nothing but the page for that key."""
     n, p = await page()
@@ -214,6 +238,24 @@ async def test_whoever_has_paid_connects_again_with_the_key_that_is_there(page, 
             await p.click(".ends .accent:has-text('Connect')")
         await p.wait_for_selector(".used:has-text('OpenRouter')")
         assert not await p.locator(".card").count() and not n.pages
+
+
+async def test_whoever_gives_up_can_delete_the_key_that_lacks_credit(page, openrouter):
+    """It is kept, so that nobody has to type it again. But only who had once been connected had a button that forgets it."""
+    n, p = await page()
+    async with StandIn("openrouter", key=KEY, trouble=[Trouble(402, {"error": {"message": "Insufficient credits.", "code": 402}})]) as s:
+        base = openrouter(s)
+        await p.click("[data-key=change]")
+        await p.click(".ways button >> nth=1")
+        await p.fill(".wish input", KEY)
+        await p.press(".wish input", "Enter")
+        await p.wait_for_selector(".trouble:has-text('credit is used up')")
+        assert host.secret_get(f"speech {base}") == KEY
+        await p.click(".ends button:has-text('Back')")
+        await p.click("[data-key='leave openrouter']")
+        await p.click("[data-key='leave openrouter'].danger")
+        await n.d.until(lambda: not host.secret_get(f"speech {base}"))
+        assert n.app.settings["hearing"] == {"way": "own", "of": {}}
 
 
 async def test_the_key_of_the_ai_is_enough_for_one_click(page, openrouter):
