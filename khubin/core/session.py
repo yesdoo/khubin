@@ -87,6 +87,7 @@ class Session:
         self._sentence_at = 0.0                         # when the sentence that is being spoken began, 0 between two
         self._half = ""                                 # what was heard so far of the sentence that is being spoken
         self._heard_stop = ""                           # that sentence began with "stop": its words when it stopped us
+        self._objects = False                           # ... or with "no" or "wait"
         self._deaf_to_rest = False                      # they have pressed stop in the middle of it: the rest is over too
         self._fold: asyncio.TimerHandle | None = None
         self._marks = False
@@ -300,7 +301,7 @@ class Session:
         if kind == "start" or not self._sentence_at:
             if kind == "start":
                 self._sentence_ends_here()              # the end of the one before got lost with ears that have crashed
-            self._heard_stop, self._deaf_to_rest = "", False
+            self._heard_stop, self._deaf_to_rest, self._objects = "", False, False
             self._sentence_at, self._half = at, ""
         if kind == "start":
             if self.mic_on and not self.busy and not self._card and self.state in (IDLE, DONE):
@@ -322,8 +323,8 @@ class Session:
             if kind == "final" and word != "stop":
                 self.submit(text, True, cut, own, at)   # "หยุด เอาอันล่างแทน"
         elif kind == "partial":
-            if self.busy and word in ("pause", "no"):
-                self._draft_at = time.monotonic()       # keep the hands still until the sentence is over
+            if self.busy and (self._objects or word in ("pause", "no")):
+                self._objects, self._draft_at = True, time.monotonic()      # keep the hands still until the sentence is over
         elif kind == "pause":
             self._heard_part(text)
         elif kind == "final":

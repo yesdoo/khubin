@@ -682,6 +682,21 @@ def test_a_stop_is_over_a_sentence_that_a_slow_computer_does_not_know_yet(tmp_pa
     scene(tmp_path, script)
 
 
+def test_after_a_no_the_hands_are_still_until_the_sentence_is_over(tmp_path):
+    """After four seconds they went on with what the person was still speaking against."""
+    async def script(w):
+        w.elsewhere = False
+        w.driver.act_time = .1
+        w.s.submit("tick them all")
+        await w.until(lambda: len(w.driver.acts) > 2, 10)
+        saying = asyncio.create_task(w.say("ไม่ใช่ อันนั้น เอาอันที่ อยู่ ข้างล่าง ทางขวา", pace=.9))
+        await asyncio.sleep(1.2)
+        did = len(w.driver.acts)
+        await saying
+        assert w.t > 5.9 and len(w.driver.acts) == did
+    scene(tmp_path, script, lambda text: CLICKS, per_line=.01)
+
+
 # ---------------------------------------------------------------- a service that does not answer
 
 
