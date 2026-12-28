@@ -981,7 +981,7 @@ async def test_a_key_that_is_fetched_anew_for_every_question():
 
 async def test_a_list_with_names_that_are_none():
     """Half an emoji in one of them, and the settings never heard how it had gone: no message with that can be sent to a page."""
-    odd = ["good\ud83d", "good\u202egnp.exe", "good\n", "g" * 201, "", 7, None, ["good"], {"a": 1}]
+    odd = ["good\ud83d", "good\u202egnp.exe", "good\n", "g" * 501, "", 7, None, ["good"], {"a": 1}]
     async with StandIn(models=[{"id": x} for x in [*odd, "good"]]) as s:
         assert await check(service_for(s.address), "sk-test") == ["good"]
 

@@ -1092,6 +1092,6 @@ async def listed(service: Service, key: str = "") -> dict[str, bool]:
 
 
 def is_name(name: Any) -> bool:
-    """Could it be that of a model? The page shows it, and the settings remember it: no mark that makes it look like another, and no half of an emoji, which
-    breaks the message to the page."""
-    return isinstance(name, str) and 0 < len(name) <= 200 and name.isprintable()
+    """Could it be that of a model? The page shows it, and the settings remember it, up to 500 letters: no mark that makes it look like another, and no half
+    of an emoji, which breaks the message to the page."""
+    return isinstance(name, str) and 0 < len(name) <= 500 and name.isprintable()
