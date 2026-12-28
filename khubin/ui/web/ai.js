@@ -113,7 +113,7 @@ function chooser(event, { name = (w) => w.name, title = (words) => words, hints,
     const plain = Boolean(a.page.ways) && (brief || !a.page.trouble);
     if (a.said?.ok && said.textContent !== words || plain && wanted && wanted === a.chosen && !a.page.trouble) [wide, wanted] = [false, ""];        // it is connected, or chosen
     const opened = wide || !w || !plain, all = a.ways.filter((x) => x.connected && x.id !== a.chosen && (!brief || opened) && listed(x));
-    said.textContent = a.said?.ok || brief && !opened && a.said?.code ? words : "";      // another model did not work: no page is open that could say so
+    said.textContent = a.said?.ok ? (a.trouble ? "" : words) : brief && !opened && a.said?.code ? words : "";       // another model did not work, and no page is open that could say so
     said.className = a.said?.ok ? "hint good" : "problem";
     said.hidden = !said.textContent;
     const trouble = opened && a.page.trouble ? "" : a.trouble;                                         // it stands on the page already

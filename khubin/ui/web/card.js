@@ -4,6 +4,7 @@
 // those of the page itself.
 
 const typed = new Map();            // what stands in the fields: a key that was refused must not take the address away. Forgotten with the page
+let wrote = "";                     // the field in which they have written last
 let entry = null;                   // the fields on the page: {button(): the one that sends them, null as long as something is missing; pick(model): sends them with it}
 
 /** What a page consists of, from top to bottom: [what it shows, how it is made]. */
@@ -11,13 +12,13 @@ const cardParts = (p, act, box, head) => [
   [{ title: p.title }, () => [el(head, { lines: p.title })]],
   [{ lines: p.lines }, () => p.lines.map((x) => el("p", { lines: x }))],
   p.steps.length && [{ steps: p.steps }, () => [el("ol.steps", {}, ...p.steps.map((x) => el("li", { lines: x })))]],
-  p.examples && [{ examples: p.examples }, () => practice(p, act)],
+  p.examples && [{ examples: p.examples }, () => practice(p, act, box)],
   p.trouble && !p.request && [{ trouble: p.trouble }, () => [el("p.trouble", { role: "alert", lines: p.trouble })]],        // above what has to be done about it
   p.ways && [{ ways: p.ways, more: p.more }, () => [ways(p, act)]],
   p.offers && [{ offers: p.offers }, () => [el("p.choose", { text: p.offered }), few(p.offers, (id) => act("go", id))]],
   p.field && [{ field: p.field, way: p.way, send: p.send }, () => [secret(p, act, box)]],
   p.fields && [{ fields: p.fields, way: p.way, send: p.send }, () => fields(p, act, box)],
-  p.choices?.length && [{ choices: p.choices, choose: p.choose }, () => choices(p, act)],
+  p.choices?.length && [{ choices: p.choices, choose: p.choose }, () => choices(p, act, box)],
   p.request && [{ request: p.request, waiting: p.waiting }, () => [wish(p, act)]],
   p.trouble && p.request && [{ failed: p.trouble }, () => [el("p.trouble", { role: "alert", lines: p.trouble })]],
   p.keys?.length && [{ keys: p.keys }, () => [el("div.keys", {}, ...keyCaps(p.keys))]],
@@ -35,6 +36,7 @@ function showCard(box, p, act, main, head) {
   if (!p.fields && !p.field) entry = null;
   if (!p.fields && !p.field && !p.progress) typed.clear();
   const before = box.parts ?? new Map(), now = new Map();
+  box.begin = null;                                             // gives the keyboard to the new part that wants it
   for (const [what, make] of cardParts(p, act, box, head)) now.set(JSON.stringify(what), before.get(JSON.stringify(what)) ?? make());
   for (const [what, all] of before) if (!now.has(what)) for (const e of all) e.remove();
   let next = box.firstChild;
@@ -43,6 +45,7 @@ function showCard(box, p, act, main, head) {
     else box.insertBefore(e, next);
   }
   box.parts = now;
+  box.begin?.();                                                // now, and not a moment later: they may have begun to write by then
   box.settle = () => {                                          // the buttons too: one that is made anew under the mouse misses its click
     const button = entry?.button() ?? null, own = JSON.stringify([p.main, p.other, p.request]);
     if (button === box.button && own === box.own) return;
@@ -65,11 +68,11 @@ function wish(p, act) {
 }
 
 /** A list that a plain command can move, before anything else works. */
-function practice(p, act) {
+function practice(p, act, card) {
   const field = el("input", { type: "text", ...PLAIN, "aria-label": p.lines[0] });
   const send = () => { if (field.value.trim()) act("try", field.value); field.select(); };
   enters(field, send);
-  setTimeout(() => field.focus({ preventScroll: true }));
+  card.begin = () => field.focus({ preventScroll: true });
   return [el("div.wish", {}, field, el("button.go", { type: "button", "aria-label": "Enter", on: { click: send } }, icon("send"))),
     el("div.examples", {}, ...p.examples.map((x) => el("div", { lines: `“${x}”` })))];
 }
@@ -87,7 +90,7 @@ function ways(p, act) {
 /** One text field of a page. Several pages may have one with the same name: that of the AI and that of the speech recognition both ask for an address. */
 function writing(p, id, props, card) {
   const name = `${p.step} ${p.way} ${id}`, field = el("input", { ...PLAIN, "aria-label": props.placeholder, ...props, value: typed.get(name) ?? props.value });
-  field.addEventListener("input", () => { typed.set(name, field.value); card.settle(); });
+  field.addEventListener("input", () => { typed.set(name, field.value); wrote = id; card.settle(); });
   return field;
 }
 
@@ -96,7 +99,7 @@ function secret(p, act, card) {
   const field = writing(p, "key", { type: "password", placeholder: p.field }, card), send = { text: p.send, act: () => { if (field.value.trim()) act("key", field.value); } };
   enters(field, send.act);
   entry = { button: () => (field.value.trim() ? send : null), pick: (model) => act("model", JSON.stringify({ key: field.value, model })) };
-  setTimeout(() => { field.focus({ preventScroll: true }); field.select(); });              // what they agree to stands above it, and has to be read first
+  card.begin = () => { field.focus({ preventScroll: true }); field.select(); };             // what they agree to stands above it, and has to be read first
   return el("div.wish", {}, field);
 }
 
@@ -112,7 +115,8 @@ function fields(p, act, card) {
     box.dispatchEvent(new Event("input"));
     send.act();
   } };
-  setTimeout(() => (boxes.find(([, box]) => !box.value) ?? boxes[0])[1].focus({ preventScroll: true }));
+  const wrong = p.trouble && boxes.find(([f]) => f.id === wrote);                           // what they have written last is what they will want to change
+  card.begin = () => (wrong || (boxes.find(([, box]) => !box.value) ?? boxes[0]))[1].focus({ preventScroll: true });
   return boxes.map(([, box]) => el("div.wish", {}, box));
 }
 
@@ -120,9 +124,9 @@ function fields(p, act, card) {
 const few = (names, does) => el("div.ways.few", {}, ...names.map((c) => el("button", { type: "button", on: { click: () => does(c.id) } }, el("b", { text: c.text }), icon("down"))));
 
 /** Models. Below the fields of an address or a key they are what is asked for now. */
-function choices(p, act) {
+function choices(p, act, card) {
   const list = few(p.choices, (id) => (entry ? entry.pick(id) : act("go", id)));
-  if (entry) setTimeout(() => list.firstChild.focus());
+  if (entry) card.begin = () => list.firstChild.focus();
   return [p.choose ? el("p.choose", { text: p.choose }) : null, list].filter(Boolean);
 }
 

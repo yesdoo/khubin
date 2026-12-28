@@ -261,6 +261,14 @@ def test_one_that_was_chosen_with_a_click_and_wants_more_gets_its_page():
     assert first.press("way", f, "openrouter", "hear") == [("choose", "openrouter")], "and they can try it once more"
 
 
+def test_trouble_that_comes_later_opens_no_page():
+    """It was taken, and works. Hours later that computer is switched off: its page opened by itself over whatever they were doing in the settings."""
+    first, f = First("en", ways=HEARERS), Facts(connected=(OWN, "openrouter"), hearing={"way": OWN, "of": {}})
+    first.press("way", f, "openrouter", "hear")
+    later = replace(f, hearing={"way": "openrouter", "of": {}}, trouble="OpenRouter does not answer")
+    assert "ways" in first.view(later, "hear") and first.view(later, "hear")["trouble"]
+
+
 def test_when_the_model_that_we_ask_for_is_gone_another_one_can_be_taken():
     """The first one that we offer is a preview of Microsoft. The key was refused together with it, so it goes along once more."""
     first, f = First("en", ways=HEARERS), Facts(hearing={"way": OWN, "of": {}})

@@ -747,6 +747,33 @@ async def test_a_field_is_never_taken_away_by_news(settings):
     assert json.loads((await settings.heard("hearing", count=2))["value"]) == {"address": "192.168.1.2", "key": "", "model": ""}
 
 
+async def test_who_begins_to_write_at_once_goes_on_in_the_same_field(settings):
+    """The keyboard came a moment after the page, and to the first empty field: by then that was the second one. Of an address one letter stayed."""
+    await listens(settings)
+    await section(settings, "voice")
+    await settings.js(f"it.press({json.dumps(TH['hear_change'])})")
+    news = json.dumps({"e": "hearing", "p": hearing("address", "th")})
+    await settings.js(f"(T.receive({json.dumps(news)}), globalThis.first = document.activeElement, it.write(first, '1'), 1)")
+    await asyncio.sleep(0.1)
+    assert await settings.js("[document.activeElement === first, first.placeholder]") == [True, hearing("address", "th")["page"]["fields"][0]["text"]]
+
+
+async def test_what_was_wrong_is_written_anew_where_it_stands(settings):
+    """Nobody is there at this address: the keyboard stood in the empty field for a key."""
+    page = hearing("address", "th")["page"]
+    for n, field in enumerate(("address", "key")):
+        await listens(settings, "address")
+        await section(settings, "voice")
+        await settings.js(f"it.write(document.querySelectorAll('.wish input')[{n}], '192.168.1.2')")
+        await listens(settings, "connecting")
+        await listens(settings, "address", page={**page, "trouble": "ไม่ตอบ"})
+        assert await settings.until("$('.trouble') && document.activeElement.placeholder") == page["fields"][n]["text"], field
+        await listens(settings)                                     # back to the list: what was typed is forgotten
+        await settings.js(f"it.press({json.dumps(TH['hear_change'])})")
+    await listens(settings, "address")
+    assert await settings.until("document.activeElement.placeholder") == page["fields"][0]["text"], "a new page begins at its beginning"
+
+
 async def test_a_server_on_this_computer_and_the_models_of_another_are_one_click(settings):
     await listens(settings, "offers")
     await section(settings, "voice")
@@ -800,6 +827,10 @@ async def test_one_that_does_not_answer_says_so_and_changes_nothing_else(setting
     trouble = hearing("silent", "th")["trouble"]
     await settings.until(f"$('.used .problem')?.textContent === {json.dumps(trouble)}")
     assert await settings.js(f"[!!$('.card'), document.activeElement === {row}.querySelector('input'), document.activeElement.value]") == [False, True, "30"]
+    works = hearing("good", "th")["said"]
+    for state, said in (("home", True), ("silent", False)):         # that it once worked is no news any more
+        await listens(settings, state, said=works)
+        assert await settings.js(f"document.body.textContent.includes({json.dumps(works['says'])})") is said
     await settings.js(f"it.press({json.dumps(TH['ai_renew'])})")
     assert await settings.heard("hearing", count=2) == {"press": "way", "value": "other"}
     await listens(settings, "home")

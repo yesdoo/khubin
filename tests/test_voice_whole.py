@@ -1,0 +1,136 @@
+"""Settings > Voice from end to end: the real pages in Chrome, the real core, and a stand-in for whoever turns speech into words. A person who has a server at
+home, or a key, goes through it, and everything that can go wrong on the way does.
+
+KHUBIN_PICTURES=/some/folder keeps pictures.
+"""
+import json
+from dataclasses import replace
+
+import pytest
+
+from khubin import host
+from khubin.core.ways import net, openai_protocol
+from tests.test_start_whole import kept, newcomer, section, services  # noqa: F401  (fixtures)
+
+hearing = pytest.importorskip("khubin.core.hearing", reason="the branches of 0.9.0 are not joined yet")
+from khubin.core.ways import hearers, transcribe  # noqa: E402
+from tests.ways.fake_hearing import StandIn, Trouble  # noqa: E402
+
+SOUND, KEY = bytes(range(256)) * 375, "sk-or-v1-0123456789abcdef"
+
+
+@pytest.fixture
+async def page(newcomer, monkeypatch):  # noqa: F811
+    """page(language): somebody who has Khubin for a while, with Settings > Voice open."""
+    monkeypatch.setattr(hearers, "PORTS", {})                   # what runs on this computer is nobody's business in a test
+
+    async def make(language="en"):
+        n = newcomer(language=language)
+        n.app.welcome.first.done, n.app.models.state = True, "here"
+        n.app._on_models()
+        await section(n, "voice")
+        await n.settings.wait_for_selector("[data-key=change]")
+        return n, n.settings
+    return make
+
+
+@pytest.fixture
+def openrouter(monkeypatch):
+    """OpenRouter, played on this computer under a name that counts as far away."""
+    for module in (transcribe, openai_protocol, hearing):
+        monkeypatch.setattr(module, "at_home", lambda h: h != "localhost" and net.at_home(h))
+
+    def at(s):
+        service = replace(openai_protocol.KNOWN["openrouter.ai"], base=s.address.replace("127.0.0.1", "localhost"))
+        monkeypatch.setitem(hearers.WHO, "openrouter", replace(hearers.WHO["openrouter"], service=service))
+        return service.base
+    return at
+
+
+@pytest.mark.parametrize("language", ["en", "th"])
+async def test_a_server_at_home_is_found_wanting_and_found_again(page, language):
+    n, p = await page(language)
+    async with StandIn("localai") as s:
+        await p.click("[data-key=change]")
+        await p.click(".ways button >> nth=3")
+        await p.wait_for_selector(".wish input:focus")
+        await n.d.type("127.0.0.1:1")                                       # nobody is there
+        await n.d.key("Return")
+        await p.wait_for_selector(".trouble")
+        assert await p.input_value(".wish input:focus") == "127.0.0.1:1", "that is what they will want to change"
+        await kept(n, f"whole-voice-{language}-1-nobody-there")
+        await p.fill(".wish input >> nth=0", s.address.removeprefix("http://").removesuffix("/v1"))
+        await p.click(".ends .accent")
+        await p.wait_for_selector(".used:has-text('127.0.0.1:%d')" % s.port)
+        assert n.app.settings["hearing"]["way"] == "other" and n.app.settings["hearing"]["of"]["other"]["address"] == s.address
+        assert "ล้างแค่ช์ในครม" in await p.inner_text(".hint.good") and not await p.locator(".card").count(), "the page says how it went"
+        await kept(n, f"whole-voice-{language}-2-connected")
+    # they switch that computer off, and go on talking
+    for _ in range(3):
+        assert await n.app.hearing.ask(SOUND, "เปิดเมลของอะนัน") is None
+    await p.wait_for_selector(".used .problem")
+    assert await p.locator(".used .problem.calm").count() == 1 and not await p.is_visible(".hint.good"), "that it once worked is no news any more"
+    await kept(n, f"whole-voice-{language}-3-silent")
+    # on again, at the same address
+    async with StandIn("localai") as s:
+        await p.click("[data-key=renew]")
+        await p.wait_for_selector(".trouble")
+        await p.fill(".wish input >> nth=0", f"127.0.0.1:{s.port}")
+        await p.click(".ends .accent")
+        await p.wait_for_selector(".used:has-text('127.0.0.1:%d')" % s.port)
+        assert not await p.locator(".used .problem").count()
+        # and back to ours
+        await p.click("[data-key=change]")
+        await p.click(".ways button >> nth=0")
+        await n.d.until(lambda: n.app.settings["hearing"]["way"] == "own")
+        await p.wait_for_selector(".used:has-text('%s')" % ("Khubin's own" if language == "en" else "ของคู่บินเอง").replace("'", "\\'"))
+        assert not await p.locator(".card").count()
+
+
+async def test_a_key_that_is_wrong_a_model_that_is_gone_and_what_it_has_cost(page, openrouter):
+    n, p = await page()
+    async with StandIn("openrouter", key=KEY, says="open the mail of Anan") as s:
+        base = openrouter(s)
+        await p.click("[data-key=change]")
+        await p.click(".ways button >> nth=1")
+        await p.click("button:has-text('Open the page for keys')")
+        await n.d.until(lambda: n.pages == ["https://openrouter.ai/settings/keys"])
+        await p.fill(".wish input", "sk-or-v1-wrong")
+        await p.press(".wish input", "Enter")
+        await p.wait_for_selector(".trouble")
+        assert "does not accept this key" in await p.inner_text(".trouble") and await p.input_value(".wish input") == "sk-or-v1-wrong"
+        s.trouble = [Trouble(404, {"error": {"message": "No endpoints found for microsoft/mai-transcribe-2.5.", "code": 404}})]
+        await p.fill(".wish input", KEY)
+        await p.press(".wish input", "Enter")
+        await p.click(".few button:has-text('microsoft/mai-transcribe-2')")
+        await p.wait_for_selector(".used:has-text('OpenRouter')")
+        assert n.app.settings["hearing"]["of"]["openrouter"]["model"] == "microsoft/mai-transcribe-2" and host.secret_get(f"speech {base}") == KEY
+        assert KEY not in await p.evaluate("JSON.stringify(S)") + json.dumps(n.app.settings.all()), "it goes to where keys are kept, and never comes back"
+        await p.click("button[role=radio]:has-text('elevenlabs/scribe-v3')")
+        await n.d.until(lambda: n.app.settings["hearing"]["of"]["openrouter"]["model"] == "elevenlabs/scribe-v3")
+        await p.wait_for_selector(".used:has-text('ElevenLabs')")            # where the sound goes now
+        assert await n.app.hearing.ask(SOUND * 3, "open the mail of anan") == "open the mail of Anan"
+        n.app.hearing.tell()
+        await n.d.until(lambda: n.app.hearing.told()["ways"][1]["spent"]["month"] > 0)
+        await kept(n, "whole-voice-en-4-openrouter")
+        await p.click("[data-key=change]")
+        await p.click(".used button")
+        await p.click(".used .danger")
+        await n.d.until(lambda: n.app.settings["hearing"]["way"] == "own")
+        assert not host.secret_get(f"speech {base}")
+
+
+async def test_the_key_of_the_ai_is_enough_for_one_click(page, openrouter):
+    n, p = await page()
+    async with StandIn("openrouter", key=KEY) as s:
+        host.secret_put(f"service {openrouter(s)}", KEY)
+        n.app.hearing.do({"do": "look"})
+        await p.click("[data-key=change]")
+        await p.click(".ways button:has-text('one click')")
+        await p.wait_for_selector(".used:has-text('OpenRouter')")
+        assert n.app.settings["hearing"]["way"] == "openrouter" and not await p.locator(".card").count()
+        await p.click("[data-key=change]")
+        await p.click(".used button")
+        await p.click(".used .danger")
+        await n.d.until(lambda: n.app.settings["hearing"]["way"] == "own")
+        assert host.secret_get(f"service {openrouter(s)}") == KEY, "the AI still needs it"

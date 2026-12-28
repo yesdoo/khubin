@@ -245,9 +245,10 @@ class First:
         return step
 
     def _way(self, f: Facts) -> Way | None:
-        """The one whose page is open: they have opened it, or it was tried with one click and wants something more."""
-        id = self.way or (self.candidate if f.trouble or f.choices else "")
-        return next((w for w in self.ways if w.id == id and w.own_page), None)
+        """The one whose page is open: they have opened it, or it was tried with one click and wants something more. Not when it was taken, and has trouble
+        only now: then nobody has asked for its page."""
+        wants_more = bool(f.trouble or f.choices) and self.candidate != f.hearing.get("way")
+        return next((w for w in self.ways if w.id == (self.way or wants_more and self.candidate) and w.own_page), None)
 
     def _has(self, f: Facts) -> list[tuple[str, bool]]:
         out = [("ai", f.ai)]
