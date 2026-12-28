@@ -601,7 +601,7 @@ class World:
         self.numbers, self.places = itertools.count(1), itertools.count(1)
         self.words, self.air, self.at, self.mouth_free, self.breaks, self.changed = {}, {}, 0, 0.0, [], []
         self.locked, self.behind, self.slept = False, False, 0.0        # behind: the microphone is closed because of the lock
-        self.good = {9}                                 # the ports of those who have passed the test sentence
+        self.good = {9}                                 # the ports of those who have passed the test sentence and whom they have not left since
         self.judge = Judge(self)
 
     def tell(self, who, *what):
@@ -820,6 +820,7 @@ class World:
                 self.ears.helper.die()
             elif x < .5 and self.service:
                 own = app.settings["hearing"]["way"] == "own"
+                self.good |= {9}
                 app.change("hearing", self.chosen if own else {"way": "own", "of": self.chosen["of"]})
                 self.tell("world", "another one listens:", app.settings["hearing"]["way"])
             elif x < .6:
@@ -835,6 +836,8 @@ class World:
             elif self.service:
                 do = r.choice(["connect", "connect", "disconnect", "look"])
                 self.tell("world", "in the settings:", do)
+                if do == "disconnect":
+                    self.good.clear()
                 app.hearing.do({"do": do, "way": "other", "address": f"http://127.0.0.1:{r.randrange(9, 14)}", "key": "", "model": "m"})
 
     def lose_the_sentence(self):
