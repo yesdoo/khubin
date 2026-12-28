@@ -436,6 +436,7 @@ async def test_three_hundred_events_in_any_order_leave_a_bar_that_works(ui):
             ("unmark", {}), ("pointer", {"x": 100, "y": r.choice([5, "a"]), "kind": "click"}), ("usage", {"used": r.choice([None, 0.5, "x"])}), ("nonsense", {})])
         ui.cast(event, **p)
         await asyncio.sleep(r.choice([0, 0, 0.01, 0.04]))
+    await asyncio.sleep(1)                              # what was said just before a question stays until it has been read, also when the bar is put away
     ui.cast("settings", values={**VALUES, "language": "en"}, options=OPTIONS, open=False)
     ui.cast("mic", on=False, available=True)
     ui.cast("state", state="idle")
