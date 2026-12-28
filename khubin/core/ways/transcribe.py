@@ -28,7 +28,7 @@ import aiohttp
 from .. import quick
 from . import openai_protocol as openai
 from .net import at_home, tidy, trusted, way_out
-from .openai_protocol import CONNECT, IDLE, Service, ServiceError, explain, named_price, service_for
+from .openai_protocol import CONNECT, IDLE, Service, ServiceError, explain, is_name, named_price, service_for
 
 RATE = 32_000                   # bytes of sound in a second
 KEEP_AT_HOME = 4                # seconds: most programs at home hang up after 5 without a question, and to call them again takes a thousandth
@@ -90,10 +90,10 @@ def hears(model: Mapping[str, Any]) -> bool | None:
 
 def that_hear(models: list[Any], sure: bool = False) -> list[str]:
     """Those that turn speech into words; when none is known to, and nobody has to be sure, those of which nobody knows it. Without the models that Ollama runs
-    on servers of its maker: with them the sound would leave the house. And without what is no name: the page shows them, and the settings remember one."""
+    on servers of its maker: with them the sound would leave the house."""
     found: dict[str, bool | None] = {}
     for m in models:
-        if isinstance(m, dict) and isinstance(name := m.get("id") or m.get("name"), str) and len(name) <= 200 and name.isprintable() and not m.get("remote_host"):
+        if isinstance(m, dict) and is_name(name := m.get("id") or m.get("name")) and not m.get("remote_host"):
             found[name] = said if (said := hears(m)) is not None else False if SPEAKS.search(name) else True if BY_NAME.search(name) else None
     return (sorted(n for n, h in found.items() if h) or sorted(n for n, h in found.items() if h is None and not sure))[:MOST_MODELS]
 

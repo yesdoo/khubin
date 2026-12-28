@@ -1088,4 +1088,10 @@ async def listed(service: Service, key: str = "") -> dict[str, bool]:
             raise e.worded(service)
         except (aiohttp.ClientError, OSError) as e:
             raise _line_error(e, service).worded(service) from e
-    return {m["id"]: _sees(m) for m in models if isinstance(m, dict) and m.get("id")}
+    return {m["id"]: _sees(m) for m in models if isinstance(m, dict) and is_name(m.get("id"))}
+
+
+def is_name(name: Any) -> bool:
+    """Could it be that of a model? The page shows it, and the settings remember it: no mark that makes it look like another, and no half of an emoji, which
+    breaks the message to the page."""
+    return isinstance(name, str) and 0 < len(name) <= 200 and name.isprintable()

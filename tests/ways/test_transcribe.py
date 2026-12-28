@@ -74,8 +74,8 @@ def test_who_of_them_hears():
     mixed = [{"id": "tts-1"}, {"id": "whisper-1"}, {"id": "gpt-x"}, {"id": "gemini-asr"}, {"id": "kokoro"}, 5, {"id": None}]
     assert that_hear(mixed) == ["gemini-asr", "whisper-1"] and that_hear([{"id": "b"}, {"id": "a"}, {"id": "tts-1"}]) == ["a", "b"]
     assert that_hear([{"id": "b"}], sure=True) == [], "what we offer by ourselves has to be able to hear"
-    odd = ["", "whisper\u202egnp.exe", "whisper\n1", "whisper-" + "x" * 900_000, *(f"whisper-{i}" for i in range(50_000))]
-    assert len(that_hear([{"id": x} for x in odd])) == transcribe.MOST_MODELS and that_hear([{"id": x} for x in odd[:4]]) == [], "nothing that nobody could choose"
+    odd = ["", "whisper\u202egnp.exe", "whisper\n1", "whisper-\ud83d", "whisper-" + "x" * 900_000, *(f"whisper-{i}" for i in range(50_000))]
+    assert len(that_hear([{"id": x} for x in odd])) == transcribe.MOST_MODELS and that_hear([{"id": x} for x in odd[:5]]) == [], "nothing that nobody could choose"
 
 
 # ---------------------------------------------------------------- the question and the answer
