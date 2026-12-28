@@ -492,6 +492,19 @@ async def test_without_motion_the_dots_stand_still():
         await p.stop()
 
 
+async def test_without_motion_nobody_reads_how_far_an_attempt_is():
+    """A third of the line, which should run to and fro, stood still as if a third were done."""
+    async with chrome() as b:
+        p = await opened(lambda: InChrome(b), "settings")
+        p.send("settings", values=DEFAULTS, options={"mics": []})
+        who_hears(p, "connecting")
+        await section(p, "voice")
+        for motion, share in (("no-preference", 0.3), ("reduce", 1)):
+            await p.page.emulate_media(reduced_motion=motion)
+            assert await p.js("$('.loading .meter i').offsetWidth / $('.loading .meter').offsetWidth") == pytest.approx(share, abs=0.02)
+        await p.stop()
+
+
 async def test_an_answer_by_voice_is_shown_while_it_is_worked_on(bar):
     """The question stays open meanwhile. Nothing told them that they had been heard."""
     listens(bar)

@@ -36,6 +36,7 @@
 .loading .meter i { background: var(--accent); }
 .loading .meter.open i { width: 30%; animation: to-and-fro 1.6s ease-in-out infinite alternate; }
 @keyframes to-and-fro { to { transform: translateX(233%); } }
+@media (prefers-reduced-motion: reduce) { .loading .meter.open i { width: 100%; opacity: .5; } }        /* a third of it that stands still says that a third is done */
 
 .has { margin-top: 20px; display: grid; gap: 6px; }
 .has div { display: flex; align-items: center; gap: 10px; }
