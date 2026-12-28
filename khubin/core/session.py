@@ -37,6 +37,7 @@ PICTURE = (1456, 819)
 DRAFT_HOLD = 4.0                # while the person types into our bar, keep our hands still for this long after each letter
 SENTENCE_LOST = 5               # seconds without a sound from the ears before half a sentence counts as a whole one
 TO_FINISH = 30                  # seconds from the last word or letter of somebody who has begun to answer, however short they have set the time for it
+FIRST_WORDS = 0.25, 5           # seconds between which a slow computer may not know yet what they have begun to say. Later it is music, or a machine
 LEFT = 330                      # seconds without a voice or an answer after which nobody seems to be there any more
 # Kinds that need a clear word when they are answered aloud: "ได้" may have been meant for somebody else in the room.
 CLEAR_WORD = {"pay", "command", "answer", "power", "account", "step"}
@@ -74,6 +75,7 @@ class Session:
         self._runner: asyncio.Task | None = None
         self._turn: asyncio.Task | None = None
         self._card: Card | None = None
+        self.agreed = ""                                # the question that has just got a yes, until the step is done
         self._allowing: asyncio.Task | None = None      # the system is asked to let the person allow us something
         self._resumed = asyncio.Event()
         self._ids = itertools.count(1)
@@ -85,7 +87,8 @@ class Session:
         self._answered_at = 0.0                         # when a question of ours was answered last
         self._sentence_at = 0.0                         # when the sentence that is being spoken began, 0 between two
         self._half = ""                                 # what was heard so far of the sentence that is being spoken
-        self._heard_stop = False                        # that sentence began with "stop"
+        self._heard_stop = ""                           # that sentence began with "stop": its words when it stopped us
+        self._objects = False                           # ... or with "no" or "wait"
         self._deaf_to_rest = False                      # they have pressed stop in the middle of it: the rest is over too
         self._fold: asyncio.TimerHandle | None = None
         self._marks = False
@@ -96,6 +99,11 @@ class Session:
     @property
     def busy(self) -> bool:
         return self.task is not None and self.task.outcome is None
+
+    @property
+    def begun_early(self) -> bool:
+        """What runs has begun with a sentence that they are still saying. The AI has its words so far, and until its end only what can be undone is done."""
+        return self.busy and not self.task.committed.is_set()
 
     @property
     def at_work(self) -> bool:
@@ -193,11 +201,11 @@ class Session:
             self._first_what_was_said()
         if not (at and self._draft_at > at):            # otherwise they have begun to write since they said it
             self._draft_at, self._submitted_at = 0.0, time.monotonic()
-        word = quick.word_for(text, self._question_kind)
+        word = self._word_for(text, spoken)
         if word == "murmur" or spoken and quick.only_polite(text) and self._question_kind != "ask":
             return
-        if 0 < at < self._answered_at and quick.word_for(text) == "yes":
-            return                                      # while a service listened to it they have pressed the button as well
+        if spoken and 0 < self._sentence_at < self._answered_at and quick.word_for(text) == "yes":
+            return                                      # before its end was there they have pressed the button as well
         if word == "mute" and self.mic_on:
             self.mic(False)
             return
@@ -220,6 +228,16 @@ class Session:
         else:
             self._begin(Said(text, spoken), plain="" if own else text)      # what only a service has heard presses no key: the guard has to see it
 
+    @property
+    def _too_soon(self) -> bool:
+        """They have begun with the present sentence before they could see the question: it is no answer to it."""
+        return self._card is not None and 0 < self._sentence_at < self._card.opened
+
+    def _word_for(self, text: str, spoken: bool) -> str | None:
+        """What we understand of it ourselves. "Enough" answers a question of the AI, but only one that they have seen: before it, it is a stop."""
+        kind = self._question_kind
+        return quick.word_for(text, "" if kind == "ask" and spoken and self._too_soon else kind)
+
     def _first_what_was_said(self) -> None:
         """They write something while a service still listens to what they have said before. When that was the answer to a question of the AI, this comes
         on top of it: "to Anan", and then "no, to Malee"."""
@@ -234,6 +252,9 @@ class Session:
         card, kind = self._card, self._question_kind
         if card.answer.done() or not self.busy:
             return False                                # it has its answer, or was stopped, and is about to close: this is something new
+        too_soon = spoken and self._too_soon
+        if card.kind != "confirm" and too_soon and word != "stop":
+            return word in ("yes", "resume")
         if card.kind == "ask" and word != "stop":
             self.reply(card.id, text)
             return True
@@ -248,8 +269,8 @@ class Session:
         to_all = bool(card.shown.get("offer_all")) and quick.yes_to_all(text, kind)
         if word != "yes" and not to_all:
             return False
-        if cut or spoken and 0 < self._sentence_at < card.opened:
-            return True                                 # "ส่งเลย ... เดี๋ยว" without its end, or begun before they could see the question
+        if cut or too_soon:
+            return True                                 # cut: "ส่งเลย ... เดี๋ยว" without its end
         if spoken and (kind in CLEAR_WORD and not quick.is_clear_yes(text, kind) or own and kind != "long"):       # own: one of two has heard no yes
             self.ui.cast("say", text=self.tr("say_clearly"))
             return True
@@ -264,7 +285,10 @@ class Session:
         elif self._card and self._card.kind == "confirm":
             t.notes.append("The step that was waiting for a yes was not carried out, because the person said something new. "
                            "If they only asked something about it, answer with say and write the step again in the same answer.")
+        elif self._question_kind == "ask" and not self._card.answer.done():
+            t.notes.append("They had begun to say this before they could see your question. If it is no answer to it, ask again.")
         self.guard.new_instruction()
+        t.asked_at = t.turns                            # nobody has to ask whether to go on: they have just said how
         t.said.append(said)
         t.committed.set()
         self._unpause()
@@ -275,7 +299,7 @@ class Session:
         self._unpause()
         self.unmark()
         self.guard.new_request()
-        t = Task([said], n=next(self._ids), asked_again_at=self.settings["go_on_after"], notes=list(self.aside))
+        t = Task([said], n=next(self._ids), notes=list(self.aside))
         if said.finished:
             t.committed.set()
         self.show(THINKING, self.tr("looking"))
@@ -299,7 +323,7 @@ class Session:
         if kind == "start" or not self._sentence_at:
             if kind == "start":
                 self._sentence_ends_here()              # the end of the one before got lost with ears that have crashed
-            self._heard_stop = self._deaf_to_rest = False
+            self._heard_stop, self._deaf_to_rest, self._objects = "", False, False
             self._sentence_at, self._half = at, ""
         if kind == "start":
             if self.mic_on and not self.busy and not self._card and self.state in (IDLE, DONE):
@@ -313,18 +337,16 @@ class Session:
             self._sentence_at, self._half = 0.0, ""
 
     def _heard(self, kind: str, text: str, cut: bool, own: str, at: float) -> None:
-        word = quick.word_for(text, self._question_kind)
-        if self._heard_stop:                            # the rest of a sentence that already stopped us
-            if kind == "final":
-                self._heard_stop = False
-                if word != "stop":
-                    self.submit(text, True, cut, own, at)       # "หยุด เอาอันล่างแทน"
+        word = self._word_for(text, True)
+        if word == "stop" and (self.busy or self._card) and (kind != "final" or self._heard_stop) and text != self._heard_stop:
+            self.stop(aloud=True)
+            self._heard_stop = text
+        elif self._heard_stop:                          # the rest of a sentence that already stopped us
+            if kind == "final" and word != "stop":
+                self.submit(text, True, cut, own, at)   # "หยุด เอาอันล่างแทน"
         elif kind == "partial":
-            if (self.busy or self._card) and word == "stop":
-                self.stop(aloud=True)
-                self._heard_stop = True
-            elif self.busy and word in ("pause", "no"):
-                self._draft_at = time.monotonic()       # keep the hands still until the sentence is over
+            if self.busy and (self._objects or word in ("pause", "no")):
+                self._objects, self._draft_at = True, time.monotonic()      # keep the hands still until the sentence is over
         elif kind == "pause":
             self._heard_part(text)
         elif kind == "final":
@@ -336,6 +358,8 @@ class Session:
         if not self.settings["start_early"] or self._card or self.paused or quick.word_for(text) or quick.match(text) or quick.depends_on_program(text):
             return
         if not self.busy:
+            if half := self._half_told():
+                self._tell_again(half)
             self._begin(Said(text, spoken=True, finished=False))
         elif not t.committed.is_set() and t.said[-1].text != text:
             t.said[-1] = Said(text, spoken=True, finished=False)
@@ -343,7 +367,7 @@ class Session:
 
     def _heard_all(self, text: str, cut: bool, own: str, at: float) -> None:
         t = self.task
-        if self.busy and not t.committed.is_set():
+        if self.begun_early:
             self._unpause()                             # they have pointed at something while they spoke; now it is for us to act
             if quick.word_for(text) == "stop":
                 self.stop(aloud=True)
@@ -354,7 +378,24 @@ class Session:
                 t.committed.set()
                 self._break_off()
             return
+        if half := self._half_told():
+            if half.text == text and (self.busy or t.outcome[0] == "done"):
+                half.finished = True
+                return
+            if self.busy:
+                t.said.remove(half)
+            else:
+                self._tell_again(half)
         self.submit(text, True, cut, own, at)
+
+    def _half_told(self) -> Said | None:
+        """What the AI has of a sentence that they are still saying. They have written something in the middle of it, and the request went on without its end."""
+        return next((x for x in self.task.said if not x.finished), None) if self.task else None
+
+    def _tell_again(self, half: Said) -> None:
+        """That request is over by now, so the sentence is another one: the AI has to hear why its beginning comes once more."""
+        half.finished = True
+        self.aside.append(f"What comes now was still being said when the last request ended. That had begun with its first words: {half.text}")
 
     def drafting(self, on: bool) -> None:
         """The person is writing in our bar. Word of it may arrive just after what they wrote; then it is old news."""
@@ -377,6 +418,7 @@ class Session:
             self.muted = not on
         self._voice_at = time.monotonic()
         self.ears.cast("listen", on=on, source=source, mic=self.settings["mic"], dropped=dropped)
+        self.second.settle()
         self.tell_mic()
         if self.paused and self.state == PAUSED:
             self._say_paused()
@@ -399,8 +441,10 @@ class Session:
 
     def _sentence_ends_here(self) -> None:
         """The ears were restarted in the middle of it: what was heard counts."""
-        if self.busy and not self.task.committed.is_set():
+        if self.begun_early:
             self._complete_as_heard()
+        for said in self.task.said if self.task else ():
+            said.finished = True
 
     def _complete_as_heard(self) -> None:
         t = self.task
@@ -413,8 +457,8 @@ class Session:
     def stop(self, aloud: bool = False) -> None:
         """Stop everything, now. aloud: they said so; whatever else they say in that sentence still counts."""
         self.second.flush()                             # what they have said before is over with it, although a service still listens to it
-        self._voice_at = time.monotonic()
-        self._deaf_to_rest = not aloud and bool(self._half or self._sentence_at and not self.mic_on)
+        now = self._voice_at = time.monotonic()
+        self._deaf_to_rest = not aloud and bool(self._half or self._sentence_at and (not self.mic_on or FIRST_WORDS[0] < now - self._sentence_at < FIRST_WORDS[1]))
         if self._deaf_to_rest:
             self.ui.cast("transcript", text="", final=True)         # the words that are shown are called off
         t = self.task
@@ -507,7 +551,7 @@ class Session:
     # ================================================================ a request, from its first word to its end
 
     def _run(self, t: Task, plain: str = "") -> None:
-        self.task, self.trouble_code = t, ""
+        self.task, self.trouble_code, self.agreed = t, "", ""
         self._runner = asyncio.create_task(self._work(t, plain), name=f"request-{t.n}")
         # As a callback and not inside _work: a request that is stopped before it has begun must end properly too.
         self._runner.add_done_callback(lambda _: self._finish(t))
@@ -524,8 +568,8 @@ class Session:
                 if self.paused:
                     await self._until_resumed()
                     continue
-                if t.turns >= t.asked_again_at:
-                    t.asked_again_at += self.settings["go_on_after"]
+                if t.turns - t.asked_at >= self.settings["go_on_after"]:
+                    t.asked_at = t.turns
                     if not await self.confirm(t, Ask("long", "")):
                         t.outcome = t.outcome or ("stopped", "")
                         break
@@ -679,8 +723,13 @@ class Session:
 
     def answer(self, id_: str, yes: bool | None, all_: bool = False) -> None:
         """yes: None when a phone showed the question and nobody answered it in time."""
-        if self._card and self._card.id == id_ and self._card.kind == "confirm":
+        if self._card and self._card.id == id_ and self._card.kind == "confirm" and not self._card.answer.done():
             self._settle_card("all" if yes and all_ else yes)
+        elif yes is False and id_ == self.agreed and self.busy:
+            self.agreed = ""
+            self.task.notes.append("The person has taken back their yes before the step was carried out. Do not take it.")
+            self.guard.new_instruction()
+            self._break_off()
 
     def reply(self, id_: str, text: str) -> None:
         self._first_what_was_said()
@@ -700,6 +749,7 @@ class Session:
         if not self._card.answer.done():
             self._card.answer.set_result(value)
             self._answered_at = time.monotonic()
+            self.agreed = self._card.id if value and self._question_kind not in ("ask", "guide", "long") else ""
 
     async def _answer_to(self, card: Card, countdown: float | None = None) -> Any:
         """The person's answer, None when nobody gave one. A countdown ends in a yes by itself, but not once they have begun
@@ -728,7 +778,8 @@ class Session:
         placed = a is not None and a.x is not None
         if placed:
             await self.hands.remember(a, frame, t.gen)
-        await self.hands_off(writing=False)             # what they had said before the question was there is no answer to it
+        if a:                                           # whether to go on is only asked when nothing waits, see _work
+            await self.hands_off(writing=False)         # what they had said before the question was there is no answer to it
         wait = None
         if self.settings["confirm"] == "countdown" and ask.kind == "send" and (not placed or MESSAGE.fullmatch(clean(ask.name))):
             wait = self.settings["countdown_s"]         # only for messages; the rest always needs a word
@@ -749,6 +800,7 @@ class Session:
         if yes is None:
             t.outcome = ("stopped", self.tr("no_answer"))       # nobody is there; do not wait all night
         elif yes:
+            self.agreed = card.id if a else ""          # also when a countdown has run out
             t.confirmed[ask.kind] = seen + 1
             ask.shown, ask.at = f"{detail}\n{note}", (a.x, a.y) if placed else None
             self.guard.agree(ask, all_=yes == "all")

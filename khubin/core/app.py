@@ -25,6 +25,7 @@ from .hearing import Hearing
 from .mind import Mind
 from .models import Models
 from .prompt import system_prompt
+from .second import USUAL
 from .session import PICTURE, Session
 from .settings import Settings
 from .texts import tr
@@ -392,6 +393,7 @@ class App:
         here = self.mic_source == "mic"                 # who speaks into a phone does not see the window of the start
         if event == "final" and here and self.welcome.heard(p.get("text", "")):
             self.ui.cast("transcript", text=p.get("text", ""), final=True)
+            self.second.hear("final")                   # for the session that sentence is over too, and there was nothing in it
         elif event == "level":
             self.ui.cast("level", v=p.get("v", 0))
         elif event == "speech_start":
@@ -416,9 +418,9 @@ class App:
                 self._listen_if_wanted()
 
     def _tune(self) -> None:
-        """How the ears listen, and whether the sound is wanted too: only a service needs that."""
+        """How the ears listen, and whether the sound is wanted too: only a service needs that. A later end of a sentence is waited for in second.py."""
         s = self.settings
-        tune = {"end_ms": round(1000 * s["sentence_end_s"]), "sense": s["sensitivity"], "sound": self.hearing.elsewhere}
+        tune = {"end_ms": round(1000 * min(s["sentence_end_s"], USUAL)), "sense": s["sensitivity"], "sound": self.hearing.elsewhere}
         if tune != self._tuned and self.ears.cast("tune", **tune):
             self._tuned = tune
 

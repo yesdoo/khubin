@@ -53,7 +53,7 @@ class World(fakes.World):
         else:
             self.s.second.hear(kind, text=own, **p)
 
-    async def say(self, own, really=None, *, partial=True, upto="final", pace=.3, end=.608, **p):
+    async def say(self, own, really=None, *, partial=True, upto="final", pace=.3, **p):
         """own: what our recogniser makes of it. really: what was said."""
         self.tell("start")
         words = own.split(" ")
@@ -64,7 +64,7 @@ class World(fakes.World):
         await asyncio.sleep(.256)
         self.tell("pause", own, really, **p)
         if upto == "final":
-            await asyncio.sleep(end - .256)
+            await asyncio.sleep(.352)
             self.tell("final", own, new=False, **p)
 
     @property
@@ -291,6 +291,23 @@ def test_the_hand_that_takes_over_comes_after_what_was_said(tmp_path, hand):
     scene(tmp_path, script, lambda text: CLICKS, slow=8.0, per_line=.01)
 
 
+def test_a_mere_movement_of_the_mouse_changes_nothing_about_what_was_said(tmp_path):
+    """It waits for the service, and then the AI goes on with its words, although the mouse has been touched meanwhile."""
+    async def script(w):
+        w.driver.act_time = .25
+        w.s.submit("tick them all")
+        await w.until(lambda: len(w.driver.acts) > 1, 10)
+        await w.say("take the glue ones first", "take the blue ones first")
+        await asyncio.sleep(1)
+        w.s.takeover("move")
+        did = len(w.driver.acts)
+        await asyncio.sleep(1)
+        assert w.s.paused and w.s.second.waiting and len(w.driver.acts) == did
+        await asyncio.sleep(4)
+        assert not w.s.paused and w.told[-1] == "take the blue ones first" and len(w.driver.acts) > did
+    scene(tmp_path, script, lambda text: CLICKS, slow=4.0, per_line=.01)
+
+
 def test_no_step_is_taken_while_the_service_still_listens(tmp_path):
     """"Not that one, not that one there, the one below": the hands went on with the wrong ones."""
     async def script(w):
@@ -424,6 +441,25 @@ def test_a_hand_that_takes_over_before_keep_going_is_asked_stays_in_charge(tmp_p
     scene(tmp_path, script, lambda text: "look\n", slow=5.0, first_delay=1.0)
 
 
+@pytest.mark.parametrize("how", ["said", "said to a service", "typed"])
+def test_who_has_just_said_what_to_do_is_not_asked_whether_to_go_on(tmp_path, how):
+    """The question came up right behind their words, and the "no" with which the next sentence began ended all of it."""
+    async def script(w):
+        w.elsewhere = how == "said to a service"
+        w.settings._v["go_on_after"] = 5
+        w.s.submit("sort all files")
+        await w.until(lambda: w.s.task.turns == 5, 10)
+        if how == "typed":
+            w.s.submit("the old ones too")
+        else:
+            await w.say("the old ones too", pace=.1)
+        await w.until(lambda: len(w.told) == 2, 9)
+        since = w.s.task.turns
+        await w.until(lambda: w.cards, 20)
+        assert w.s.task.turns == since + 5
+    scene(tmp_path, script, lambda text: "look\n", slow=3.0, first_delay=1.2)
+
+
 @pytest.mark.parametrize("by", ["itself", "the button"])
 def test_nothing_is_sent_without_what_they_have_just_said(tmp_path, by):
     """"Attach the budget too", and then the countdown ran out, or they pressed the button and believed that they had been heard."""
@@ -490,13 +526,14 @@ def test_no_question_is_asked_while_a_service_listens_to_what_may_make_it_needle
     scene(tmp_path, script, lambda text: 'click 7 7 "Attach"\nclick 5 5 "Send"\nlook\n' if "budget" in text else SEND, slow=7.0, first_delay=2.0)
 
 
-def test_an_answer_in_the_last_seconds_is_an_answer(tmp_path):
+@pytest.mark.parametrize("wait", [30, 300])
+def test_an_answer_in_the_last_seconds_is_an_answer(tmp_path, wait):
     """"Not done, because nobody answered" stood there, and then the answer became a request of its own."""
     async def script(w):
-        w.settings.set("answer_wait_s", 30)
+        w.settings.set("answer_wait_s", wait)
         w.s.submit("send the report")
         await w.until(lambda: w.s.card_info, 10)
-        await asyncio.sleep(27)
+        await asyncio.sleep(wait - 3)
         await w.say("to Anan from accounting")
         assert (await w.finished(20))["result"] == "done" and len(w.begun) == 1
     scene(tmp_path, script, lambda text: 'done "sent"\n' if "Anan" in text else 'ask "To whom?"\n', slow=7.0)
@@ -638,10 +675,487 @@ def test_an_answer_in_plain_words_waits_for_the_end_of_the_sentence(tmp_path, ou
     """They let a sentence end after 3 s only. The AI answered after 1.5 s, the request was over, and with the end of the sentence it began again."""
     async def script(w):
         w.elsewhere = not ours
-        await w.say("what time is it in tokyo", end=3)
-        await asyncio.sleep(5)
+        w.settings.set("sentence_end_s", 3)
+        w.s.mic(True)
+        await w.say("what time is it in tokyo")
+        await asyncio.sleep(2)
+        assert w.s.busy and len(w.asked) == 1, "it may go on with: and in London"
+        await asyncio.sleep(2)
         assert len(w.asked) == len(w.begun) == 1 and [p["text"] for p in w.of("task")] == ["Nine o'clock."]
     scene(tmp_path, script, lambda text: "Nine o'clock.\n", slow=.2, first_delay=1.2)
+
+
+# ---------------------------------------------------------------- a sentence that ends later than the ears end it
+
+
+BOTH = pytest.mark.parametrize("ours", [True, False], ids=["ours", "a service"])
+
+
+def late(w, ours=True):
+    w.elsewhere = not ours
+    w.settings.set("sentence_end_s", 3)
+    w.s.mic(True)
+
+
+@BOTH
+@pytest.mark.parametrize("early", [True, False])
+@pytest.mark.parametrize("gap", [.3, 2.2])
+def test_who_goes_on_in_time_says_one_sentence(tmp_path, ours, early, gap):
+    async def script(w):
+        late(w, ours)
+        w.settings.set("start_early", early)
+        await w.say("open the male", "open the mail")
+        await asyncio.sleep(gap)
+        await w.say("and answer it", "and answer them")
+        await asyncio.sleep(gap)
+        await w.say("then close it")
+        said = w.t
+        await w.until(lambda: w.s.task and w.s.task.committed.is_set(), 9)
+        assert 2.3 < w.t - said < 2.5 and len(w.begun) == 1
+        assert w.told == ["open the male and answer it then close it" if ours else "open the mail and answer them then close it"]
+        assert len(w.questions) == (0 if ours else 3), "the last one was about all of it"
+        await w.finished(20)
+    scene(tmp_path, script, lambda text: 'open "x"\nlook\n' if "may still be talking" in text else "done\n", slow=.2, first_delay=.3,
+          hears=lambda really: " ".join(really.replace("\0", " ").split()))
+
+
+@BOTH
+def test_who_goes_on_too_late_says_another_one(tmp_path, ours):
+    async def script(w):
+        late(w, ours)
+        await w.say("open the mail")
+        await asyncio.sleep(2.6)
+        await w.say("and answer it")
+        await asyncio.sleep(5)
+        assert w.told == ["open the mail", "and answer it"]
+    scene(tmp_path, script, lambda text: "wait 30000\ndone\n", slow=.4)
+
+
+def test_a_noise_is_no_rest_of_a_sentence(tmp_path):
+    async def script(w):
+        late(w)
+        await w.say("open the mail")
+        said = w.t
+        while not w.s.task.committed.is_set():
+            await asyncio.sleep(.8)
+            w.tell("start")                             # a hammer: no word comes, however long they wait for one
+        assert 2.3 < w.t - said < 4.8
+        await asyncio.sleep(1)
+        await w.say("close the mail")
+        w.tell("start")
+        w.tell("partial", "uh")
+        w.tell("final", "")                             # it was no word after all
+        await asyncio.sleep(3)
+        assert [b[1] for b in w.begun] == [["open the mail"], ["close the mail"]]
+    scene(tmp_path, script)
+
+
+def test_a_television_has_an_end_too(tmp_path):
+    async def script(w):
+        late(w)
+        for i in range(40):
+            await w.say(f"news {i} and more")
+            await asyncio.sleep(.5)
+        assert len(w.begun) == 2 and 55 < w.begun[1][0] < 70
+    scene(tmp_path, script)
+
+
+@BOTH
+def test_what_runs_does_not_stand_still_for_ever_while_somebody_goes_on_and_on(tmp_path, ours):
+    async def script(w):
+        late(w, ours)
+        w.driver.act_time = .25
+        w.s.submit("tick them all")
+        await w.until(lambda: w.driver.acts, 10)
+        heard = []
+
+        async def speaks():
+            for i in range(12):
+                await w.say(f"news {i} and more")
+                await asyncio.sleep(.5)
+        speaking = asyncio.create_task(speaks())
+        while not speaking.done():
+            await asyncio.sleep(.1)
+            if len(w.told) > len(heard) + 1:
+                heard.append(round(w.t, 1))
+        assert 2 <= len(heard) <= 6 and max(b - a for a, b in zip([0, *heard], heard)) < Z.PATIENCE + 2, heard
+        assert sum(x.count("news") for x in w.told) >= 10 and len(set(" ".join(w.told).split("news"))) == sum(x.count("news") for x in w.told) + 1
+    scene(tmp_path, script, lambda text: CLICKS, per_line=.01, slow=.3, hears=lambda really: " ".join(really.replace("\0", " ").split()))
+
+
+@BOTH
+@pytest.mark.parametrize("early", [True, False])
+def test_a_stop_after_a_silence_is_no_part_of_the_sentence_before(tmp_path, ours, early):
+    """"Take the blue ones", two seconds, "stop": the real recogniser wrote one sentence, nobody understood the stop, and the AI went on."""
+    async def script(w):
+        late(w, ours)
+        w.settings.set("start_early", early)
+        w.driver.act_time = .25
+        w.s.submit("tick them all")
+        await w.until(lambda: len(w.driver.acts) > 1, 10)
+        await w.say("take the blue ones first")
+        await asyncio.sleep(2)
+        w.tell("start")
+        w.tell("partial", "หยุด")
+        did = len(w.driver.acts)
+        assert not w.s.busy
+        w.tell("pause", "หยุด")
+        w.tell("final", "หยุด", new=False)
+        await asyncio.sleep(12)
+        assert len(w.driver.acts) <= did + 1 and not w.s.busy and len(w.begun) == 1
+    scene(tmp_path, script, lambda text: CLICKS, per_line=.01, slow=5)
+
+
+@pytest.mark.parametrize("word,then", [("หยุด", "stopped"), ("เดี๋ยว", "paused")])
+def test_a_stop_that_only_the_service_has_heard_does_not_wait_for_a_late_end(tmp_path, word, then):
+    async def script(w):
+        late(w, ours=False)
+        w.s.submit("tick them all")
+        await w.until(lambda: w.driver.acts, 10)
+        await w.say("ยูส", word)
+        await asyncio.sleep(.5)
+        assert w.s.paused if then == "paused" else not w.s.busy
+    scene(tmp_path, script, lambda text: CLICKS, per_line=.05, slow=.6)
+
+
+@BOTH
+def test_nothing_is_done_with_what_they_have_just_changed(tmp_path, ours):
+    """"Not that one ... the one below", with two seconds between: the hands went on with the wrong ones."""
+    async def script(w):
+        late(w, ours)
+        w.driver.act_time = .25
+        w.s.submit("tick them all")
+        await w.until(lambda: len(w.driver.acts) > 2, 10)
+        await w.say("ไม่ใช่ ไม่ใช่อันนั้น")
+        did = len(w.driver.acts)
+        await asyncio.sleep(2)
+        await w.say("เอาอันล่าง")
+        await w.finished(20)
+        assert len(w.driver.acts) == did + 1 and w.driver.did[-1] == "click 9 9"
+    scene(tmp_path, script, lambda text: 'click 9 9 "second"\ndone\n' if "เอาอันล่าง" in text else CLICKS, slow=.5, per_line=.01)
+
+
+@BOTH
+@pytest.mark.parametrize("by", ["itself", "the button"])
+def test_nothing_is_sent_before_a_change_has_ended(tmp_path, ours, by):
+    async def script(w):
+        late(w, ours)
+        w.settings._v |= {"confirm": "countdown" if by == "itself" else "ask", "countdown_s": 3}
+        w.s.submit("send the mail to Anan")
+        await w.until(lambda: w.cards, 10)
+        await asyncio.sleep(1)
+        await w.say("attach the budget too")
+        await asyncio.sleep(1)
+        if by == "the button":
+            w.s.answer(w.cards[0]["id"], True)
+        await asyncio.sleep(6)
+        assert w.driver.did[0] == "click 7 7"
+    scene(tmp_path, script, lambda text: 'click 7 7 "Attach"\nclick 5 5 "Send"\nlook\n' if "budget" in text else SEND)
+
+
+@BOTH
+@pytest.mark.parametrize("then,sent", [("nothing", 1), ("เดี๋ยว", 0), ("ไม่ใช่", 0), ("the button", 1), ("no by the button", 0)])
+def test_a_yes_may_be_taken_back_until_the_sentence_ends(tmp_path, ours, then, sent):
+    """And whoever presses the button because nothing happens has said it once."""
+    async def script(w):
+        late(w, ours)
+        w.s.submit("send it")
+        await w.until(lambda: w.cards, 10)
+        await w.say("ส่งเลย")
+        await asyncio.sleep(1)
+        assert not w.driver.acts
+        if "button" in then:
+            w.s.answer(w.cards[0]["id"], then == "the button")
+        elif then != "nothing":
+            await w.say(then)
+        await asyncio.sleep(8)
+        assert len(w.driver.acts) == sent and len(w.begun) == 1 and "ส่งเลย" not in w.told
+        assert ("the person said no" in w.asked[-1]) is (then in ("ไม่ใช่", "no by the button")), "and not that they have said yes first"
+    scene(tmp_path, script, lambda text: SEND if "RESULT" not in text else "wait 30000\ndone\n")
+
+
+@BOTH
+@pytest.mark.parametrize("hand", ["button", "key"])
+def test_whoever_takes_over_in_the_silence_stays_in_charge(tmp_path, ours, hand):
+    async def script(w):
+        late(w, ours)
+        w.driver.act_time = .25
+        w.s.submit("tick them all")
+        await w.until(lambda: len(w.driver.acts) > 1, 10)
+        await w.say("take the blue ones first")
+        await asyncio.sleep(1)
+        w.s.takeover(hand)
+        did = len(w.driver.acts)
+        await asyncio.sleep(9)
+        assert w.s.paused and len(w.driver.acts) == did and w.told == ["tick them all", "take the blue ones first"]
+    scene(tmp_path, script, lambda text: CLICKS, per_line=.01, slow=4)
+
+
+@BOTH
+@pytest.mark.parametrize("asked", [True, False])
+def test_what_is_typed_in_the_silence_comes_after_what_was_said(tmp_path, ours, asked):
+    async def script(w):
+        late(w, ours)
+        if asked:
+            w.s.submit("send the report")
+            await w.until(lambda: w.s.card_info, 10)
+        await w.say("to Anan please")
+        await asyncio.sleep(1)
+        w.s.submit("no, to Malee")
+        await asyncio.sleep(9)
+        assert w.told == (["send the report", S.ANSWER + "to Anan please", S.ANSWER + "no, to Malee"] if asked else ["to Anan please", "no, to Malee"])
+    scene(tmp_path, script, lambda text: 'wait 30000\ndone\n' if "Anan" in text else 'ask "To whom?"\n', slow=4)
+
+
+@BOTH
+@pytest.mark.parametrize("how", ["the button", "typed", "while the microphone closes"])
+@pytest.mark.parametrize("rest", [None, "", "and delete"])
+def test_a_stop_in_a_sentence_with_a_silence_is_over_all_of_it(tmp_path, ours, how, rest):
+    """rest: what was known by then of what they said after the silence."""
+    async def script(w):
+        late(w, ours)
+        await w.say("open the report of may")
+        await asyncio.sleep(1)
+        if rest is not None:
+            w.tell("start")
+            await asyncio.sleep(.2)
+            if rest:
+                w.tell("partial", rest)
+        if how == "while the microphone closes":
+            w.s.mic(False)
+        w.s.submit("stop") if how == "typed" else w.s.stop()
+        stopped = w.t
+        if rest is not None:
+            w.tell("pause", "and delete the old ones")
+            w.tell("final", "and delete the old ones", new=False)
+        await asyncio.sleep(12)
+        assert not [b for b in w.begun if b[0] > round(stopped, 2)] and not w.driver.acts and not w.s.busy
+        w.s.mic(True)
+        await w.say("open the calendar")
+        await asyncio.sleep(9)
+        assert w.told == ["open the calendar"]
+    scene(tmp_path, script, slow=4)
+
+
+@BOTH
+def test_who_closes_the_microphone_has_ended_the_sentence(tmp_path, ours):
+    async def script(w):
+        late(w, ours)
+        await w.say("open the mail")
+        w.s.mic(False)
+        await asyncio.sleep(.01 if ours else .3)
+        assert w.s.task.committed.is_set()
+    scene(tmp_path, script, slow=.4)
+
+
+@pytest.mark.parametrize("typed", ["before the end", "after it"])
+def test_a_question_about_both_parts_is_none_about_the_second_one(tmp_path, typed):
+    """They typed something, so the first part went on alone. Its words came once more with those of the second."""
+    async def script(w):
+        late(w, ours=False)
+        await w.say("open the mail")
+        await asyncio.sleep(1)
+        await w.say("and answer it", upto="pause")
+        if typed == "after it":
+            await asyncio.sleep(.352)
+            w.tell("final", "and answer it", new=False)
+            await asyncio.sleep(.1)
+            await w.say("then close it", upto="pause")
+        w.s.submit("in dark mode")
+        w.tell("final", "and answer it" if typed == "before the end" else "then close it", new=False)
+        await asyncio.sleep(12)
+        assert sorted(" ".join(w.told).split()) == sorted(("open the mail and answer it in dark mode" + " then close it" * (typed == "after it")).split())
+    scene(tmp_path, script, lambda text: "wait 30000\ndone\n", slow=3)
+
+
+def test_a_whole_sentence_of_two_parts_waits_behind_nobody_for_nothing(tmp_path):
+    """It still waited for the service when they were in the middle of the next one and typed something: it was gone, without a word."""
+    async def script(w):
+        late(w, ours=False)
+        await w.say("open the mail")
+        await w.say("and answer it")
+        await asyncio.sleep(2.6)
+        await w.say("then close")
+        await asyncio.sleep(.5)
+        w.tell("start")
+        w.tell("partial", "the window")
+        assert w.s.second.waiting and not w.begun
+        w.s.submit("in dark mode")
+        assert w.told == ["open the mail and answer it", "then close", "in dark mode"]
+        w.tell("final", "the window")
+        await asyncio.sleep(9)
+        assert w.told[3:] == ["the window"]
+    scene(tmp_path, script, lambda text: "wait 30000\ndone\n", slow=7.5)
+
+
+# ---------------------------------------------------------------- the session itself, whoever listens
+
+
+def test_a_stop_that_comes_with_the_silence_waits_for_no_end(tmp_path):
+    """A slow computer has the word only after a quarter of a second."""
+    async def script(w):
+        w.elsewhere = False
+        w.s.submit("tick them all")
+        await w.until(lambda: w.driver.acts, 10)
+        await w.say("หยุด", partial=False, upto="pause")
+        assert not w.s.busy
+        w.s.submit("open the calendar")
+        w.tell("final", "หยุด", new=False)
+        assert w.s.busy, "that is the end of the same word"
+        await w.say("หยุด", upto="pause")
+        w.s.submit("open the mail")
+        w.tell("pause", "หยุด หยุด")
+        assert not w.s.busy, "and that is another one"
+    scene(tmp_path, script, lambda text: CLICKS, per_line=.05)
+
+
+@pytest.mark.parametrize("hand", ["the button", "typed"])
+def test_a_stop_is_over_a_sentence_that_a_slow_computer_does_not_know_yet(tmp_path, hand):
+    async def script(w):
+        w.elsewhere = False
+        w.s.mic(True)
+        w.tell("start")
+        await asyncio.sleep(.9)
+        w.s.stop() if hand == "the button" else w.s.submit("stop")
+        await asyncio.sleep(.3)
+        w.tell("pause", "delete everything")
+        w.tell("final", "delete everything", new=False)
+        assert not w.begun
+        await w.say("open the calendar")
+        assert w.told == ["open the calendar"]
+    scene(tmp_path, script)
+
+
+def test_music_in_the_room_makes_nobody_deaf(tmp_path):
+    """For the ears it is a voice without words that goes on and on. They press stop, and what they say then is in the same piece of sound."""
+    async def script(w):
+        w.elsewhere = False
+        w.s.mic(True)
+        w.s.submit("tick them all")
+        w.tell("start")
+        await asyncio.sleep(8)
+        w.s.stop()
+        w.tell("partial", "open the calendar")
+        w.tell("pause", "open the calendar")
+        assert w.told == ["open the calendar"]
+    scene(tmp_path, script, lambda text: CLICKS, per_line=.05)
+
+
+def test_after_a_no_the_hands_are_still_until_the_sentence_is_over(tmp_path):
+    """After four seconds they went on with what the person was still speaking against."""
+    async def script(w):
+        w.elsewhere = False
+        w.driver.act_time = .1
+        w.s.submit("tick them all")
+        await w.until(lambda: len(w.driver.acts) > 2, 10)
+        saying = asyncio.create_task(w.say("ไม่ใช่ อันนั้น เอาอันที่ อยู่ ข้างล่าง ทางขวา", pace=.9))
+        await asyncio.sleep(1.2)
+        did = len(w.driver.acts)
+        await saying
+        assert w.t > 5.9 and len(w.driver.acts) == did
+    scene(tmp_path, script, lambda text: CLICKS, per_line=.01)
+
+
+@pytest.mark.parametrize("asks", ["ask", "guide"])
+@pytest.mark.parametrize("said,then", [("ใช่ ๆ ได้เลย", "open"), ("use the blue one", "told"), ("พอแล้ว", "stopped")])
+def test_what_they_began_to_say_before_a_question_is_no_answer_to_it(tmp_path, asks, said, then):
+    """"Yes, yes, go ahead", to a colleague, and in the middle of it the AI asked whether to accept the terms."""
+    async def script(w):
+        w.elsewhere = False
+        w.s.submit("fill in the form")
+        await asyncio.sleep(.9)
+        await w.say(said, pace=.5)
+        card = w.s.card_info
+        await asyncio.sleep(.5)
+        assert not any(S.ANSWER in x for x in w.told) and card is not None or then == "stopped"
+        if then == "open":
+            assert w.s.card_info == card and w.told == ["fill in the form"]
+        elif then == "told":
+            assert w.told == ["fill in the form", said]
+            await w.until(lambda: len(w.asked) == 2, 9)
+            assert asks == "guide" or "before they could see your question" in w.asked[-1]
+        else:
+            assert not w.s.busy
+    line = {"ask": 'ask "Shall I accept the terms and submit it?"\n', "guide": 'guide 100 200 30 "Accept the terms"\n'}[asks]
+    scene(tmp_path, script, lambda text: line, first_delay=1.1)
+
+
+def test_a_yes_that_was_said_and_pressed_is_one_whoever_listens(tmp_path):
+    async def script(w):
+        w.elsewhere = False
+        w.s.submit("send it")
+        await w.until(lambda: w.cards, 10)
+        await w.say("ส่งเลย", upto="pause")
+        w.s.answer(w.cards[0]["id"], True)              # nothing had happened yet
+        await asyncio.sleep(.352)
+        w.tell("final", "ส่งเลย", new=False)
+        await asyncio.sleep(5)
+        assert w.driver.did == ["click 5 5"] and len(w.begun) == 1 and w.told == ["send it"]
+    scene(tmp_path, script, lambda text: SEND if "RESULT" not in text else "done\n")
+
+
+@pytest.mark.parametrize("later", [0, .05])
+@pytest.mark.parametrize("how", ["said", "pressed", "by itself"])
+def test_a_no_right_behind_a_yes_counts_until_it_is_done(tmp_path, how, later):
+    """The words were understood while their finger was on its way to the other button. A quarter of a second later it was sent."""
+    async def script(w):
+        w.elsewhere = False
+        call = w.driver.call
+
+        async def slow(method, data=None, **p):
+            if method == "settle":
+                await asyncio.sleep(.25)
+            return await call(method, data, **p)
+        w.driver.call = slow
+        w.settings._v |= {"confirm": "countdown" if how == "by itself" else "ask", "countdown_s": 3}
+        w.s.submit("send it")
+        await w.until(lambda: w.cards, 10)
+        if how == "by itself":
+            await w.until(lambda: w.s.agreed, 9)
+        else:
+            await w.say("ส่งเลย") if how == "said" else w.s.answer(w.cards[0]["id"], True)
+        await asyncio.sleep(later)
+        w.s.answer(w.cards[0]["id"], False)
+        await asyncio.sleep(3)
+        assert not w.driver.acts and "taken back their yes" in w.asked[-1]
+        w.s.answer(w.cards[0]["id"], False)
+        assert len(w.asked) == 2, "once is enough"
+    scene(tmp_path, script, lambda text: "wait 30000\ndone\n" if "taken back" in text else SEND)
+
+
+@pytest.mark.parametrize("over", [False, True])
+@pytest.mark.parametrize("more", ["", " and be quick"])
+def test_who_types_in_the_middle_of_a_sentence_has_said_it_once(tmp_path, over, more):
+    """It came once more with its end, and the AI did it twice. over: by then it has done what it knew."""
+    async def script(w):
+        w.elsewhere = False
+        w.tell("start")
+        w.tell("pause", "add a row")
+        w.s.submit("in the second table")
+        if over:
+            await w.finished(9)
+        w.tell("final", "add a row" + more, new=False)
+        await asyncio.sleep(3)
+        if over and more:
+            assert "had begun with its first words: add a row" in w.asked[-1] and w.told == ["add a row and be quick"]
+        else:
+            assert sorted(w.told) == sorted(["add a row" + more, "in the second table"]) and len(w.begun) == 1
+    scene(tmp_path, script, lambda text: "done\n" if over else "wait 30000\ndone\n")
+
+
+@pytest.mark.parametrize("before,after,asked_at", [(500, 5, 5), (5, 500, None), (40, 40, 40)])
+def test_how_long_it_goes_on_can_be_changed_while_it_does(tmp_path, before, after, asked_at):
+    n = iter(range(1000))
+
+    async def script(w):
+        w.elsewhere = False
+        w.settings.set("go_on_after", before)
+        w.s.submit("sort all files")
+        await w.until(lambda: w.s.task.turns == 3, 10)
+        w.settings.set("go_on_after", after)
+        await w.until(lambda: w.cards or w.s.task.turns == 60, 60)
+        assert bool(w.cards) is (asked_at is not None) and w.s.task.turns == (asked_at or 60)
+    scene(tmp_path, script, lambda text: f'click {next(n)} 1 "x"\nlook\n', first_delay=.1)
 
 
 # ---------------------------------------------------------------- a service that does not answer
@@ -929,7 +1443,7 @@ class Ears(R.Ears):
         w.judge.arrives(kind, text, began)
         was, kinds = s.busy or bool(s._card), (quick.word_for(text), quick.word_for(text, "ask"))
         s.second.hear(kind, sound, text=text, cut=cut, n=n)
-        if kind in ("partial", "final") and kinds == ("stop", "stop") and began not in w.judge.over:
+        if kind != "start" and kinds == ("stop", "stop") and began not in w.judge.over | w.judge.stops:
             if s.busy and was:
                 w.fault("ours heard a stop, and it goes on", text)
 
@@ -956,13 +1470,13 @@ class Ears(R.Ears):
             if i < len(words) - 1 and r.random() < (.1 if w.filler else .3):
                 await w.nap(.256, .256)
                 tell("pause", said, True)
-                await w.nap(0, w.end - .3)
+                await w.nap(0, .308)
         await w.nap(.256, .256)
         tell("pause", said, True)
         for _ in range(r.choice([0, 0, 0, 0, 1, 2])):   # a cough: the same words, another silence
             await w.nap(.3, .6)
             tell("pause", said, True)
-        await w.nap(w.end - .256, w.end - .256)
+        await w.nap(.352, .352)
         tell("final", said)
 
 
@@ -975,7 +1489,7 @@ class Judge(R.Judge):
         # service has lost what matters; in the middle of which they have also written something.
         self.heard_of, self.finished, self.passed, self.over, self.spoilt, self.typed_in = set(), {}, [], set(), set(), set()
         self.came, self.answers, self.tasks = {}, [], []                # when each wish came; what was written as an answer
-        self.hand_at, self.spoke_at = -1.0, -1.0                        # when a hand took over; when a voice was heard
+        self.hand_at, self.spoke_at, self.stops = -1.0, -1.0, set()     # when a hand took over; when a voice was heard; sentences that have stopped us
         self.going, self.fault = None, self.wrong                       # the sentence that the session is hearing right now
 
     def wrong(self, kind, *more):
@@ -1000,9 +1514,13 @@ class Judge(R.Judge):
             self.came |= {token: now() for token in R.TOKEN.findall(text)}
 
     def stopped(self):
-        """By the button, typed or spoken: it is over everything that was said before it, and over the rest of what is being said."""
+        """By the button, typed or spoken: it is over everything that was said before it. By hand also over the rest of what is being said: "stop, take
+        the one below" is one sentence."""
         super().stopped()
-        self.over |= {b for b in self.heard_of | {self.called_off} - {None} if self.going is None or b <= self.going}
+        if self.going is not None:
+            self.called_off = None
+            self.stops.add(self.going)
+        self.over |= {b for b in self.heard_of | {self.called_off} - {None} if self.going is None or b < self.going or b == self.going in self.passed}
 
     def goes_on(self, text, began, own, call):
         """The end of a sentence reaches the session."""
@@ -1086,7 +1604,7 @@ class Storm(R.World):
     def __init__(self, seed, folder):
         super().__init__(seed, folder)
         r, s = self.rng, self.s
-        self.end, self.filler, self.shown = r.choice([.608, .608, 1.5, 3.0]), r.choice([0, 0, 0, 6]), {}      # how much silence ends a sentence; how they speak
+        self.filler, self.shown = r.choice([0, 0, 0, 6]), {}            # how they speak
         self.came_in, self.said_in, self.own = [], {}, ""               # events of the ears: (sentence, kind, when); the wishes in each sentence; see passed_on
         s.settings._v["mic_off_s"] = r.choice([0, 5, 60])
         s.settings._v["answer_wait_s"] = self.answer_time = r.choice([8, 30, 300])

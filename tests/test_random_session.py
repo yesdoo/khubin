@@ -537,7 +537,8 @@ class Judge:
             self.fault("stop did not stop")
 
     def stopped(self):
-        self.stopped_at, self.called_off = now(), self.half_heard or (None if self.w.s.mic_on else self.speaking)
+        begun = self.speaking and (not self.w.s.mic_on or S.FIRST_WORDS[0] < now() - self.speaking < S.FIRST_WORDS[1])
+        self.stopped_at, self.called_off = now(), self.half_heard or (self.speaking if begun else None)
 
     def answer(self, id_, yes, all_=False):
         c, info = self.cards.get(id_), self.w.s.card_info
@@ -572,7 +573,8 @@ class Judge:
             if s.busy and not was:
                 self.fault("what was stopped begins again", text)
             return
-        if opened and card.kind == "ask" and not card.answer.done() and quick.word_for(text, "ask") not in ("stop", "murmur", "mute"):
+        too_soon = opened and began is not None and began < self.cards[card.id]["at"]
+        if opened and card.kind == "ask" and not card.answer.done() and not too_soon and quick.word_for(text, "ask") not in ("stop", "murmur", "mute"):
             self.fault("an answer to the AI's question falls on the floor", text)
         token = TOKEN.search(text)
         if token and not (s.busy and any(token.group() in x.text for x in s.task.said)) \

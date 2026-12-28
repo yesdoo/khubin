@@ -856,6 +856,25 @@ async def test_what_was_said_to_the_window_of_the_start_is_no_request(running):
     await until(lambda: running.session.log)
 
 
+async def test_a_sentence_for_the_window_of_the_start_ends_there(running):
+    """They have set that a sentence ends late. What they had said before the window came waited for the rest of it, and the rest went to the window: so it
+    waited until they spoke again, and until then nothing was done."""
+    w = running.welcome
+    (running.tmp / "log.headset").touch()
+    await running._count_mics()
+    running.change("sentence_end_s", 1)
+    running.listen_here(True)
+    for event, text in (("speech_start", ""), ("final", "open the mail")):
+        running._on_ears(event, {"text": text, "n": 1}, None)
+    w.first.done, w.first.past = False, ["try", "ai", "see", "show", "control", "do"]
+    w.open()
+    for event, text in (("speech_start", ""), ("partial", "hello"), ("final", "hello can you hear me")):
+        running._on_ears(event, {"text": text, "n": 2}, None)
+    assert "voice" in w.first.past
+    await until(lambda: running.session.log)
+    assert [x["asked"] for x in running.session.log] == ["open the mail"] and not running.second.waiting
+
+
 # ---------------------------------------------------------------- how the ears listen, and who listens besides them
 
 
@@ -874,11 +893,11 @@ async def chosen(app, **answers):
 async def test_the_ears_are_told_how_to_listen_after_each_hello_and_with_each_change(service, running):
     usual = {"end_ms": 600, "sense": "normal", "sound": False}
     await until(lambda: seen(running, "ears", "tune") == [usual])
-    for key, value in (("sentence_end_s", 1.25), ("sensitivity", "low"), ("sensitivity", "low"), ("mic_off_s", 30), ("sensitivity", "loud")):
+    for key, value in (("sentence_end_s", 2), ("sentence_end_s", 0.45), ("sensitivity", "low"), ("sensitivity", "low"), ("mic_off_s", 30), ("sensitivity", "loud")):
         running.change(key, value)
     await chosen(running)
-    slow = {"end_ms": 1250, "sense": "low", "sound": True}
-    assert seen(running, "ears", "tune") == [usual, {**usual, "end_ms": 1250}, {**slow, "sound": False}, slow]
+    slow = {"end_ms": 450, "sense": "low", "sound": True}
+    assert seen(running, "ears", "tune") == [usual, {**usual, "end_ms": 450}, {**slow, "sound": False}, slow], "a later end is nothing for the ears"
     (running.tmp / "log.headset").touch()
     running.show()
     await until(lambda: running.session.mic_on)

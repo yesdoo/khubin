@@ -58,7 +58,7 @@ class Task:
     gen: int = 0                                        # generation of the turn that is running
     turns: int = 0
     actions: int = 0
-    asked_again_at: int = 0
+    asked_at: int = 0                                   # the turn in which the person was asked last whether to go on
     empty_answers: int = 0
     failures: int = 0                                   # answers in a row in which a line failed
     same: int = 0

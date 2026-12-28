@@ -219,8 +219,8 @@ class Page:
 
     def _hear(self, what: str, m: dict) -> None:
         if what == "stop":              # first of all, never counted, never refused
+            self._listen(False, dropped=True)       # before it: what the ears are just telling of this sentence is over too then
             self._ask(self.remote.hub.stop)
-            self._listen(False, dropped=True)
             self.used = time.monotonic()
             self.send("stopped")
         elif what == "ack":

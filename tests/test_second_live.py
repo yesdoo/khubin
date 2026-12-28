@@ -95,6 +95,23 @@ async def test_a_sentence_that_waits_is_stopped_with_all_that_was_said(running, 
         assert len(running.session.log) == 1, "the answer came afterwards, and changes nothing"
 
 
+async def test_whoever_thinks_for_a_second_says_one_sentence_and_can_still_stop_it(running, monkeypatch):  # noqa: F811
+    """A sentence ends after two seconds of silence, because they have set that. What the ears tell as two is one for the service. And when the ears ended it so
+    late themselves, "stop" was its last word."""
+    async with StandIn("speaches", says=THEIRS) as service:
+        me = Speaker(running, service)
+        await me.begins(monkeypatch, late=0.1)
+        running.change("sentence_end_s", 2)
+        running.answers[:] = ["wait 30000\n"] * 9
+        await me.says(room(0.3), CLEAR_THE_CACHE, room(1.2), CLEAR_THE_CACHE, room(1.2))
+        assert running.session.busy and running.session.begun_early
+        whole = len(service.asked[-1].sound) / 32000
+        assert whole > 2 * len(CLEAR_THE_CACHE) / 16000 and [k for _, k, *_ in me.told].count("final") == 2
+        begin = await me.says(STOP_FIRST, room(0.3))
+        await until(lambda: not running.session.busy, 2 * SLOW)
+        assert time.monotonic() - begin < 0.6 + len(STOP_FIRST) / 16000 + SLOW and [x["result"] for x in running.session.log] == ["stopped"]
+
+
 async def test_a_stranger_who_has_that_address_by_now_hears_nothing_of_them(running, monkeypatch):  # noqa: F811
     """Their microphone never closes by itself, and the laptop was carried into another network meanwhile."""
     async with StandIn("speaches", says=THEIRS) as service:

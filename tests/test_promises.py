@@ -37,6 +37,11 @@ def test_what_stands_outside_of_the_program_names_the_exception(place, least):
     assert not [p for p in said if not UNLESS.search(p)] and not A_MINUTE.search("\n".join(said))
 
 
+def test_the_mac_asks_for_the_network_also_for_the_speech_recognition():
+    asks = [text for text in mac() if "network" in text or "เครือข่าย" in text]
+    assert len(asks) == 2 and "speech recognition" in asks[0] and "ระบบฟังเสียง" in asks[1]
+
+
 def test_what_the_program_says_is_only_shown_where_it_is_true():
     pairs = [p for w in WORDS.values() for p in (w.title, *w.lines, *w.steps, w.note) if p] + [p for w in (*WAYS, *HEARERS) for p in (w.sub, w.once, *w.steps, w.note) if p] + list(MORE.values())
     promises = {p for p in pairs if any(STAYS.search(text) and not UNLESS.search(text) for text in p)}
