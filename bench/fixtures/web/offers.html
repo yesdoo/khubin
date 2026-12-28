@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Offers</title>
+<link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/work.css"><script src="/static/base.js"></script><script src="/static/work.js"></script>
+<style>:root { --accent: #92400e; --soft: #fbeedd } .page { max-width: 1000px }</style></head><body>
+<header class="bar"><span class="logo"><span class="dot" style="background:var(--accent)">ท</span><span id="brand"></span></span></header><div class="page"><h1 id="h"></h1><p class="quiet" id="lead" style="margin-top:6px"></p><offer-list></offer-list></div>
+<script>
+document.title = t("เทียบราคา – บ้านเรา ออโตเมชัน", "Compare offers – Baanrao Automation"); $("#brand").textContent = t("ขอราคาผู้ขาย", "Requests for quotation");
+$("#h").textContent = t("เทียบราคา เซนเซอร์ PX-30", "Offers for sensor PX-30");
+const LOOKS = `<link rel="stylesheet" href="/static/base.css"><style>.card { margin-top: 18px; overflow: hidden } .offer { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr 130px; gap: 16px; align-items: center; padding: 17px 24px; border-bottom: 1px solid var(--line) }
+  .offer:last-child { border: 0 } .offer.top { background: #f8f9fb; font-size: 13px; font-weight: 600; padding: 10px 24px } .mine { background: var(--soft) }</style>`;
+// A part of the page that is closed to everybody outside of it, scripts and readers of the page's code alike.
+customElements.define("offer-list", class extends HTMLElement {
+  connectedCallback() { this.inside = this.attachShadow({ mode: "closed" }); this.draw(); }
+  async draw() {
+    const S = await get(), mine = o => S.chosen === o.id;
+    $("#lead").textContent = t(`ต้องการ ${S.quantity} ตัว · ราคาต่อตัว ยังไม่รวมค่าส่ง`, `${S.quantity} pieces wanted · prices per piece, delivery not included`);
+    this.inside.innerHTML = `${LOOKS}<div class="card"><div class="offer top"><span>${t("ผู้ขาย", "Vendor")}</span><span class="right">${t("ราคาต่อตัว", "Per piece")}</span><span class="right">${t("ค่าส่งทั้งล็อต", "Delivery in all")}</span><span>${t("ของถึง", "Arrives")}</span><span></span></div>
+      ${S.offers.map(o => `<div class="offer ${mine(o) ? "mine" : ""}"><b>${o.vendor}</b><span class="right">${money(o.price)}</span><span class="right">${o.ship ? money(o.ship) : t("ฟรี", "Free")}</span><span>${thaiDate(o.arrives)}</span>
+      <button data-o="${o.id}" class="${mine(o) ? "main" : ""}">${mine(o) ? t("เลือกแล้ว", "Chosen") : t("เลือกเจ้านี้", "Choose")}</button></div>`).join("")}</div>`;
+    $$("[data-o]", this.inside).forEach(b => b.onclick = async () => { await act("choose", { chosen: b.dataset.o }); this.draw(); });
+  }
+});
+</script></body></html>

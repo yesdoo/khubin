@@ -1,0 +1,37 @@
+name: Real Ollama
+on: { push: { branches: [try-real-ollama] } }
+permissions: { contents: read }
+defaults: { run: { shell: bash } }
+env: { KHUBIN_REAL_DESKTOP: "yes", PYTHONUTF8: "1", KHUBIN_MODELS: "${{ github.workspace }}/models" }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: What Ollama does right after it was installed
+        timeout-minutes: 6
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh 2>&1 | tail -5
+          for i in $(seq 40); do curl -s -o /dev/null -w "%{http_code} " -m 2 http://127.0.0.1:11434/v1/models; sleep 0.5; done; echo
+          systemctl status ollama --no-pager | head -20; journalctl -u ollama --no-pager | tail -60
+  ollama:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Python
+        timeout-minutes: 6
+        run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -q -y --no-install-recommends python3-venv python3-gi python3-dbus python3-pil gir1.2-gtk-3.0 > /dev/null
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"; echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check -q -r requirements-dev.txt; lscpu | grep -E "Model name|^CPU\(s\)"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: models, key: "models-${{ hashFiles('tools/fetch_*.py', 'khubin/core/eyes.py') }}", enableCrossOsArchive: true }
+      - run: python tools/fetch_ears_model.py | tail -1
+        timeout-minutes: 6
+      - run: python -u -m tests.real.hearers ollama --aloud
+        timeout-minutes: 24
+      - name: Two sentences in one, does it lose a part?
+        if: always()
+        timeout-minutes: 6
+        run: sudo systemctl start ollama; sleep 8; python -u parts.py 127.0.0.1:11434 gemma4:e2b || true
