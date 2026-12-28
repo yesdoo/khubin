@@ -17,7 +17,8 @@ from tests.test_locked import follows
 SCENE = '''
 import sys, threading
 from gi.repository import Gio, GLib
-SAVER = "org.gnome.ScreenSaver" if sys.argv[1] == "gnome" else "org.freedesktop.ScreenSaver"          # KDE has only the second
+SHARED = "org.freedesktop.ScreenSaver"                  # KDE answers there. GNOME and its relatives have somebody there who only says that he does not know
+SAVER = SHARED if sys.argv[1] == "kde" else f"org.{sys.argv[1]}.ScreenSaver"
 XML = f"""<node><interface name="{SAVER}"><method name="GetActive"><arg type="b" direction="out"/></method></interface>
 <interface name="org.gnome.SessionManager"><method name="Inhibit"><arg type="s" direction="in"/><arg type="u" direction="in"/><arg type="s" direction="in"/><arg type="u" direction="in"/><arg type="u" direction="out"/></method>
 <method name="Uninhibit"><arg type="u" direction="in"/></method></interface></node>"""
@@ -30,6 +31,10 @@ def call(_bus, _who, _path, _interface, method, args, answer):
 
 for i, path in zip(Gio.DBusNodeInfo.new_for_xml(XML).interfaces, ("/" + SAVER.replace(".", "/"), "/org/gnome/SessionManager")):
     bus.register_object(path, i, call, None, None)
+if SAVER != SHARED:
+    i = Gio.DBusNodeInfo.new_for_xml(XML.replace(SAVER, SHARED)).interfaces[0]
+    bus.register_object("/org/freedesktop/ScreenSaver", i, lambda *a: a[-1].return_dbus_error("org.freedesktop.DBus.Error.NotSupported", "no"), None, None)
+    Gio.bus_own_name_on_connection(bus, SHARED, Gio.BusNameOwnerFlags.NONE, None, None)
 loop = GLib.MainLoop()
 threading.Thread(target=loop.run, daemon=True).start()
 from khubin.driver.linux.lock import Awake, Lock
@@ -52,7 +57,7 @@ locked[0] = True; print(early.is_on())
 '''
 
 
-@pytest.mark.parametrize("desktop", ["gnome", "kde"])
+@pytest.mark.parametrize("desktop", ["gnome", "kde", "cinnamon", "mate", "xfce"])
 @pytest.mark.skipif(not shutil.which("dbus-run-session"), reason="needs dbus-run-session")
 def test_locked_and_kept_awake(tmp_path, desktop):
     (tmp_path / "scene.py").write_text(SCENE)
