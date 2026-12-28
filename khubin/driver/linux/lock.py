@@ -74,9 +74,11 @@ class Lock:
         self._bus: Any = None
         self._where: tuple[str, str] | None = None
         self._none = False              # nobody on this desktop locks a screen, or nobody tells
+        self._said = False              # the last answer
 
     def is_on(self) -> bool:
-        """Asks the desktop; takes about a millisecond. False when nobody can tell."""
+        """Asks the desktop; takes about a millisecond. When it is too busy to answer, what it said last counts: a locked screen has not become an open one.
+        False when nobody can tell."""
         if self._none:
             return False
         from gi.repository import Gio, GLib
@@ -87,12 +89,14 @@ class Lock:
             return False
         for where in (self._where,) if self._where else BUSES:
             try:
-                got = self._bus.call_sync(*where, where[0], "GetActive", None, GLib.VariantType("(b)"), Gio.DBusCallFlags.NO_AUTO_START, 150)
+                got = self._bus.call_sync(*where, where[0], "GetActive", None, GLib.VariantType("(b)"), Gio.DBusCallFlags.NO_AUTO_START, 1000 if self._said else 150)
             except GLib.Error as e:
-                if self._where or not e.matches(Gio.dbus_error_quark(), Gio.DBusError.SERVICE_UNKNOWN):
-                    return False        # busy, or being restarted: ask again with the next picture
+                if not e.matches(Gio.dbus_error_quark(), Gio.DBusError.SERVICE_UNKNOWN):
+                    return self._said
+                if self._where:
+                    return False        # it is being restarted: ask again with the next picture
                 continue
-            self._where = where
-            return bool(got.unpack()[0])
+            self._where, self._said = where, bool(got.unpack()[0])
+            return self._said
         self._none = True
         return False

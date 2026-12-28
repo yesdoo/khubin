@@ -544,6 +544,16 @@ def test_while_the_screen_is_locked(t, desk, page, by):
     assert page.typed == "hi"
 
 
+def test_whether_the_screen_is_locked_is_told_at_once_whatever_else_goes_on(t, desk):
+    """Asked every few seconds while the microphone is open."""
+    step = t.acting("hold", text="shift", n=60_000)
+    for by in ("", "lock", "uac", ""):
+        desk.locked = by
+        assert t.call("locked", timeout=1) == {"by": by}
+    t.new_gen()
+    assert t.refusal(step) == "cancelled", "it was at work on that all the time"
+
+
 def test_what_the_system_has_not_been_told_yet(t, desk, page):
     assert t.call("allowed") == {"screen": True, "control": True}
     desk.allowed = {"screen": False, "control": True}
