@@ -1,0 +1,16 @@
+name: Probe
+on: { push: { branches: [try-tsprobe] } }
+permissions: { contents: read }
+jobs:
+  look:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - run: |
+          brew install --cask tailscale-app || true
+          T=/Applications/Tailscale.app/Contents/MacOS/Tailscale; ls -l $T
+          try() { echo "=== $1"; shift; perl -e 'alarm 12; exec @ARGV' env -i HOME=$HOME PATH=/usr/bin:/bin "$@" $T status --json 2>&1 | head -c 600; echo; echo "code ${PIPESTATUS[0]}"; pgrep -lf MacOS/Tailscale || true; }
+          try "as from a double click" A=1
+          try "with TERM" TERM=xterm
+          try "with TAILSCALE_BE_CLI" TAILSCALE_BE_CLI=1
