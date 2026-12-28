@@ -697,6 +697,30 @@ def test_after_a_no_the_hands_are_still_until_the_sentence_is_over(tmp_path):
     scene(tmp_path, script, lambda text: CLICKS, per_line=.01)
 
 
+@pytest.mark.parametrize("asks", ["ask", "guide"])
+@pytest.mark.parametrize("said,then", [("ใช่ ๆ ได้เลย", "open"), ("use the blue one", "told"), ("พอแล้ว", "stopped")])
+def test_what_they_began_to_say_before_a_question_is_no_answer_to_it(tmp_path, asks, said, then):
+    """"Yes, yes, go ahead", to a colleague, and in the middle of it the AI asked whether to accept the terms."""
+    async def script(w):
+        w.elsewhere = False
+        w.s.submit("fill in the form")
+        await asyncio.sleep(.9)
+        await w.say(said, pace=.5)
+        card = w.s.card_info
+        await asyncio.sleep(.5)
+        assert not any(S.ANSWER in x for x in w.told) and card is not None or then == "stopped"
+        if then == "open":
+            assert w.s.card_info == card and w.told == ["fill in the form"]
+        elif then == "told":
+            assert w.told == ["fill in the form", said]
+            await w.until(lambda: len(w.asked) == 2, 9)
+            assert asks == "guide" or "before they could see your question" in w.asked[-1]
+        else:
+            assert not w.s.busy
+    line = {"ask": 'ask "Shall I accept the terms and submit it?"\n', "guide": 'guide 100 200 30 "Accept the terms"\n'}[asks]
+    scene(tmp_path, script, lambda text: line, first_delay=1.1)
+
+
 # ---------------------------------------------------------------- a service that does not answer
 
 

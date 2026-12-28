@@ -572,7 +572,8 @@ class Judge:
             if s.busy and not was:
                 self.fault("what was stopped begins again", text)
             return
-        if opened and card.kind == "ask" and not card.answer.done() and quick.word_for(text, "ask") not in ("stop", "murmur", "mute"):
+        too_soon = opened and began is not None and began < self.cards[card.id]["at"]
+        if opened and card.kind == "ask" and not card.answer.done() and not too_soon and quick.word_for(text, "ask") not in ("stop", "murmur", "mute"):
             self.fault("an answer to the AI's question falls on the floor", text)
         token = TOKEN.search(text)
         if token and not (s.busy and any(token.group() in x.text for x in s.task.said)) \

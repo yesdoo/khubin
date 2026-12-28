@@ -195,7 +195,7 @@ class Session:
             self._first_what_was_said()
         if not (at and self._draft_at > at):            # otherwise they have begun to write since they said it
             self._draft_at, self._submitted_at = 0.0, time.monotonic()
-        word = quick.word_for(text, self._question_kind)
+        word = self._word_for(text, spoken)
         if word == "murmur" or spoken and quick.only_polite(text) and self._question_kind != "ask":
             return
         if 0 < at < self._answered_at and quick.word_for(text) == "yes":
@@ -222,6 +222,16 @@ class Session:
         else:
             self._begin(Said(text, spoken), plain="" if own else text)      # what only a service has heard presses no key: the guard has to see it
 
+    @property
+    def _too_soon(self) -> bool:
+        """They have begun with the present sentence before they could see the question: it is no answer to it."""
+        return self._card is not None and 0 < self._sentence_at < self._card.opened
+
+    def _word_for(self, text: str, spoken: bool) -> str | None:
+        """What we understand of it ourselves. "Enough" answers a question of the AI, but only one that they have seen: before it, it is a stop."""
+        kind = self._question_kind
+        return quick.word_for(text, "" if kind == "ask" and spoken and self._too_soon else kind)
+
     def _first_what_was_said(self) -> None:
         """They write something while a service still listens to what they have said before. When that was the answer to a question of the AI, this comes
         on top of it: "to Anan", and then "no, to Malee"."""
@@ -236,6 +246,9 @@ class Session:
         card, kind = self._card, self._question_kind
         if card.answer.done() or not self.busy:
             return False                                # it has its answer, or was stopped, and is about to close: this is something new
+        too_soon = spoken and self._too_soon
+        if card.kind != "confirm" and too_soon and word != "stop":
+            return word in ("yes", "resume")
         if card.kind == "ask" and word != "stop":
             self.reply(card.id, text)
             return True
@@ -250,8 +263,8 @@ class Session:
         to_all = bool(card.shown.get("offer_all")) and quick.yes_to_all(text, kind)
         if word != "yes" and not to_all:
             return False
-        if cut or spoken and 0 < self._sentence_at < card.opened:
-            return True                                 # "ส่งเลย ... เดี๋ยว" without its end, or begun before they could see the question
+        if cut or too_soon:
+            return True                                 # cut: "ส่งเลย ... เดี๋ยว" without its end
         if spoken and (kind in CLEAR_WORD and not quick.is_clear_yes(text, kind) or own and kind != "long"):       # own: one of two has heard no yes
             self.ui.cast("say", text=self.tr("say_clearly"))
             return True
@@ -266,6 +279,8 @@ class Session:
         elif self._card and self._card.kind == "confirm":
             t.notes.append("The step that was waiting for a yes was not carried out, because the person said something new. "
                            "If they only asked something about it, answer with say and write the step again in the same answer.")
+        elif self._question_kind == "ask" and not self._card.answer.done():
+            t.notes.append("They had begun to say this before they could see your question. If it is no answer to it, ask again.")
         self.guard.new_instruction()
         t.said.append(said)
         t.committed.set()
@@ -315,7 +330,7 @@ class Session:
             self._sentence_at, self._half = 0.0, ""
 
     def _heard(self, kind: str, text: str, cut: bool, own: str, at: float) -> None:
-        word = quick.word_for(text, self._question_kind)
+        word = self._word_for(text, True)
         if word == "stop" and (self.busy or self._card) and (kind != "final" or self._heard_stop) and text != self._heard_stop:
             self.stop(aloud=True)
             self._heard_stop = text
