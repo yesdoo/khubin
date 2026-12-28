@@ -279,7 +279,8 @@ async def test_after_the_lock_all_is_as_if_nobody_had_locked_it(home, monkeypatc
             for _ in range(r.choice([1, 3, 10, 30])):
                 clock.now, clock.wall = clock.now + 1, clock.wall + 1
                 everybody(lambda app: app.session.tick())
-        await asyncio.sleep(0.001)
+        for _ in range(5):                              # what listen_here asks at once
+            await asyncio.sleep(0)
         opened = locked.session.mic_on
         await looks(locked)
         about = f"step {step}, {what}, the screen: {by!r}"
