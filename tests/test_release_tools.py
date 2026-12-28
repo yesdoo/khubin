@@ -130,6 +130,13 @@ def test_how_to_open_it_the_first_time_stands_where_the_page_of_a_release_leads(
         assert "Open Anyway" in there and "Run anyway" in there, page
 
 
+def test_the_list_of_the_owner_speaks_of_what_stands_on_the_first_pages():
+    """It told them to take out a paragraph that was gone."""
+    front = "".join((PROJECT / name).read_text("utf-8") for name in ("README.md", "README.th.md"))
+    quoted = re.findall(r'\("([^"]+)…"\)', (PROJECT / "docs/RELEASE.md").read_text("utf-8"))
+    assert len(quoted) == 2 and not [q for q in quoted if q not in front]
+
+
 def test_the_project_itself():
     from khubin import update
     from tools.release_key import public_keys

@@ -11,10 +11,10 @@ is the key, the decisions, and a last look.
    ส่วนของ Windows ไม่มีก็ปล่อยได้ ค่อยเพิ่มทีหลังได้
 2. **สร้างกุญแจสำหรับอัปเดต** บนเครื่องของคุณเอง แล้วเก็บสำเนาไว้สองที่ที่ไม่ได้ต่ออินเทอร์เน็ต ถ้าหาย จะไม่มีใครได้อัปเดตอีก ถ้าถูกขโมย คนอื่นส่งโปรแกรมเข้าเครื่องผู้ใช้ทุกคนได้
 3. **ตั้งค่าใน GitHub** ห้องเก็บกุญแจ `release` และ `mac-signing` ที่ต้องรอคุณกดอนุมัติ, ให้คุณคนเดียวสร้างแท็ก `v*` ได้, เปิด Discussions และเปิดช่องทางแจ้งช่องโหว่แบบส่วนตัว
-4. **บอกที่อยู่ติดต่อ** อีเมลหรือช่องทางที่คุณอ่านจริง ใส่สองแห่งที่เว้นไว้ใน `CODE_OF_CONDUCT.md` (บรรทัด 1 และ 50) และดูว่ารับปากได้ไหมว่าจะตอบเรื่องความปลอดภัยใน 7 วัน (`SECURITY.md`) ถ้าไม่ได้ให้แก้
-5. **ลองกับบัญชีจริง** เชื่อมต่อ AI แต่ละแบบด้วยบัญชีหรือคีย์ของคุณเองสักครั้ง และอ่านกับยอมรับเงื่อนไข "Sign in with ChatGPT" ของ OpenAI ด้วยตัวเอง ที่ผ่านมาลองแต่กับ AI จำลอง
+4. **ดูที่อยู่ติดต่อ** อีเมลใน `CODE_OF_CONDUCT.md`, `README.md` และ `README.th.md` ต้องเป็นอันที่คุณอ่านจริง และดูว่ารับปากได้ไหมว่าจะตอบเรื่องความปลอดภัยใน 7 วัน (`SECURITY.md`) ถ้าไม่ได้ให้แก้
+5. **ลองกับบัญชีจริง** เชื่อมต่อ AI แต่ละแบบด้วยบัญชีหรือคีย์ของคุณเองสักครั้ง และอ่านกับยอมรับเงื่อนไข "Sign in with ChatGPT" ของ OpenAI ด้วยตัวเอง ที่ผ่านมาส่วนใหญ่ลองแต่กับ AI จำลอง
    แล้วไปที่การตั้งค่า > เสียง เลือก OpenRouter และ OpenAI อย่างละครั้ง ประโยคทดสอบต้องผ่าน เพราะไม่มีใครเคยลองว่า OpenAI ฟังไทยได้จริง ถ้าไม่ผ่าน ให้เอาเจ้านั้นออกจาก `HEARERS` (`first_words.py`), `WHO` (`hearers.py`) และตารางใน `PRIVACY.md` ก่อนปล่อย
-6. **อ่านหน้าแรก** `README.md` และ `README.th.md` แล้วเอาย่อหน้าสีเทาใต้ชื่อโปรแกรม ("กำลังทำอยู่…") ออก ถ้าลืม ระบบจะไม่ยอมปล่อยรุ่น
+6. **อ่านหน้าแรก** `README.md` และ `README.th.md` กับหน้าของรุ่นนี้ `packaging/notes.md` ย่อหน้าสีเทาใต้ชื่อโปรแกรม ("นี่คือรุ่นทดลองรุ่นแรก…") บอกว่าอะไรลองแล้วและอะไรยังไม่ได้ลอง ต้องเป็นความจริง
 7. **สั่งปล่อย** ติดแท็ก กดอนุมัติเมื่อ GitHub ถาม โหลดไฟล์จากฉบับร่างมาลองบนเครื่องจริง แล้วกด **Publish** ก่อนกดปุ่มนี้ยังไม่มีใครเห็นอะไร
 
 ## Before the first release: what only the owner can do
@@ -25,11 +25,12 @@ In this order; 1 to 5 only once. How each is done stands under [Once](#once) and
    release, because changing over later costs everybody all their permissions. For Windows there need not be one, and it can come later.
 2. **Make the key for updates** on your own computer, and keep it in two places that are not on the internet.
 3. **Set up GitHub**: the environments `release` and `mac-signing`, which wait for your yes, tags `v*` only by you, Discussions, and private vulnerability reporting.
-4. **Say where people reach you**: an address that you really read, in the two places left open in `CODE_OF_CONDUCT.md` (lines 1 and 50). And `SECURITY.md` promises an answer within 7 days: keep it or change it.
-5. **Try it with real accounts**: connect each kind of AI once with an account or a key of yours, and read and accept OpenAI's terms for "Sign in with ChatGPT" yourself. So far only a pretended AI has
-   been used. Then choose OpenRouter and OpenAI once each in Settings > Voice: the test sentence has to succeed, because nobody has seen yet that OpenAI hears Thai. One that fails comes out of `HEARERS` (`first_words.py`),
+4. **Look at where people reach you**: the address in `CODE_OF_CONDUCT.md`, `README.md` and `README.th.md` has to be one that you really read. And `SECURITY.md` promises an answer within 7 days: keep it or change it.
+5. **Try it with real accounts**: connect each kind of AI once with an account or a key of yours, and read and accept OpenAI's terms for "Sign in with ChatGPT" yourself. So far most of
+   them have only been tried with a pretended AI. Then choose OpenRouter and OpenAI once each in Settings > Voice: the test sentence has to succeed, because nobody has seen yet that OpenAI hears Thai. One that fails comes out of `HEARERS` (`first_words.py`),
    `WHO` (`hearers.py`) and the tables in `PRIVACY.md` before the release.
-6. **Read the front pages**, `README.md` and `README.th.md`, and take out the grey paragraph below the name ("Work in progress…"). As long as it is there nothing can be released.
+6. **Read the front pages**, `README.md` and `README.th.md`, and the page of this release, `packaging/notes.md`. The grey paragraph below the name ("This is a first preview…") says what has been tried
+   and what has not: it has to be true.
 7. **Release it**: the tag, your yes when GitHub asks, a try of the files from the draft on a real computer, and **Publish**. Nobody sees anything before that button.
 
 ## Once
