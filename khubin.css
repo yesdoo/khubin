@@ -14,7 +14,7 @@
   --edge: clamp(1.25rem, 4.45vw, 4rem);
   --w: min(100vw - 2 * var(--edge), 110rem);            /* how wide the sheet is, for Safari 15 and others that know no container units */
   /* For each big line: how wide it is in its own letters, from the first stroke of ink to the last, and how far the ink of its first letter
-     stands from the edge of that letter. Measured in a picture of it. Other words need other numbers. */
+     stands from the edge of that letter. Measured in a picture of it: python tools/ink.py. Other words need other numbers. The last line in Thai has .1 more: the room before #beside. */
   --one: 12.485; --one-in: .0575; --upper: 5.8275; --upper-in: .0575; --lower: 6.2625; --lower-in: .0925;
   --last-one: 12.5175; --last-one-in: .08; --last: 7.4075; --last-in: .08;
 }
@@ -56,7 +56,7 @@ html:not(.js) :is(.try, .hint, #reel, .share) { display: none; }
 .mark path { stroke-linejoin: round; stroke-width: 1.7; }
 .yours { fill: var(--ink); stroke: var(--ink); }
 .its { fill: var(--orange); stroke: var(--orange); }
-.out .mark .its, .both .mark .yours { fill: none; stroke: var(--ink); stroke-width: .8; opacity: .4; }          /* it is flying beside you, its place is kept */
+.out .mark .its { fill: none; stroke: var(--ink); stroke-width: .8; opacity: .4; }          /* it is flying beside you, its place is kept */
 nav a { display: inline-block; font-size: 1rem; line-height: 2.75rem; text-decoration: none; }
 nav a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
 
@@ -80,7 +80,7 @@ h1 { margin-right: calc(8px - var(--edge)); line-height: 1.32; margin-top: 6px; 
 .files li + li { margin-top: 12px; }
 .files a { font-weight: 600; }
 .files svg, .send, .again, .others { display: none; }
-.files p span, .send p span, .more span { display: inline-block; }          /* a line ends where a phrase ends */
+.files p span, .more span { display: inline-block; }          /* a line ends where a phrase ends */
 
 /* With scripts, and a computer that was recognised, the block is one button, as tall as the film. On a phone it sends the link. */
 .send { margin-top: auto; }
@@ -90,7 +90,7 @@ h1 { margin-right: calc(8px - var(--edge)); line-height: 1.32; margin-top: 6px; 
 [data-os="arm"] :is(.files li, .again a)[data-for="arm"], [data-os="ubuntu"] :is(.files li, .again a)[data-for="ubuntu"], [data-os="phone"] .again button { display: block; }
 [data-os] .files li { padding: 0; margin: 0; border: 0; }
 [data-os] .files, .send { padding-top: 12px; }
-[data-os] .files a, .send button, .again > :is(a, button) { width: 100%; font-weight: 600; font-size: 1.9rem; font-size: min(2.375rem, 10.8cqw); line-height: 1.26; text-decoration: none; }
+[data-os] .files a, .send button, .again > :is(a, button) { width: 100%; font-weight: 600; font-size: calc(min(2.375rem, .108 * var(--w)) / var(--grown, 1)); line-height: 1.26; text-decoration: none; }
 [data-os] .files a, .send button { display: block; }
 [data-os] .files a::after, .send button::after, .again > :is(a, button)::after { content: ""; position: absolute; inset: 0; }          /* the whole block can be pressed */
 .get:not([data-done]):has(:is(.files a, .send button):active), .again:has(:is(a, button):active) { background: #EA650A; }
@@ -98,22 +98,23 @@ h1 { margin-right: calc(8px - var(--edge)); line-height: 1.32; margin-top: 6px; 
 [data-os] .files a:focus-visible::after, .send button:focus-visible::after, .again > :focus-visible::after { outline: 3px solid var(--ink); outline-offset: -9px; }
 [data-os] .files p, .send p { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--ink); }
 .send p span { display: block; }
+:root:lang(en) .send p span { text-wrap: balance; }
 .send .typed { position: relative; }          /* above the surface of the button: the address can be marked */
 .typed b { font-weight: inherit; user-select: all; -webkit-user-select: all; }
-.again > :is(a, button) { font-size: 1.9rem; font-size: min(2rem, 9.4cqw); }
+.again > :is(a, button) { font-size: calc(min(2rem, .094 * var(--w)) / var(--grown, 1)); }
 [data-os] .files svg, .send svg, .again svg {
-  display: block; position: absolute; right: var(--pad); width: 1em; height: 1em; margin-top: .12em; pointer-events: none;
+  display: block; position: absolute; right: var(--pad); width: calc(1em * var(--grown, 1)); height: calc(1em * var(--grown, 1)); margin-top: .12em; pointer-events: none;
   fill: none; stroke: currentColor; stroke-width: 2.6; transition: transform .2s var(--ease);
 }
 [data-os] .files svg, .again svg { margin-right: -.15em; }
-.share svg { transform: rotate(-90deg); margin-right: -.09em !important; }
+.share svg { transform: rotate(-90deg); margin-right: -.09em; }
 
 /* After the click the same block holds the steps for that system. */
 .next { display: none; }
 .next:focus { outline: 0; }
 .get[data-done] > :is(.free, .files) { display: none; }
 .get[data-done="mac"] > [data-for="mac"], .get:is([data-done="windows"], [data-done="arm"]) > [data-for="windows arm"], .get[data-done="ubuntu"] > [data-for="ubuntu"] { display: flex; }
-.get[data-done="windows"] .next a[data-for="arm"], .get[data-done="arm"] .next a[data-for="windows"], html:not([data-edge]) .next .edge, .ring .edge { display: none; }
+.get[data-done="windows"] .next a[data-for="arm"], .get[data-done="arm"] .next a[data-for="windows"], html:not([data-edge]) .next .edge, [data-edge] .next .other { display: none; }
 .next { flex-direction: column; }
 .next > div { display: contents; }
 .next h2 { font-size: 1.375rem; line-height: 1.4; }
@@ -132,9 +133,9 @@ h1 { margin-right: calc(8px - var(--edge)); line-height: 1.32; margin-top: 6px; 
 /* Below the film lies its first picture, so that nothing jumps when it begins. Who sees no film sees the last one: how it ends. */
 .film > :not(.still) .last-picture, .still > :is(.first-picture, video) { display: none; }
 .film > div { cursor: pointer; }
-.film > .still::before, .film > .still::after { content: ""; position: absolute; left: 50%; top: 50%; }
-.film > .still::before { width: 64px; height: 64px; margin: -32px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px var(--rim); z-index: 1; }
-.film > .still::after { margin: -12px 0 0 -7px; border: solid transparent; border-width: 12px 0 12px 20px; border-left-color: var(--orange); z-index: 1; }
+.film > :is(.still, .stopped)::before, .film > :is(.still, .stopped)::after { content: ""; position: absolute; left: 50%; top: 50%; }
+.film > :is(.still, .stopped)::before { width: 64px; height: 64px; margin: -32px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px var(--rim); z-index: 1; }
+.film > :is(.still, .stopped)::after { margin: -12px 0 0 -7px; border: solid transparent; border-width: 12px 0 12px 20px; border-left-color: var(--orange); z-index: 1; }
 html:not(.js) .film > div { cursor: auto; }
 .told { display: none; }
 figcaption, #reel, .others { margin-top: 10px; font-size: .9375rem; line-height: 1.55; color: var(--quiet); }
@@ -173,7 +174,7 @@ h2 { font-size: 1.625rem; line-height: 1.4; text-wrap: balance; }
 
 .night { background: var(--ink); color: var(--text); padding: 1.375rem var(--edge) 1rem; --hair: var(--thin); --quiet: var(--dim); }
 .night :focus-visible { outline-color: var(--orange); }
-.say dl { margin-top: 14px; }
+.say dl { margin: 14px -8px 0; padding-inline: 8px; }
 .say dl > div { border-top: 1px solid var(--hair); padding: 12px 0 14px; }
 .say dd { font-size: 1.2rem; font-size: min(1.3125rem, 5.7cqw); line-height: 1.55; }
 .say dd > * { display: block; width: fit-content; text-indent: -.47em; }          /* the quotation mark hangs outside the edge */
@@ -181,6 +182,7 @@ h2 { font-size: 1.625rem; line-height: 1.4; text-wrap: balance; }
 .say button { min-height: 2.75rem; text-underline-offset: .3em; text-decoration-color: var(--orange); }
 
 #key { margin-top: 4px; }
+#tried { margin-top: 0; border-top: 1px solid var(--hair); padding-top: 14px; font-size: 1rem; color: var(--quiet); }
 .ai table { width: 100%; margin-top: 14px; border-collapse: collapse; }
 .ai :is(th, td) { padding: 0; text-align: left; vertical-align: baseline; }
 
@@ -191,6 +193,7 @@ details { border-top: 1px solid var(--hair); }
 .all > :first-child > :first-child { border: 0; }
 summary { position: relative; display: block; list-style: none; padding: 13px 38px 13px 0; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
+summary:focus-visible { outline-offset: 0; }          /* below it stand the marks of the first line */
 summary h3 { font-size: 1.125rem; line-height: 1.5; }
 summary:is(:hover, :active) h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .26em; }
 summary:active h3 { text-decoration-thickness: 2px; }
@@ -218,7 +221,7 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
 .dawn.up::before { opacity: 1; }
 .dawn svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke-linejoin: round; stroke-linecap: round; }
 .trail path { fill: none; stroke: url("#fade-yours"); stroke-width: 2.4; stroke-dasharray: 1.02; }
-.trail .glow { stroke-width: 7; opacity: .14; stroke-dasharray: .94 2; }
+.trail .glow { stroke-width: 7; opacity: .14; stroke-dasharray: .975 2; }
 .trail.its { stroke: none; }
 .trail.its path { stroke: url("#fade-its"); }
 .tips path { stroke-width: 1.6; }
@@ -235,7 +238,7 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
 /* ---------------------------------------------------------------- the page for an address that does not exist */
 
 .lost { padding: 14vh 0 4rem; }
-.lost h1 { margin: 1.25rem 0 0; font-size: 3rem; font-size: clamp(2.6rem, 9vw, 5.5rem); white-space: normal; }
+.lost h1 { margin: 1.25rem 0 0; font-size: 3rem; font-size: clamp(2.6rem, 9vw, 5.5rem); }
 .lost div { margin-top: 2.5rem; }
 .lost a { display: inline-block; line-height: 2.75rem; }
 
@@ -248,6 +251,7 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
   h1 > span:last-child { font-size: calc(var(--w) / var(--lower) / var(--grown, 1)); margin-left: calc(var(--lower-in) * -1em); }
   .name .tag-line { display: none; }
   .told { display: inline; }          /* the letters in the film are small here */
+  .film > :is(.still, .stopped)::before, .film > :is(.still, .stopped)::after { top: 84%; }          /* not on what it wants to show */
   [data-os] .files a span, .again a span { display: block; }
 }
 @media (max-width: 42em) { :root:lang(en) .share span { display: block; } }
@@ -269,7 +273,6 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
 @media (min-width: 37.5em) {
   h1 { font-size: calc(var(--w) / var(--one) / var(--grown, 1)); margin-left: calc(var(--one-in) * -1em); }
   .means { font-size: calc(var(--w) / var(--last-one) / var(--grown, 1)); margin-left: calc(var(--last-one-in) * -1em); }
-  :root:lang(en) .means { font-size: calc(var(--w) / var(--last-one) / var(--grown, 1)); }
   .tag-line::before { content: "·"; margin-right: 8px; }
   .lead { font-size: 1.125rem; }
   .film { display: grid; grid-template-columns: 1fr auto; column-gap: 24px; align-items: start; }
@@ -284,6 +287,8 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
   .night { padding-inline: 1.75rem; }
   .film > :is(figcaption, #reel), .others { margin-inline: 0; }
 }
+
+@media (min-width: 37.5em) and (max-width: 65.99em) { .try { margin-top: 1.5rem; } }          /* it belongs to what comes, not to the small words above */
 
 /* ---------------------------------------------------------------- wide: block and film side by side, and the axis between them */
 
@@ -307,12 +312,12 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
   .band { grid-area: 3 / 1 / 4 / 3; display: grid; grid-template-columns: 30fr 70fr; grid-template-rows: auto 1fr; }
   .film { grid-area: 1 / 2 / 3 / 3; grid-template-rows: auto auto; }
   /* As tall as 16:9 when there is room. On a low screen the film is cut at the bottom, where nothing happens, so that all of it is seen at once. */
-  .film > div { aspect-ratio: auto; height: 30rem; height: var(--tall); }
+  .film > div { aspect-ratio: auto; height: var(--tall); }
   .band .others { grid-area: 2 / 1; }
-  .get { grid-area: 1 / 1; min-height: 30rem; min-height: var(--tall); }
+  .get { grid-area: 1 / 1; min-height: var(--tall); }
   .get, .again { padding-block: 1.375rem 1.5rem; }
-  [data-os] .files a, .send button, .again > :is(a, button) { font-size: 2.6rem; font-size: min(3.35cqw, calc((30cqw - 3.5rem) / 7.5)); line-height: 1.24; }          /* “สำหรับ Windows” fits in one line */
-  :root:lang(en) [data-os] .files a, :root:lang(en)[data-os] .files a { font-size: 2.7rem; font-size: 3.6cqw; line-height: 1.16; }
+  [data-os] .files a, .send button, .again > :is(a, button) { font-size: calc(min(.0335 * var(--w), (.3 * var(--w) - 3.5rem) / 7.5) / var(--grown, 1)); line-height: 1.24; }          /* “สำหรับ Windows” fits in one line */
+  :root:lang(en)[data-os] .files a { font-size: calc(.036 * var(--w) / var(--grown, 1)); line-height: 1.16; }
   [data-os] .files a span, .share span, .again a span { display: block; }
   [data-os] .files p, .send p { margin-top: 18px; padding-top: 12px; }
 
@@ -338,16 +343,16 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
   .night { padding: 1.75rem 0 1rem; }
   .night > h2 { padding-left: 1.75rem; }
   .part > :first-child { padding-right: 24px; }
-  .part > dl, .part > table, .part > .means, .part > .last, .night > dl { grid-column: 1 / -1; }
+  .part > table, .part > .means, .part > .last, .night > dl { grid-column: 1 / -1; }
   h2 { font-size: 1.8rem; font-size: clamp(1.56rem, 2.3cqw, 2.5rem); }
   .note { margin-top: .35em; padding-right: 1.5rem; }
   .hint { margin-left: 12px; white-space: nowrap; }
 
   .know ul { margin-top: .35em; display: grid; grid-template-columns: 1fr 1fr; row-gap: 18px; }
-  .know li { padding-right: 28px; }
+  .know li { margin-right: 28px; }
   .know b { display: block; }
 
-  .say dl { margin-top: 1.125rem; }
+  .say dl { margin: 1.125rem 0 0; padding: 0; }
   .say dl > div { display: grid; grid-template-columns: 30fr 70fr; align-items: baseline; padding: .75rem 0; border: 0; position: relative; }
   .say dl > div::before { content: ""; position: absolute; left: 1.75rem; right: 1.75rem; top: 0; border-top: 1px solid var(--hair); }
   .say dt { padding-left: 1.75rem; }
@@ -364,6 +369,7 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
   .ai tbody tr { border-top: 1px solid var(--hair); }
   .ai tbody :is(th, td) { padding: .7rem 1.25rem .8rem 0; }
   .ai tbody td:last-child { padding-right: 0; }
+  #tried { grid-column: 1 / -1; padding: .7rem 0 0 30%; font-size: .9375rem; }
 
   .more { margin-top: .6em; }
   .more a, .links a, .foot p:last-child a, details p a { display: inline; padding: 0; line-height: inherit; }
@@ -378,7 +384,7 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
   .means { margin-bottom: 1.125rem; }
   .last { display: grid; grid-template-columns: 30fr 70fr; }
   html:not([data-os]) .dawn { grid-column: 1 / -1; }
-  .dawn { height: 20rem; height: clamp(17rem, 23.4cqw, 26rem); --light: 66% 130%; }
+  .dawn { height: auto; min-height: 20rem; min-height: clamp(17rem, 23.4cqw, 26rem); --light: 66% 130%; }
   [data-os] .again { display: flex; flex-direction: column; }
   .again > :is(a, button) { margin-top: auto; }
   .foot { grid-column: 2; padding: 10px 0 0; }
@@ -395,6 +401,8 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
   .lead, .try { margin-bottom: 18px; }
 }
 @media (min-width: 66em) and (max-width: 72em) and (max-height: 48em) { .cells button { font-size: .9rem; } }
+@media (min-width: 66em) and (max-width: 85em) { :root:lang(en) .cells button { font-size: .875rem; } }
+@media (min-width: 66em) and (max-width: 74.99em) { :root:lang(en) .hint { display: block; margin-left: 0; } }
 @media (min-width: 66em) and (max-height: 40em) { [data-os] .get:not([data-done]) { padding-bottom: 4rem; } }
 /* A tablet held sideways has the wide page, and fingers. */
 @media (min-width: 37.5em) and (pointer: coarse) { #reel { min-height: 2.75rem; margin-top: 0; } }
@@ -437,13 +445,13 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
 #bar .halt path { fill: currentColor; }
 #bar .shut { color: var(--dim); }
 #bar .shut:hover { color: var(--text); background: rgb(244 245 247 / .15); }
-#bar.busy :is(.go, .shut), #bar.typing .shut, #bar:not(.busy) .halt, #bar:not(.typing) :placeholder-shown ~ .go { display: none; }          /* one button at a time */
+#bar.busy :is(.go, .shut), #bar.typing .shut, #bar:not(.busy) .halt, #bar:not(.typing) :placeholder-shown ~ .go { display: none; }          /* while it works only stop, and send only when there is something to send */
 
 #bubble { align-self: flex-start; max-width: 100%; padding: 9px 18px 8px; border-radius: 1.375rem; text-wrap: pretty; transition: transform .22s var(--ease), opacity .13s linear; }
 #rail.low #bubble { align-self: center; }
 #bubble.away { transform: translateY(-8px); opacity: 0; }
 #rail.low #bubble.away { transform: translateY(8px); }
-#bubble i { white-space: nowrap; }
+#bubble i { display: inline-block; white-space: normal; }          /* in one piece, unless it is wider than all of it */
 #bubble button { white-space: nowrap; text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 1.5px; text-underline-offset: .28em; padding-block: .35em; margin-block: -.35em; }
 #bubble button:hover { text-decoration-thickness: 3px; }
 #bubble button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
@@ -452,7 +460,6 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
 .ring, .ring * { position: absolute; }
 .ring div { overflow: hidden; }
 .ring path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.ring .edge { stroke: rgb(18 21 28 / .34); stroke-width: 9px; }
 .ring .white { stroke: #fff; stroke-width: 7.4px; }
 .ring .line { stroke: var(--orange); stroke-width: 4px; }
 .on-orange .line { stroke: #fff; }

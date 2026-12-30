@@ -1,6 +1,6 @@
 "use strict";
 // The page can be read, and every file downloaded, without this script. It adds the steps after the click, the button of the film, and Khubin itself, which flies beside the visitor's mouse
-// and does on this page what they ask. There is no AI in it: it looks for words. What it says stands in the page (#words), so that a page in another language needs no other script.
+// and does on this page what they ask. There is no AI in it: it looks for words. What it says stands in the page (#words), what people may type, in both languages, below in MEANS.
 {
 
 const root = document.documentElement;
@@ -15,8 +15,24 @@ const make = (name, set = {}, ...inside) => {
   return e;
 };
 
+/** For a screen reader. The same words a second time are only heard if they were gone in between. */
+let heard = 0;
+function aloud(text) {
+  clearTimeout(heard);
+  $("#said").textContent = "";
+  heard = setTimeout(() => { $("#said").textContent = text; }, 60);
+}
+
 /** Thai has spaces only where a phrase ends, and only there may a line end: a browser would also end it in the middle of a word. */
-const inPhrases = (text) => text.split(/(\s+)/).filter(Boolean).map((part) => (/[ก-๙]/.test(part) ? make("i", { textContent: part }) : part));
+const inPhrases = (text) => text.split(/([ \n]+)/).filter(Boolean).map((part) => (/[ก-๙]/.test(part) ? make("i", { textContent: part }) : part));
+
+// Many people press everything twice. The second time counts for nothing, wherever it lands by then. A computer counts the clicks, a phone calls every tap the first: there the place tells.
+let pressed = { at: -1e4 };
+for (const kind of ["mousedown", "click"]) addEventListener(kind, (e) => {
+  const passed = performance.now() - pressed.at, again = e.detail > 1 ? passed < 1000 : e.detail && passed < 600 && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 16;
+  if (again) { e.preventDefault(); e.stopImmediatePropagation(); }
+  else if (kind === "click" && e.detail && e.target.closest("a, button, summary, .film > div")) pressed = { at: performance.now(), x: e.clientX, y: e.clientY };
+}, true);
 
 // ---------------------------------------------------------------- the film
 
@@ -26,9 +42,12 @@ film.removeAttribute("poster");
 film.controls = false;
 for (const s of $$("source[media]", film)) if (!matchMedia(s.media).matches) s.remove();          // Chrome and Firefox before 120 do not look at media here
 screen.append(film);
-let wanted = !calm.matches;                             // whether it should run while it is in sight
+let wanted = !calm.matches, inSight = false;            // whether it should run while it is in sight, and whether it is
 
-const label = () => { reel.textContent = film.paused ? reel.dataset.play : reel.dataset.pause; };
+const label = () => {
+  reel.textContent = film.paused ? reel.dataset.play : reel.dataset.pause;
+  screen.classList.toggle("stopped", film.paused && !wanted);          // not when it only rests out of sight
+};
 /** They see no film: then the picture of how it ends. */
 function still() {
   wanted = false;
@@ -38,7 +57,7 @@ function still() {
 }
 function run() {
   screen.classList.remove("still");
-  film.play().catch((e) => { if (e.name === "NotAllowedError") still(); });          // a phone that saves power
+  if (inSight) film.play().catch((e) => { if (e.name === "NotAllowedError") still(); });          // a phone that saves power
   label();
 }
 if (!wanted) still();
@@ -49,20 +68,22 @@ reel.addEventListener("click", () => {
 });
 screen.addEventListener("click", () => reel.click());
 const covered = () => wide.matches && get.dataset.done;                 // by the steps after the download
-new IntersectionObserver(([seen]) => { if (!seen.isIntersecting) film.pause(); else if (wanted && !covered()) run(); }).observe(screen);
+new IntersectionObserver(([seen]) => {
+  inSight = seen.isIntersecting;
+  if (!inSight) film.pause(); else if (wanted && !covered()) run();
+}).observe(screen);
 
 // ---------------------------------------------------------------- the download and what comes after it
 
 document.addEventListener("click", (e) => {             // the browser fetches the file, and the block turns into the steps for that system
   const a = e.target.closest("a[data-for]");
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  if (e.detail > 1) return e.preventDefault();          // the second half of a double click
   const next = $(`.next[data-for~="${a.dataset.for}"]`, get);
   close();
   get.dataset.done = a.dataset.for;
   if (covered()) film.pause();
   next.focus({ preventScroll: true });
-  $("#said").textContent = $("h2", next).textContent;
+  aloud($("h2", next).textContent);
   const r = get.getBoundingClientRect(), below = r.bottom - innerHeight + 16;
   if (r.top < 0) goTo(scrollY + r.top - 12); else if (below > 0) goTo(scrollY + Math.min(below, r.top - 12));
   if (e.detail && mouse) point($("li", next));
@@ -74,8 +95,7 @@ function takeBack() {
 }
 /** What one presses to get it: the one button for this computer, the one that sends the link, or the list. */
 const button = () => (root.dataset.os === "phone" ? $(".send button") : $(`.files a[data-for="${root.dataset.os}"]`) ?? $(".files"));
-for (const b of $$(".next button")) b.addEventListener("click", (e) => {
-  if (e.detail > 1) return;
+for (const b of $$(".next button")) b.addEventListener("click", () => {
   close();
   takeBack();
   button().focus({ preventScroll: true });
@@ -100,8 +120,7 @@ for (const b of $$(".share")) b.addEventListener("click", async () => {
   const url = location.origin + location.pathname, said = $(".sent", b.parentElement), typed = $(".send .typed");
   const tell = (text) => {
     said.replaceChildren(...inPhrases(text), ...(b.closest(".send") ? [] : [" ", typed.cloneNode(true)]));          // in the first block the address stands below
-    turn++;
-    wipe();
+    close();
     state("done");
     openBar();
     say(text.replace(/,$/, ""));
@@ -157,7 +176,7 @@ function become(name) {
 
 /** One picture. Runs only while something moves. */
 function tick(now) {
-  const passed = Math.min(40, now - before || 16);
+  const passed = before ? Math.min(40, now - before) : 16;
   let moving = Boolean(roll || step);
   before = now;
   roll?.(now);
@@ -172,7 +191,7 @@ function tick(now) {
   mate.classList.toggle("on-orange", onOrange(x + 21, y + 22));
   const here = { x, y: y + scrollY };                   // the stroke lies on the page, not on the glass: it stays where it was drawn when the page scrolls
   if (!was || !inked) was = here;
-  else if (Math.hypot(here.x - was.x, here.y - was.y) > 9) { stroke(was, here, { on: sky }); was = here; }
+  else if (Math.hypot(here.x - was.x, here.y - was.y) > 9) { stroke(was, here); was = here; }
   frame = moving || step ? requestAnimationFrame(tick) : 0;
   if (!frame && mode === "beside") {                    // it lies on nobody's words: when the mouse rests, it goes, and comes back with the next move
     clearTimeout(tired);
@@ -185,10 +204,10 @@ const wake = () => { if (!frame) { before = 0; frame = requestAnimationFrame(tic
 const blocks = $$(".get, .again"), onOrange = (px, py) => blocks.some((e) => { const r = e.getBoundingClientRect(); return px > r.left && px < r.right && py > r.top && py < r.bottom; });
 
 /** One piece of the stroke it leaves behind, like the two trails in the sky of the film: thick where it is, and thinner until nothing is left. */
-function stroke(a, b, { on = air, dx = 21, dy = 22, whose = "", ms = inked, thick = 1 } = {}) {
-  const [w, h] = [b.x - a.x, b.y - a.y], piece = make("div", { className: `ink ${whose}${onOrange(a.x + dx, a.y + dy - (on === sky ? scrollY : 0)) ? " white" : ""}` });
+function stroke(a, b, { dx = 21, dy = 22, whose = "", ms = inked, thick = 1 } = {}) {
+  const [w, h] = [b.x - a.x, b.y - a.y], piece = make("div", { className: `ink ${whose}${onOrange(a.x + dx, a.y + dy - scrollY) ? " white" : ""}` });
   const lies = `translate(${a.x + dx}px, ${a.y + dy}px) rotate(${Math.atan2(h, w)}rad) scale(${Math.hypot(w, h) + 1}, `;
-  on.prepend(piece);
+  sky.prepend(piece);
   piece.animate([{ transform: `${lies}${thick})` }, { transform: lies + "0)" }], ms).finished.then(() => piece.remove(), () => {});
 }
 
@@ -231,7 +250,6 @@ addEventListener("pointerdown", (e) => { if (e.target === root) letGo(); });    
 
 function beside() {
   become("beside");
-  inked = 0;
   if (!met) {                                           // once it says who it is
     met = true;
     mate.classList.add("named");
@@ -280,7 +298,7 @@ if (!calm.matches) {
   });
 }
 
-/** Show something without a ring: fly there, wait a moment, come back. */
+/** Show something without a ring: fly there, and stay until the mouse moves. */
 async function point(at) {
   const me = ++turn;
   become("errand");
@@ -302,7 +320,7 @@ function boxOf(at, below) {
 /** Where the pointer has to be for the tip of the arrowhead to begin. */
 const beginOf = (at, below) => { const b = boxOf(at, below); return { x: b.x + (below ? 0 : 18) - TIP.x, y: b.y - TIP.y - ahead() }; };
 
-/** Strips, each a window onto the same drawing. A window slides open while the drawing stands still: nothing is painted anew. */
+/** Strips, each a pane before the same drawing. A pane slides open while the drawing stands still: nothing is painted anew. */
 function draws(at, below) {
   const box = boxOf(at, below), r = Math.min(13, box.w / 3, box.h / 3), [W, H] = [box.w + 2 * P, box.h + 2 * P];
   let seed = Math.round(box.w * 31 + box.h * 17) || 1;
@@ -320,12 +338,12 @@ function draws(at, below) {
   const ring = make("div", { className: at.closest(".get, .again") ? "ring on-orange" : "ring" });
   const put = (e, left, top, w, h) => Object.assign(e.style, { left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px` });
   strips = strips.map(([left, top, w, h, dx, dy, d]) => {
-    const drawing = svg("svg", { width: W, height: H }, ...["edge", "white", "line"].map((c) => svg("path", { class: c, d })));
-    const slide = make("div", {}, drawing), window = make("div", {}, slide), along = (q, way) => (way > 0 ? q : 1 - q);
-    put(window, left, top, w, h);
+    const drawing = svg("svg", { width: W, height: H }, ...["white", "line"].map((c) => svg("path", { class: c, d })));
+    const slide = make("div", {}, drawing), pane = make("div", {}, slide), along = (q, way) => (way > 0 ? q : 1 - q);
+    put(pane, left, top, w, h);
     put(slide, 0, 0, w, h);
     put(drawing, -left, -top, W, H);
-    ring.append(window);
+    ring.append(pane);
     return {
       long: dx ? w : h,
       open(q) {
@@ -388,7 +406,7 @@ function wipe() {
 // ---------------------------------------------------------------- the bar
 
 const rail = $("#rail"), bar = $("#bar"), field = $("#field"), line = $("#line"), bubble = $("#bubble"), cells = $(".cells");
-let turn = 0, leave = 0, came = null, asked = null;     // turn: which request is the present one. came: where the page stood before it. asked: what they pressed
+let turn = 0, leave = 0, came = null, asked = null;     // turn: which request is the present one. came: where the page stood before it. asked: what they pressed, or what was shown to whoever typed
 
 const state = (name) => { bar.classList.remove("typing", "busy", "done"); if (name) bar.classList.add(name); };
 function appear(e) {
@@ -465,7 +483,7 @@ function say(text) {
     b.addEventListener("click", (e) => press(b, id, e));
     return b;
   }));
-  $("#said").textContent = text.replace(/\{(\w+)\}/g, (_, id) => words.phrases[id]);
+  aloud(text.replace(/\{(\w+)\}/g, (_, id) => words.phrases[id]));
   appear(bubble);
   leaveSoon(clamp(5000, 3000 + text.length * 70, 11000));
 }
@@ -475,9 +493,9 @@ function say(text) {
 // at: what it rings. below: a line under it instead. note: a word on the ring. What is not here is only an answer
 const DOES = {
   get: { at: button, note: words.here }, about: { at: "h1", below: true }, free: { at: "#q-free" }, total: { at: "#free", note: words.zero }, ai: { at: "#ai table" }, plus: { at: "#plus" }, gemini: { at: "#free" },
-  daily: { at: "#daily" }, own: { at: "#own" }, net: { at: "#q-offline" }, safe: { at: "#q-safe" }, remove: { at: "#q-safe" }, seen: { at: ".know li:first-child" }, key: { at: "#key" }, thai: { at: "#q-thai" }, skydive: { at: "#q-skydive" }, privacy: { at: "#q-privacy" }, warning: { at: "#q-warning" },
-  systems: { at: "#q-systems" }, intel: { at: "#q-systems" }, phone: { at: "#q-phone" }, cannot: { at: "#q-cannot" }, can: { at: ".say dl" }, write: { at: ".more" }, name: { at: "#beside" }, film: { at: ".film > div" },
-  mic: { at: ".know li:nth-child(2)" }, halt: { at: ".know li:nth-child(3)" }, careful: { at: ".know li:nth-child(4)" }, who: { at: ".links a" }, tongue: { at: ".tongue" },
+  daily: { at: "#daily" }, own: { at: "#own" }, net: { at: "#q-offline" }, safe: { at: "#q-safe" }, remove: { at: "#q-safe" }, seen: { at: "#sees" }, key: { at: "#key" }, thai: { at: "#q-thai" }, skydive: { at: "#q-skydive" }, privacy: { at: "#q-privacy" }, warning: { at: "#q-warning" },
+  systems: { at: "#q-systems" }, preview: { at: "#q-systems" }, europe: { at: "#free" }, intel: { at: "#q-systems" }, phone: { at: "#q-phone" }, cannot: { at: "#q-cannot" }, can: { at: () => $(wide.matches ? "#say" : ".say dl") }, write: { at: ".more" }, name: { at: "#beside" }, film: { at: ".film > div" },
+  mic: { at: "#hears" }, halt: { at: "#stops" }, careful: { at: "#asks" }, who: { at: ".links a" }, tongue: { at: ".tongue" },
 };
 const answerTo = (id) => (id !== "get" ? id : { phone: "send", ubuntu: "guide" }[root.dataset.os] ?? "get");
 
@@ -488,7 +506,7 @@ async function order(text, id, from, { keys = false, typed = false } = {}) {
   clearTimeout(leave);
   wipe();
   vanish(bubble);
-  $("#said").textContent = "";
+  aloud("");
   writeInBar(text, words.busy[id] ?? words.busy.look, over);
   if (moves) {
     await wait(200);
@@ -506,7 +524,7 @@ async function order(text, id, from, { keys = false, typed = false } = {}) {
     if (at.tagName === "DETAILS") at.open = true;
     const r = boxOf(at, below), low = !wide.matches, [top, bottom] = low ? [16, innerHeight - 150] : [132, innerHeight - 20], seen = r.y > (below ? 0 : top) && r.y + r.h < bottom;
     const ms = seen ? 0 : goTo(scrollY + r.y - Math.max(top, (bottom - r.h) * 0.4));
-    if (ms || !seen) came = stood;
+    if (!seen) came = stood;
     if (moves) await fly(() => beginOf(at, below), Math.max(ms, howLong(beginOf(at, below))));
     if (over()) return;
     const ring = draws(at, below);
@@ -520,6 +538,7 @@ async function order(text, id, from, { keys = false, typed = false } = {}) {
     if (moves) await dive(over); else goTo(atSky());
     if (over()) return;
     $(".dawn").classList.add("up");
+    if (keys || typed) asked = besideYou;               // after Escape the keyboard goes on from here, not from the top of the page
   } else {
     const down = clamp(0, stood + innerHeight * 0.8, root.scrollHeight - innerHeight), to = { down, bottom: root.scrollHeight, up: 0, back: came ?? undefined }[id];
     if (id === "back" && came === null) answer = "nowhere";
@@ -535,7 +554,7 @@ async function order(text, id, from, { keys = false, typed = false } = {}) {
 
   state("done");
   say(words.says[answer]);
-  if (keys && !at && ($("button", bubble) || !asked.isConnected)) ($("button", bubble) ?? field).focus({ preventScroll: true });
+  if (keys && !at && ($("button", bubble) || document.activeElement === document.body)) ($("button", bubble) ?? field).focus({ preventScroll: true });
   if (typed && fine.matches) field.focus({ preventScroll: true });
   if (!moves) return;
   resting = id === "stop";
@@ -574,8 +593,11 @@ const WAY = (() => {
 const progress = (t) => { const i = Math.min(199, Math.floor(t * 200)); return WAY[i] + (WAY[i + 1] - WAY[i]) * (t * 200 - i); };
 
 let diving = false;
-/** Where the page has to stand so that the whole sky is seen, also in a low window: not always at its very end. */
-const atSky = () => { const r = $(".dawn").getBoundingClientRect(); return clamp(0, scrollY + r.top - Math.max(8, (innerHeight - r.height) / 2), root.scrollHeight - innerHeight); };
+/** Where the page has to stand so that the whole sky is seen, also in a low window, and above it the line that says what the name means: on a computer below the bar, on a phone, where the bar is at the bottom, from the edge on. */
+const atSky = () => {
+  const r = $(".dawn").getBoundingClientRect(), room = innerHeight - r.height, line = r.top - $(".means").getBoundingClientRect().top, [above, below] = wide.matches ? [108, 12] : [8, 118];
+  return clamp(0, scrollY + r.top - Math.max(8, room / 2, Math.min(room - below, line + above)), root.scrollHeight - innerHeight);
+};
 async function dive(over) {
   const dawn = $(".dawn"), trails = ["yours", "its"].map((c) => $$(`.trail.${c} path`, dawn)), y0 = scrollY, away = atSky() - y0;
   const scale = trails[0][1].getScreenCTM().a, sight = dawn.getBoundingClientRect(), left = Math.max(0, sight.left), seen = Math.min(innerWidth, sight.right) - left;
@@ -589,7 +611,7 @@ async function dive(over) {
   // The middle between the two. It starts where the arrowhead is, beside their pointer.
   const r = Math.min(120, seen * 0.14), swing = clamp(0.8, innerWidth / 900, 1), out = Math.max(52, tip.x - 118 * swing), turnAt = clamp(24, J.x - r * 1.15, innerWidth);
   const middle = [{ x: tip.x - 8, y: tip.y - 8 }, { x: Math.min(innerWidth - 30, tip.x + 72 * swing), y: tip.y - 78 }, { x: tip.x - 14, y: tip.y - 150 }, { x: out, y: tip.y - 78 },
-    { x: out * 0.42 + turnAt * 0.58, y: Math.min(innerHeight * 0.42, J.y - r * 2.4) }, { x: turnAt, y: J.y - r * 1.25 }, { x: turnAt + r * 0.42, y: J.y - r * 0.12 }];
+    { x: out * 0.42 + turnAt * 0.58, y: Math.min(innerHeight * 0.42, Math.max(56, J.y - r * 2.4)) }, { x: turnAt, y: J.y - r * 1.25 }, { x: turnAt + r * 0.42, y: J.y - r * 0.12 }];
   const end = shares.map((s) => { const [a, b] = [on(0, s), on(1, s)]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }), all = [...middle, ...end], center = through(all), knots = all.length - 1;
   const sunk = (knot) => away * smooth((knot - 2.3) / 3.3);            // how far the page has gone: it begins to move when they are over the top of the loop
   const birds = ["yours", "its"].map((whose, i) => {
@@ -620,7 +642,7 @@ async function dive(over) {
         const knot = Math.min(knots, (i + (d - lengths[i]) / (lengths[i + 1] - lengths[i] || 1)) / 30);
         scrollTo(0, y0 + sunk(knot));
         for (const [n, bird] of birds.entries()) {
-          const p = bird.at(knot), page = { x: p.x, y: p.y + scrollY }, sure = smooth((d - toTrail) / (total - toTrail) * 1.15), high = p.y > sight.top - away + (y0 + away - scrollY) && p.x > sight.left;
+          const p = bird.at(knot), page = { x: p.x, y: p.y + scrollY }, sure = smooth((d - toTrail) / (total - toTrail) * 1.15), high = p.y > sight.top + y0 - scrollY && p.x > sight.left;
           if (bird.last && passed) {
             const [dx, dy] = [page.x - bird.last.x, page.y - bird.last.y];
             if (Math.hypot(dx, dy) > 0.4) {
@@ -634,7 +656,7 @@ async function dive(over) {
           bird.e.classList.toggle("high", high);
           if (!bird.ink) bird.ink = page;
           else if (!high && Math.hypot(page.x - bird.ink.x, page.y - bird.ink.y) > 12) {
-            stroke(bird.ink, page, { on: sky, dx: 0, dy: 0, whose: `of-${n ? "its" : "yours"}`, ms: 900, thick: 0.8 });
+            stroke(bird.ink, page, { dx: 0, dy: 0, whose: `of-${n ? "its" : "yours"}`, ms: 900, thick: 0.8 });
             bird.ink = page;
           }
           const share = join + (1 - join) * clamp(0, (knot - middle.length) / (knots - middle.length), 1);
@@ -660,22 +682,22 @@ async function dive(over) {
 const MEANS = [
   [/(หยุด|พัก|ปิด|stop|pause).*(คลิป|วิดีโอ|วีดีโอ|วิดิโอ|video|film|clip)|^pause/, "pause"], [/ถึงจะหยุด|หยุดยังไง|หยุดมัน|^ปิดยังไง|(howdoi|howcani|howto)stop|stopit|turnitoff|cancelit|howdoiquit/, "halt"],
   [/ถอนการ|ลบออก|ลบได้|ลบยังไง|ลบโปรแกรม|ลบแอป|เอาออก|เลิกใช้|uninstall|remove|howdoidelete/, "remove"], [/areyou(an?)?(ai|real|human|bot)/, "else"], [/^(หยุด|พอแล้ว|พอ |เลิก|stop|esc |cancel)/, "stop"], [/อาทิตย์|ตะวัน|sunrise|dawn/, "sunrise"],
-  [/ปิดแท็บ|ปิดหน้า|closethe|closetab|closethis/, "tab"], [/ล่างสุด|ท้ายสุด|ท้ายหน้า|bottom|totheend/, "bottom"], [/ขึ้นบน|ขึ้นข้างบน|บนสุด|เลื่อนขึ้น|ขึ้นไป|หน้าแรก|scrollup|totop|goup|^top|^up(please)?\b/, "up"], [/ย้อน|กลับที่เดิม|กลับไป|^กลับ|goback|takemeback|^back/, "back"],
+  [/ปิดแท็บ|ปิดหน้า|closethe|closetab|closethis/, "tab"], [/ล่างสุด|ท้ายสุด|ท้ายหน้า|bottom|totheend/, "bottom"], [/ขึ้นบน|ขึ้นข้างบน|บนสุด|เลื่อนขึ้น|ขึ้นไป|หน้าแรก|เลื่อน.*ข้างบน|scroll.*(up|top)\b|to(the)?top|goup|^top|^up(please)?\b/, "up"], [/ย้อน|กลับที่เดิม|กลับไป|^กลับ|goback|takemeback|^back/, "back"],
   [/คลิป|วิดีโอ|วีดีโอ|วิดิโอ|เดโม|video|film|clip|\bdemo/, "film"], [/ส่งลิงก์|ส่งลิ้ง|sendthelink|sendlink/, "get"], [/intel|อินเทล/, "intel"], [/เห็น.*รหัส|จำรหัส|(see|read|know|steal)(my|the)?password/, "seen"],
-  [/ติดต่อ|แจ้งปัญหา|ถามใคร|ไลน์กลุ่ม|กลุ่มไลน์|เพจ|โหลด.{0,6}(ไม่ได้|ไม่มา|ไม่ลง)|ไฟล์ไม่มา|download(does|did|is|will|can)?(n.?t|not)|contact|discord|\bforum|feedback|contribut|report(a|the)|\bbug|canihelp|toahuman|getsupport|your(e-?mail)|^e-?mail|^อีเมล/, "write"],
+  [/ติดต่อ|แจ้งปัญหา|ถามใคร|ถามคน|ไลน์กลุ่ม|กลุ่มไลน์|เพจ|โหลด.{0,6}(ไม่ได้|ไม่มา|ไม่ลง)|ไฟล์ไม่มา|download(does|did|is|will|can)?(n.?t|not)|contact|discord|\bforum|feedback|contribut|report(a|the)|\bbug|canihelp|toahuman|getsupport|your(e-?mail)|^e-?mail|^อีเมล/, "write"],
   [/โอเพ่?นซ|writtenin|programminglang|โค้ด|ซอร์ส|ลิขสิทธิ์|ใคร(ทำ|สร้าง|เป็น|พัฒนา|เขียน)|ของคนไทย|คนไทยทำ|ผู้พัฒนา|บริษัทอะไร|opensource|sourcecode|(the|its|your)code|github|licen[sc]e|whomade|whomakes|whois|whosbehind|behindit|whoare|whowrote|madeby|isitfrom|areyouopenai|developer/, "who"],
-  [/ผิด|พลาด|ธนาคาร|โอนเงิน|\bbank|ลบไฟล์|ลบรูป|พังไหม|(ซื้อ|ส่ง).{0,6}เอง|mistake|wrong|delete(my|any|it|some)|byitself|accurate/, "careful"],
+  [/ผิด|พลาด|ธนาคาร|โอนเงิน|จ่าย(บิล|ค่า(ไฟ|น้ำ|บ้าน|เช่า)|เงิน(ให้|แทน))|pay(my|the|a)?(bill|rent)|payforme|\bbank|ลบไฟล์|ลบรูป|พังไหม|(ซื้อ|ส่ง).{0,6}เอง|mistake|wrong|delete(my|any|it|some)|byitself|accurate/, "careful"],
   [/เตือน|บอกว่า.*(อันตราย|ไวรัส)|(เปิด|ติดตั้ง|ลงโปรแกรม|ลงแล้ว|รัน).{0,12}(ไม่ได้|ไม่ขึ้น|ไม่ติด)|^เปิดยังไง|เปิดไม่ออก|ไม่ให้เปิด|เสียหาย|บล็อ[กค]|smartscreen|defender|warn|windowssa(ys|id)|damaged|block|(won.?t|does(n.?|no)t|cannot|can.?t)(open|start|run|install)|(is|it)signed|protectedyour|notopened|verify|unknownpublisher/, "warning"],
   [/ไวรัส|อันตราย|ดูดเงิน|ดูดตัง|แฮ็?[กค]|หลอก|โกง|มิจ|ปลอม|ปลอดภัย|ไว้ใจ|เชื่อถือ|เชื่อได้|virus|malware|spyware|danger|scam|fraud|hack|safe|secur|trust|legit/, "safe"],
   [/แอบ|ดูจอ|เห็นจอ|เห็นหน้าจอ|(รูป|ภาพ)(หน้า)?จอ|จอไปไหน|จอของ|ใครเห็น|(เห็น|อ่าน)(ไลน์|แช[ทต]|อีเมล)|ข้อมูล|ส่วนตัว|หลุด|รั่ว|ขโมย|เก็บอะไร|(อัด|บันทึก)(เสียง|หน้าจอ|จอ)|ฟังเสียงตลอด|ตลอดเวลา|privacy|private|\bdata\b|whosees|seemy(screen|files)|storemy|alwayslisten|sendanything|spy|leak|record|listening|allthetime|telemetry|screenshots|myscreen/, "privacy"],
-  [/ไมโครโฟน|microphone/, "mic"], [/มือถือ|โทรศัพท์|ไอโฟน|แอนดรอย|ไอแพด|แท็บเล็ต|phone|android|ipad|tablet|mobile/, "phone"],
+  [/ไมโครโฟน|microphone/, "mic"], [/tailscale|เทลสเกล|มือถือ|โทรศัพท์|ไอโฟน|แอนดรอย|ไอแพด|แท็บเล็ต|phone|android|ipad|tablet|mobile/, "phone"],
   [/อะไรไม่ได้|ไม่ได้บ้าง|ทำไม่ได้|ข้อจำกัด|รหัสผ่าน|เกม|เร็วไหม|เร็วแค่|ช้าไหม|นานไหม|หลายจอ|สองจอ|otp|cannot|can[’']?t|canitnot|notdo|not(to)?useitfor|limit|password|game|howfast|howslow|isitfast|isitslow|monitors|twoscreens|captcha/, "cannot"],
   [/เน็ต|ออฟไลน์|internet|wi-?fi|offline|online/, "net"], [/ไม่มี.*(chatgpt|ai|คีย์|บัญชี)|without/, "ai"], [/คีย์|\bkey\b|\bapi\b/, "key"], [/skydive.*(thai|ไทย)|(thai|ไทย).*skydive/, "thai"], [/skydive|สกายไดฟ|ต่างจาก|ต่างกัน|เกี่ยวกับopenai|differ|alternative|relatedto|affiliat/, "skydive"],
   [/gemini|เจมิไน|google|กูเกิล|อยากลอง|(ใส่|ผูก|ใช้|มี)บัตร|creditcard|justtry|wanttotry/, "gemini"], [/chatgpt|แช[ตท]จีพีที|plus/, "plus"], [/claude|คล็?อด|โคล้?ด|openai|\bgpt|ทุกวัน|everyday/, "daily"], [/ในเครื่อง|ออกจากเครื่อง|ollama|ownmodel|\blocal/, "own"],
   [/แรม|สเปก|สเปค|การ์ดจอ|ชิป|แอดมิน|\bram\b|\bgpu\b|\badmin/, "systems"],
   [/ร้านกาแฟ|youtube|ยูทูบ|excel|เอ็กเซล|\bword\b|ไลน์|\bline\b|facebook|เฟซบุ๊ก|เพลง|จองตั๋ว|netflix|shopee|lazada|พื้นหลัง|wallpaper|แปลภาษา|แปล.*เป็น|translate|(my|read|answer|write|send).*(e-?mail|code)|(ส่ง|ตอบ|อ่าน)(อี)?เมล|^(เปิด|ตอบ|หา(?!รายได้)|ย้าย|เล่น|ซื้อ|สรุป|แปลให้|open|find|play|send|write|reply|answer|teach|put|buy|book)/, "real"],
-  [/englishversion|^english|เป็นภาษา|เปลี่ยนภาษา|switchto|inthaiplease|^thai|^ภาษา(ไทย|อังกฤษ)( |$)|thaiversion/, "tongue"], [/ภาษา|พูดไทย|พูดอังกฤษ|ไทยได้|thai|english|อังกฤษ|language|chinese|japanese|spanish|french|german/, "thai"],
-  [/ไมค์|เสียง|ได้ยิน|พูด.*ยังไง|พูดได้|\bmic\b|voice|speak|talk/, "mic"], [/แปลว่า|ชื่อ|\bmeans?\b|\bname/, "name"], [/เริ่มต้น|getstarted|doistart|setup|setitup/, "get"],
+  [/englishversion|^english|(เปลี่ยน|ขอ|ดู|อ่าน|หน้า|เว็บ).*เป็นภาษา|(หน้า|เว็บ).{0,8}ภาษา|มี(เป็น)?ภาษาอังกฤษ|เปลี่ยนภาษา|switchto|inthaiplease|^thai|^ภาษา(ไทย|อังกฤษ)( |$)|thaiversion/, "tongue"], [/ภาษา|พูดไทย|พูดอังกฤษ|ไทยได้|thai|english|อังกฤษ|language|chinese|japanese|spanish|french|german/, "thai"],
+  [/รุ่นทด|รุ่นแรก|เบต้า|\bbeta|preview/, "preview"], [/ยุโรป|europe|\beu\b|\bgdpr/, "europe"], [/ไมค์|เสียง|ได้ยิน|พูด.*ยังไง|พูดได้|\bmic\b|voice|speak|talk/, "mic"], [/แปลว่า|ชื่อ|\bmeans?\b|\bname/, "name"], [/เริ่มต้น|getstarted|doistart|setup|setitup/, "get"],
   [/(พูด|ทำ|สั่ง|ช่วย)อะไร|ช่วย.*ได้|ตัวอย่าง|ใช้ยังไง|ใช้งานยังไง|วิธีใช้|สอน|คู่มือ|ทำงานยังไง|เริ่มยังไง|ช่วยด้วย|what(it)?can|example|howtouse|howdoiuse|howdoes(it|this)|tutorial|\bdocs?\b|\bhelp\b/, "can"], [/รวม|altogether|total/, "total"], [/ขนาด|ไฟล์ใหญ่|กี่เมก/, "else"],
   [/ฟรี|ราคา|บาท|เท่าไหร่|เท่าไร|แพง|แพ็[กค]เกจ|เสียเงิน|เสียตัง|จ่าย|ค่าใช้|สมัคร|สมาชิก|ล็อกอิน|บัญชี|ทดลองใช้|หมดอายุ|free|price|cost|cheap|howmuch|\bpay|subscri|account|signup|login|signin|trial|expire/, "free"],
   [/ดาวน์?โหลด|โหลด|ติดตั้ง|ลงโปรแกรม|ลงแอป|ลงยังไง|download|install|getit/, "get"],
@@ -690,11 +712,8 @@ function listen(text) {
 }
 const middle = (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2 - TIP.x, y: r.top + r.height / 2 - TIP.y }; };
 
-let pressed = 0;                                        // when a phrase was pressed. Many people double-click everything: the second click counts for nothing, wherever it lands by then
-for (const e of ["mousedown", "click"]) addEventListener(e, (x) => { if (x.detail > 1 && performance.now() - pressed < 600) { x.preventDefault(); x.stopImmediatePropagation(); } }, true);
 function press(b, id, e) {
-  asked = b;
-  pressed = performance.now();
+  if (!rail.contains(b)) asked = b;                     // a phrase in the answer goes away with it
   order(b.textContent.replace(/[“”"]/g, ""), id, e.detail ? { x: e.clientX - TIP.x, y: e.clientY - TIP.y } : middle(b), { keys: !e.detail });
 }
 for (const span of $$(".say span[data-do]")) {          // what this page can do itself, can be pressed
@@ -705,7 +724,6 @@ for (const span of $$(".say span[data-do]")) {          // what this page can do
 for (const b of $$("button[data-do]")) b.addEventListener("click", (e) => {
   if (b.dataset.do) return press(b, b.dataset.do, e);
   asked = b;                                            // they want to type it themselves
-  pressed = performance.now();
   close();
   state("");
   openBar();
@@ -720,6 +738,7 @@ bar.addEventListener("submit", (e) => {
   order(text, listen(text), middle($(".sign")), { typed: true });
 });
 field.addEventListener("input", () => { clearTimeout(leave); if (bar.classList.contains("done")) { state(""); vanish(bubble); } });
+field.addEventListener("blur", () => { if (!field.value && !bar.matches(".busy, .typing")) leaveSoon(4000); });          // they went on without typing
 for (const s of [".shut", ".halt"]) $(s, bar).addEventListener("click", close);
 
 let escaped = 0, width = innerWidth;
@@ -729,9 +748,12 @@ addEventListener("keydown", (e) => {
   if (performance.now() - escaped < 600 && mode !== "home") { resting = true; backToThem(); }         // twice stops everything, as in the program
   escaped = performance.now();
 });
-addEventListener("click", (e) => { if (e.target.closest('a[href^="#"]')) close(); else if ((!step || step !== drawing) && !e.target.closest("#rail")) wipe(); });          // no ring is taken away while it is being drawn
-addEventListener("resize", () => {                      // not when a phone hides its address bar
-  if (innerWidth === width && !wide.matches) return;
+addEventListener("click", (e) => {
+  if (e.target.closest('a[href^="#"], summary')) close();                 // they go on by themselves
+  else if ((!step || step !== drawing) && !e.target.closest("#rail, button")) wipe();          // no ring is taken away while it is being drawn, nor by the click that asked for it: without motion it is there at once
+});
+addEventListener("resize", () => {                      // not when a phone or a tablet hides its address bar
+  if (innerWidth === width && !(wide.matches && fine.matches)) return;
   width = innerWidth;
   if (mode === "errand") return close();
   wipe();
@@ -763,6 +785,6 @@ const linked = () => {
   if (at) { at.open = true; at.scrollIntoView({ block: "center" }); }
 };
 linked();
-addEventListener("hashchange", linked);
+addEventListener("hashchange", () => { close(); linked(); });
 
 }
