@@ -65,8 +65,13 @@ for (const e of ["play", "pause"]) film.addEventListener(e, label);
 reel.addEventListener("click", () => {
   wanted = film.paused;
   if (wanted) run(); else film.pause();
+  if (wanted && !inSight) goTo(scrollY + screen.getBoundingClientRect().top - 12);          // the button can be seen when the film no longer is
 });
-screen.addEventListener("click", () => reel.click());
+screen.addEventListener("click", () => {
+  reel.click();
+  const r = screen.getBoundingClientRect(), below = r.bottom - innerHeight + 12;
+  if (film.paused && !wide.matches && below > 0) goTo(scrollY + Math.min(below, r.top - 12));          // on a phone only a strip of it may be in sight, and not the sign that it can go on
+});
 const covered = () => wide.matches && get.dataset.done;                 // by the steps after the download
 new IntersectionObserver(([seen]) => {
   inSight = seen.isIntersecting;
@@ -406,7 +411,7 @@ function wipe() {
 // ---------------------------------------------------------------- the bar
 
 const rail = $("#rail"), bar = $("#bar"), field = $("#field"), line = $("#line"), bubble = $("#bubble"), cells = $(".cells");
-let turn = 0, leave = 0, came = null, asked = null;     // turn: which request is the present one. came: where the page stood before it. asked: what they pressed, or what was shown to whoever typed
+let turn = 0, leave = 0, came = null, asked = null, askedBefore = null;          // turn: which request is the present one. came: where the page stood before it. asked: what they pressed, or what was shown to whoever typed. askedBefore: the same, before the sunrise
 
 const state = (name) => { bar.classList.remove("typing", "busy", "done"); if (name) bar.classList.add(name); };
 function appear(e) {
@@ -518,7 +523,7 @@ async function order(text, id, from, { keys = false, typed = false } = {}) {
 
   if (id === "get" || id === "film") takeBack();
   if (id === "film") { wanted = true; film.currentTime = 0; run(); }
-  if (id === "pause") { wanted = false; film.pause(); }
+  if (id === "pause") { wanted = false; film.pause(); label(); }
   const at = typeof what === "function" ? what() : what && $(what);
   if (at) {
     if (at.tagName === "DETAILS") at.open = true;
@@ -538,8 +543,9 @@ async function order(text, id, from, { keys = false, typed = false } = {}) {
     if (moves) await dive(over); else goTo(atSky());
     if (over()) return;
     $(".dawn").classList.add("up");
-    if (keys || typed) asked = besideYou;               // after Escape the keyboard goes on from here, not from the top of the page
+    if ((keys || typed) && asked !== besideYou) [askedBefore, asked] = [asked, besideYou];               // after Escape the keyboard goes on from here, not from the top of the page
   } else {
+    if (/^(back|up)$/.test(id) && asked === besideYou) asked = askedBefore;          // they have left the sunrise, and the keyboard with them
     const down = clamp(0, stood + innerHeight * 0.8, root.scrollHeight - innerHeight), to = { down, bottom: root.scrollHeight, up: 0, back: came ?? undefined }[id];
     if (id === "back" && came === null) answer = "nowhere";
     if (id === "down" && down - stood < 4) answer = "bottom";
@@ -680,24 +686,26 @@ async function dive(over) {
 // ---------------------------------------------------------------- what do these words ask for? The first line that fits wins
 
 const MEANS = [
-  [/(หยุด|พัก|ปิด|stop|pause).*(คลิป|วิดีโอ|วีดีโอ|วิดิโอ|video|film|clip)|^pause/, "pause"], [/ถึงจะหยุด|หยุดยังไง|หยุดมัน|^ปิดยังไง|(howdoi|howcani|howto)stop|stopit|turnitoff|cancelit|howdoiquit/, "halt"],
-  [/ถอนการ|ลบออก|ลบได้|ลบยังไง|ลบโปรแกรม|ลบแอป|เอาออก|เลิกใช้|uninstall|remove|howdoidelete/, "remove"], [/areyou(an?)?(ai|real|human|bot)/, "else"], [/^(หยุด|พอแล้ว|พอ |เลิก|stop|esc |cancel)/, "stop"], [/อาทิตย์|ตะวัน|sunrise|dawn/, "sunrise"],
+  [/(หยุด|พัก|ปิด|stop|pause).*(คลิป|วิดีโอ|วีดีโอ|วิดิโอ|video|film|clip)|^pause/, "pause"], [/ถึงจะหยุด|หยุดยังไง|หยุดมัน|^ปิดยังไง|(howdoi|howcani|howto)stop(?!pay)|stopit|turnitoff|cancelit|howdoiquit/, "halt"],
+  [/ถอนการ|ลบออก|ลบได้|ลบยังไง|ลบโปรแกรม|ลบแอป|เอาออก|เลิกใช้|เลิกเชื่อม|ลบคีย์|คีย์ออก|uninstall|remove|disconnect|howdoidelete/, "remove"], [/areyou(an?)?(ai|real|human|bot)/, "else"], [/^(หยุด|พอแล้ว|พอ |เลิก|stop|esc |cancel)(?!.*(จ่าย|สมาชิก|เติมเงิน|reload|subscri|pay))/, "stop"], [/อาทิตย์|ตะวัน|sunrise|dawn/, "sunrise"],
   [/ปิดแท็บ|ปิดหน้า|closethe|closetab|closethis/, "tab"], [/ล่างสุด|ท้ายสุด|ท้ายหน้า|bottom|totheend/, "bottom"], [/ขึ้นบน|ขึ้นข้างบน|บนสุด|เลื่อนขึ้น|ขึ้นไป|หน้าแรก|เลื่อน.*ข้างบน|scroll.*(up|top)\b|to(the)?top|goup|^top|^up(please)?\b/, "up"], [/ย้อน|กลับที่เดิม|กลับไป|^กลับ|goback|takemeback|^back/, "back"],
   [/คลิป|วิดีโอ|วีดีโอ|วิดิโอ|เดโม|video|film|clip|\bdemo/, "film"], [/ส่งลิงก์|ส่งลิ้ง|sendthelink|sendlink/, "get"], [/intel|อินเทล/, "intel"], [/เห็น.*รหัส|จำรหัส|(see|read|know|steal)(my|the)?password/, "seen"],
   [/ติดต่อ|แจ้งปัญหา|ถามใคร|ถามคน|ไลน์กลุ่ม|กลุ่มไลน์|เพจ|โหลด.{0,6}(ไม่ได้|ไม่มา|ไม่ลง)|ไฟล์ไม่มา|download(does|did|is|will|can)?(n.?t|not)|contact|discord|\bforum|feedback|contribut|report(a|the)|\bbug|canihelp|toahuman|getsupport|your(e-?mail)|^e-?mail|^อีเมล/, "write"],
   [/โอเพ่?นซ|writtenin|programminglang|โค้ด|ซอร์ส|ลิขสิทธิ์|ใคร(ทำ|สร้าง|เป็น|พัฒนา|เขียน)|ของคนไทย|คนไทยทำ|ผู้พัฒนา|บริษัทอะไร|opensource|sourcecode|(the|its|your)code|github|licen[sc]e|whomade|whomakes|whois|whosbehind|behindit|whoare|whowrote|madeby|isitfrom|areyouopenai|developer/, "who"],
-  [/ผิด|พลาด|ธนาคาร|โอนเงิน|จ่าย(บิล|ค่า(ไฟ|น้ำ|บ้าน|เช่า)|เงิน(ให้|แทน))|pay(my|the|a)?(bill|rent)|payforme|\bbank|ลบไฟล์|ลบรูป|พังไหม|(ซื้อ|ส่ง).{0,6}เอง|mistake|wrong|delete(my|any|it|some)|byitself|accurate/, "careful"],
-  [/เตือน|บอกว่า.*(อันตราย|ไวรัส)|(เปิด|ติดตั้ง|ลงโปรแกรม|ลงแล้ว|รัน).{0,12}(ไม่ได้|ไม่ขึ้น|ไม่ติด)|^เปิดยังไง|เปิดไม่ออก|ไม่ให้เปิด|เสียหาย|บล็อ[กค]|smartscreen|defender|warn|windowssa(ys|id)|damaged|block|(won.?t|does(n.?|no)t|cannot|can.?t)(open|start|run|install)|(is|it)signed|protectedyour|notopened|verify|unknownpublisher/, "warning"],
+  [/ผิด|พลาด|ธนาคาร|โอน(เงิน|ตัง)|จ่าย(บิล|ค่า(ไฟ|น้ำ|บ้าน|เช่า|เน็ต|โทร|เทอม)|เงิน(ให้(?!ใคร)|แทน))|pay.*\b(bills?|rent)\b|payforme|\bbank|ลบไฟล์|ลบรูป|พังไหม|(ซื้อ|ส่ง).{0,6}เอง|mistake|wrong|delete(my|any|it|some)|byitself|accurate/, "careful"],
+  [/เตือน|บอกว่า.*(อันตราย|ไวรัส)|(เปิด|ติดตั้ง|ลงโปรแกรม|ลงแล้ว|รัน).{0,12}(ไม่ได้|ไม่ขึ้น|ไม่ติด)|^เปิดยังไง|เปิดไม่ออก|ไม่ให้เปิด|เสียหาย|บล็อ[กค]|smartscreen|defender|warn|windowssa(ys|id)|damaged|block|(won.?t|does(n.?|no)t|cannot|can.?t)(open|start|run|install)|(is|it)signed|protectedyour|suspicious|น่าสงสัย|notopened|verify|unknownpublisher/, "warning"],
   [/ไวรัส|อันตราย|ดูดเงิน|ดูดตัง|แฮ็?[กค]|หลอก|โกง|มิจ|ปลอม|ปลอดภัย|ไว้ใจ|เชื่อถือ|เชื่อได้|virus|malware|spyware|danger|scam|fraud|hack|safe|secur|trust|legit/, "safe"],
-  [/แอบ|ดูจอ|เห็นจอ|เห็นหน้าจอ|(รูป|ภาพ)(หน้า)?จอ|จอไปไหน|จอของ|ใครเห็น|(เห็น|อ่าน)(ไลน์|แช[ทต]|อีเมล)|ข้อมูล|ส่วนตัว|หลุด|รั่ว|ขโมย|เก็บอะไร|(อัด|บันทึก)(เสียง|หน้าจอ|จอ)|ฟังเสียงตลอด|ตลอดเวลา|privacy|private|\bdata\b|whosees|seemy(screen|files)|storemy|alwayslisten|sendanything|spy|leak|record|listening|allthetime|telemetry|screenshots|myscreen/, "privacy"],
+  [/(คีย์|กรอก|หา|สรุป|ดึง)ข้อมูล|คีย์งาน|โปรแกรมบัญชี/, "real"],
+  [/แอบ|ดูจอ|เห็นจอ|เห็นหน้าจอ|(รูป|ภาพ)(หน้า)?จอ|จอไปไหน|จอของ|ใครเห็น|(เห็น|อ่าน)(ไลน์|แช[ทต]|อีเมล)|ข้อมูล|ส่วนตัว|หลุด|รั่ว|ขโมย|เก็บอะไร|(อัด|บันทึก)(เสียง|หน้าจอ|จอ)|ฟังเสียงตลอด|ตลอดเวลา|privacy|private|\bdata\b|whosees|seemy(screen|files)|storemy|alwayslisten|sendanything|spy|leak|record|listening|allthetime|telemetry|screenshots|myscreen|gdpr|(เห็น|ชื่อ)หน้าต่าง|see(my|all|other|open|covered|hidden|minimi[sz]ed)+windows/, "privacy"],
   [/ไมโครโฟน|microphone/, "mic"], [/tailscale|เทลสเกล|มือถือ|โทรศัพท์|ไอโฟน|แอนดรอย|ไอแพด|แท็บเล็ต|phone|android|ipad|tablet|mobile/, "phone"],
   [/อะไรไม่ได้|ไม่ได้บ้าง|ทำไม่ได้|ข้อจำกัด|รหัสผ่าน|เกม|เร็วไหม|เร็วแค่|ช้าไหม|นานไหม|หลายจอ|สองจอ|otp|cannot|can[’']?t|canitnot|notdo|not(to)?useitfor|limit|password|game|howfast|howslow|isitfast|isitslow|monitors|twoscreens|captcha/, "cannot"],
-  [/เน็ต|ออฟไลน์|internet|wi-?fi|offline|online/, "net"], [/ไม่มี.*(chatgpt|ai|คีย์|บัญชี)|without/, "ai"], [/คีย์|\bkey\b|\bapi\b/, "key"], [/skydive.*(thai|ไทย)|(thai|ไทย).*skydive/, "thai"], [/skydive|สกายไดฟ|ต่างจาก|ต่างกัน|เกี่ยวกับopenai|differ|alternative|relatedto|affiliat/, "skydive"],
-  [/gemini|เจมิไน|google|กูเกิล|อยากลอง|(ใส่|ผูก|ใช้|มี)บัตร|creditcard|justtry|wanttotry/, "gemini"], [/chatgpt|แช[ตท]จีพีที|plus/, "plus"], [/claude|คล็?อด|โคล้?ด|openai|\bgpt|ทุกวัน|everyday/, "daily"], [/ในเครื่อง|ออกจากเครื่อง|ollama|ownmodel|\blocal/, "own"],
+  [/เน็ต|ออฟไลน์|internet|wi-?fi|offline|online/, "net"], [/ไม่มี.*(chatgpt|ai|คีย์|บัญชี)|without/, "ai"], [/คีย์(?!บอร์ด|ลัด)|\bkey\b|\bapi\b/, "key"], [/skydive.*(thai|ไทย)|(thai|ไทย).*skydive/, "thai"], [/skydive|สกายไดฟ|ต่างจาก|ต่างกัน|เกี่ยวกับopenai|differ|alternative|relatedto|affiliat/, "skydive"],
+  [/gemini|เจมิไน|google|กูเกิล|อยากลอง|(ใส่|ผูก|ใช้|มี)บัตร|creditcard|justtry|wanttotry/, "gemini"], [/gpt|จีพีที|plus/, "plus"], [/claude|คล็?อด|โคล้?ด|openai|เติมเงิน|reload|ทุกวัน|everyday/, "daily"], [/ในเครื่อง|ออกจากเครื่อง|ollama|ownmodel|\blocal/, "own"],
   [/แรม|สเปก|สเปค|การ์ดจอ|ชิป|แอดมิน|\bram\b|\bgpu\b|\badmin/, "systems"],
-  [/ร้านกาแฟ|youtube|ยูทูบ|excel|เอ็กเซล|\bword\b|ไลน์|\bline\b|facebook|เฟซบุ๊ก|เพลง|จองตั๋ว|netflix|shopee|lazada|พื้นหลัง|wallpaper|แปลภาษา|แปล.*เป็น|translate|(my|read|answer|write|send).*(e-?mail|code)|(ส่ง|ตอบ|อ่าน)(อี)?เมล|^(เปิด|ตอบ|หา(?!รายได้)|ย้าย|เล่น|ซื้อ|สรุป|แปลให้|open|find|play|send|write|reply|answer|teach|put|buy|book)/, "real"],
-  [/englishversion|^english|(เปลี่ยน|ขอ|ดู|อ่าน|หน้า|เว็บ).*เป็นภาษา|(หน้า|เว็บ).{0,8}ภาษา|มี(เป็น)?ภาษาอังกฤษ|เปลี่ยนภาษา|switchto|inthaiplease|^thai|^ภาษา(ไทย|อังกฤษ)( |$)|thaiversion/, "tongue"], [/ภาษา|พูดไทย|พูดอังกฤษ|ไทยได้|thai|english|อังกฤษ|language|chinese|japanese|spanish|french|german/, "thai"],
-  [/รุ่นทด|รุ่นแรก|เบต้า|\bbeta|preview/, "preview"], [/ยุโรป|europe|\beu\b|\bgdpr/, "europe"], [/ไมค์|เสียง|ได้ยิน|พูด.*ยังไง|พูดได้|\bmic\b|voice|speak|talk/, "mic"], [/แปลว่า|ชื่อ|\bmeans?\b|\bname/, "name"], [/เริ่มต้น|getstarted|doistart|setup|setitup/, "get"],
+  [/ร้านกาแฟ|youtube|ยูทูบ|excel|เอ็กเซล|\bword\b|ไลน์|\bline\b|facebook|เฟซบุ๊ก|เพลง|จองตั๋ว|netflix|shopee|lazada|พื้นหลัง|wallpaper|แปลภาษา|แปล.*เป็น|translate|(my|read|answer|write|send).*(e-?mail|code)|(ส่ง|ตอบ|อ่าน)(อี)?เมล|^(เปิด|ตอบ|หา(?!รายได้)|ย้าย|เล่น|ซื้อ|สรุป|แปลให้|open(?!router)|find|play|send|write|reply|answer|teach|put|buy|book)/, "real"],
+  [/ยุโรป|อยู่(อังกฤษ|เยอรมัน)|europe|germany|\beu\b|\buk\b/, "europe"],
+  [/englishversion|^english|(เปลี่ยน|ขอ|ดู|(หน้า|เว็บ)นี้).*เป็นภาษา|^(ขอ|มี)?(หน้า(?!จอ)|เว็บ).{0,8}ภาษา|มี(เป็น)?ภาษาอังกฤษ|เปลี่ยนภาษา|switchto(thai|eng)|inthaiplease|^thai|^ภาษา(ไทย|อังกฤษ)( |$)|thaiversion/, "tongue"], [/ภาษา|พูดไทย|พูดอังกฤษ|ไทยได้|thai|english|อังกฤษ|language|chinese|japanese|spanish|french|german/, "thai"],
+  [/รุ่นทด|รุ่นแรก|เบต้า|\bbeta|preview/, "preview"], [/ไมค์|เสียง|ได้ยิน|พูด.*ยังไง|พูดได้|\bmic\b|voice|speak|talk/, "mic"], [/แปลว่า|ชื่อ|\bmeans?\b|\bname/, "name"], [/เริ่มต้น|getstarted|doistart|setup|setitup/, "get"],
   [/(พูด|ทำ|สั่ง|ช่วย)อะไร|ช่วย.*ได้|ตัวอย่าง|ใช้ยังไง|ใช้งานยังไง|วิธีใช้|สอน|คู่มือ|ทำงานยังไง|เริ่มยังไง|ช่วยด้วย|what(it)?can|example|howtouse|howdoiuse|howdoes(it|this)|tutorial|\bdocs?\b|\bhelp\b/, "can"], [/รวม|altogether|total/, "total"], [/ขนาด|ไฟล์ใหญ่|กี่เมก/, "else"],
   [/ฟรี|ราคา|บาท|เท่าไหร่|เท่าไร|แพง|แพ็[กค]เกจ|เสียเงิน|เสียตัง|จ่าย|ค่าใช้|สมัคร|สมาชิก|ล็อกอิน|บัญชี|ทดลองใช้|หมดอายุ|free|price|cost|cheap|howmuch|\bpay|subscri|account|signup|login|signin|trial|expire/, "free"],
   [/ดาวน์?โหลด|โหลด|ติดตั้ง|ลงโปรแกรม|ลงแอป|ลงยังไง|download|install|getit/, "get"],
@@ -738,7 +746,7 @@ bar.addEventListener("submit", (e) => {
   order(text, listen(text), middle($(".sign")), { typed: true });
 });
 field.addEventListener("input", () => { clearTimeout(leave); if (bar.classList.contains("done")) { state(""); vanish(bubble); } });
-field.addEventListener("blur", () => { if (!field.value && !bar.matches(".busy, .typing")) leaveSoon(4000); });          // they went on without typing
+field.addEventListener("blur", () => { if (!field.value && !bar.matches(".busy, .typing, .done") && document.activeElement !== field) leaveSoon(4000); });          // they went on without typing
 for (const s of [".shut", ".halt"]) $(s, bar).addEventListener("click", close);
 
 let escaped = 0, width = innerWidth;

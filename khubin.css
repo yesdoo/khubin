@@ -128,7 +128,7 @@ h1 { margin-right: calc(8px - var(--edge)); line-height: 1.32; margin-top: 6px; 
 .next :is(h2, p, ol) { animation: arrive .3s var(--ease) .12s backwards; }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
 
-.film > div { position: relative; overflow: hidden; background: var(--ink); aspect-ratio: 800 / 780; }
+.film > div { position: relative; isolation: isolate; overflow: hidden; background: var(--ink); aspect-ratio: 800 / 780; }
 .film :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
 /* Below the film lies its first picture, so that nothing jumps when it begins. Who sees no film sees the last one: how it ends. */
 .film > :not(.still) .last-picture, .still > :is(.first-picture, video) { display: none; }
@@ -206,7 +206,7 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
 
 /* ---------------------------------------------------------------- the ending: before sunrise, the two side by side */
 
-.means { line-height: 1.36; font-size: calc(var(--w) / var(--last) / var(--grown, 1)); margin: 2px calc(8px - var(--edge)) 14px calc(var(--last-in) * -1em); }
+.means { line-height: 1.36; font-size: calc(var(--w) / var(--last) / var(--grown, 1) / var(--twice, 1)); margin: 2px calc(8px - var(--edge)) 14px calc(var(--last-in) * -1em); }
 #beside { width: fit-content; }
 :root:lang(th) #beside { margin-left: .1em; }          /* room for the ring: between the words there is no space */
 .dawn {
@@ -247,11 +247,11 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
 @media (max-width: 37.49em) {
   h1 span, .means span { display: block; }
   :root:lang(en) .means span:nth-child(2) { margin-left: .0625em; }          /* a t begins further left than a K */
-  h1 > span:first-child { font-size: calc(var(--w) / var(--upper) / var(--grown, 1)); margin-left: calc(var(--upper-in) * -1em); }
-  h1 > span:last-child { font-size: calc(var(--w) / var(--lower) / var(--grown, 1)); margin-left: calc(var(--lower-in) * -1em); }
+  h1 > span:first-child { font-size: calc(var(--w) / var(--upper) / var(--grown, 1) / var(--twice, 1)); margin-left: calc(var(--upper-in) * -1em); }
+  h1 > span:last-child { font-size: calc(var(--w) / var(--lower) / var(--grown, 1) / var(--twice, 1)); margin-left: calc(var(--lower-in) * -1em); }
   .name .tag-line { display: none; }
   .told { display: inline; }          /* the letters in the film are small here */
-  .film > :is(.still, .stopped)::before, .film > :is(.still, .stopped)::after { top: 84%; }          /* not on what it wants to show */
+  .film > :is(.still, .stopped)::before, .film > :is(.still, .stopped)::after { top: 35%; }          /* seen as soon as the film is, and not on what it shows in the end */
   [data-os] .files a span, .again a span { display: block; }
 }
 @media (max-width: 42em) { :root:lang(en) .share span { display: block; } }
@@ -271,8 +271,8 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
 /* ---------------------------------------------------------------- wider: the headline in one line */
 
 @media (min-width: 37.5em) {
-  h1 { font-size: calc(var(--w) / var(--one) / var(--grown, 1)); margin-left: calc(var(--one-in) * -1em); }
-  .means { font-size: calc(var(--w) / var(--last-one) / var(--grown, 1)); margin-left: calc(var(--last-one-in) * -1em); }
+  h1 { font-size: calc(var(--w) / var(--one) / var(--grown, 1) / var(--twice, 1)); margin-left: calc(var(--one-in) * -1em); }
+  .means { font-size: calc(var(--w) / var(--last-one) / var(--grown, 1) / var(--twice, 1)); margin-left: calc(var(--last-one-in) * -1em); }
   .tag-line::before { content: "·"; margin-right: 8px; }
   .lead { font-size: 1.125rem; }
   .film { display: grid; grid-template-columns: 1fr auto; column-gap: 24px; align-items: start; }
@@ -316,8 +316,8 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
   .band .others { grid-area: 2 / 1; }
   .get { grid-area: 1 / 1; min-height: var(--tall); }
   .get, .again { padding-block: 1.375rem 1.5rem; }
-  [data-os] .files a, .send button, .again > :is(a, button) { font-size: calc(min(.0335 * var(--w), (.3 * var(--w) - 3.5rem) / 7.5) / var(--grown, 1)); line-height: 1.24; }          /* “สำหรับ Windows” fits in one line */
-  :root:lang(en)[data-os] .files a { font-size: calc(.036 * var(--w) / var(--grown, 1)); line-height: 1.16; }
+  [data-os] .files a, .send button, .again > :is(a, button) { font-size: calc(min(.0335 * var(--w), (.3 * var(--w) - 3.5rem) / 7.5) / var(--grown, 1) / var(--twice, 1)); line-height: 1.24; }          /* “สำหรับ Windows” fits in one line */
+  :root:lang(en)[data-os] .files a { font-size: calc(.036 * var(--w) / var(--grown, 1) / var(--twice, 1)); line-height: 1.16; }
   [data-os] .files a span, .share span, .again a span { display: block; }
   [data-os] .files p, .send p { margin-top: 18px; padding-top: 12px; }
 
@@ -500,7 +500,7 @@ details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
 @media (forced-colors: active) {                        /* the contrast themes of Windows take the colours of surfaces away: lines say where they were */
   .get, .again, .night, .cells button, #bar, #bubble, .tag { border: 1px solid; }
   .yours, #bar .yours { fill: CanvasText; stroke: CanvasText; }
-  .ink, .tag, #mate span { forced-color-adjust: none; }
+  .ink, .tag, #mate span, .film > div::before, .film > div::after { forced-color-adjust: none; }
   .on-orange .line { stroke: var(--orange); }
   summary::before, summary::after { background: CanvasText; }
 }

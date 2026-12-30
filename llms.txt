@@ -22,9 +22,9 @@ Free · open source · preview: it still makes mistakes, stay beside it while it
 
 ## Which AI to use
 
-- If you: already pay for ChatGPT Plus or Pro. Choose: Sign in with ChatGPT. It costs: nothing more. Good to know: A free ChatGPT account does not work. Go we have not tried
+- If you: already pay for ChatGPT Plus or Pro. Choose: Sign in with ChatGPT. It costs: nothing more. Good to know: A free ChatGPT account does not work. We do not know yet whether ChatGPT Go works
 - If you: just want to try it. Choose: a free key from Google Gemini. It costs: nothing, no card. Good to know: From age 18, and not in Europe. Slower, and limited per day. Google may use the pictures of your screen, and people there may look at them
-- If you: want to use it every day. Choose: a key from Claude or OpenAI. It costs: about 1 to 5 US cents a request. Good to know: Paid in advance, from 5 dollars. Keep auto-reload off, and what you paid in is about the most you can lose. A ChatGPT Plus or Claude Pro plan does not pay for it
+- If you: want to use it every day. Choose: a key from Claude or OpenAI. It costs: about 1 to 5 US cents a request. Good to know: Paid in advance, from 5 dollars. Switch auto-reload off, and what you paid in is about the most you can lose. A ChatGPT Plus or Claude Pro plan does not pay for it
 - If you: want nothing to leave your computer. Choose: an AI on your computer. It costs: nothing. Good to know: An experiment: short, single steps, and it often misses. Needs a graphics card with 6 GB or a Mac with 16 GB of memory, and will be slow on most Macs
 - Most of these services we have not yet tried with a real account. If one does not work, tell us.
 
@@ -42,7 +42,7 @@ All of its code is open, and every file is built from it on GitHub. Download Khu
 
 But Khubin can do whatever you can do with mouse and keyboard, and the AI can misunderstand you. So stay and watch, and do not use it for banking or trading, for patients’ data, or where a wrong click hurts somebody.
 
-To remove it, press Disconnect in Settings > AI, which deletes your key, then remove it like any other program. On Ubuntu one command does it.
+To remove it, first press Disconnect in Settings > AI: that deletes your key. Then remove it like any other program, on Ubuntu with one command.
 
 ### Who sees my screen and hears me?
 
@@ -103,13 +103,13 @@ It makes mistakes, so do not use it where a wrong click hurts somebody.
 - ภาพหน้าจอและสิ่งที่คุณพูดหรือพิมพ์ จะส่งไปที่บริษัท AI ที่คุณเลือก ระหว่างทำงานที่คุณสั่ง ปิดสิ่งที่ไม่อยากให้เห็นก่อนสั่งงาน ส่วนเราไม่ได้รับอะไรเลย
 - เสียงแปลงเป็นข้อความในเครื่องของคุณ เว้นแต่คุณเลือกบริการฟังเสียงอื่น ตอนไมโครโฟนเปิดอยู่ คำที่คุยกับคนข้าง ๆ ก็ส่งไปให้ AI เป็นข้อความด้วย
 - AI ทำผิดได้ อยู่ดูด้วย กด Esc สองครั้งเพื่อหยุดทันที
-- อย่าใช้กับบัญชีธนาคาร ก่อนส่ง จ่ายเงิน หรือลบถาวร คู่บินถามก่อน แต่ก็พลาดได้
+- อย่าใช้กับบัญชีธนาคาร คู่บินถามก่อนส่ง จ่ายเงิน หรือลบถาวร แต่ก็พลาดได้
 
 ## ใช้ AI ตัวไหนดี
 
-- ถ้าคุณ: จ่ายค่า ChatGPT Plus หรือ Pro อยู่แล้ว. เลือก: เข้าสู่ระบบด้วย ChatGPT. ค่าใช้จ่าย: ไม่เสียเพิ่ม. ควรรู้: บัญชี ChatGPT แบบฟรีใช้ไม่ได้ ส่วน Go เรายังไม่ได้ลอง
-- ถ้าคุณ: แค่อยากลอง. เลือก: คีย์ฟรีของ Google Gemini. ค่าใช้จ่าย: ฟรี ไม่ต้องใส่บัตร. ควรรู้: อายุ 18 ปีขึ้นไป ช้ากว่าและจำกัดต่อวัน Google นำภาพหน้าจอไปใช้ได้ และพนักงานอาจเปิดดู
-- ถ้าคุณ: จะใช้ทุกวัน. เลือก: คีย์ของ Claude หรือ OpenAI. ค่าใช้จ่าย: ราว 2 บาทต่องาน หรือน้อยกว่า. ควรรู้: เติมเงินก่อน เริ่มที่ 5 ดอลลาร์ (ราว 170 บาท) ปิดเติมเงินอัตโนมัติไว้ จะได้เสียไม่เกินที่เติมไว้โดยประมาณ แพ็กเกจ ChatGPT Plus หรือ Claude Pro ใช้แทนคีย์ไม่ได้
+- ถ้าคุณ: จ่ายค่า ChatGPT Plus หรือ Pro อยู่แล้ว. เลือก: เข้าสู่ระบบด้วย ChatGPT. ค่าใช้จ่าย: ไม่เสียเพิ่ม. ควรรู้: บัญชี ChatGPT แบบฟรีใช้ไม่ได้ ส่วน Go เรายังไม่แน่ใจ
+- ถ้าคุณ: แค่อยากลอง. เลือก: คีย์ฟรีของ Google Gemini. ค่าใช้จ่าย: ฟรี ไม่ต้องใส่บัตร. ควรรู้: ต้องอายุ 18 ปีขึ้นไป ช้ากว่าและจำกัดต่อวัน Google นำภาพหน้าจอไปใช้ได้ และพนักงานอาจเปิดดู
+- ถ้าคุณ: จะใช้ทุกวัน. เลือก: คีย์ของ Claude หรือ OpenAI. ค่าใช้จ่าย: ราว 2 บาทต่องาน หรือน้อยกว่า. ควรรู้: เติมเงินก่อน เริ่มที่ 5 ดอลลาร์ (ราว 170 บาท) ปิดเติมเงินอัตโนมัติด้วย จะได้ไม่เสียเกินที่เติมไว้มากนัก แพ็กเกจ ChatGPT Plus หรือ Claude Pro ใช้แทนคีย์ไม่ได้
 - ถ้าคุณ: ไม่อยากให้อะไรออกจากเครื่อง. เลือก: AI ในเครื่องของคุณเอง. ค่าใช้จ่าย: ฟรี. ควรรู้: ยังเป็นแบบทดลอง ทำได้แค่งานสั้น ๆ และพลาดบ่อย ต้องมีการ์ดจอ 6 GB หรือ Mac ที่มีหน่วยความจำ 16 GB และน่าจะช้าบน Mac ส่วนใหญ่
 - บริการส่วนใหญ่ในตารางนี้ เรายังไม่ได้ลองด้วยบัญชีจริง ถ้าใช้ไม่ได้ บอกเราได้
 
@@ -127,7 +127,7 @@ It makes mistakes, so do not use it where a wrong click hurts somebody.
 
 แต่คู่บินทำได้ทุกอย่างที่คุณทำได้ด้วยเมาส์และคีย์บอร์ด และ AI เข้าใจผิดได้ อยู่ดูตอนที่คู่บินทำงาน และอย่าใช้กับบัญชีธนาคาร การซื้อขายหุ้น ข้อมูลคนไข้ หรืองานที่กดผิดแล้วมีคนเดือดร้อน
 
-ถ้าไม่ใช้แล้ว กดเลิกเชื่อมต่อในการตั้งค่า > AI เพื่อลบคีย์ของคุณ แล้วลบเหมือนโปรแกรมทั่วไป ส่วนบน Ubuntu ใช้คำสั่งหนึ่งบรรทัด
+ถ้าไม่ใช้แล้ว กดเลิกเชื่อมต่อในการตั้งค่า > AI ก่อน เพื่อลบคีย์ของคุณ แล้วลบเหมือนโปรแกรมทั่วไป ถ้าเป็น Ubuntu ลบด้วยคำสั่งหนึ่งบรรทัด
 
 ### ใครเห็นหน้าจอและได้ยินเสียงฉันบ้าง
 
@@ -141,7 +141,7 @@ It makes mistakes, so do not use it where a wrong click hurts somebody.
 
 ### คู่บินต่างจาก Skydive ยังไง
 
-Skydive เป็น AI ที่ใช้คอมแทนคุณเหมือนกัน เป็นของ OpenAI อยู่ในแอป ChatGPT และตอนนี้มากับแพ็กเกจ Pro ส่วนคู่บินเป็นโครงการอิสระ ฟรี เปิดโค้ดทั้งหมด เลือก AI ได้หลายเจ้า มีแค่ ChatGPT Plus หรือคีย์ฟรีก็ใช้ได้ ใช้บน Ubuntu ก็ได้ และทำมาให้ฟังภาษาไทย ทั้งสองไม่เกี่ยวข้องกัน
+Skydive เป็น AI ที่ใช้คอมแทนคุณเหมือนกัน เป็นของ OpenAI อยู่ในแอป ChatGPT และตอนนี้มากับแพ็กเกจ Pro ส่วนคู่บินเป็นโครงการอิสระ ฟรี เปิดโค้ดทั้งหมด เลือก AI ได้หลายเจ้า แค่มี ChatGPT Plus หรือคีย์ฟรีก็ใช้ได้ ใช้บน Ubuntu ก็ได้ และทำมาให้ฟังภาษาไทย ทั้งสองไม่เกี่ยวข้องกัน
 
 ### ทำไมเครื่องขึ้นเตือนตอนเปิดครั้งแรก
 
@@ -149,7 +149,7 @@ Skydive เป็น AI ที่ใช้คอมแทนคุณเหม�
 
 Mac: กด “เสร็จสิ้น” (Done) แล้วไปที่ การตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย (System Settings > Privacy & Security) เลื่อนลงไปที่ความปลอดภัย (Security) กด “ยืนยันจะเปิด” (Open Anyway) แล้วใส่รหัสผ่านของเครื่อง ปุ่มนี้อยู่ราวหนึ่งชั่วโมงหลังจากที่ลองเปิด ถ้าขึ้นว่าไฟล์เสียหาย (damaged) ให้ลบทิ้งแล้วโหลดใหม่จากหน้านี้
 
-จากนั้น macOS จะขออนุญาตให้คู่บินเห็นหน้าจอ คลิก และพิมพ์ ตั้งแต่ macOS 27.3 จะมีคำเตือนสีแดงห้าข้อ บอกว่าโปรแกรมที่ได้สิทธิ์นี้ทำอะไรได้บ้าง และเป็นความจริง อนุญาตเฉพาะเมื่อคุณเชื่อใจคู่บิน
+จากนั้น macOS จะขออนุญาตให้คู่บินเห็นหน้าจอ คลิก และพิมพ์ ถ้าเป็น macOS 27.3 ขึ้นไป จะมีคำเตือนสีแดงห้าข้อ บอกว่าโปรแกรมที่ได้สิทธิ์นี้ทำอะไรได้บ้าง และเป็นความจริง อนุญาตเฉพาะเมื่อคุณเชื่อใจคู่บิน
 
 Windows: ในหน้าต่างสีน้ำเงินกด “ข้อมูลเพิ่มเติม” (More info) แล้วกด “ยืนยันการเรียกใช้” (Run anyway) ถ้าไม่มีปุ่มนี้ แปลว่าเครื่องเปิด Smart App Control ไว้ (การควบคุมแอปแบบอัจฉริยะ) หรือเป็นเครื่องแบบ S mode ซึ่งคู่บินยังใช้ไม่ได้ และเราไม่แนะนำให้ปิด Smart App Control
 
