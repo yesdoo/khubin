@@ -646,11 +646,11 @@ async function dive(over) {
 // ---------------------------------------------------------------- what do these words ask for? The first line that fits wins
 
 const MEANS = [
-  [/ถึงจะหยุด|หยุดยังไง|หยุดมัน|howdoistop|stopit/, "halt"], [/^(หยุด|พอแล้ว|พอ |เลิก|stop|esc )/, "stop"], [/ถอนการ|ลบออก|ลบยังไง|ลบโปรแกรม|ลบแอป|เอาออก|uninstall|remove/, "remove"], [/อาทิตย์|ตะวัน|sunrise|dawn/, "sunrise"],
+  [/ถึงจะหยุด|หยุดยังไง|หยุดมัน|howdoistop|stopit/, "halt"], [/^(หยุด|พอแล้ว|พอ |เลิก|stop|esc )/, "stop"], [/ถอนการ|ลบออก|ลบได้|ลบยังไง|ลบโปรแกรม|ลบแอป|เอาออก|uninstall|remove/, "remove"], [/อาทิตย์|ตะวัน|sunrise|dawn/, "sunrise"],
   [/ปิดแท็บ|ปิดหน้า|closethe|closetab|closethis/, "tab"], [/ขึ้นบน|บนสุด|เลื่อนขึ้น|ขึ้นไป|scrollup|totop|goup/, "up"], [/ย้อน|กลับที่เดิม|กลับไป|^กลับ|goback|^back/, "back"], [/คลิป|วิดีโอ|วีดีโอ|วิดิโอ|video|film|clip/, "film"],
   [/ส่งลิงก์|ส่งลิ้ง|sendthelink|sendlink/, "get"], [/intel|อินเทล/, "intel"], [/เห็น.*รหัส|จำรหัส|(see|read|know|steal)(my|the)?password/, "seen"],
   [/ใครทำ|ใครสร้าง|คนไทยทำ|ผู้พัฒนา|บริษัทอะไร|โอเพ่?นซอร์ส|whomade|whomakes|whois|whosbehind|behindit|madeby|isitfrom|developer|opensource|sourcecode|licen[cs]e/, "who"],
-  [/เตือน|เปิด.*ไม่(ได้|ขึ้น)|smartscreen|defender|warn|protectedyour|notopened|verify|unknownpublisher|(can|won|doesn)[’']?topen/, "warning"],
+  [/เตือน|บอกว่า.*(อันตราย|ไวรัส)|เปิด.*ไม่(ได้|ขึ้น)|windowssa(ys|id)|smartscreen|defender|warn|protectedyour|notopened|verify|unknownpublisher|(can|won|doesn)[’']?topen/, "warning"],
   [/ไวรัส|อันตราย|ดูดเงิน|ดูดตัง|แฮ[กค]|หลอก|โกง|มิจ|ปลอม|ปลอดภัย|ไว้ใจ|เชื่อถือ|เชื่อได้|virus|malware|danger|scam|fraud|hack|safe|secur|trust|legit/, "safe"],
   [/แอบ|ดูจอ|เห็นจอ|เห็นหน้าจอ|ใครเห็น|ข้อมูล|ส่วนตัว|หลุด|รั่ว|ขโมย|เก็บอะไร|privacy|private|mydata|whosees|whocansee|storemy|alwayslisten|spy|leak/, "privacy"], [/microphone/, "mic"],
   [/มือถือ|โทรศัพท์|ไอโฟน|แอนดรอยด์|ไอแพด|แท็บเล็ต|phone|android|ipad|tablet|mobile/, "phone"], [/อะไรไม่ได้|ไม่ได้บ้าง|ทำไม่ได้|ข้อจำกัด|รหัสผ่าน|เกม|ธนาคาร|otp|cannot|can[’']?t|canitnot|notdo|limit|password|game|\bbank/, "cannot"],
