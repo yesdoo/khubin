@@ -6,7 +6,7 @@
 > Tried so far on test computers with Ubuntu 24.04, macOS 15, 26 and 27.0, Windows 11 and Windows Server. Not tried yet: Windows 10 itself, macOS 27.3, several monitors on a Mac or on Windows, and with a real
 > account most of the AI services and all of the speech services.
 
-[ภาษาไทย](README.th.md) · [Download](#download) · [What leaves your computer](PRIVACY.md) · [Security](SECURITY.md)
+[ภาษาไทย](README.th.md) · [Website](https://khubin.catisdancing.uk/en/) · [Download](#download) · [What leaves your computer](PRIVACY.md) · [Security](SECURITY.md)
 
 <!-- Made with: python -m bench.demo docs/images/demo.gif -->
 ![Somebody asks Khubin to find a coffee shop. It opens the browser, searches, and marks the one that is open now.](docs/images/demo.gif)
@@ -24,7 +24,7 @@ It asks before it sends, pays or deletes something for good. It can miss one, so
 | **[Windows](https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup.exe)** | open it; no administrator needed ([for ARM](https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup-arm64.exe)) | Windows 10 (22H2) or 11 |
 | **[Ubuntu](docs/linux.md)** | one command | Ubuntu 24.04, logged in with "Ubuntu on Xorg" |
 
-Download Khubin only from here ([why](SECURITY.md#download-it-only-here)).
+Download Khubin only from here or from our website, [khubin.catisdancing.uk](https://khubin.catisdancing.uk/en/) ([why](SECURITY.md#download-it-only-here)).
 
 <details>
 <summary><b>Your Mac says "Khubin" Not Opened</b></summary>
@@ -70,7 +70,7 @@ not pay for a key. The prices are our estimates of 26 December 2026. Khubin show
 2. **Connect an AI** and see who will get the pictures of your screen.
 3. **Ask where something is:** "Where do I change the volume?" Khubin circles it. On a Mac you first allow it to see the screen.
 4. **Let it do something:** "Open the calculator and work out 15% of 1,290." On a Mac you first allow it to click and type. From macOS 27.3 on that takes about nine clicks, five red warnings and
-   the password of an administrator. Apple shows the same ones for every program that works in other programs, and Khubin tells you what to press.
+   the password of an administrator. The warnings say what a program with this permission could do, and they are true: allow it only if you trust Khubin. It tells you what to press.
 5. **Talk instead of typing.** Speech becomes text on your computer. The first time this needs a download of 680 MB, which runs in the background.
    In Settings > Voice you set how much silence turns the microphone off, and how sensitive it is, for instance while a television is on. You can also choose another speech recognition there, a service or [a computer in your own network](docs/speech-at-home.md); then the sound [goes to it](PRIVACY.md#if-you-choose-another-speech-recognition).
 

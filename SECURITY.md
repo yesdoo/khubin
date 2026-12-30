@@ -25,7 +25,7 @@
 
 ## โหลดจากที่นี่เท่านั้น
 
-[github.com/yesdoo/khubin/releases](https://github.com/yesdoo/khubin/releases) โปรแกรมที่คุมเครื่องได้เป็นของที่คนร้ายชอบปลอม เว็บหรือไฟล์ที่ใช้ชื่อเดียวกันจากที่อื่นไม่ใช่ของเรา
+[github.com/yesdoo/khubin/releases](https://github.com/yesdoo/khubin/releases) หรือเว็บของเรา [khubin.catisdancing.uk](https://khubin.catisdancing.uk) ซึ่งโหลดไฟล์เดียวกันจาก GitHub โปรแกรมที่คุมเครื่องได้เป็นของที่คนร้ายชอบปลอม เว็บหรือไฟล์ที่ใช้ชื่อเดียวกันจากที่อื่นไม่ใช่ของเรา
 เราไม่มีเหรียญหรือโทเคน และจะไม่ทักไปหาคุณก่อน ทุกไฟล์สร้างบน GitHub จากโค้ดที่เปิดให้ดู ตรวจเองได้ด้วย `gh attestation verify ไฟล์ --repo yesdoo/khubin` ส่วนการอัปเดตจากในคู่บินจะติดตั้งเฉพาะไฟล์ที่มี[ลายเซ็นของเรา](docs/RELEASE.md#what-khubin-checks-before-it-installs-something)
 
 ---
@@ -60,5 +60,5 @@ A page that makes the AI *say* something silly is a mistake, but not a security 
 
 ## Download it only here
 
-[github.com/yesdoo/khubin/releases](https://github.com/yesdoo/khubin/releases). Programs that control a computer are worth copying for criminals. Sites and files with the same name elsewhere are not ours.
+[github.com/yesdoo/khubin/releases](https://github.com/yesdoo/khubin/releases), or our website, [khubin.catisdancing.uk](https://khubin.catisdancing.uk/en/), whose buttons fetch the same files from GitHub. Programs that control a computer are worth copying for criminals. Sites and files with the same name elsewhere are not ours.
 There is no coin or token, and we never write to you first. Every file is built on GitHub from the public code; `gh attestation verify FILE --repo yesdoo/khubin` proves it. An update from inside Khubin is only installed when it carries [our signature](docs/RELEASE.md#what-khubin-checks-before-it-installs-something).
