@@ -1,0 +1,177 @@
+# Khubin (คู่บิน)
+
+> Say or type what you want, in Thai or English, and an AI uses the mouse and keyboard on your own computer. A free, open-source alternative to OpenAI’s Skydive.
+>
+> โปรแกรมฟรีและโอเพนซอร์ส พูดหรือพิมพ์ภาษาไทย แล้ว AI ใช้เมาส์กับคีย์บอร์ดทำงานให้บนคอมของคุณ ทางเลือกแทน Skydive บน Mac, Windows และ Ubuntu
+
+## Download
+
+Free · open source · preview: it still makes mistakes, stay beside it while it works.
+
+- [Mac (macOS 15 or later, M1 chip or newer)](https://github.com/yesdoo/khubin/releases/latest/download/Khubin-mac.dmg)
+- [Windows (10 22H2 or 11)](https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup.exe)
+- [Windows on ARM](https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup-arm64.exe)
+- [Ubuntu 24.04, how to install it](https://github.com/yesdoo/khubin/blob/main/docs/linux.md)
+
+## Before you download
+
+- Pictures of your screen, and what you say or type, go to the AI company you chose while Khubin works on something you asked for. Close anything it should not see. We receive nothing.
+- Your voice is turned into text on your computer unless you choose another service for that. While the microphone is on, what you say to people beside you goes to the AI too, as text.
+- The AI makes mistakes. Stay with it. Esc twice stops it at once.
+- It asks before it sends, pays or deletes for good, but it can miss one. Do not use it for banking.
+
+## Which AI to use
+
+- If you: already pay for ChatGPT Plus or Pro. Choose: Sign in with ChatGPT. It costs: nothing more. Good to know: A free ChatGPT account does not work
+- If you: just want to try it. Choose: a free key from Google Gemini. It costs: nothing, no card. Good to know: Slower, and limited per day. Google may use the pictures of your screen, and people there may look at them
+- If you: want to use it every day. Choose: a key from Claude or OpenAI. It costs: about 1 to 5 US cents a request. Good to know: Paid in advance, from 5 dollars. A ChatGPT Plus or Claude Pro plan does not pay for it
+- If you: want nothing to leave your computer. Choose: an AI on your computer. It costs: nothing. Good to know: An experiment: short, single steps, and it often misses. Needs a graphics card with 6 GB or a Mac with 16 GB of memory, and will be slow on most Macs
+
+## Questions
+
+### Is it really free?
+
+Yes. The program is free, you need no account with us, and it is open source: anybody can read its code.
+
+The AI belongs to another company. Google Gemini has a free key, with ChatGPT Plus or Pro it costs nothing more, and with a key from Claude or OpenAI a request costs about 1 to 5 US cents.
+
+### Is it safe?
+
+All of its code is open, and every file is built from it on GitHub. Download Khubin only from this page or from our GitHub: files of the same name from elsewhere are not ours, and we never write to you first. You can remove it like any other program.
+
+But Khubin can do whatever you can do with mouse and keyboard, and the AI can misunderstand you. So stay and watch, and do not use it for banking or trading, for patients’ data, or where a wrong click hurts somebody.
+
+### Who sees my screen and hears me?
+
+Khubin has no server, and we receive nothing from you. Pictures of your screen go straight from your computer to the AI company you chose, only while Khubin works on something you asked for.
+
+What you type goes there too, and as text whatever the microphone hears while it is on, also what you say to people beside you. The sound itself stays on your computer, unless you choose another service to turn it into text.
+
+### Is there an app like Skydive that understands Thai?
+
+Yes: Khubin works in a similar way, and is free. Talk or type in Thai or English. Its speech recognition runs on your computer, unless you choose a different one; the AI you choose looks at the screen, clicks and types.
+
+### How is Khubin different from Skydive?
+
+Skydive, too, is an AI that uses the computer for you. It is made by OpenAI and is part of the ChatGPT app. Khubin is an independent project: free, all of its code open, for Mac, Windows and Ubuntu, with a choice of AIs, and made to understand Thai. The two have nothing to do with each other.
+
+### Why does my computer warn me the first time?
+
+Because Khubin is new, and Apple and Microsoft do not know it yet. You do this only once.
+
+Mac: Press “Done”, then go to System Settings > Privacy & Security, scroll down to Security, press “Open Anyway” and enter your password. That button is there for about an hour after you tried to open Khubin. If your Mac says that Khubin is damaged, delete it and download it again from here.
+
+After that macOS asks whether Khubin may see the screen, click and type. From macOS 27.3 on it shows five red warnings, the same for every program that works in other programs. Khubin tells you what to press.
+
+Windows: In the blue window press “More info”, then “Run anyway”. If there is no such button, Smart App Control is on or the PC is in S mode: Khubin does not run there yet, and we do not advise switching Smart App Control off.
+
+### Which computers does it run on?
+
+A Mac with macOS 15 or later and an M1 chip or newer. Macs with an Intel chip are not supported.
+
+Windows 10 (22H2) or 11, no admin rights needed. We have tried it on Windows 11, but not yet on a real Windows 10.
+
+Ubuntu 24.04, logged in with “Ubuntu on Xorg”. Ubuntu 25.10 and later no longer has that, so Khubin does not run there yet.
+
+### Does it work without the internet?
+
+Plain commands such as “scroll down” do. For everything else Khubin asks an AI over the internet, unless you choose one that runs on your own computer, which is still an experiment. The first time, it also fetches its speech recognition, 680 MB.
+
+### Can I use it from my phone?
+
+Yes, once Khubin is on your computer. The two meet through Tailscale, an app that connects your own devices: install it on both and sign in with the same account. You see the screen of the computer and talk into the phone. There is no Khubin app to install on the phone.
+
+### What can’t it do?
+
+It does not type passwords, card numbers or one-time codes: you do that yourself.
+
+With several monitors it uses one at a time. It shares your mouse, and pauses when you move it.
+
+It thinks before each step: one or two seconds at best, five or more with a free key or an AI on your computer. That is no good for games that need quick hands.
+
+It makes mistakes, so do not use it where a wrong click hurts somebody.
+
+## ควรรู้ก่อนดาวน์โหลด
+
+- ภาพหน้าจอและสิ่งที่คุณพูดหรือพิมพ์ จะส่งไปที่บริษัท AI ที่คุณเลือก ระหว่างทำงานที่คุณสั่ง ปิดสิ่งที่ไม่อยากให้เห็นก่อนสั่งงาน ส่วนเราไม่ได้รับอะไรเลย
+- เสียงแปลงเป็นข้อความในเครื่องของคุณ เว้นแต่คุณเลือกบริการฟังเสียงอื่น ตอนไมโครโฟนเปิดอยู่ คำที่คุยกับคนข้าง ๆ ก็ส่งไปให้ AI เป็นข้อความด้วย
+- AI ทำผิดได้ อยู่ดูด้วย กด Esc สองครั้งเพื่อหยุดทันที
+- ก่อนส่ง จ่ายเงิน หรือลบถาวร คู่บินถามก่อน แต่ก็พลาดได้ อย่าใช้กับบัญชีธนาคาร
+
+## ใช้ AI ตัวไหนดี
+
+- ถ้าคุณ: จ่ายค่า ChatGPT Plus หรือ Pro อยู่แล้ว. เลือก: เข้าสู่ระบบด้วย ChatGPT. ค่าใช้จ่าย: ไม่เสียเพิ่ม. ควรรู้: บัญชี ChatGPT แบบฟรีใช้ไม่ได้
+- ถ้าคุณ: แค่อยากลอง. เลือก: คีย์ฟรีของ Google Gemini. ค่าใช้จ่าย: ฟรี ไม่ต้องใส่บัตร. ควรรู้: ช้ากว่าและจำกัดต่อวัน Google นำภาพหน้าจอไปใช้ได้ และพนักงานอาจเปิดดู
+- ถ้าคุณ: จะใช้ทุกวัน. เลือก: คีย์ของ Claude หรือ OpenAI. ค่าใช้จ่าย: ราว 2 บาทต่องาน หรือน้อยกว่า. ควรรู้: เติมเงินก่อน เริ่มที่ 5 ดอลลาร์ (ราว 170 บาท) ค่า ChatGPT Plus หรือ Claude Pro ใช้แทนไม่ได้
+- ถ้าคุณ: ไม่อยากให้อะไรออกจากเครื่อง. เลือก: AI ในเครื่องของคุณเอง. ค่าใช้จ่าย: ฟรี. ควรรู้: ยังเป็นแบบทดลอง ทำได้แค่งานสั้น ๆ และพลาดบ่อย ต้องมีการ์ดจอ 6 GB หรือ Mac ที่มีหน่วยความจำ 16 GB และน่าจะช้าบน Mac ส่วนใหญ่
+
+## คำถาม
+
+### ฟรีจริงไหม
+
+จริง ตัวโปรแกรมฟรี ไม่ต้องสมัครอะไรกับเรา และเป็นโอเพนซอร์ส คือเปิดโค้ดให้ใครก็ตรวจดูได้
+
+ส่วน AI เป็นของบริษัทอื่น Google Gemini มีคีย์ฟรี ถ้าจ่ายค่า ChatGPT Plus หรือ Pro อยู่แล้วก็ไม่เสียเพิ่ม ส่วนคีย์ของ Claude หรือ OpenAI ราว 2 บาทต่องานหรือน้อยกว่า
+
+### โหลดแล้วปลอดภัยไหม
+
+โค้ดของคู่บินเปิดให้ทุกคนตรวจดูได้ และทุกไฟล์สร้างบน GitHub จากโค้ดนั้น โหลดจากหน้านี้หรือ GitHub ของเราเท่านั้น ไฟล์ชื่อเดียวกันจากที่อื่นไม่ใช่ของเรา และเราจะไม่ทักไปหาคุณก่อน ถ้าไม่ใช้แล้ว ลบได้เหมือนโปรแกรมทั่วไป
+
+แต่คู่บินทำได้ทุกอย่างที่คุณทำได้ด้วยเมาส์และคีย์บอร์ด และ AI เข้าใจผิดได้ อยู่ดูตอนที่คู่บินทำงาน และอย่าใช้กับบัญชีธนาคาร การซื้อขายหุ้น ข้อมูลคนไข้ หรืองานที่กดผิดแล้วมีคนเดือดร้อน
+
+### ใครเห็นหน้าจอและเสียงของฉันบ้าง
+
+คู่บินไม่มีเซิร์ฟเวอร์ของตัวเอง เราไม่ได้รับข้อมูลอะไรจากคุณเลย ภาพหน้าจอส่งตรงจากเครื่องของคุณไปที่บริษัท AI ที่คุณเลือก เฉพาะระหว่างทำงานที่คุณสั่ง
+
+สิ่งที่คุณพิมพ์ และคำที่ไมโครโฟนได้ยินตอนเปิดอยู่ รวมถึงที่คุยกับคนข้าง ๆ ส่งไปที่เดียวกันเป็นข้อความ ส่วนตัวเสียงไม่ออกจากเครื่อง เว้นแต่คุณเลือกบริการฟังเสียงอื่น
+
+### มีแอปแบบ Skydive ที่สั่งเป็นภาษาไทยได้ไหม
+
+มี คู่บินเป็นโปรแกรมฟรีที่ทำงานคล้ายกัน พูดหรือพิมพ์เป็นภาษาไทยได้ ระบบฟังเสียงไทยและอังกฤษทำงานในเครื่องของคุณ เว้นแต่คุณเลือกบริการฟังเสียงอื่น แล้ว AI ที่คุณเลือกจะดูหน้าจอ คลิก และพิมพ์ให้
+
+### คู่บินต่างจาก Skydive ยังไง
+
+Skydive เป็น AI ที่ใช้คอมแทนคุณเหมือนกัน เป็นของ OpenAI และอยู่ในแอป ChatGPT ส่วนคู่บินเป็นโครงการอิสระ ฟรี เปิดโค้ดทั้งหมด ใช้ได้บน Mac, Windows และ Ubuntu เลือก AI ได้หลายเจ้า และทำมาให้ฟังภาษาไทย ทั้งสองไม่เกี่ยวข้องกัน
+
+### ทำไมเครื่องขึ้นเตือนตอนเปิดครั้งแรก
+
+เพราะคู่บินยังใหม่ Apple และ Microsoft จึงยังไม่รู้จัก ขั้นตอนนี้ทำแค่ครั้งแรก
+
+Mac: กด “เสร็จสิ้น” (Done) แล้วไปที่ การตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย (System Settings > Privacy & Security) เลื่อนลงไปที่ความปลอดภัย (Security) กด “ยืนยันจะเปิด” (Open Anyway) แล้วใส่รหัสผ่านของเครื่อง ปุ่มนี้อยู่ราวหนึ่งชั่วโมงหลังจากที่ลองเปิด ถ้าขึ้นว่าไฟล์เสียหาย (damaged) ให้ลบทิ้งแล้วโหลดใหม่จากหน้านี้
+
+จากนั้น macOS จะขออนุญาตให้คู่บินเห็นหน้าจอ คลิก และพิมพ์ ตั้งแต่ macOS 27.3 จะมีคำเตือนสีแดงห้าข้อ ซึ่ง Apple แสดงกับทุกโปรแกรมที่ทำงานในโปรแกรมอื่น คู่บินจะบอกว่าต้องกดอะไรบ้าง
+
+Windows: ในหน้าต่างสีน้ำเงินกด “ข้อมูลเพิ่มเติม” (More info) แล้วกด “ยืนยันการเรียกใช้” (Run anyway) ถ้าไม่มีปุ่มนี้ แปลว่าเครื่องเปิด Smart App Control (การควบคุมแอปแบบอัจฉริยะ) อยู่ หรือเป็นเครื่องแบบ S mode ซึ่งคู่บินยังใช้ไม่ได้ และเราไม่แนะนำให้ปิด Smart App Control
+
+### ใช้กับเครื่องไหนได้บ้าง
+
+Mac ที่มี macOS 15 ขึ้นไป ชิป M1 หรือใหม่กว่า ส่วน Mac ที่ใช้ชิป Intel ยังใช้ไม่ได้
+
+Windows 10 (22H2) หรือ 11 ไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ เราลองแล้วบน Windows 11 ส่วน Windows 10 ยังไม่ได้ลองกับเครื่องจริง
+
+Ubuntu 24.04 ที่เข้าเครื่องแบบ “Ubuntu on Xorg” ส่วน Ubuntu 25.10 ขึ้นไปไม่มีแบบนี้แล้ว จึงยังใช้ไม่ได้
+
+### ไม่มีเน็ตใช้ได้ไหม
+
+คำสั่งง่าย ๆ อย่าง “เลื่อนลง” ใช้ได้ อย่างอื่นต้องถาม AI ผ่านเน็ต เว้นแต่คุณเลือก AI ในเครื่องของคุณเอง ซึ่งยังเป็นแบบทดลอง ครั้งแรกคู่บินจะโหลดระบบฟังเสียงราว 680 MB มาเก็บในเครื่องด้วย
+
+### สั่งจากมือถือได้ไหม
+
+ได้ ถ้ามีคู่บินบนคอมแล้ว ต่อผ่าน Tailscale แอปที่ต่อเครื่องของคุณเองเข้าหากัน ลงแอปนี้แล้วล็อกอินบัญชีเดียวกันทั้งในคอมและมือถือ คุณจะเห็นหน้าจอคอมและพูดผ่านมือถือได้ ส่วนคู่บินลงแค่ในคอมก็พอ
+
+### คู่บินทำอะไรไม่ได้บ้าง
+
+คู่บินไม่พิมพ์รหัสผ่าน เลขบัตร หรือรหัส OTP คุณต้องพิมพ์เอง
+
+ถ้ามีหลายจอ คู่บินใช้ได้ทีละจอ และใช้เมาส์ตัวเดียวกับคุณ ถ้าคุณขยับเมาส์ คู่บินจะหยุดรอ
+
+คู่บินต้องคิดก่อนลงมือทุกขั้น เร็วที่สุดก็หนึ่งถึงสองวินาที ถ้าใช้คีย์ฟรีหรือ AI ในเครื่อง ห้าวินาทีขึ้นไป จึงไม่เหมาะกับเกมที่ต้องมือไว
+
+AI ทำผิดได้ จึงไม่เหมาะกับงานที่กดผิดแล้วมีคนเดือดร้อน
+
+## Links
+
+- [Website in Thai](https://khubin.catisdancing.uk/)
+- [Website in English](https://khubin.catisdancing.uk/en/)
+- [Code, MIT license](https://github.com/yesdoo/khubin)
+- [What leaves the computer](https://github.com/yesdoo/khubin/blob/main/PRIVACY.md)

@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>คู่บิน (Khubin): พูดไทยสั่งคอม ให้ AI คลิกและพิมพ์แทนคุณ</title>
+<meta name="description" content="โปรแกรมฟรีและโอเพนซอร์ส พูดหรือพิมพ์ภาษาไทย แล้ว AI ใช้เมาส์กับคีย์บอร์ดทำงานให้บนคอมของคุณ ทางเลือกแทน Skydive บน Mac, Windows และ Ubuntu">
+<link rel="canonical" href="https://khubin.catisdancing.uk/">
+<link rel="alternate" hreflang="th" href="https://khubin.catisdancing.uk/">
+<link rel="alternate" hreflang="en" href="https://khubin.catisdancing.uk/en/">
+<link rel="alternate" hreflang="x-default" href="https://khubin.catisdancing.uk/en/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#FCFBF8">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="คู่บิน">
+<meta property="og:url" content="https://khubin.catisdancing.uk/">
+<meta property="og:title" content="คู่บิน: พูดไทยสั่งคอม แล้วดูคู่บินทำให้">
+<meta property="og:description" content="พูดหรือพิมพ์สิ่งที่อยากให้ทำ แล้ว AI คลิกและพิมพ์ให้บนคอมของคุณเอง นั่งดูและหยุดได้ทุกเมื่อ ฟรี ใช้ได้บน Mac, Windows และ Ubuntu">
+<meta property="og:image" content="https://khubin.catisdancing.uk/share.th.jpg?v=9b1afec9">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="พูดไทยสั่งคอม แล้วดูคู่บินทำให้">
+<meta property="og:locale" content="th_TH">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/IBMPlexSansThai-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/IBMPlexSansThai-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script src="start.js?v=d045e744"></script>
+<link rel="stylesheet" href="khubin.css?v=9cbdbdbd">
+<script src="khubin.js?v=439cbb12" defer></script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://khubin.catisdancing.uk/#site", "url": "https://khubin.catisdancing.uk/", "name": "Khubin", "alternateName": ["คู่บิน", "Khubin คู่บิน"], "inLanguage": ["th", "en"]}, {"@type": "SoftwareApplication", "@id": "https://khubin.catisdancing.uk/#app", "name": "Khubin", "alternateName": "คู่บิน", "url": "https://khubin.catisdancing.uk/", "description": "โปรแกรมฟรีและโอเพนซอร์ส พูดหรือพิมพ์ภาษาไทย แล้ว AI ใช้เมาส์กับคีย์บอร์ดทำงานให้บนคอมของคุณ ทางเลือกแทน Skydive บน Mac, Windows และ Ubuntu", "applicationCategory": "UtilitiesApplication", "operatingSystem": "macOS 15 or later (M1 or newer), Windows 10 (22H2), Windows 11, Ubuntu 24.04", "inLanguage": ["th", "en"], "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "THB"}, "license": "https://github.com/yesdoo/khubin/blob/main/LICENSE", "downloadUrl": ["https://github.com/yesdoo/khubin/releases/latest/download/Khubin-mac.dmg", "https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup.exe", "https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup-arm64.exe"], "installUrl": "https://khubin.catisdancing.uk/", "author": {"@type": "Organization", "name": "Khubin contributors", "url": "https://github.com/yesdoo/khubin"}, "image": "https://khubin.catisdancing.uk/share.th.jpg", "screenshot": "https://khubin.catisdancing.uk/film/poster.th.webp", "sameAs": ["https://github.com/yesdoo/khubin"]}, {"@type": "FAQPage", "@id": "https://khubin.catisdancing.uk/#ask", "url": "https://khubin.catisdancing.uk/", "inLanguage": "th", "about": {"@id": "https://khubin.catisdancing.uk/#app"}, "mainEntity": [{"@type": "Question", "name": "ฟรีจริงไหม", "acceptedAnswer": {"@type": "Answer", "text": "จริง ตัวโปรแกรมฟรี ไม่ต้องสมัครอะไรกับเรา และเป็นโอเพนซอร์ส คือเปิดโค้ดให้ใครก็ตรวจดูได้\nส่วน AI เป็นของบริษัทอื่น Google Gemini มีคีย์ฟรี ถ้าจ่ายค่า ChatGPT Plus หรือ Pro อยู่แล้วก็ไม่เสียเพิ่ม ส่วนคีย์ของ Claude หรือ OpenAI ราว 2 บาทต่องานหรือน้อยกว่า"}}, {"@type": "Question", "name": "โหลดแล้วปลอดภัยไหม", "acceptedAnswer": {"@type": "Answer", "text": "โค้ดของคู่บินเปิดให้ทุกคนตรวจดูได้ และทุกไฟล์สร้างบน GitHub จากโค้ดนั้น โหลดจากหน้านี้หรือ GitHub ของเราเท่านั้น ไฟล์ชื่อเดียวกันจากที่อื่นไม่ใช่ของเรา และเราจะไม่ทักไปหาคุณก่อน ถ้าไม่ใช้แล้ว ลบได้เหมือนโปรแกรมทั่วไป\nแต่คู่บินทำได้ทุกอย่างที่คุณทำได้ด้วยเมาส์และคีย์บอร์ด และ AI เข้าใจผิดได้ อยู่ดูตอนที่คู่บินทำงาน และอย่าใช้กับบัญชีธนาคาร การซื้อขายหุ้น ข้อมูลคนไข้ หรืองานที่กดผิดแล้วมีคนเดือดร้อน"}}, {"@type": "Question", "name": "ใครเห็นหน้าจอและเสียงของฉันบ้าง", "acceptedAnswer": {"@type": "Answer", "text": "คู่บินไม่มีเซิร์ฟเวอร์ของตัวเอง เราไม่ได้รับข้อมูลอะไรจากคุณเลย ภาพหน้าจอส่งตรงจากเครื่องของคุณไปที่บริษัท AI ที่คุณเลือก เฉพาะระหว่างทำงานที่คุณสั่ง\nสิ่งที่คุณพิมพ์ และคำที่ไมโครโฟนได้ยินตอนเปิดอยู่ รวมถึงที่คุยกับคนข้าง ๆ ส่งไปที่เดียวกันเป็นข้อความ ส่วนตัวเสียงไม่ออกจากเครื่อง เว้นแต่คุณเลือกบริการฟังเสียงอื่น"}}, {"@type": "Question", "name": "มีแอปแบบ Skydive ที่สั่งเป็นภาษาไทยได้ไหม", "acceptedAnswer": {"@type": "Answer", "text": "มี คู่บินเป็นโปรแกรมฟรีที่ทำงานคล้ายกัน พูดหรือพิมพ์เป็นภาษาไทยได้ ระบบฟังเสียงไทยและอังกฤษทำงานในเครื่องของคุณ เว้นแต่คุณเลือกบริการฟังเสียงอื่น แล้ว AI ที่คุณเลือกจะดูหน้าจอ คลิก และพิมพ์ให้"}}, {"@type": "Question", "name": "คู่บินต่างจาก Skydive ยังไง", "acceptedAnswer": {"@type": "Answer", "text": "Skydive เป็น AI ที่ใช้คอมแทนคุณเหมือนกัน เป็นของ OpenAI และอยู่ในแอป ChatGPT ส่วนคู่บินเป็นโครงการอิสระ ฟรี เปิดโค้ดทั้งหมด ใช้ได้บน Mac, Windows และ Ubuntu เลือก AI ได้หลายเจ้า และทำมาให้ฟังภาษาไทย ทั้งสองไม่เกี่ยวข้องกัน"}}, {"@type": "Question", "name": "ทำไมเครื่องขึ้นเตือนตอนเปิดครั้งแรก", "acceptedAnswer": {"@type": "Answer", "text": "เพราะคู่บินยังใหม่ Apple และ Microsoft จึงยังไม่รู้จัก ขั้นตอนนี้ทำแค่ครั้งแรก\nMac: กด “เสร็จสิ้น” (Done) แล้วไปที่ การตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย (System Settings > Privacy & Security) เลื่อนลงไปที่ความปลอดภัย (Security) กด “ยืนยันจะเปิด” (Open Anyway) แล้วใส่รหัสผ่านของเครื่อง ปุ่มนี้อยู่ราวหนึ่งชั่วโมงหลังจากที่ลองเปิด ถ้าขึ้นว่าไฟล์เสียหาย (damaged) ให้ลบทิ้งแล้วโหลดใหม่จากหน้านี้\nจากนั้น macOS จะขออนุญาตให้คู่บินเห็นหน้าจอ คลิก และพิมพ์ ตั้งแต่ macOS 27.3 จะมีคำเตือนสีแดงห้าข้อ ซึ่ง Apple แสดงกับทุกโปรแกรมที่ทำงานในโปรแกรมอื่น คู่บินจะบอกว่าต้องกดอะไรบ้าง\nWindows: ในหน้าต่างสีน้ำเงินกด “ข้อมูลเพิ่มเติม” (More info) แล้วกด “ยืนยันการเรียกใช้” (Run anyway) ถ้าไม่มีปุ่มนี้ แปลว่าเครื่องเปิด Smart App Control (การควบคุมแอปแบบอัจฉริยะ) อยู่ หรือเป็นเครื่องแบบ S mode ซึ่งคู่บินยังใช้ไม่ได้ และเราไม่แนะนำให้ปิด Smart App Control"}}, {"@type": "Question", "name": "ใช้กับเครื่องไหนได้บ้าง", "acceptedAnswer": {"@type": "Answer", "text": "Mac ที่มี macOS 15 ขึ้นไป ชิป M1 หรือใหม่กว่า ส่วน Mac ที่ใช้ชิป Intel ยังใช้ไม่ได้\nWindows 10 (22H2) หรือ 11 ไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ เราลองแล้วบน Windows 11 ส่วน Windows 10 ยังไม่ได้ลองกับเครื่องจริง\nUbuntu 24.04 ที่เข้าเครื่องแบบ “Ubuntu on Xorg” ส่วน Ubuntu 25.10 ขึ้นไปไม่มีแบบนี้แล้ว จึงยังใช้ไม่ได้"}}, {"@type": "Question", "name": "ไม่มีเน็ตใช้ได้ไหม", "acceptedAnswer": {"@type": "Answer", "text": "คำสั่งง่าย ๆ อย่าง “เลื่อนลง” ใช้ได้ อย่างอื่นต้องถาม AI ผ่านเน็ต เว้นแต่คุณเลือก AI ในเครื่องของคุณเอง ซึ่งยังเป็นแบบทดลอง ครั้งแรกคู่บินจะโหลดระบบฟังเสียงราว 680 MB มาเก็บในเครื่องด้วย"}}, {"@type": "Question", "name": "สั่งจากมือถือได้ไหม", "acceptedAnswer": {"@type": "Answer", "text": "ได้ ถ้ามีคู่บินบนคอมแล้ว ต่อผ่าน Tailscale แอปที่ต่อเครื่องของคุณเองเข้าหากัน ลงแอปนี้แล้วล็อกอินบัญชีเดียวกันทั้งในคอมและมือถือ คุณจะเห็นหน้าจอคอมและพูดผ่านมือถือได้ ส่วนคู่บินลงแค่ในคอมก็พอ"}}, {"@type": "Question", "name": "คู่บินทำอะไรไม่ได้บ้าง", "acceptedAnswer": {"@type": "Answer", "text": "คู่บินไม่พิมพ์รหัสผ่าน เลขบัตร หรือรหัส OTP คุณต้องพิมพ์เอง\nถ้ามีหลายจอ คู่บินใช้ได้ทีละจอ และใช้เมาส์ตัวเดียวกับคุณ ถ้าคุณขยับเมาส์ คู่บินจะหยุดรอ\nคู่บินต้องคิดก่อนลงมือทุกขั้น เร็วที่สุดก็หนึ่งถึงสองวินาที ถ้าใช้คีย์ฟรีหรือ AI ในเครื่อง ห้าวินาทีขึ้นไป จึงไม่เหมาะกับเกมที่ต้องมือไว\nAI ทำผิดได้ จึงไม่เหมาะกับงานที่กดผิดแล้วมีคนเดือดร้อน"}}]}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#get">ข้ามไปที่ปุ่มดาวน์โหลด</a>
+<div class="sheet">
+<header class="head">
+  <p class="name"><svg class="mark" viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path class="its" d="M10.9 10.9l10.8 4-5 1.7-1.7 5z"/><path class="yours" d="M1.7 1.7l12.6 4.7-5.9 2-2 5.9z"/></svg>
+    <b>คู่บิน</b> <span lang="en">Khubin</span> <span class="tag-line">คนที่บินอยู่ข้างคุณ</span></p>
+  <nav aria-label="เมนู">
+    <a href="#say">สั่งอะไรได้บ้าง</a>
+    <a href="#ai">ใช้ AI ตัวไหนดี</a>
+    <a href="#ask">คำถาม</a>
+    <a href="https://github.com/yesdoo/khubin">โค้ดบน GitHub</a>
+    <a class="tongue" href="en/" hreflang="en" lang="en">English</a>
+  </nav>
+</header>
+<main>
+<div class="first">
+<h1><span>พูดไทยสั่งคอม</span> <span>แล้วดู<no-br>คู่บิน</no-br>ทำให้</span></h1>
+<p class="lead"><span><no-br>คู่บิน</no-br>ดู<no-br>หน้าจอ</no-br> <no-br>ขยับเมาส์</no-br> <no-br>และพิมพ์แทนคุณ</no-br> <no-br>บนคอมของคุณเอง</no-br></span>
+  <span>ฟรี <no-br>โอเพนซอร์ส</no-br> <no-br>เลือก AI เองได้</no-br> <no-br>ทำงานคล้าย Skydive</no-br> <no-br>ใน ChatGPT</no-br></span></p>
+<div class="band">
+  <section class="get" id="get" aria-label="ดาวน์โหลด">
+    <p class="free">ฟรี · <no-br>โอเพนซอร์ส</no-br> · รุ่นทดสอบ</p>
+    <ul class="files">
+      <li data-for="mac"><a data-for="mac" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-mac.dmg"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v17M4.6 12.6 12 20l7.4-7.4"/></svg><span>ดาวน์โหลด</span><span>สำหรับ Mac</span></a>
+        <p><span>macOS 15 ขึ้นไป</span> <span>ชิป M1 หรือใหม่กว่า</span></p></li>
+      <li data-for="windows"><a data-for="windows" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup.exe"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v17M4.6 12.6 12 20l7.4-7.4"/></svg><span>ดาวน์โหลด</span><span>สำหรับ Windows</span></a>
+        <p><span>Windows 10 (22H2) หรือ 11</span> <span>ไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ</span></p></li>
+      <li data-for="arm"><a data-for="arm" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup-arm64.exe"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v17M4.6 12.6 12 20l7.4-7.4"/></svg><span>ดาวน์โหลด</span><span>สำหรับ Windows (ARM)</span></a>
+        <p><span>Windows 10 (22H2) หรือ 11</span> <span>ไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ</span></p></li>
+      <li data-for="ubuntu"><a data-for="ubuntu" href="https://github.com/yesdoo/khubin/blob/main/docs/linux.md" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v17M4.6 12.6 12 20l7.4-7.4"/></svg><span>วิธีติดตั้ง</span><span>บน Ubuntu</span></a>
+        <p><span>Ubuntu 24.04</span> <span>ที่เข้าเครื่องแบบ “Ubuntu on Xorg”</span></p></li>
+    </ul>
+    <div class="send">
+      <button type="button" class="share"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v17M4.6 12.6 12 20l7.4-7.4"/></svg><span>ส่งลิงก์</span><span>ไปที่คอม</span></button>
+      <p><span class="sent" role="status">ส่งให้ตัวเองใน LINE หรืออีเมล <no-br>แล้วเปิดบนคอม</no-br></span> <span class="typed">หรือพิมพ์ <b>khubin.catisdancing.uk</b> <no-br>บนคอม</no-br></span> <span>ใช้ได้บน Mac, Windows และ Ubuntu</span></p>
+    </div>
+        <div class="next" data-for="mac" tabindex="-1">
+      <div><h2><span>กำลังดาวน์โหลด</span> <span>อีกสี่ขั้นบน Mac</span></h2>
+        <p><a data-for="mac" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-mac.dmg">ไฟล์ไม่มา โหลดอีกครั้ง</a> <button type="button">กลับไปดูคลิป</button></p></div>
+      <ol>
+        <li>เปิดไฟล์ Khubin-mac.dmg แล้วลาก Khubin ไปใส่<no-br>โฟลเดอร์แอปพลิเคชัน</no-br> (Applications)</li>
+        <li>เปิด Khubin จากโฟลเดอร์นั้น เครื่องจะ<no-br>ยังไม่ยอมให้เปิด</no-br> กด <no-br><b>เสร็จสิ้น</b> (Done)</no-br> <no-br>อย่ากดปุ่มถังขยะ</no-br> <small>เป็นแค่<no-br>ครั้งแรก</no-br> เพราะ Apple ยังไม่รู้จัก<no-br>คู่บิน</no-br></small></li>
+        <li>ไปที่ <no-br>การตั้งค่าระบบ</no-br> &gt; <no-br>ความเป็นส่วนตัว</no-br>และ<no-br>ความปลอดภัย</no-br> <no-br>(System Settings</no-br> &gt; <no-br>Privacy &amp; Security)</no-br> <no-br>เลื่อนลงไปที่</no-br><no-br>ความปลอดภัย</no-br> <no-br>(Security)</no-br> กด <no-br><b>ยืนยันจะเปิด</b> (Open Anyway)</no-br> แล้วใส่<no-br>รหัสผ่าน</no-br>ของเครื่อง <small>ปุ่มนี้<no-br>อยู่ราวหนึ่งชั่วโมง</no-br>หลังจากที่<no-br>ลองเปิด</no-br></small></li>
+        <li>จากนั้น<no-br>คู่บิน</no-br>จะพาทำต่อเอง ระหว่างรอไฟล์ ดูไว้ก่อนได้ว่าจะ<a href="#ai">ใช้ AI ตัวไหนดี</a> <small>ครั้งแรก<no-br>คู่บิน</no-br>จะโหลด<no-br>ระบบฟังเสียง</no-br>ราว&nbsp;680&nbsp;MB ระหว่างนั้น<no-br>พิมพ์สั่งได้</no-br></small></li>
+      </ol>
+    </div>
+    <div class="next" data-for="windows arm" tabindex="-1">
+      <div><h2><span>กำลังดาวน์โหลด</span> <span>อีกสามขั้นบน Windows</span></h2>
+        <p><a data-for="windows" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup.exe">ไฟล์ไม่มา โหลดอีกครั้ง</a><a data-for="arm" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup-arm64.exe">ไฟล์ไม่มา โหลดอีกครั้ง</a> <button type="button">กลับไปดูคลิป</button></p></div>
+      <ol>
+        <li>เปิดไฟล์ Khubin-Setup ที่โหลดมา <small class="edge">ถ้า Edge <no-br>ไม่ยอมเก็บไฟล์</no-br> กด<no-br>จุดสามจุด (…)</no-br> ข้างไฟล์ แล้วเลือก <no-br>“เก็บ” (Keep)</no-br> <no-br>“แสดงเพิ่มเติม” (Show more)</no-br> <no-br>และ “เก็บไว้ต่อไป”</no-br> <no-br>(Keep anyway)</no-br></small></li>
+        <li>ถ้าขึ้น<no-br>หน้าต่างสีน้ำเงิน</no-br> กด <no-br><b>ข้อมูลเพิ่มเติม</b> (More info)</no-br> แล้วกด <no-br><b>ยืนยันการเรียกใช้</b> (Run anyway)</no-br>
+          <small>เป็นแค่<no-br>ครั้งแรก</no-br> เพราะ Microsoft ยังไม่รู้จัก<no-br>คู่บิน</no-br> ถ้าไม่มีปุ่มนี้ แปลว่าเครื่องเปิด <no-br>Smart App Control</no-br> <no-br>(การควบคุมแอป</no-br><no-br>แบบอัจฉริยะ)</no-br> อยู่ หรือเป็นเครื่องแบบ <no-br>S mode</no-br> ซึ่ง<no-br>คู่บินยังใช้ไม่ได้</no-br> และเราไม่แนะนำให้ปิด <no-br>Smart App Control</no-br></small></li>
+        <li>กด <no-br><b>ติดตั้ง</b> (Install)</no-br> แล้ว<no-br>คู่บิน</no-br>จะพาทำต่อเอง ระหว่างรอไฟล์ ดูไว้ก่อนได้ว่าจะ<a href="#ai">ใช้ AI ตัวไหนดี</a> <small>ครั้งแรก<no-br>คู่บิน</no-br>จะโหลด<no-br>ระบบฟังเสียง</no-br>ราว&nbsp;680&nbsp;MB ระหว่างนั้น<no-br>พิมพ์สั่งได้</no-br></small></li>
+      </ol>
+    </div>
+    <div class="next" data-for="ubuntu" tabindex="-1">
+      <div><h2><span>เปิดวิธีติดตั้งในแท็บใหม่แล้ว</span> <span>อีกสามขั้นบน Ubuntu</span></h2>
+        <p><a data-for="ubuntu" href="https://github.com/yesdoo/khubin/blob/main/docs/linux.md" target="_blank" rel="noopener">แท็บไม่มา เปิดอีกครั้ง</a> <button type="button">กลับไปดูคลิป</button></p></div>
+      <ol>
+        <li>เข้าเครื่องแบบ “Ubuntu on Xorg” <small>ในหน้า<no-br>ล็อกอิน</no-br> กดชื่อ<no-br>ของคุณ</no-br> แล้วเลือกจาก<no-br>รูปเฟือง</no-br>มุมขวาล่าง</small></li>
+        <li>คัดลอกคำสั่ง<no-br>หนึ่งบรรทัด</no-br>จากแท็บนั้น <no-br>ไปวางในเทอร์มินัล</no-br></li>
+        <li>เปิด Khubin แล้ว<no-br>คู่บิน</no-br>จะพาทำต่อเอง ระหว่างรอ ดูไว้ก่อนได้ว่าจะ<a href="#ai">ใช้ AI ตัวไหนดี</a> <small>ครั้งแรก<no-br>คู่บิน</no-br>จะโหลด<no-br>ระบบฟังเสียง</no-br>ราว&nbsp;680&nbsp;MB ระหว่างนั้น<no-br>พิมพ์สั่งได้</no-br></small></li>
+      </ol>
+    </div>
+  </section>
+  <figure class="film">
+    <div>
+      <picture class="first-picture"><source media="(max-width: 37.49em)" srcset="film/first-phone.th.webp?v=9672c84c" width="800" height="780"><img src="film/first.th.webp?v=b0dbc69b" width="1600" height="900" alt=""></picture>
+      <picture class="last-picture"><source media="(max-width: 37.49em)" srcset="film/poster-phone.th.webp?v=22518913" width="800" height="780"><img loading="lazy" src="film/poster.th.webp?v=3afbe7db" width="1600" height="900" alt="คลิปของโปรแกรมจริง: มีคนพิมพ์บอกคู่บินว่า หาร้านกาแฟใกล้ ๆ ที่เปิดอยู่ตอนนี้ คู่บินเปิดแผนที่ ค้นหา วงร้าน “แก้วสีฟ้า” ด้วยเส้นสีส้ม แล้วตอบว่าร้านเปิดทั้งคืน ห่างไป 350 เมตร"></picture>
+      <noscript><video controls muted loop playsinline preload="none" poster="film/poster.th.webp?v=3afbe7db" aria-label="คลิปของโปรแกรมจริง: มีคนพิมพ์บอกคู่บินว่า หาร้านกาแฟใกล้ ๆ ที่เปิดอยู่ตอนนี้ คู่บินเปิดแผนที่ ค้นหา วงร้าน “แก้วสีฟ้า” ด้วยเส้นสีส้ม แล้วตอบว่าร้านเปิดทั้งคืน ห่างไป 350 เมตร">
+        <source media="(min-width: 37.5em)" src="film/film.th.mp4?v=057c1c00" type="video/mp4">
+        <source media="(min-width: 37.5em)" src="film/film.th.webm?v=e5aafa6d" type="video/webm">
+        <source src="film/phone.th.mp4?v=2156096b" type="video/mp4">
+      </video></noscript>
+    </div>
+    <figcaption><span class="told">สั่งให้หา<no-br>ร้านกาแฟ</no-br>ที่<no-br>เปิดอยู่ตอนนี้</no-br> <no-br>คู่บิน</no-br><no-br>หาแล้ววงให้ดู</no-br> </span>โปรแกรมจริง บนหน้าเว็บทดสอบ <no-br>คำตอบของ&nbsp;AI</no-br> <no-br>เตรียมไว้ถ่ายคลิปนี้</no-br> AI จริงอาจ<no-br>ใช้เวลานานกว่า</no-br></figcaption>
+    <button type="button" id="reel" data-play="เล่นคลิป" data-pause="หยุดคลิป">หยุดคลิป</button>
+  </figure>
+  <p class="others"><span>เครื่องอื่น</span>
+    <a data-for="mac" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-mac.dmg">Mac</a>
+    <a data-for="windows" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup.exe">Windows</a>
+    <a data-for="arm" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup-arm64.exe">Windows (ARM)</a>
+    <a data-for="ubuntu" href="https://github.com/yesdoo/khubin/blob/main/docs/linux.md" target="_blank" rel="noopener">Ubuntu</a></p>
+</div>
+<section class="try" aria-label="ลองสั่งหน้านี้">
+  <p><b>ลองสั่งหน้านี้ดู</b> <small>ตัวอย่างในหน้าเว็บ ไม่ใช้ AI</small></p>
+  <div class="cells">
+    <button type="button" data-do="get">“ดาวน์โหลดตรงไหน”</button>
+    <button type="button" data-do="about">“หน้านี้พูดถึงอะไร”</button>
+    <button type="button" data-do="sunrise">“พาไปดูพระอาทิตย์ขึ้น”</button>
+    <button type="button" data-do="">พิมพ์เอง</button>
+  </div>
+</section>
+</div>
+<section class="part know" id="know">
+  <h2>ควรรู้ก่อนดาวน์โหลด</h2>
+  <ul>
+    <li><b><no-br>ภาพหน้าจอ</no-br><no-br>และสิ่งที่คุณพูด</no-br><no-br>หรือพิมพ์</no-br> จะส่งไปที่บริษัท AI ที่<no-br>คุณเลือก</no-br></b> ระหว่างทำงานที่<no-br>คุณสั่ง</no-br> ปิดสิ่งที่<no-br>ไม่อยากให้เห็น</no-br><no-br>ก่อนสั่งงาน</no-br> <no-br>ส่วนเราไม่ได้รับอะไรเลย</no-br></li>
+    <li><b>เสียงแปลงเป็นข้อความในเครื่อง<no-br>ของคุณ</no-br></b> <no-br>เว้นแต่คุณเลือก</no-br>บริการ<no-br>ฟังเสียงอื่น</no-br> ตอน<no-br>ไมโครโฟน</no-br>เปิดอยู่ คำที่<no-br>คุยกับคนข้าง&nbsp;ๆ</no-br> ก็ส่งไป<no-br>ให้ AI</no-br> <no-br>เป็นข้อความด้วย</no-br></li>
+    <li><b>AI ทำผิดได้ อยู่<no-br>ดูด้วย</no-br></b> กด <kbd>Esc</kbd> <no-br>สองครั้ง</no-br><no-br>เพื่อหยุดทันที</no-br></li>
+    <li><b>ก่อนส่ง จ่ายเงิน หรือลบถาวร <no-br>คู่บินถามก่อน</no-br></b> <no-br>แต่ก็พลาดได้</no-br> <no-br>อย่าใช้กับ</no-br><no-br>บัญชีธนาคาร</no-br></li>
+  </ul>
+</section>
+<section class="night say" id="say">
+  <h2>สั่งอะไรได้บ้าง</h2>
+  <p class="note">พูดต่อได้ระหว่างที่<no-br>คู่บิน</no-br>ทำ เช่น “ไม่ใช่ <no-br>อีกอันหนึ่ง</no-br>” <span class="hint">ประโยคที่<no-br>ขีดเส้นใต้</no-br> กดลองในหน้านี้ได้</span></p>
+  <dl>
+    <div><dt>ให้ทำ</dt><dd><span>“ย้ายรูปที่โหลดมา<no-br>ไปไว้ใน</no-br><no-br>โฟลเดอร์ใหม่”</no-br></span> <span>“ตอบเมลนี้ว่าได้ เจอกันบ่ายสอง”</span></dd></div>
+    <div><dt>ให้สอน</dt><dd><span>“เปลี่ยนภาพพื้นหลังตรงไหน”</span> <span>“สอนใส่ตารางใน Word หน่อย”</span></dd></div>
+    <div><dt>ให้อธิบาย</dt><dd><span data-do="about">“หน้านี้พูดถึงอะไร”</span> <span data-do="total">“รวมแล้วเท่าไหร่”</span></dd></div>
+    <div><dt>ทันที ไม่ต้องมี AI</dt><dd class="four"><span data-do="down">“เลื่อนลง”</span> <span data-do="tab">“ปิดแท็บ”</span> <span data-do="back">“ย้อนกลับ”</span> <span data-do="stop">“หยุด”</span></dd></div>
+  </dl>
+</section>
+<section class="part ai" id="ai">
+  <h2>ใช้ AI ตัวไหนดี</h2>
+  <div class="note">
+    <p><no-br>คู่บิน</no-br>ใช้ฟรี แต่ AI ที่ช่วยคิดเป็น<no-br>ของบริษัทอื่น</no-br> <no-br>เลือกเองหนึ่งเจ้า</no-br> <no-br>เปลี่ยนทีหลังได้</no-br></p>
+    <p id="key">คีย์คือรหัสยาว&nbsp;ๆ ที่คุณสร้างใน<no-br>เว็บของบริษัท&nbsp;AI</no-br> แล้วนำมาวางใน<no-br>คู่บิน</no-br>ครั้งเดียว</p>
+  </div>
+  <table>
+    <thead><tr><th scope="col">ถ้าคุณ</th><th scope="col">เลือก</th><th scope="col"><no-br>ค่าใช้จ่าย</no-br></th><th scope="col">ควรรู้</th></tr></thead>
+    <tbody>
+      <tr id="plus"><th scope="row">จ่ายค่า ChatGPT Plus <no-br>หรือ Pro</no-br> <no-br>อยู่แล้ว</no-br></th><td data-label="เลือก"><span><no-br>เข้าสู่ระบบ</no-br>ด้วย ChatGPT</span></td><td data-label="ค่าใช้จ่าย"><b>ไม่เสียเพิ่ม</b></td><td data-label="ควรรู้"><span>บัญชี ChatGPT แบบฟรี<no-br>ใช้ไม่ได้</no-br></span></td></tr>
+      <tr id="free"><th scope="row">แค่อยากลอง</th><td data-label="เลือก"><span>คีย์ฟรีของ Google Gemini</span></td><td data-label="ค่าใช้จ่าย"><span><b>ฟรี</b> <no-br>ไม่ต้องใส่บัตร</no-br></span></td><td data-label="ควรรู้"><span><no-br>ช้ากว่า</no-br>และ<no-br>จำกัดต่อวัน</no-br> Google นำ<no-br>ภาพหน้าจอ</no-br><no-br>ไปใช้ได้</no-br> และ<no-br>พนักงานอาจเปิดดู</no-br></span></td></tr>
+      <tr id="daily"><th scope="row">จะใช้ทุกวัน</th><td data-label="เลือก"><span>คีย์ของ Claude <no-br>หรือ OpenAI</no-br></span></td><td data-label="ค่าใช้จ่าย"><b>ราว&nbsp;2&nbsp;บาทต่องาน <no-br>หรือน้อยกว่า</no-br></b></td><td data-label="ควรรู้"><span><no-br>เติมเงินก่อน</no-br> เริ่มที่ 5&nbsp;ดอลลาร์ (ราว&nbsp;170&nbsp;บาท) ค่า ChatGPT Plus <no-br>หรือ Claude Pro</no-br> <no-br>ใช้แทนไม่ได้</no-br></span></td></tr>
+      <tr id="own"><th scope="row">ไม่อยากให้อะไร<no-br>ออกจากเครื่อง</no-br></th><td data-label="เลือก"><span>AI ในเครื่อง<no-br>ของคุณเอง</no-br></span></td><td data-label="ค่าใช้จ่าย"><b>ฟรี</b></td><td data-label="ควรรู้"><span>ยังเป็นแบบทดลอง ทำได้แค่<no-br>งานสั้น&nbsp;ๆ</no-br> และพลาดบ่อย ต้องมี<no-br>การ์ดจอ 6&nbsp;GB</no-br> หรือ Mac ที่มี<no-br>หน่วยความจำ 16&nbsp;GB</no-br> และน่าจะช้า<no-br>บน Mac ส่วนใหญ่</no-br></span></td></tr>
+    </tbody>
+  </table>
+</section>
+<section class="part ask" id="ask">
+  <div>
+    <h2>คำถาม</h2>
+    <p class="more"><span>คำถามอื่น เขียนมาได้ที่ <a href="mailto:dancingcatttt@gmail.com">dancingcatttt@gmail.com</a></span> <span>หรือ <a href="https://github.com/yesdoo/khubin/discussions">ถามบน GitHub</a> <no-br>(ต้องมีบัญชี)</no-br></span></p>
+  </div>
+  <div class="all"><div>
+    <details id="q-free"><summary><h3>ฟรีจริงไหม</h3></summary>
+      <p>จริง ตัวโปรแกรมฟรี <no-br>ไม่ต้องสมัคร</no-br>อะไรกับเรา และเป็น<no-br>โอเพนซอร์ส</no-br> คือเปิดโค้ดให้ใครก็<no-br>ตรวจดูได้</no-br></p>
+      <p>ส่วน AI เป็น<no-br>ของบริษัทอื่น</no-br> Google Gemini <no-br>มีคีย์ฟรี</no-br> ถ้าจ่ายค่า ChatGPT Plus <no-br>หรือ Pro</no-br> อยู่แล้ว<no-br>ก็ไม่เสียเพิ่ม</no-br> ส่วนคีย์ของ Claude <no-br>หรือ OpenAI</no-br> ราว&nbsp;2&nbsp;บาทต่องาน<no-br>หรือน้อยกว่า</no-br></p></details>
+    <details id="q-safe"><summary><h3>โหลดแล้ว<no-br>ปลอดภัยไหม</no-br></h3></summary>
+      <p>โค้ดของ<no-br>คู่บิน</no-br>เปิดให้ทุกคน<no-br>ตรวจดูได้</no-br> และทุกไฟล์<no-br>สร้างบน GitHub</no-br> จากโค้ดนั้น <no-br>โหลดจากหน้านี้</no-br>หรือ GitHub <no-br>ของเราเท่านั้น</no-br> ไฟล์ชื่อเดียวกัน<no-br>จากที่อื่น</no-br><no-br>ไม่ใช่ของเรา</no-br> และเราจะ<no-br>ไม่ทักไปหาคุณก่อน</no-br> ถ้าไม่ใช้แล้ว ลบได้เหมือน<no-br>โปรแกรมทั่วไป</no-br></p>
+      <p>แต่<no-br>คู่บิน</no-br>ทำได้<no-br>ทุกอย่างที่คุณทำได้</no-br>ด้วยเมาส์<no-br>และคีย์บอร์ด</no-br> และ AI <no-br>เข้าใจผิดได้</no-br> อยู่ดูตอนที่<no-br>คู่บินทำงาน</no-br> และอย่าใช้กับ<no-br>บัญชีธนาคาร</no-br> <no-br>การซื้อขายหุ้น</no-br> <no-br>ข้อมูลคนไข้</no-br> หรืองานที่<no-br>กดผิดแล้ว</no-br><no-br>มีคนเดือดร้อน</no-br></p></details>
+    <details id="q-privacy"><summary><h3>ใครเห็น<no-br>หน้าจอ</no-br>และเสียง<no-br>ของฉันบ้าง</no-br></h3></summary>
+      <p><no-br>คู่บิน</no-br>ไม่มีเซิร์ฟเวอร์<no-br>ของตัวเอง</no-br> เราไม่ได้รับ<no-br>ข้อมูลอะไร</no-br><no-br>จากคุณเลย</no-br> <no-br>ภาพหน้าจอ</no-br>ส่งตรงจากเครื่อง<no-br>ของคุณ</no-br>ไปที่บริษัท AI ที่<no-br>คุณเลือก</no-br> เฉพาะระหว่างทำงานที่<no-br>คุณสั่ง</no-br></p>
+      <p><no-br>สิ่งที่คุณพิมพ์</no-br> และคำที่<no-br>ไมโครโฟน</no-br>ได้ยิน<no-br>ตอนเปิดอยู่</no-br> รวมถึงที่<no-br>คุยกับคนข้าง&nbsp;ๆ</no-br> ส่งไป<no-br>ที่เดียวกัน</no-br><no-br>เป็นข้อความ</no-br> ส่วนตัวเสียง<no-br>ไม่ออกจากเครื่อง</no-br> <no-br>เว้นแต่คุณเลือก</no-br>บริการ<no-br>ฟังเสียงอื่น</no-br> <a href="https://github.com/yesdoo/khubin/blob/main/PRIVACY.md"><no-br>อ่านทั้งหมด</no-br>ว่า<no-br>ข้อมูลไปไหนบ้าง</no-br></a></p></details>
+    <details id="q-thai"><summary><h3>มีแอปแบบ Skydive ที่<no-br>สั่งเป็นภาษาไทย</no-br><no-br>ได้ไหม</no-br></h3></summary>
+      <p>มี <no-br>คู่บิน</no-br>เป็นโปรแกรมฟรีที่ทำงาน<no-br>คล้ายกัน</no-br> พูดหรือพิมพ์<no-br>เป็นภาษาไทยได้</no-br> ระบบฟังเสียงไทย<no-br>และอังกฤษ</no-br>ทำงานในเครื่อง<no-br>ของคุณ</no-br> <no-br>เว้นแต่คุณเลือก</no-br>บริการ<no-br>ฟังเสียงอื่น</no-br> แล้ว AI ที่<no-br>คุณเลือก</no-br>จะดู<no-br>หน้าจอ</no-br> คลิก <no-br>และพิมพ์ให้</no-br></p></details>
+    <details id="q-skydive"><summary><h3><no-br>คู่บิน</no-br>ต่างจาก Skydive ยังไง</h3></summary>
+      <p>Skydive เป็น AI ที่<no-br>ใช้คอมแทนคุณ</no-br>เหมือนกัน เป็นของ OpenAI และอยู่ในแอป ChatGPT ส่วน<no-br>คู่บิน</no-br>เป็น<no-br>โครงการอิสระ</no-br> ฟรี <no-br>เปิดโค้ดทั้งหมด</no-br> ใช้ได้บน Mac, Windows และ Ubuntu เลือก AI <no-br>ได้หลายเจ้า</no-br> และทำมาให้<no-br>ฟังภาษาไทย</no-br> <no-br>ทั้งสองไม่เกี่ยวข้องกัน</no-br></p></details>
+  </div><div>
+    <details id="q-warning"><summary><h3>ทำไมเครื่อง<no-br>ขึ้นเตือน</no-br>ตอนเปิด<no-br>ครั้งแรก</no-br></h3></summary>
+      <p>เพราะ<no-br>คู่บิน</no-br>ยังใหม่ Apple และ Microsoft <no-br>จึงยังไม่รู้จัก</no-br> <no-br>ขั้นตอนนี้</no-br><no-br>ทำแค่ครั้งแรก</no-br></p>
+      <p><b>Mac:</b> กด <no-br>“เสร็จสิ้น” (Done)</no-br> แล้วไปที่ <no-br>การตั้งค่าระบบ</no-br> &gt; <no-br>ความเป็นส่วนตัว</no-br>และ<no-br>ความปลอดภัย</no-br> <no-br>(System Settings</no-br> &gt; <no-br>Privacy &amp; Security)</no-br> <no-br>เลื่อนลงไปที่</no-br><no-br>ความปลอดภัย</no-br> <no-br>(Security)</no-br> กด <no-br>“ยืนยันจะเปิด”</no-br> <no-br>(Open Anyway)</no-br> แล้วใส่<no-br>รหัสผ่าน</no-br>ของเครื่อง ปุ่มนี้<no-br>อยู่ราวหนึ่งชั่วโมง</no-br>หลังจากที่<no-br>ลองเปิด</no-br> ถ้าขึ้นว่าไฟล์<no-br>เสียหาย</no-br> <no-br>(damaged)</no-br> ให้<no-br>ลบทิ้ง</no-br>แล้ว<no-br>โหลดใหม่จากหน้านี้</no-br></p>
+      <p>จากนั้น macOS จะขออนุญาต<no-br>ให้คู่บิน</no-br><no-br>เห็นหน้าจอ</no-br> คลิก และพิมพ์ ตั้งแต่ macOS&nbsp;27.3 จะมีคำเตือน<no-br>สีแดงห้าข้อ</no-br> ซึ่ง Apple แสดงกับ<no-br>ทุกโปรแกรม</no-br>ที่ทำงานใน<no-br>โปรแกรมอื่น</no-br> <no-br>คู่บินจะบอก</no-br>ว่าต้อง<no-br>กดอะไรบ้าง</no-br></p>
+      <p><b>Windows:</b> ใน<no-br>หน้าต่างสีน้ำเงิน</no-br>กด <no-br>“ข้อมูลเพิ่มเติม”</no-br> <no-br>(More info)</no-br> แล้วกด <no-br>“ยืนยันการเรียกใช้”</no-br> <no-br>(Run anyway)</no-br> ถ้าไม่มีปุ่มนี้ แปลว่าเครื่องเปิด <no-br>Smart App Control</no-br> <no-br>(การควบคุมแอป</no-br><no-br>แบบอัจฉริยะ)</no-br> อยู่ หรือเป็นเครื่องแบบ <no-br>S mode</no-br> ซึ่ง<no-br>คู่บินยังใช้ไม่ได้</no-br> และเราไม่แนะนำให้ปิด <no-br>Smart App Control</no-br></p></details>
+    <details id="q-systems"><summary><h3>ใช้กับเครื่องไหนได้บ้าง</h3></summary>
+      <p>Mac ที่มี macOS&nbsp;15 ขึ้นไป <no-br>ชิป M1</no-br> <no-br>หรือใหม่กว่า</no-br> ส่วน Mac ที่ใช้<no-br>ชิป Intel</no-br> <no-br>ยังใช้ไม่ได้</no-br></p>
+      <p>Windows&nbsp;10 (22H2) หรือ&nbsp;11 ไม่ต้องใช้สิทธิ์<no-br>ผู้ดูแลระบบ</no-br> เราลองแล้วบน Windows&nbsp;11 ส่วน Windows&nbsp;10 <no-br>ยังไม่ได้ลอง</no-br><no-br>กับเครื่องจริง</no-br></p>
+      <p>Ubuntu&nbsp;24.04 ที่เข้าเครื่องแบบ <no-br>“Ubuntu on Xorg”</no-br> ส่วน Ubuntu&nbsp;25.10 ขึ้นไป<no-br>ไม่มีแบบนี้แล้ว</no-br> <no-br>จึงยังใช้ไม่ได้</no-br></p></details>
+    <details id="q-offline"><summary><h3>ไม่มีเน็ต<no-br>ใช้ได้ไหม</no-br></h3></summary>
+      <p>คำสั่ง<no-br>ง่าย&nbsp;ๆ</no-br> อย่าง <no-br>“เลื่อนลง”</no-br> ใช้ได้ อย่างอื่นต้องถาม AI <no-br>ผ่านเน็ต</no-br> <no-br>เว้นแต่คุณเลือก</no-br> AI ในเครื่อง<no-br>ของคุณเอง</no-br> ซึ่งยังเป็น<no-br>แบบทดลอง</no-br> <no-br>ครั้งแรกคู่บิน</no-br>จะโหลด<no-br>ระบบฟังเสียง</no-br>ราว&nbsp;680&nbsp;MB <no-br>มาเก็บในเครื่องด้วย</no-br></p></details>
+    <details id="q-phone"><summary><h3>สั่งจากมือถือได้ไหม</h3></summary>
+      <p>ได้ ถ้ามี<no-br>คู่บิน</no-br>บนคอมแล้ว ต่อผ่าน Tailscale แอปที่ต่อเครื่อง<no-br>ของคุณเอง</no-br><no-br>เข้าหากัน</no-br> ลงแอปนี้แล้ว<no-br>ล็อกอินบัญชีเดียวกัน</no-br>ทั้งใน<no-br>คอมและมือถือ</no-br> คุณจะเห็น<no-br>หน้าจอคอม</no-br>และพูดผ่าน<no-br>มือถือได้</no-br> ส่วน<no-br>คู่บิน</no-br><no-br>ลงแค่ในคอมก็พอ</no-br></p></details>
+    <details id="q-cannot"><summary><h3><no-br>คู่บิน</no-br>ทำอะไร<no-br>ไม่ได้บ้าง</no-br></h3></summary>
+      <p><no-br>คู่บิน</no-br>ไม่พิมพ์<no-br>รหัสผ่าน</no-br> เลขบัตร <no-br>หรือรหัส OTP</no-br> <no-br>คุณต้องพิมพ์เอง</no-br></p>
+      <p>ถ้ามีหลายจอ <no-br>คู่บิน</no-br>ใช้ได้<no-br>ทีละจอ</no-br> และใช้เมาส์ตัว<no-br>เดียวกับคุณ</no-br> ถ้าคุณ<no-br>ขยับเมาส์</no-br> <no-br>คู่บินจะหยุดรอ</no-br></p>
+      <p><no-br>คู่บิน</no-br>ต้องคิดก่อน<no-br>ลงมือทุกขั้น</no-br> <no-br>เร็วที่สุด</no-br>ก็หนึ่งถึง<no-br>สองวินาที</no-br> ถ้าใช้<no-br>คีย์ฟรี</no-br>หรือ AI <no-br>ในเครื่อง</no-br> <no-br>ห้าวินาทีขึ้นไป</no-br> <no-br>จึงไม่เหมาะ</no-br>กับเกม<no-br>ที่ต้องมือไว</no-br></p>
+      <p>AI ทำผิดได้ <no-br>จึงไม่เหมาะ</no-br>กับงานที่<no-br>กดผิดแล้ว</no-br><no-br>มีคนเดือดร้อน</no-br></p></details>
+  </div></div>
+</section>
+</main>
+<footer class="part end">
+  <p class="means"><span>คู่บิน แปลว่า</span> <span>คนที่บินอยู่<no-br id="beside">ข้างคุณ</no-br></span></p>
+  <div class="last">
+    <div class="again">
+      <p>ฟรี · รุ่นทดสอบ</p>
+      <a data-for="mac" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-mac.dmg"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v17M4.6 12.6 12 20l7.4-7.4"/></svg><span>ดาวน์โหลด</span><span>สำหรับ Mac</span></a>
+      <a data-for="windows" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup.exe"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v17M4.6 12.6 12 20l7.4-7.4"/></svg><span>ดาวน์โหลด</span><span>สำหรับ Windows</span></a>
+      <a data-for="arm" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup-arm64.exe"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v17M4.6 12.6 12 20l7.4-7.4"/></svg><span>ดาวน์โหลด</span><span>สำหรับ Windows (ARM)</span></a>
+      <a data-for="ubuntu" href="https://github.com/yesdoo/khubin/blob/main/docs/linux.md" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v17M4.6 12.6 12 20l7.4-7.4"/></svg><span>วิธีติดตั้ง</span><span>บน Ubuntu</span></a>
+      <button type="button" class="share"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v17M4.6 12.6 12 20l7.4-7.4"/></svg><span>ส่งลิงก์</span><span>ไปที่คอม</span></button>
+      <p class="sent" role="status"></p>
+    </div>
+    <div class="dawn">
+      <svg viewBox="0 0 900 300" width="900" height="300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="fade-yours" gradientUnits="userSpaceOnUse" x1="0" x2="735"><stop offset="0" stop-color="#F4F5F7" stop-opacity="0"/><stop offset=".4" stop-color="#F4F5F7" stop-opacity=".2"/><stop offset=".75" stop-color="#F4F5F7" stop-opacity=".6"/><stop offset="1" stop-color="#F4F5F7"/></linearGradient>
+          <linearGradient id="fade-its" gradientUnits="userSpaceOnUse" x1="20" x2="776"><stop offset="0" stop-color="#FF7A1A" stop-opacity="0"/><stop offset=".4" stop-color="#FF7A1A" stop-opacity=".2"/><stop offset=".75" stop-color="#FF7A1A" stop-opacity=".62"/><stop offset="1" stop-color="#FF7A1A"/></linearGradient>
+        </defs>
+        <g class="trail yours"><path class="glow" d="M-40 296C290 284 560 208 735 72" pathLength="1"/><path d="M-40 296C290 284 560 208 735 72" pathLength="1"/></g>
+        <g class="trail its"><path class="glow" d="M0 350C330 338 600 262 776 124" pathLength="1"/><path d="M0 350C330 338 600 262 776 124" pathLength="1"/></g>
+        <g class="tips"><path class="yours" d="M0 0 12.6 4.7 6.7 6.7 4.7 12.6z" transform="translate(735 72) rotate(97) scale(3.3)"/><path class="rim" d="M0 0 12.6 4.7 6.7 6.7 4.7 12.6z" transform="translate(776 124) rotate(97) scale(3.3)"/><path class="its" d="M0 0 12.6 4.7 6.7 6.7 4.7 12.6z" transform="translate(776 124) rotate(97) scale(3.3)"/></g>
+      </svg>
+    </div>
+  </div>
+  <p class="others"><span>เครื่องอื่น</span>
+    <a data-for="mac" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-mac.dmg">Mac</a>
+    <a data-for="windows" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup.exe">Windows</a>
+    <a data-for="arm" href="https://github.com/yesdoo/khubin/releases/latest/download/Khubin-Setup-arm64.exe">Windows (ARM)</a>
+    <a data-for="ubuntu" href="https://github.com/yesdoo/khubin/blob/main/docs/linux.md" target="_blank" rel="noopener">Ubuntu</a></p>
+  <div class="foot">
+    <p class="links">
+      <a href="https://github.com/yesdoo/khubin">โค้ดบน GitHub</a>
+      <a href="https://github.com/yesdoo/khubin/blob/main/PRIVACY.md">ข้อมูลไปไหนบ้าง</a>
+      <a href="https://github.com/yesdoo/khubin/blob/main/SECURITY.md">ความปลอดภัย</a>
+      <a href="https://github.com/yesdoo/khubin/discussions">ถามหรือแจ้งปัญหา</a>
+      <a href="mailto:dancingcatttt@gmail.com">dancingcatttt@gmail.com</a></p>
+    <p><no-br>คู่บินเป็นโครงการอิสระ</no-br> <no-br>ไม่ได้ทำ</no-br> <no-br>สนับสนุน</no-br> <no-br>หรือรับรองโดย</no-br> Anthropic, OpenAI, Google, Apple <no-br>หรือ Microsoft</no-br> <no-br>โหลดจากหน้านี้</no-br>หรือ GitHub <no-br>ของเราเท่านั้น</no-br></p>
+    <p>MIT License · ฟังเสียงด้วย <a href="https://huggingface.co/geniustree/pruksa">Pruksa Thai ASR</a> ของ <no-br>Genius-Tree Co., Ltd.</no-br></p>
+  </div>
+</footer>
+</div>
+<div id="rail">
+  <div class="held">
+    <form id="bar" autocomplete="off" hidden>
+      <svg class="sign" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path class="its" d="M10.9 10.9l10.8 4-5 1.7-1.7 5z"/><path class="yours" d="M1.7 1.7l12.6 4.7-5.9 2-2 5.9z"/><path class="good" d="M5 12.5l4.6 4.6L19 7.6"/></svg>
+      <input id="field" type="text" maxlength="90" enterkeyhint="send" aria-label="สั่งหน้านี้" placeholder="บอกได้เลยว่าอยากให้ทำอะไร">
+      <output id="line" aria-live="off"></output>
+      <button class="go" aria-label="ส่ง"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 16V4.5M5 9.2l5-4.9 5 4.9"/></svg></button>
+      <button class="halt" type="button" aria-label="หยุด"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M7 7h6v6H7z"/></svg></button>
+      <button class="shut" type="button" aria-label="ปิด"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button>
+    </form>
+    <div id="bubble" hidden></div>
+  </div>
+</div>
+<p id="said" role="status"></p>
+<script type="application/json" id="words">
+{
+  "name": "คู่บิน", "here": "ตรงนี้", "zero": "0 บาท",
+  "sent": "ส่งแล้ว เปิดลิงก์บนคอมได้เลย",
+  "copied": "คัดลอกลิงก์แล้ว วางในแชตหรืออีเมลถึงตัวเอง แล้วเปิดบนคอม",
+  "write": "คัดลอกไม่ได้ ลองส่งจากปุ่มแชร์ของแอปนี้",
+  "line": "ถ้าได้ลิงก์นี้จากแชตใน LINE เปิดแชตเดียวกันบนคอม แล้วกดได้เลย",
+  "old": "เครื่องนี้ดูเหมือนใช้ชิป Intel ซึ่งยังใช้ไม่ได้ ต้องเป็น Mac ที่ใช้ชิป M1 หรือใหม่กว่า",
+  "busy": { "look": "กำลังดูหน้านี้", "sunrise": "บินไปด้วยกัน" },
+  "phrases": {
+    "get": "“ดาวน์โหลดตรงไหน”", "free": "“ฟรีจริงไหม”", "sunrise": "“พาไปดูพระอาทิตย์ขึ้น”", "back": "“ย้อนกลับ”",
+    "ai": "“ใช้ AI ตัวไหนดี”", "privacy": "“ใครเห็นหน้าจอบ้าง”", "phone": "“สั่งจากมือถือได้ไหม”", "can": "“สั่งอะไรได้บ้าง”"
+  },
+  "says": {
+    "get": "อยู่ตรงนี้ กดแล้วไฟล์จะโหลดทันที",
+    "guide": "อยู่ตรงนี้ กดแล้ววิธีติดตั้งจะเปิดในแท็บใหม่",
+    "send": "คู่บินใช้บนคอม กดปุ่มสีส้มเพื่อส่งลิงก์ไปก่อน",
+    "about": "คู่บิน โปรแกรมฟรีบนคอม คุณพูดหรือพิมพ์ แล้ว AI ดูหน้าจอ คลิก และพิมพ์ให้ {can}",
+    "sunrise": "เช้าแล้ว {back}",
+    "free": "ตัวโปรแกรมฟรี ส่วน AI มีทั้งแบบฟรีและแบบจ่ายตามที่ใช้ {ai}",
+    "total": "ถ้าใช้คีย์ฟรีของ Google Gemini รวมแล้ว 0 บาท เพราะตัวโปรแกรมฟรีอยู่แล้ว",
+    "ai": "เลือกได้สี่แบบ เปลี่ยนทีหลังได้",
+    "plus": "ถ้าจ่ายค่า Plus หรือ Pro อยู่แล้ว ไม่เสียเพิ่ม บัญชีฟรีใช้ไม่ได้ {ai}",
+    "gemini": "ฟรี ไม่ต้องใส่บัตร แต่ Google นำภาพหน้าจอไปใช้ได้ {ai}",
+    "daily": "ใช้ได้ทั้ง Claude และ OpenAI ราว 2 บาทต่องานหรือน้อยกว่า {ai}",
+    "own": "ใช้ AI ในเครื่องได้ แต่ยังเป็นแบบทดลองและพลาดบ่อย",
+    "net": "คำสั่งง่าย ๆ ไม่ต้องใช้เน็ต อย่างอื่นต้องใช้ เพราะต้องถาม AI",
+    "key": "คีย์คือรหัสยาว ๆ จากเว็บของบริษัท AI วางในคู่บินครั้งเดียว",
+    "thai": "ได้ พูดหรือพิมพ์ได้ทั้งไทยและอังกฤษ",
+    "skydive": "ทั้งคู่ใช้คอมแทนคุณ แต่เป็นคนละโครงการ ไม่เกี่ยวข้องกัน",
+    "privacy": "บริษัท AI ที่คุณเลือกเห็นภาพหน้าจอ และสิ่งที่คุณพูดหรือพิมพ์ ระหว่างทำงานที่คุณสั่ง เราไม่เห็นอะไรเลย",
+    "safe": "โค้ดเปิดให้ทุกคนตรวจดูได้ โหลดจากหน้านี้หรือ GitHub ของเราเท่านั้น",
+    "seen": "ภาพหน้าจอคือทุกอย่างที่เห็นตอนนั้น รวมถึงรหัสผ่านที่เปิดค้างไว้ ปิดก่อนสั่งงาน",
+    "remove": "ลบได้เหมือนโปรแกรมทั่วไป",
+    "warning": "เตือนเพราะคู่บินยังใหม่ ขั้นตอนนี้ทำแค่ครั้งแรก",
+    "systems": "Mac (ชิป M1 หรือใหม่กว่า), Windows 10 (22H2) หรือ 11 และ Ubuntu 24.04",
+    "intel": "Mac ที่ใช้ชิป Intel ยังใช้ไม่ได้ ต้องเป็นชิป M1 หรือใหม่กว่า",
+    "phone": "คู่บินอยู่บนคอม แล้วสั่งจากมือถือได้ผ่านแอป Tailscale",
+    "cannot": "สิ่งที่ยังทำไม่ได้ อยู่ในข้อนี้",
+    "can": "สั่งแบบนี้ได้เลย ประโยคที่ขีดเส้นใต้กดลองได้",
+    "write": "เขียนมาตรงนี้ได้ เป็นภาษาไทยก็ได้",
+    "name": "คู่บิน แปลว่าคนที่บินอยู่ข้างคุณ",
+    "who": "โครงการอิสระ เปิดโค้ดให้ทุกคนตรวจดูได้",
+    "film": "เล่นให้แล้ว ในคลิปคือโปรแกรมจริง",
+    "down": "เลื่อนลงให้แล้ว {back}", "bottom": "สุดหน้าแล้ว {back}", "up": "ขึ้นมาให้แล้ว",
+    "back": "กลับมาที่เดิมแล้ว", "nowhere": "ยังไม่ได้ไปไหนเลย ลอง {sunrise}",
+    "tab": "หน้าเว็บปิดแท็บตัวเองไม่ได้ คู่บินตัวจริงบนคอมปิดให้ได้",
+    "mic": "หน้านี้ต้องพิมพ์ แต่คู่บินตัวจริงฟังเสียงได้ เสียงแปลงเป็นข้อความในเครื่องของคุณ เว้นแต่คุณเลือกบริการฟังเสียงอื่น",
+    "real": "อันนี้ต้องให้คู่บินบนคอมของคุณทำ หน้านี้เป็นแค่ตัวอย่าง {get}",
+    "hello": "สวัสดี ลองถามเรื่องคู่บินดู เช่น {free} {phone}",
+    "thanks": "ยินดีเสมอ",
+    "stop": "หยุดแล้ว",
+    "halt": "ตอนใช้จริง กด Esc สองครั้ง คู่บินหยุดทันที",
+    "else": "หน้านี้ไม่มี AI จึงตอบได้แค่เรื่องที่เตรียมไว้ ลอง {free} {privacy}"
+  }
+}
+</script>
+</body>
+</html>

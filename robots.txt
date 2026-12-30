@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://khubin.catisdancing.uk/sitemap.xml

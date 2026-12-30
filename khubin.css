@@ -1,0 +1,503 @@
+/* Khubin's website. Three rules hold it together.
+   Paper is square, flat and still: ink, hairlines, planes that touch. Khubin is round, dark and moves: its bar, its ring, its notes.
+   One measure: the big lines are exactly as wide as the bands below them, and the edge between the orange block and the film, at 30%, is the axis of everything further down.
+   Day in between, night at both ends: the film above, the sky before sunrise below, and one dark plane in the middle where the page can be told what to do. */
+
+@font-face { font-family: "Khubin"; font-weight: 400; font-display: swap; src: url("fonts/IBMPlexSansThai-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Khubin"; font-weight: 600; font-display: swap; src: url("fonts/IBMPlexSansThai-SemiBold.woff2") format("woff2"); }
+
+:root {
+  color-scheme: only light;                             /* no phone turns this page dark by itself */
+  --paper: #FCFBF8; --ink: #12151C; --quiet: #565D6B; --orange: #FF7A1A; --hair: rgb(18 21 28 / .2);
+  --text: #F4F5F7; --dim: #9BA3B2; --thin: rgb(244 245 247 / .2); --rim: rgb(244 245 247 / .24); --shade: 0 5px 14px rgb(0 0 0 / .3);
+  --ease: cubic-bezier(.4, 0, .2, 1);
+  --edge: clamp(1.25rem, 4.45vw, 4rem);
+  --w: min(100vw - 2 * var(--edge), 110rem);            /* how wide the sheet is, for Safari 15 and others that know no container units */
+  /* For each big line: how wide it is in its own letters, from the first stroke of ink to the last, and how far the ink of its first letter
+     stands from the edge of that letter. Measured in a picture of it. Other words need other numbers. */
+  --one: 12.485; --one-in: .0575; --upper: 5.8275; --upper-in: .0575; --lower: 6.2625; --lower-in: .0925;
+  --last-one: 12.5175; --last-one-in: .08; --last: 7.4075; --last-in: .08;
+}
+@supports (width: 1cqw) { :root { --w: 100cqw; } }
+:root:lang(en) {
+  --one: 11.275; --one-in: .04; --upper: 4.74; --upper-in: .04; --lower: 6.2025; --lower-in: .0225;
+  --last-one: 20.5625; --last-one-in: .0925; --last: 7.675; --last-in: .0925;
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+html { overflow-x: clip; -webkit-tap-highlight-color: transparent; background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { position: relative; margin: 0; font: 400 1.0625rem/1.62 "Khubin", "Noto Sans Thai", Thonburi, "Leelawadee UI", sans-serif; overflow-x: clip; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; font-weight: inherit; font-size: inherit; }
+ul { list-style: none; }
+b, h1, h2, dt, th { font-weight: 600; }
+i, no-br { font-style: normal; white-space: nowrap; }          /* kept in one piece: the name, and words that a browser would cut in two at the end of a line */
+p, li, td, h3, figcaption { text-wrap: pretty; }
+a { color: inherit; }
+a, .next button, #reel, .say button { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .26em; }
+:is(a, .next button, #reel, .say button):hover { text-decoration-thickness: 2px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; }
+kbd { font: inherit; font-size: .9em; line-height: 1.3; display: inline-block; padding: 0 .45em; border: 1px solid; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+::selection { background: var(--orange); color: var(--ink); }
+[hidden] { display: none !important; }
+html:not(.js) :is(.try, .hint, #reel, .share) { display: none; }
+
+.sheet { width: min(100% - 2 * var(--edge), 110rem); margin-inline: auto; container-type: inline-size; }
+.skip { position: absolute; left: 0; top: 0; z-index: 9; padding: 12px 20px; background: var(--ink); color: var(--paper); transform: translateY(-110%); }
+.skip:focus { transform: none; }
+#said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }          /* only heard */
+
+/* ---------------------------------------------------------------- the head */
+
+.head { display: flex; align-items: center; justify-content: space-between; height: 3.75rem; }
+.name { display: flex; align-items: center; gap: .5rem; line-height: 1.4; font-size: 1rem; color: var(--quiet); white-space: nowrap; }
+.name b { font-size: 1.3125rem; color: var(--ink); }
+.mark { flex: none; margin: 0 3px 0 -1.2px; }
+.mark path { stroke-linejoin: round; stroke-width: 1.7; }
+.yours { fill: var(--ink); stroke: var(--ink); }
+.its { fill: var(--orange); stroke: var(--orange); }
+.out .mark .its, .both .mark .yours { fill: none; stroke: var(--ink); stroke-width: .8; opacity: .4; }          /* it is flying beside you, its place is kept */
+nav a { display: inline-block; font-size: 1rem; line-height: 2.75rem; text-decoration: none; }
+nav a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+
+/* ---------------------------------------------------------------- the first thing seen */
+
+h1 { margin-right: calc(8px - var(--edge)); line-height: 1.32; margin-top: 6px; }
+.lead { margin: 14px 0 18px; }
+
+/* On a phone the planes reach from edge to edge, the type keeps its distance. */
+.band, .night, .last { margin-inline: calc(-1 * var(--edge)); }
+
+/* The orange block. Without scripts it lists the four files. */
+.get, .again { --pad: var(--edge); position: relative; background: var(--orange); padding: .875rem var(--pad) 1.125rem; }
+.get { display: flex; flex-direction: column; }
+.free, .files p, .send p, .again p { font-size: 1rem; line-height: 1.5; }
+.again p { margin-bottom: 4px; }
+.again .sent { position: relative; margin: 10px 0 0; }
+.again .sent:empty { display: none; }
+.files { margin-top: auto; padding-top: 12px; }
+.files li { padding-top: 10px; border-top: 1px solid var(--ink); }
+.files li + li { margin-top: 12px; }
+.files a { font-weight: 600; }
+.files svg, .send, .again, .others { display: none; }
+.files p span, .send p span, .more span { display: inline-block; }          /* a line ends where a phrase ends */
+
+/* With scripts, and a computer that was recognised, the block is one button, as tall as the film. On a phone it sends the link. */
+.send { margin-top: auto; }
+[data-os] .again, [data-os="phone"] .send { display: block; }
+[data-os] .files li, .again > :is(a, button), [data-os="phone"] .files { display: none; }
+[data-os="mac"] :is(.files li, .again a)[data-for="mac"], [data-os="windows"] :is(.files li, .again a)[data-for="windows"],
+[data-os="arm"] :is(.files li, .again a)[data-for="arm"], [data-os="ubuntu"] :is(.files li, .again a)[data-for="ubuntu"], [data-os="phone"] .again button { display: block; }
+[data-os] .files li { padding: 0; margin: 0; border: 0; }
+[data-os] .files, .send { padding-top: 12px; }
+[data-os] .files a, .send button, .again > :is(a, button) { width: 100%; font-weight: 600; font-size: 1.9rem; font-size: min(2.375rem, 10.8cqw); line-height: 1.26; text-decoration: none; }
+[data-os] .files a, .send button { display: block; }
+[data-os] .files a::after, .send button::after, .again > :is(a, button)::after { content: ""; position: absolute; inset: 0; }          /* the whole block can be pressed */
+.get:not([data-done]):has(:is(.files a, .send button):active), .again:has(:is(a, button):active) { background: #EA650A; }
+[data-os] .files a:focus-visible, .send button:focus-visible, .again > :focus-visible { outline: 0; }
+[data-os] .files a:focus-visible::after, .send button:focus-visible::after, .again > :focus-visible::after { outline: 3px solid var(--ink); outline-offset: -9px; }
+[data-os] .files p, .send p { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--ink); }
+.send p span { display: block; }
+.send .typed { position: relative; }          /* above the surface of the button: the address can be marked */
+.typed b { font-weight: inherit; user-select: all; -webkit-user-select: all; }
+.again > :is(a, button) { font-size: 1.9rem; font-size: min(2rem, 9.4cqw); }
+[data-os] .files svg, .send svg, .again svg {
+  display: block; position: absolute; right: var(--pad); width: 1em; height: 1em; margin-top: .12em; pointer-events: none;
+  fill: none; stroke: currentColor; stroke-width: 2.6; transition: transform .2s var(--ease);
+}
+[data-os] .files svg, .again svg { margin-right: -.15em; }
+.share svg { transform: rotate(-90deg); margin-right: -.09em !important; }
+
+/* After the click the same block holds the steps for that system. */
+.next { display: none; }
+.next:focus { outline: 0; }
+.get[data-done] > :is(.free, .files) { display: none; }
+.get[data-done="mac"] > [data-for="mac"], .get:is([data-done="windows"], [data-done="arm"]) > [data-for="windows arm"], .get[data-done="ubuntu"] > [data-for="ubuntu"] { display: flex; }
+.get[data-done="windows"] .next a[data-for="arm"], .get[data-done="arm"] .next a[data-for="windows"], html:not([data-edge]) .next .edge, .ring .edge { display: none; }
+.next { flex-direction: column; }
+.next > div { display: contents; }
+.next h2 { font-size: 1.375rem; line-height: 1.4; }
+.next h2 span { display: block; }
+.next ol { counter-reset: n; list-style: none; margin-top: 10px; }
+.next li { counter-increment: n; position: relative; padding: 11px 0 12px 1.9em; border-top: 1px solid var(--ink); }
+.next li::before { content: counter(n); position: absolute; left: 0; font-weight: 600; }
+.next small { display: block; font-size: .97rem; line-height: 1.55; margin-top: 3px; }
+.next p { order: 1; border-top: 1px solid var(--ink); font-size: 1rem; line-height: 2.75rem; }
+.next button { margin-left: 16px; }
+.next :is(h2, p, ol) { animation: arrive .3s var(--ease) .12s backwards; }
+@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+
+.film > div { position: relative; overflow: hidden; background: var(--ink); aspect-ratio: 800 / 780; }
+.film :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+/* Below the film lies its first picture, so that nothing jumps when it begins. Who sees no film sees the last one: how it ends. */
+.film > :not(.still) .last-picture, .still > :is(.first-picture, video) { display: none; }
+.film > div { cursor: pointer; }
+.film > .still::before, .film > .still::after { content: ""; position: absolute; left: 50%; top: 50%; }
+.film > .still::before { width: 64px; height: 64px; margin: -32px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px var(--rim); z-index: 1; }
+.film > .still::after { margin: -12px 0 0 -7px; border: solid transparent; border-width: 12px 0 12px 20px; border-left-color: var(--orange); z-index: 1; }
+html:not(.js) .film > div { cursor: auto; }
+.told { display: none; }
+figcaption, #reel, .others { margin-top: 10px; font-size: .9375rem; line-height: 1.55; color: var(--quiet); }
+#reel { margin-top: 0; min-height: 2.75rem; white-space: nowrap; }
+.film > :is(figcaption, #reel), .others { margin-inline: var(--edge); }
+.others { flex-wrap: wrap; column-gap: 11px; align-content: start; }
+.end .others { margin-inline: 0; }
+.others a { color: var(--ink); white-space: nowrap; }
+[data-os]:not([data-os="phone"]) .others { display: flex; }
+[data-os="mac"] .others [data-for="mac"], [data-os="windows"] .others [data-for="windows"], [data-os="arm"] .others [data-for="arm"], [data-os="ubuntu"] .others [data-for="ubuntu"] { display: none; }
+
+.try { margin-top: 10px; }
+.try p { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 16px; line-height: 1.5; }
+.try small { font-size: .9375rem; color: var(--quiet); }
+.cells { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 8px; padding: 1px; background: var(--ink); }
+.cells button { min-height: 3.125rem; padding: 0 6px; background: var(--paper); font-size: 1rem; font-size: clamp(.9375rem, 4.45cqw, 1.0625rem); line-height: 1.4; text-align: center; }
+.cells button:active { background: var(--ink); color: var(--paper); }
+.cells button:focus-visible { outline-offset: -5px; }
+.cells.given { visibility: hidden; }          /* Khubin's bar is in its place */
+
+@media (hover: hover) {
+  [data-os] .files a:hover svg, .again a:hover svg { transform: translateY(.16em); }
+  .cells button:hover { background: var(--ink); color: var(--paper); }
+}
+
+/* ---------------------------------------------------------------- the parts below, all hung on the same axis */
+
+.part, .night { margin-top: 2.125rem; padding-top: 1.25rem; scroll-margin-top: 12px; }
+.part { border-top: 1px solid var(--ink); }
+.night + .part { border-top: 0; padding-top: 0; }
+h2 { font-size: 1.625rem; line-height: 1.4; text-wrap: balance; }
+.note { margin-top: 4px; }
+.hint { font-size: .9375rem; color: var(--quiet); }
+
+.know ul { margin-top: 6px; }
+
+.night { background: var(--ink); color: var(--text); padding: 1.375rem var(--edge) 1rem; --hair: var(--thin); --quiet: var(--dim); }
+.night :focus-visible { outline-color: var(--orange); }
+.say dl { margin-top: 14px; }
+.say dl > div { border-top: 1px solid var(--hair); padding: 12px 0 14px; }
+.say dd { font-size: 1.2rem; font-size: min(1.3125rem, 5.7cqw); line-height: 1.55; }
+.say dd > * { display: block; width: fit-content; text-indent: -.47em; }          /* the quotation mark hangs outside the edge */
+.say .four { display: grid; grid-template-columns: 1fr 1fr; }
+.say button { min-height: 2.75rem; text-underline-offset: .3em; text-decoration-color: var(--orange); }
+
+#key { margin-top: 4px; }
+.ai table { width: 100%; margin-top: 14px; border-collapse: collapse; }
+.ai :is(th, td) { padding: 0; text-align: left; vertical-align: baseline; }
+
+.more { margin-top: 2px; font-size: 1rem; }
+.more a { display: inline-block; line-height: 2.75rem; }
+.all { margin-top: 8px; }
+details { border-top: 1px solid var(--hair); }
+.all > :first-child > :first-child { border: 0; }
+summary { position: relative; display: block; list-style: none; padding: 13px 38px 13px 0; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary h3 { font-size: 1.125rem; line-height: 1.5; }
+summary:is(:hover, :active) h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .26em; }
+summary:active h3 { text-decoration-thickness: 2px; }
+summary::before, summary::after { content: ""; position: absolute; right: 1px; top: 26px; width: 16px; height: 2px; background: var(--ink); }
+summary::after { transform: rotate(90deg); transition: transform .2s var(--ease); }
+[open] > summary::after { transform: none; }
+details p { max-width: 40em; padding: 0 0 14px; }
+details p + p { margin-top: -4px; }
+details p a { display: inline-block; padding-block: .5em; margin-block: -.5em; }
+
+/* ---------------------------------------------------------------- the ending: before sunrise, the two side by side */
+
+.means { line-height: 1.36; font-size: calc(var(--w) / var(--last) / var(--grown, 1)); margin: 2px calc(8px - var(--edge)) 14px calc(var(--last-in) * -1em); }
+#beside { width: fit-content; }
+:root:lang(th) #beside { margin-left: .1em; }          /* room for the ring: between the words there is no space */
+.dawn {
+  position: relative; overflow: hidden; height: 19rem;
+  background: url("grain.webp"), linear-gradient(176deg, #0F1321, #151B2E 12%, #1C233B 24%, #252B47 34%, #343553 43%, #423E5E 51%, #554764 58%, #6C5063 64%, #875A60 70%, #A3665C 76%, #BE7457 82%, #D88656 88%, #EB9E61 94%, #FABA77);
+}
+/* The light that rises when the two have come. */
+.dawn::before {
+  content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 1.8s cubic-bezier(.2, .6, .2, 1);
+  background: radial-gradient(ellipse var(--light, 110% 118%) at 74% 112%, #FFF0C8, #FFDD98 13%, rgb(255 197 116 / .86) 24%, rgb(255 171 98 / .6) 36%, rgb(240 140 94 / .36) 50%, rgb(214 112 96 / .16) 66%, rgb(180 96 104 / .05) 82%, transparent);
+}
+.dawn.up::before { opacity: 1; }
+.dawn svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke-linejoin: round; stroke-linecap: round; }
+.trail path { fill: none; stroke: url("#fade-yours"); stroke-width: 2.4; stroke-dasharray: 1.02; }
+.trail .glow { stroke-width: 7; opacity: .14; stroke-dasharray: .94 2; }
+.trail.its { stroke: none; }
+.trail.its path { stroke: url("#fade-its"); }
+.tips path { stroke-width: 1.6; }
+.tips .yours { fill: var(--text); stroke: var(--text); }
+.tips .rim { fill: #fff; stroke: #fff; stroke-width: 3.8; }
+.dawn.empty .tips { visibility: hidden; }          /* the two are on their way here, and draw their trails themselves */
+.dawn.empty .trail path { stroke-dashoffset: 1.02; }
+.foot { padding: 14px 0 2.25rem; font-size: .9375rem; color: var(--quiet); }
+.foot p + p { margin-top: 8px; }
+.foot p:last-child a { display: inline-block; padding-block: .6em; margin-block: -.6em; }
+.links { display: flex; flex-wrap: wrap; column-gap: 22px; }
+.links a { color: var(--ink); line-height: 2.75rem; font-size: 1rem; }
+
+/* ---------------------------------------------------------------- the page for an address that does not exist */
+
+.lost { padding: 14vh 0 4rem; }
+.lost h1 { margin: 1.25rem 0 0; font-size: 3rem; font-size: clamp(2.6rem, 9vw, 5.5rem); white-space: normal; }
+.lost div { margin-top: 2.5rem; }
+.lost a { display: inline-block; line-height: 2.75rem; }
+
+/* ---------------------------------------------------------------- narrow */
+
+@media (max-width: 37.49em) {
+  h1 span, .means span { display: block; }
+  :root:lang(en) .means span:nth-child(2) { margin-left: .0625em; }          /* a t begins further left than a K */
+  h1 > span:first-child { font-size: calc(var(--w) / var(--upper) / var(--grown, 1)); margin-left: calc(var(--upper-in) * -1em); }
+  h1 > span:last-child { font-size: calc(var(--w) / var(--lower) / var(--grown, 1)); margin-left: calc(var(--lower-in) * -1em); }
+  .name .tag-line { display: none; }
+  .told { display: inline; }          /* the letters in the film are small here */
+  [data-os] .files a span, .again a span { display: block; }
+}
+@media (max-width: 42em) { :root:lang(en) .share span { display: block; } }
+@media (max-width: 65.99em) {
+  nav a:not(.tongue) { display: none; }
+  .hint { display: block; }
+  .know li { padding: 12px 0; border-top: 1px solid var(--hair); }
+  .know li:first-child { border: 0; }
+  .ai thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }          /* each line says for itself what it is */
+  .ai tr { display: block; border-top: 1px solid var(--hair); padding: 14px 0; }
+  .ai tbody th { display: block; font-size: 1.1875rem; line-height: 1.5; margin-bottom: 4px; }
+  .ai td { display: grid; grid-template-columns: 5.6em 1fr; font-size: 1rem; line-height: 1.6; }
+  .ai td::before { content: attr(data-label); color: var(--quiet); }
+  :root:lang(en) .ai tbody th::first-letter { text-transform: uppercase; }
+}
+
+/* ---------------------------------------------------------------- wider: the headline in one line */
+
+@media (min-width: 37.5em) {
+  h1 { font-size: calc(var(--w) / var(--one) / var(--grown, 1)); margin-left: calc(var(--one-in) * -1em); }
+  .means { font-size: calc(var(--w) / var(--last-one) / var(--grown, 1)); margin-left: calc(var(--last-one-in) * -1em); }
+  :root:lang(en) .means { font-size: calc(var(--w) / var(--last-one) / var(--grown, 1)); }
+  .tag-line::before { content: "·"; margin-right: 8px; }
+  .lead { font-size: 1.125rem; }
+  .film { display: grid; grid-template-columns: 1fr auto; column-gap: 24px; align-items: start; }
+  .film > div { grid-column: 1 / -1; aspect-ratio: 16 / 9; }
+  #reel { min-height: 0; margin-top: 10px; }
+  .cells { grid-template-columns: repeat(4, auto); }
+}
+@media (min-width: 47.5em) {
+  .say dd { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.2em; }
+  .band, .night, .last { margin-inline: 0; }
+  .get, .again, .night { --pad: 1.75rem; }
+  .night { padding-inline: 1.75rem; }
+  .film > :is(figcaption, #reel), .others { margin-inline: 0; }
+}
+
+/* ---------------------------------------------------------------- wide: block and film side by side, and the axis between them */
+
+@media (min-width: 66em) {
+  body { font-size: clamp(1rem, 1.21vw, 1.25rem); }
+  .head { height: 4rem; }
+  nav { display: flex; gap: 1.75rem; }
+
+  .first { display: grid; grid-template-columns: 65fr 35fr; --tall: clamp(.274 * var(--w), 100vh - 17rem - .107 * var(--w), .39375 * var(--w)); }
+  h1 { grid-area: 1 / 1 / 2 / 3; margin-top: 10px; line-height: 1.34; }
+  :root:lang(en) h1 { line-height: 1.21; }          /* no marks above and below the letters */
+  .lead { grid-area: 2 / 1; margin: 14px 0 24px; padding-right: 1.5rem; font-size: 1.2rem; font-size: clamp(.975rem, 1.82cqw, 2rem); line-height: 1.56; }
+  :root:lang(en) .lead { font-size: 1.15rem; font-size: clamp(.95rem, 1.58cqw, 1.75rem); }
+  .lead > span { display: block; }
+  .try { grid-area: 2 / 2; margin: 14px 0 24px; }
+  .try p { font-size: .97rem; flex-wrap: nowrap; white-space: nowrap; }
+  .try small { font-size: .9375rem; }
+  .cells { margin-top: 6px; grid-template-columns: 1fr 1fr; }
+  .cells button { min-height: 2.6rem; padding: 0 3px; font-size: 1rem; font-size: clamp(.95rem, 1.22cqw, 1.3rem); }
+
+  .band { grid-area: 3 / 1 / 4 / 3; display: grid; grid-template-columns: 30fr 70fr; grid-template-rows: auto 1fr; }
+  .film { grid-area: 1 / 2 / 3 / 3; grid-template-rows: auto auto; }
+  /* As tall as 16:9 when there is room. On a low screen the film is cut at the bottom, where nothing happens, so that all of it is seen at once. */
+  .film > div { aspect-ratio: auto; height: 30rem; height: var(--tall); }
+  .band .others { grid-area: 2 / 1; }
+  .get { grid-area: 1 / 1; min-height: 30rem; min-height: var(--tall); }
+  .get, .again { padding-block: 1.375rem 1.5rem; }
+  [data-os] .files a, .send button, .again > :is(a, button) { font-size: 2.6rem; font-size: min(3.35cqw, calc((30cqw - 3.5rem) / 7.5)); line-height: 1.24; }          /* “สำหรับ Windows” fits in one line */
+  :root:lang(en) [data-os] .files a, :root:lang(en)[data-os] .files a { font-size: 2.7rem; font-size: 3.6cqw; line-height: 1.16; }
+  [data-os] .files a span, .share span, .again a span { display: block; }
+  [data-os] .files p, .send p { margin-top: 18px; padding-top: 12px; }
+
+  /* After the click the orange runs across the film, and the steps stand on the axis. */
+  .get[data-done] { grid-column: 1 / 3; z-index: 1; padding: 1.625rem var(--pad) 1.5rem; background: none; }
+  .get[data-done]::before { content: ""; position: absolute; inset: 0; background: var(--orange); transform-origin: 0 50%; animation: sweep .42s var(--ease); }
+  @keyframes sweep { from { transform: scaleX(.3); } }
+  .get[data-done] ~ .film { visibility: hidden; transition: visibility 0s .42s; }
+  .next { position: relative; flex: 1; flex-direction: row; }
+  .next > div { display: flex; flex-direction: column; justify-content: space-between; flex: none; width: calc(.3 * var(--w) - var(--pad)); padding-right: 24px; }
+  .next ol { flex: 1; display: flex; flex-direction: column; justify-content: space-between; margin: 0; font-size: 1.2rem; font-size: clamp(1.03rem, 1.66cqw, 1.8rem); line-height: 1.52; }
+  .next h2 { font-size: 1.8rem; font-size: clamp(1.5rem, 2.35cqw, 2.55rem); line-height: 1.34; }
+  .next li { flex: auto; padding: 1cqw 0 1.1cqw 2.9em; }
+  .next li::before { font-size: 1.42em; line-height: 1.07; }
+  .next li:first-child { padding-top: .15em; border: 0; }
+  .next small { font-size: max(.78em, .9rem); }
+  .next p { font-size: .97rem; line-height: 1.8; border: 0; }
+  .next p > * { display: block; width: fit-content; margin: 0; }
+  .next :is(h2, p, ol) { animation-delay: .26s; }
+
+  .part, .night { display: grid; grid-template-columns: 30fr 70fr; margin-top: clamp(2.125rem, 3.1cqw, 3.5rem); }
+  .part { padding-top: 1.5rem; }
+  .night { padding: 1.75rem 0 1rem; }
+  .night > h2 { padding-left: 1.75rem; }
+  .part > :first-child { padding-right: 24px; }
+  .part > dl, .part > table, .part > .means, .part > .last, .night > dl { grid-column: 1 / -1; }
+  h2 { font-size: 1.8rem; font-size: clamp(1.56rem, 2.3cqw, 2.5rem); }
+  .note { margin-top: .35em; padding-right: 1.5rem; }
+  .hint { margin-left: 12px; white-space: nowrap; }
+
+  .know ul { margin-top: .35em; display: grid; grid-template-columns: 1fr 1fr; row-gap: 18px; }
+  .know li { padding-right: 28px; }
+  .know b { display: block; }
+
+  .say dl { margin-top: 1.125rem; }
+  .say dl > div { display: grid; grid-template-columns: 30fr 70fr; align-items: baseline; padding: .75rem 0; border: 0; position: relative; }
+  .say dl > div::before { content: ""; position: absolute; left: 1.75rem; right: 1.75rem; top: 0; border-top: 1px solid var(--hair); }
+  .say dt { padding-left: 1.75rem; }
+  .say dt, .ai tbody th { font-size: 1.1rem; font-size: clamp(1.06rem, 1.5cqw, 1.56rem); }
+  .say dd { font-size: 1.4rem; font-size: clamp(1.15rem, 1.95cqw, 2.1rem); column-gap: 0; }
+  .say .four { grid-template-columns: repeat(4, 1fr); }
+  .say button { min-height: 0; }
+
+  .ai table { margin-top: 1rem; table-layout: fixed; }
+  .ai thead th { font-weight: 400; font-size: .9375rem; color: var(--quiet); padding-bottom: 6px; }
+  .ai thead th:first-child { width: 30%; }
+  .ai thead th:nth-child(n + 2) { width: 17.5%; }
+  .ai thead th:last-child { width: 35%; }
+  .ai tbody tr { border-top: 1px solid var(--hair); }
+  .ai tbody :is(th, td) { padding: .7rem 1.25rem .8rem 0; }
+  .ai tbody td:last-child { padding-right: 0; }
+
+  .more { margin-top: .6em; }
+  .more a, .links a, .foot p:last-child a, details p a { display: inline; padding: 0; line-height: inherit; }
+  .all { margin-top: -4px; display: grid; grid-template-columns: 1fr 1fr; }
+  .all > :first-child { padding-right: 2rem; }
+  .all > * > :first-child { border: 0; }
+  summary { padding: 11px 40px 11px 0; }
+  summary h3 { font-size: 1.1rem; font-size: clamp(1.06rem, 1.45cqw, 1.56rem); }
+  summary::before, summary::after { top: calc(50% - 1px); }
+
+  .end { padding: 1.625rem 0 2.5rem; }
+  .means { margin-bottom: 1.125rem; }
+  .last { display: grid; grid-template-columns: 30fr 70fr; }
+  html:not([data-os]) .dawn { grid-column: 1 / -1; }
+  .dawn { height: 20rem; height: clamp(17rem, 23.4cqw, 26rem); --light: 66% 130%; }
+  [data-os] .again { display: flex; flex-direction: column; }
+  .again > :is(a, button) { margin-top: auto; }
+  .foot { grid-column: 2; padding: 10px 0 0; }
+  .end .others { grid-column: 1; }
+  .links a { font-size: inherit; }
+  .foot p + p { margin-top: 6px; }
+}
+/* A low window, for instance a small laptop: one phrase less, in one row, so that the button and the film are seen without scrolling. */
+@media (min-width: 66em) and (max-height: 48em) {
+  .first { --tall: clamp(.274 * var(--w), 100vh - 14rem - .107 * var(--w), .39375 * var(--w)); }
+  .cells { grid-template-columns: auto auto auto; }
+  .cells [data-do="about"] { display: none; }
+  :root:lang(en) .cells button { line-height: 1.2; }
+  .lead, .try { margin-bottom: 18px; }
+}
+@media (min-width: 66em) and (max-width: 72em) and (max-height: 48em) { .cells button { font-size: .9rem; } }
+@media (min-width: 66em) and (max-height: 40em) { [data-os] .get:not([data-done]) { padding-bottom: 4rem; } }
+/* A tablet held sideways has the wide page, and fingers. */
+@media (min-width: 37.5em) and (pointer: coarse) { #reel { min-height: 2.75rem; margin-top: 0; } }
+@media (min-width: 66em) and (pointer: coarse) {
+  :is(.more, .links, .foot p:last-child, details p) a { display: inline-block; line-height: 2.75rem; margin-block: -.4rem; }
+  .cells button, .say button { min-height: 2.75rem; }
+}
+
+/* ---------------------------------------------------------------- Khubin itself: round, dark, above the paper. The numbers are those of the program */
+
+/* The bar appears where the phrases were, and stays in the window when the page scrolls on: a rail as long as the page, and in it something that sticks. On a phone it comes up from below. */
+#rail { position: absolute; z-index: 20; top: var(--rail-y, 0); left: var(--rail-x, 0); width: var(--rail-w, 0); bottom: 0; pointer-events: none; }
+.held { position: sticky; top: 10px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+#rail.low { position: fixed; top: auto; bottom: calc(12px + var(--keys, 0px) + env(safe-area-inset-bottom)); left: 50%; width: min(27rem, 100% - 24px); transform: translateX(-50%); }
+#rail.low .held { position: static; flex-direction: column-reverse; }
+#bar, #bubble { pointer-events: auto; font-size: 1rem; line-height: 1.5; color: var(--text); background: var(--ink); box-shadow: inset 0 0 0 1px var(--rim), var(--shade); }
+#bar { height: 2.875rem; border-radius: 1.4375rem; display: flex; align-items: center; padding: 0 7px 0 9px; transition: transform .22s var(--ease), opacity .16s linear; }
+#bar.away { transform: scale(.96); opacity: 0; }
+#rail.low #bar.away { transform: translateY(60px); }
+#bar:is(.typing, :focus-within) { box-shadow: inset 0 0 0 1.5px var(--orange), var(--shade); }
+#bar path { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+#bar .sign { flex: none; margin-right: 9px; }
+#bar .yours { fill: var(--text); stroke: var(--text); stroke-width: 1.7; }
+#bar .its { fill: var(--orange); stroke: var(--orange); stroke-width: 1.7; }
+#bar .good { stroke: #3CCB7F; stroke-width: 2.2; opacity: 0; }
+#bar.busy .its { fill: none; stroke: var(--dim); stroke-width: 1; opacity: .7; }
+#bar.done .good { opacity: 1; }
+#bar.done :is(.its, .yours) { opacity: 0; }
+#field, #line { flex: 1; min-width: 0; font: inherit; color: inherit; background: none; border: 0; padding: 0; outline: 0; caret-color: var(--orange); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#field { height: 100%; }
+#field::placeholder { color: var(--dim); opacity: 1; }
+#line { display: none; padding-block: 5px; }
+#bar:is(.busy, .typing) #line { display: block; }
+#bar:is(.busy, .typing) #field { position: absolute; opacity: 0; width: 1px; pointer-events: none; }          /* it keeps the keyboard */
+#bar button { flex: none; width: 2rem; height: 2rem; margin-left: 4px; border-radius: 50%; display: grid; place-items: center; position: relative; }
+#bar button::after { content: ""; position: absolute; inset: -6px; }          /* a finger is larger than what it aims at */
+#bar button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+#bar .go { background: var(--orange); color: var(--ink); }
+#bar .halt { background: rgb(255 77 77 / .2); color: #FF7A7A; }
+#bar .halt path { fill: currentColor; }
+#bar .shut { color: var(--dim); }
+#bar .shut:hover { color: var(--text); background: rgb(244 245 247 / .15); }
+#bar.busy :is(.go, .shut), #bar.typing .shut, #bar:not(.busy) .halt, #bar:not(.typing) :placeholder-shown ~ .go { display: none; }          /* one button at a time */
+
+#bubble { align-self: flex-start; max-width: 100%; padding: 9px 18px 8px; border-radius: 1.375rem; text-wrap: pretty; transition: transform .22s var(--ease), opacity .13s linear; }
+#rail.low #bubble { align-self: center; }
+#bubble.away { transform: translateY(-8px); opacity: 0; }
+#rail.low #bubble.away { transform: translateY(8px); }
+#bubble i { white-space: nowrap; }
+#bubble button { white-space: nowrap; text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 1.5px; text-underline-offset: .28em; padding-block: .35em; margin-block: -.35em; }
+#bubble button:hover { text-decoration-thickness: 3px; }
+#bubble button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+#sky { position: absolute; left: 0; top: 0; width: 100%; height: 0; z-index: 10; pointer-events: none; }
+.ring, .ring * { position: absolute; }
+.ring div { overflow: hidden; }
+.ring path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ring .edge { stroke: rgb(18 21 28 / .34); stroke-width: 9px; }
+.ring .white { stroke: #fff; stroke-width: 7.4px; }
+.ring .line { stroke: var(--orange); stroke-width: 4px; }
+.on-orange .line { stroke: #fff; }
+.tag { position: absolute; width: max-content; padding: 3px 11px 2px; border-radius: 1rem; font-size: .9375rem; line-height: 1.5; font-weight: 600; color: var(--ink); background: var(--orange); box-shadow: 0 0 0 1.7px #fff, 0 0 0 2.5px rgb(18 21 28 / .34); transition: opacity .14s linear, transform .16s var(--ease); }
+.on-orange ~ .tag { background: #fff; box-shadow: none; }
+.tag.away { opacity: 0; transform: scale(.9); }
+#sky .gone { opacity: 0; transition: opacity .16s linear; }
+
+#air { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: clip; }
+#mate { position: absolute; left: 8px; top: 9px; width: 34px; height: 34px; opacity: 0; transition: opacity .12s linear; }
+#mate.on { opacity: 1; }
+#mate.on.faint { opacity: 0; transition-duration: .5s; }
+#mate svg { display: block; transform-origin: 7.29px 7.29px; }
+#mate span { position: absolute; left: 24px; top: 25px; padding: 1px 9px 0; border-radius: 12px; font-size: .875rem; line-height: 1.55; font-weight: 600; white-space: nowrap; color: var(--ink); background: var(--orange); box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.2px rgb(18 21 28 / .4); transition: opacity .4s linear; opacity: 0; }
+#mate.named span { opacity: 1; }
+.arrow path { stroke-linejoin: round; fill: none; }
+.arrow .edge { stroke: rgb(18 21 28 / .55); stroke-width: 7.4px; }
+.arrow .rim { stroke: #fff; stroke-width: 5.4px; }
+.arrow .tip { fill: var(--orange); stroke: var(--orange); stroke-width: 1.6px; }
+.ink { position: absolute; left: 0; top: -3.5px; width: 1px; height: 7px; background: var(--orange); transform-origin: 0 50%; }
+.ink.of-yours { background: var(--ink); }
+.ink.white:not(.of-yours) { background: #fff; }
+#mate.on-orange .tip { fill: var(--ink); stroke: var(--ink); }
+
+/* The two on their way to the sunrise. Yours is ink on paper and white in the night. */
+.bird { position: absolute; left: 0; top: 0; width: 0; height: 0; transition: opacity .25s linear; }
+.bird.gone { opacity: 0; }
+.bird svg { position: absolute; left: 0; top: 0; width: 28px; height: 28px; margin: -6px 0 0 -6px; overflow: visible; }
+.bird.of-yours .tip { fill: var(--ink); stroke: var(--ink); transition: fill .12s linear, stroke .12s linear; }
+.bird.of-yours.high .tip { fill: var(--text); stroke: var(--text); }
+.bird path { transition: opacity .12s linear, stroke-width .12s linear; }
+.bird.high .rim { stroke-width: 3.8px; }
+.bird.high .edge, .bird.of-yours.high .rim { opacity: 0; }          /* as in the picture */
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+}
+@media (forced-colors: active) {                        /* the contrast themes of Windows take the colours of surfaces away: lines say where they were */
+  .get, .again, .night, .cells button, #bar, #bubble, .tag { border: 1px solid; }
+  .yours, #bar .yours { fill: CanvasText; stroke: CanvasText; }
+  .ink, .tag, #mate span { forced-color-adjust: none; }
+  .on-orange .line { stroke: var(--orange); }
+  summary::before, summary::after { background: CanvasText; }
+}
+@media print {
+  .try, #reel, .film, #rail, #air, #sky { display: none; }
+  .night { background: none; color: var(--ink); --hair: rgb(18 21 28 / .2); --quiet: #565D6B; }
+}
