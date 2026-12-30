@@ -2,7 +2,7 @@
 // Before anything is painted: which computer is this? The style sheet shows the one button that fits. Everything else is in khubin.js.
 {
   const root = document.documentElement, ua = navigator.userAgent;
-  const here = /Android|iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && (/Mac/.test(ua) || (/Linux/.test(ua) && matchMedia("(pointer: coarse)").matches))) ? "phone"      // an iPad calls itself a Mac, an Android tablet a Linux computer
+  const here = /Android|iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) || (/Linux/.test(ua) && matchMedia("(pointer: coarse)").matches) ? "phone"      // an iPad calls itself a Mac, an Android tablet a Linux computer
     : /Mac OS X/.test(ua) ? "mac" : /Windows/.test(ua) ? "windows" : /Linux|X11/.test(ua) && !/CrOS/.test(ua) ? "ubuntu" : "";
   root.classList.add("js");
   // The browser inside LINE and Facebook on Android enlarges all letters by the phone's own setting. The big lines are exactly as wide as the page: they must not grow with them.

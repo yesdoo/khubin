@@ -7,7 +7,7 @@ const root = document.documentElement;
 const $ = (s, from = document) => from.querySelector(s), $$ = (s, from = document) => [...from.querySelectorAll(s)];
 const wait = (ms) => new Promise((go) => setTimeout(go, ms));
 const clamp = (low, v, high) => Math.max(low, Math.min(high, v));
-const calm = matchMedia("(prefers-reduced-motion: reduce)"), wide = matchMedia("(min-width: 66em)"), fine = matchMedia("(pointer: fine)");
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), wide = matchMedia("(min-width: 66em)"), fine = matchMedia("(pointer: fine)"), hovers = matchMedia("(hover: hover)");
 const words = JSON.parse($("#words").textContent);
 const make = (name, set = {}, ...inside) => {
   const e = Object.assign(document.createElement(name), set);
@@ -76,6 +76,7 @@ function takeBack() {
 const button = () => (root.dataset.os === "phone" ? $(".send button") : $(`.files a[data-for="${root.dataset.os}"]`) ?? $(".files"));
 for (const b of $$(".next button")) b.addEventListener("click", (e) => {
   if (e.detail > 1) return;
+  close();
   takeBack();
   button().focus({ preventScroll: true });
 });
@@ -208,7 +209,7 @@ const fly = (goal, ms = howLong(goal()), stays = 1000) => new Promise((landed) =
   wake();
 });
 
-/** Scroll there, unless they take the wheel themselves. Tells how long it takes. */
+/** Scroll there, unless they do it themselves meanwhile. Tells how long it takes. */
 function goTo(top) {
   const from = scrollY, begun = performance.now();
   bound = clamp(0, top, root.scrollHeight - innerHeight);
@@ -222,7 +223,11 @@ function goTo(top) {
   wake();
   return ms;
 }
-for (const e of ["wheel", "touchmove", "keydown"]) addEventListener(e, () => { roll = null; if (diving) close(); }, { passive: true });
+/** They scroll themselves: it lets go. A second Enter or the first letter of the next question is no wish to scroll. */
+const letGo = () => { roll = null; if (diving) close(); };
+for (const e of ["wheel", "touchmove"]) addEventListener(e, letGo, { passive: true });
+addEventListener("keydown", (e) => { if (/^(Arrow(Up|Down)|Page(Up|Down)|Tab)$/.test(e.key) || (/^(Home|End| )$/.test(e.key) && e.target !== field)) letGo(); });
+addEventListener("pointerdown", (e) => { if (e.target === root) letGo(); });          // the scrollbar
 
 function beside() {
   become("beside");
@@ -246,7 +251,7 @@ async function backToThem() {
     await fly(() => mouse, 560, 420);
     beside();
   } else {
-    if (seated()) await fly(seat, undefined, 420);
+    if (seated()) await fly(seat, undefined, 420); else step = null;
     become("home");
   }
 }
@@ -351,10 +356,11 @@ function draws(at, below) {
     },
   };
 }
+let drawing = null;                                     // the step while a ring is being drawn
 const drawWithIt = (ring) => new Promise((drawn) => {
   const ms = clamp(380, ring.all * 0.3, 680), begun = performance.now();
   ring.draw(0);
-  step = (now) => {
+  step = drawing = (now) => {
     const t = clamp(0, (now - begun) / ms, 1);
     ({ x, y } = ring.draw(1 - (1 - t) ** 1.7));
     if (t === 1) { step = null; drawn(); }
@@ -402,21 +408,21 @@ function place() {
   const r = cells.getBoundingClientRect();
   for (const [name, v] of [["--rail-x", r.left + scrollX], ["--rail-y", r.top + scrollY], ["--rail-w", r.width]]) rail.style.setProperty(name, `${v}px`);
 }
-const give = () => cells.classList.toggle("given", wide.matches);
 function openBar() {
   place();
   appear(bar);
-  give();
+  cells.classList.toggle("given", wide.matches);
 }
 function closeBar() {
   clearTimeout(leave);
   cells.classList.remove("given");
-  if (rail.contains(document.activeElement)) focusOn(asked?.isConnected && !rail.contains(asked) ? asked : $("button", cells));
+  if (rail.contains(document.activeElement)) focusOn(asked?.isConnected && !rail.contains(asked) ? asked : $("button", cells), false);
   vanish(bar);
   vanish(bubble);
 }
 function close() {
   turn++;
+  roll = null;
   closeBar();
   wipe();
   if (mode === "errand" || mode === "there") backToThem();
@@ -424,7 +430,10 @@ function close() {
 function leaveSoon(ms) {
   clearTimeout(leave);
   leave = setTimeout(() => {
-    if (rail.matches(":focus-within") || (fine.matches && (bar.matches(":hover") || bubble.matches(":hover")))) return leaveSoon(3000);          // after a tap, :hover stays on what was tapped
+    const over = (e) => hovers.matches && e.matches(":hover");          // after a tap, :hover stays on what was tapped
+    if (bubble.contains(document.activeElement) || over(bubble)) return leaveSoon(3000);
+    vanish(bubble);                                     // the answer goes, the bar stays as long as they are in it
+    if (rail.matches(":focus-within") || over(bar)) return leaveSoon(3000);
     closeBar();
   }, ms);
 }
@@ -468,13 +477,14 @@ const DOES = {
   get: { at: button, note: words.here }, about: { at: "h1", below: true }, free: { at: "#q-free" }, total: { at: "#free", note: words.zero }, ai: { at: "#ai table" }, plus: { at: "#plus" }, gemini: { at: "#free" },
   daily: { at: "#daily" }, own: { at: "#own" }, net: { at: "#q-offline" }, safe: { at: "#q-safe" }, remove: { at: "#q-safe" }, seen: { at: ".know li:first-child" }, key: { at: "#key" }, thai: { at: "#q-thai" }, skydive: { at: "#q-skydive" }, privacy: { at: "#q-privacy" }, warning: { at: "#q-warning" },
   systems: { at: "#q-systems" }, intel: { at: "#q-systems" }, phone: { at: "#q-phone" }, cannot: { at: "#q-cannot" }, can: { at: ".say dl" }, write: { at: ".more" }, name: { at: "#beside" }, film: { at: ".film > div" },
-  mic: { at: ".know li:nth-child(2)" }, halt: { at: ".know li:nth-child(3)" },
+  mic: { at: ".know li:nth-child(2)" }, halt: { at: ".know li:nth-child(3)" }, careful: { at: ".know li:nth-child(4)" }, who: { at: ".links a" }, tongue: { at: ".tongue" },
 };
 const answerTo = (id) => (id !== "get" ? id : { phone: "send", ubuntu: "guide" }[root.dataset.os] ?? "get");
 
 async function order(text, id, from, { keys = false, typed = false } = {}) {
   const me = ++turn, over = () => me !== turn, moves = !calm.matches, stood = scrollY, { at: what, below, note } = DOES[id] ?? {};
   let answer = answerTo(id);
+  roll = step = null;
   clearTimeout(leave);
   wipe();
   vanish(bubble);
@@ -488,13 +498,14 @@ async function order(text, id, from, { keys = false, typed = false } = {}) {
     become("errand");
   }
 
-  if (id === "get") takeBack();
+  if (id === "get" || id === "film") takeBack();
   if (id === "film") { wanted = true; film.currentTime = 0; run(); }
+  if (id === "pause") { wanted = false; film.pause(); }
   const at = typeof what === "function" ? what() : what && $(what);
   if (at) {
     if (at.tagName === "DETAILS") at.open = true;
     const r = boxOf(at, below), low = !wide.matches, [top, bottom] = low ? [16, innerHeight - 150] : [132, innerHeight - 20], seen = r.y > (below ? 0 : top) && r.y + r.h < bottom;
-    const ms = seen ? 0 : goTo(stood + r.y - Math.max(top, (bottom - r.h) * 0.4));
+    const ms = seen ? 0 : goTo(scrollY + r.y - Math.max(top, (bottom - r.h) * 0.4));
     if (ms || !seen) came = stood;
     if (moves) await fly(() => beginOf(at, below), Math.max(ms, howLong(beginOf(at, below))));
     if (over()) return;
@@ -510,7 +521,7 @@ async function order(text, id, from, { keys = false, typed = false } = {}) {
     if (over()) return;
     $(".dawn").classList.add("up");
   } else {
-    const down = clamp(0, stood + innerHeight * 0.8, root.scrollHeight - innerHeight), to = { down, up: 0, back: came ?? undefined }[id];
+    const down = clamp(0, stood + innerHeight * 0.8, root.scrollHeight - innerHeight), to = { down, bottom: root.scrollHeight, up: 0, back: came ?? undefined }[id];
     if (id === "back" && came === null) answer = "nowhere";
     if (id === "down" && down - stood < 4) answer = "bottom";
     const ms = to === undefined ? 0 : goTo(to);
@@ -519,6 +530,7 @@ async function order(text, id, from, { keys = false, typed = false } = {}) {
     if (moves) await fly(to === undefined ? beBeside : () => ({ x: innerWidth * 0.5, y: innerHeight * (id === "down" ? 0.7 : 0.35) }), Math.max(ms, 500));
     if (over()) return;
     if (moves && id === "else") await mate.firstChild.animate([0, -17, 15, -11, 7, 0].map((v) => ({ transform: `rotate(${v}deg)` })), { duration: 560, easing: "ease-in-out" }).finished.catch(() => {});          // it shakes its head
+    if (over()) return;
   }
 
   state("done");
@@ -533,11 +545,11 @@ async function order(text, id, from, { keys = false, typed = false } = {}) {
   if (id === "sunrise") mate.classList.add("faint");    // the one in the picture is enough
 }
 /** Whoever came with the keyboard goes on from the place that was shown. */
-function focusOn(at) {
+function focusOn(at, scrolls = true) {
   const to = at.tagName === "DETAILS" ? $("summary", at) : at;
   if (!to.matches("a, button, summary")) to.tabIndex = -1;
   to.focus({ preventScroll: true });
-  to.scrollIntoView({ block: "nearest" });
+  if (scrolls) to.scrollIntoView({ block: "nearest" });
 }
 
 // ---------------------------------------------------------------- the two fly to the sunrise: a loop, a dive through the whole page, a wide turn, and up into their own picture
@@ -562,8 +574,8 @@ const WAY = (() => {
 const progress = (t) => { const i = Math.min(199, Math.floor(t * 200)); return WAY[i] + (WAY[i + 1] - WAY[i]) * (t * 200 - i); };
 
 let diving = false;
-/** Where the page stands when the sky is seen whole, also in a low window: not always at its very end. */
-const atSky = () => Math.min(root.scrollHeight - innerHeight, scrollY + $(".dawn").getBoundingClientRect().top - 12);
+/** Where the page has to stand so that the whole sky is seen, also in a low window: not always at its very end. */
+const atSky = () => { const r = $(".dawn").getBoundingClientRect(); return clamp(0, scrollY + r.top - Math.max(8, (innerHeight - r.height) / 2), root.scrollHeight - innerHeight); };
 async function dive(over) {
   const dawn = $(".dawn"), trails = ["yours", "its"].map((c) => $$(`.trail.${c} path`, dawn)), y0 = scrollY, away = atSky() - y0;
   const scale = trails[0][1].getScreenCTM().a, sight = dawn.getBoundingClientRect(), left = Math.max(0, sight.left), seen = Math.min(innerWidth, sight.right) - left;
@@ -639,31 +651,37 @@ async function dive(over) {
     sky.style.zIndex = "";
     for (const path of trails.flat()) path.style.strokeDashoffset = path.parentNode.style.opacity = "";
     for (const { e } of birds) { e.classList.add("gone"); setTimeout(() => e.remove(), 260); }
-    if (over() && mode !== "home") mate.classList.add("on");
+    if (over() && mode !== "home") { mate.classList.add("on"); wake(); }
   }
 }
 
 // ---------------------------------------------------------------- what do these words ask for? The first line that fits wins
 
 const MEANS = [
-  [/ถึงจะหยุด|หยุดยังไง|หยุดมัน|howdoistop|stopit/, "halt"], [/^(หยุด|พอแล้ว|พอ |เลิก|stop|esc )/, "stop"], [/ถอนการ|ลบออก|ลบได้|ลบยังไง|ลบโปรแกรม|ลบแอป|เอาออก|uninstall|remove/, "remove"], [/อาทิตย์|ตะวัน|sunrise|dawn/, "sunrise"],
-  [/ปิดแท็บ|ปิดหน้า|closethe|closetab|closethis/, "tab"], [/ขึ้นบน|บนสุด|เลื่อนขึ้น|ขึ้นไป|scrollup|totop|goup/, "up"], [/ย้อน|กลับที่เดิม|กลับไป|^กลับ|goback|^back/, "back"], [/คลิป|วิดีโอ|วีดีโอ|วิดิโอ|video|film|clip/, "film"],
-  [/ส่งลิงก์|ส่งลิ้ง|sendthelink|sendlink/, "get"], [/intel|อินเทล/, "intel"], [/เห็น.*รหัส|จำรหัส|(see|read|know|steal)(my|the)?password/, "seen"],
-  [/ใครทำ|ใครสร้าง|คนไทยทำ|ผู้พัฒนา|บริษัทอะไร|โอเพ่?นซอร์ส|whomade|whomakes|whois|whosbehind|behindit|madeby|isitfrom|developer|opensource|sourcecode|licen[cs]e/, "who"],
-  [/เตือน|บอกว่า.*(อันตราย|ไวรัส)|เปิด.*ไม่(ได้|ขึ้น)|windowssa(ys|id)|smartscreen|defender|warn|protectedyour|notopened|verify|unknownpublisher|(can|won|doesn)[’']?topen/, "warning"],
-  [/ไวรัส|อันตราย|ดูดเงิน|ดูดตัง|แฮ[กค]|หลอก|โกง|มิจ|ปลอม|ปลอดภัย|ไว้ใจ|เชื่อถือ|เชื่อได้|virus|malware|danger|scam|fraud|hack|safe|secur|trust|legit/, "safe"],
-  [/แอบ|ดูจอ|เห็นจอ|เห็นหน้าจอ|ใครเห็น|ข้อมูล|ส่วนตัว|หลุด|รั่ว|ขโมย|เก็บอะไร|privacy|private|mydata|whosees|whocansee|storemy|alwayslisten|spy|leak/, "privacy"], [/microphone/, "mic"],
-  [/มือถือ|โทรศัพท์|ไอโฟน|แอนดรอยด์|ไอแพด|แท็บเล็ต|phone|android|ipad|tablet|mobile/, "phone"], [/อะไรไม่ได้|ไม่ได้บ้าง|ทำไม่ได้|ข้อจำกัด|รหัสผ่าน|เกม|ธนาคาร|otp|cannot|can[’']?t|canitnot|notdo|limit|password|game|\bbank/, "cannot"],
-  [/เน็ต|ออฟไลน์|internet|wi-?fi|offline|online/, "net"], [/ไม่มี.*(chatgpt|ai|คีย์|บัญชี)|without/, "ai"], [/คีย์|\bkey\b|\bapi\b/, "key"], [/skydive.*(thai|ไทย)|(thai|ไทย).*skydive/, "thai"],
-  [/skydive|สกายไดฟ|ต่างจาก|ต่างกัน|differ|alternative/, "skydive"], [/gemini|เจมิไน|google|กูเกิล|อยากลอง|justtry|wanttotry/, "gemini"],
-  [/chatgpt|แช[ตท]จีพีที|plus/, "plus"], [/claude|คล็?อด|โคล้?ด|openai|\bgpt|ทุกวัน|everyday/, "daily"], [/ในเครื่อง|ออกจากเครื่อง|ollama|\blocal/, "own"],
-  [/ร้านกาแฟ|youtube|ยูทูบ|excel|เอ็กเซล|\bword\b|ไลน์|\bline\b|facebook|เฟซบุ๊ก|เพลง|จองตั๋ว|netflix|shopee|lazada|พื้นหลัง|wallpaper|(my|write|read|answer|send)(an?|to|my)*e-?mail|^(เปิด|ตอบ|หา|ย้าย|เล่น|ซื้อ|สรุป|แปลให้|open|find|play|send|write|reply|answer|teach|put|buy|book)/, "real"],
-  [/ภาษา|พูดไทย|ไทยได้|thai|english|อังกฤษ|language/, "thai"], [/ไมค์|ไมโครโฟน|เสียง|พูด.*ยังไง|พูดได้|\bmic\b|voice|speak|talk/, "mic"], [/แปลว่า|ชื่อ|\bmean|\bname/, "name"],
-  [/ติดต่อ|อีเมล|แจ้งปัญหา|ถามใคร|โค้ด|github|contact|getsupport|\bbug|source|\bcode|e-?mail/, "write"], [/(พูด|ทำ|สั่ง|ช่วย)อะไร|ตัวอย่าง|ใช้ยังไง|ใช้งานยังไง|เริ่มยังไง|whatcan|example|howtouse|howdoiuse|howdoesit/, "can"], [/รวม|altogether|total/, "total"],
-  [/สเปก|สเปค|แรม|การ์ดจอ|\bram\b/, "systems"], [/ฟรี|ราคา|บาท|เท่าไหร่|เท่าไร|แพง|เสียเงิน|เสียตัง|จ่าย|ค่าใช้|สมัคร|สมาชิก|ทดลองใช้|หมดอายุ|free|price|cost|howmuch|\bpay|subscri|account|signup|trial|expire/, "free"],
-  [/ดาวน์?โหลด|โหลด|ติดตั้ง|ลงโปรแกรม|ลงแอป|ลงยังไง|download|install|getit/, "get"], [/เครื่องไหน|เครื่องอะไร|รุ่นไหน|windows|วินโดว|\bmac|แมค|ubuntu|อูบุนตู|linux|ลินุกซ์|chromebook|whichcomputer|require/, "systems"],
-  [/\bai\b|เอไอ|ตัวไหนดี|เจ้าไหน/, "ai"], [/เลื่อน|ลงไป|ลงอีก|ลงหน่อย|ข้างล่าง|scroll|\bdown/, "down"], [/สวัสดี|หวัดดี|hello|^hi |^hey/, "hello"], [/ขอบคุณ|ขอบใจ|thank/, "thanks"],
-  [/หน้านี้|พูดถึง|คืออะไร|คู่บิน|khubin|อะไร|what|about/, "about"],
+  [/(หยุด|พัก|ปิด|stop|pause).*(คลิป|วิดีโอ|วีดีโอ|วิดิโอ|video|film|clip)|^pause/, "pause"], [/ถึงจะหยุด|หยุดยังไง|หยุดมัน|^ปิดยังไง|(howdoi|howcani|howto)stop|stopit|turnitoff|cancelit|howdoiquit/, "halt"],
+  [/ถอนการ|ลบออก|ลบได้|ลบยังไง|ลบโปรแกรม|ลบแอป|เอาออก|เลิกใช้|uninstall|remove|howdoidelete/, "remove"], [/areyou(an?)?(ai|real|human|bot)/, "else"], [/^(หยุด|พอแล้ว|พอ |เลิก|stop|esc |cancel)/, "stop"], [/อาทิตย์|ตะวัน|sunrise|dawn/, "sunrise"],
+  [/ปิดแท็บ|ปิดหน้า|closethe|closetab|closethis/, "tab"], [/ล่างสุด|ท้ายสุด|ท้ายหน้า|bottom|totheend/, "bottom"], [/ขึ้นบน|ขึ้นข้างบน|บนสุด|เลื่อนขึ้น|ขึ้นไป|หน้าแรก|scrollup|totop|goup|^top|^up(please)?\b/, "up"], [/ย้อน|กลับที่เดิม|กลับไป|^กลับ|goback|takemeback|^back/, "back"],
+  [/คลิป|วิดีโอ|วีดีโอ|วิดิโอ|เดโม|video|film|clip|\bdemo/, "film"], [/ส่งลิงก์|ส่งลิ้ง|sendthelink|sendlink/, "get"], [/intel|อินเทล/, "intel"], [/เห็น.*รหัส|จำรหัส|(see|read|know|steal)(my|the)?password/, "seen"],
+  [/ติดต่อ|แจ้งปัญหา|ถามใคร|ไลน์กลุ่ม|กลุ่มไลน์|เพจ|โหลด.{0,6}(ไม่ได้|ไม่มา|ไม่ลง)|ไฟล์ไม่มา|download(does|did|is|will|can)?(n.?t|not)|contact|discord|\bforum|feedback|contribut|report(a|the)|\bbug|canihelp|toahuman|getsupport|your(e-?mail)|^e-?mail|^อีเมล/, "write"],
+  [/โอเพ่?นซ|writtenin|programminglang|โค้ด|ซอร์ส|ลิขสิทธิ์|ใคร(ทำ|สร้าง|เป็น|พัฒนา|เขียน)|ของคนไทย|คนไทยทำ|ผู้พัฒนา|บริษัทอะไร|opensource|sourcecode|(the|its|your)code|github|licen[sc]e|whomade|whomakes|whois|whosbehind|behindit|whoare|whowrote|madeby|isitfrom|areyouopenai|developer/, "who"],
+  [/ผิด|พลาด|ธนาคาร|โอนเงิน|\bbank|ลบไฟล์|ลบรูป|พังไหม|(ซื้อ|ส่ง).{0,6}เอง|mistake|wrong|delete(my|any|it|some)|byitself|accurate/, "careful"],
+  [/เตือน|บอกว่า.*(อันตราย|ไวรัส)|(เปิด|ติดตั้ง|ลงโปรแกรม|ลงแล้ว|รัน).{0,12}(ไม่ได้|ไม่ขึ้น|ไม่ติด)|^เปิดยังไง|เปิดไม่ออก|ไม่ให้เปิด|เสียหาย|บล็อ[กค]|smartscreen|defender|warn|windowssa(ys|id)|damaged|block|(won.?t|does(n.?|no)t|cannot|can.?t)(open|start|run|install)|(is|it)signed|protectedyour|notopened|verify|unknownpublisher/, "warning"],
+  [/ไวรัส|อันตราย|ดูดเงิน|ดูดตัง|แฮ็?[กค]|หลอก|โกง|มิจ|ปลอม|ปลอดภัย|ไว้ใจ|เชื่อถือ|เชื่อได้|virus|malware|spyware|danger|scam|fraud|hack|safe|secur|trust|legit/, "safe"],
+  [/แอบ|ดูจอ|เห็นจอ|เห็นหน้าจอ|(รูป|ภาพ)(หน้า)?จอ|จอไปไหน|จอของ|ใครเห็น|(เห็น|อ่าน)(ไลน์|แช[ทต]|อีเมล)|ข้อมูล|ส่วนตัว|หลุด|รั่ว|ขโมย|เก็บอะไร|(อัด|บันทึก)(เสียง|หน้าจอ|จอ)|ฟังเสียงตลอด|ตลอดเวลา|privacy|private|\bdata\b|whosees|seemy(screen|files)|storemy|alwayslisten|sendanything|spy|leak|record|listening|allthetime|telemetry|screenshots|myscreen/, "privacy"],
+  [/ไมโครโฟน|microphone/, "mic"], [/มือถือ|โทรศัพท์|ไอโฟน|แอนดรอย|ไอแพด|แท็บเล็ต|phone|android|ipad|tablet|mobile/, "phone"],
+  [/อะไรไม่ได้|ไม่ได้บ้าง|ทำไม่ได้|ข้อจำกัด|รหัสผ่าน|เกม|เร็วไหม|เร็วแค่|ช้าไหม|นานไหม|หลายจอ|สองจอ|otp|cannot|can[’']?t|canitnot|notdo|not(to)?useitfor|limit|password|game|howfast|howslow|isitfast|isitslow|monitors|twoscreens|captcha/, "cannot"],
+  [/เน็ต|ออฟไลน์|internet|wi-?fi|offline|online/, "net"], [/ไม่มี.*(chatgpt|ai|คีย์|บัญชี)|without/, "ai"], [/คีย์|\bkey\b|\bapi\b/, "key"], [/skydive.*(thai|ไทย)|(thai|ไทย).*skydive/, "thai"], [/skydive|สกายไดฟ|ต่างจาก|ต่างกัน|เกี่ยวกับopenai|differ|alternative|relatedto|affiliat/, "skydive"],
+  [/gemini|เจมิไน|google|กูเกิล|อยากลอง|(ใส่|ผูก|ใช้|มี)บัตร|creditcard|justtry|wanttotry/, "gemini"], [/chatgpt|แช[ตท]จีพีที|plus/, "plus"], [/claude|คล็?อด|โคล้?ด|openai|\bgpt|ทุกวัน|everyday/, "daily"], [/ในเครื่อง|ออกจากเครื่อง|ollama|ownmodel|\blocal/, "own"],
+  [/แรม|สเปก|สเปค|การ์ดจอ|ชิป|แอดมิน|\bram\b|\bgpu\b|\badmin/, "systems"],
+  [/ร้านกาแฟ|youtube|ยูทูบ|excel|เอ็กเซล|\bword\b|ไลน์|\bline\b|facebook|เฟซบุ๊ก|เพลง|จองตั๋ว|netflix|shopee|lazada|พื้นหลัง|wallpaper|แปลภาษา|แปล.*เป็น|translate|(my|read|answer|write|send).*(e-?mail|code)|(ส่ง|ตอบ|อ่าน)(อี)?เมล|^(เปิด|ตอบ|หา(?!รายได้)|ย้าย|เล่น|ซื้อ|สรุป|แปลให้|open|find|play|send|write|reply|answer|teach|put|buy|book)/, "real"],
+  [/englishversion|^english|เป็นภาษา|เปลี่ยนภาษา|switchto|inthaiplease|^thai|^ภาษา(ไทย|อังกฤษ)( |$)|thaiversion/, "tongue"], [/ภาษา|พูดไทย|พูดอังกฤษ|ไทยได้|thai|english|อังกฤษ|language|chinese|japanese|spanish|french|german/, "thai"],
+  [/ไมค์|เสียง|ได้ยิน|พูด.*ยังไง|พูดได้|\bmic\b|voice|speak|talk/, "mic"], [/แปลว่า|ชื่อ|\bmeans?\b|\bname/, "name"], [/เริ่มต้น|getstarted|doistart|setup|setitup/, "get"],
+  [/(พูด|ทำ|สั่ง|ช่วย)อะไร|ช่วย.*ได้|ตัวอย่าง|ใช้ยังไง|ใช้งานยังไง|วิธีใช้|สอน|คู่มือ|ทำงานยังไง|เริ่มยังไง|ช่วยด้วย|what(it)?can|example|howtouse|howdoiuse|howdoes(it|this)|tutorial|\bdocs?\b|\bhelp\b/, "can"], [/รวม|altogether|total/, "total"], [/ขนาด|ไฟล์ใหญ่|กี่เมก/, "else"],
+  [/ฟรี|ราคา|บาท|เท่าไหร่|เท่าไร|แพง|แพ็[กค]เกจ|เสียเงิน|เสียตัง|จ่าย|ค่าใช้|สมัคร|สมาชิก|ล็อกอิน|บัญชี|ทดลองใช้|หมดอายุ|free|price|cost|cheap|howmuch|\bpay|subscri|account|signup|login|signin|trial|expire/, "free"],
+  [/ดาวน์?โหลด|โหลด|ติดตั้ง|ลงโปรแกรม|ลงแอป|ลงยังไง|download|install|getit/, "get"],
+  [/เครื่องไหน|เครื่องอะไร|(คอม|เครื่อง)(เก่า|แอปเปิ)|รุ่นไหน|โน้?๊?[ตท]บุ๊?[กค]|windows|วินโด|win\d|วิน\d|\bi?mac|แม็?[คก]|\bm\d\b|ubuntu|อูบุนตู|linux|ลินุกซ์|fedora|wayland|chromebook|laptop|notebook|applesilicon|whichcomputer|require/, "systems"],
+  [/\bai\b|เอไอ|ตัวไหนดี|เจ้าไหน|copilot|deepseek|openrouter|whichmodel|whatmodel/, "ai"], [/เลื่อน|ลงไป|ลงอีก|ลงหน่อย|ข้างล่าง|scroll|\bdown/, "down"], [/สวัสดี|หวัดดี|hello|^hi |^hey/, "hello"], [/ขอบคุณ|ขอบใจ|thank/, "thanks"],
+  [/หน้านี้|พูดถึง|คืออะไร|แอปอะไร|คู่บิน|khubin|whatisthis|whatisit$|whatisit |whatdoes(it|this)do|about/, "about"],
 ];
 /** Words that run together are looked for without the spaces, words between spaces (\b) as they stand. */
 function listen(text) {
@@ -672,8 +690,11 @@ function listen(text) {
 }
 const middle = (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2 - TIP.x, y: r.top + r.height / 2 - TIP.y }; };
 
+let pressed = 0;                                        // when a phrase was pressed. Many people double-click everything: the second click counts for nothing, wherever it lands by then
+for (const e of ["mousedown", "click"]) addEventListener(e, (x) => { if (x.detail > 1 && performance.now() - pressed < 600) { x.preventDefault(); x.stopImmediatePropagation(); } }, true);
 function press(b, id, e) {
   asked = b;
+  pressed = performance.now();
   order(b.textContent.replace(/[“”"]/g, ""), id, e.detail ? { x: e.clientX - TIP.x, y: e.clientY - TIP.y } : middle(b), { keys: !e.detail });
 }
 for (const span of $$(".say span[data-do]")) {          // what this page can do itself, can be pressed
@@ -684,8 +705,8 @@ for (const span of $$(".say span[data-do]")) {          // what this page can do
 for (const b of $$("button[data-do]")) b.addEventListener("click", (e) => {
   if (b.dataset.do) return press(b, b.dataset.do, e);
   asked = b;                                            // they want to type it themselves
-  turn++;
-  clearTimeout(leave);
+  pressed = performance.now();
+  close();
   state("");
   openBar();
   field.focus({ preventScroll: true });
@@ -708,12 +729,13 @@ addEventListener("keydown", (e) => {
   if (performance.now() - escaped < 600 && mode !== "home") { resting = true; backToThem(); }         // twice stops everything, as in the program
   escaped = performance.now();
 });
-addEventListener("click", (e) => { if (!e.target.closest("#rail, button")) wipe(); });
+addEventListener("click", (e) => { if (e.target.closest('a[href^="#"]')) close(); else if ((!step || step !== drawing) && !e.target.closest("#rail")) wipe(); });          // no ring is taken away while it is being drawn
 addEventListener("resize", () => {                      // not when a phone hides its address bar
-  if (innerWidth === width) return;
+  if (innerWidth === width && !wide.matches) return;
   width = innerWidth;
+  if (mode === "errand") return close();
   wipe();
-  if (!bar.hidden && !bar.classList.contains("away")) { place(); give(); }
+  if (!bar.hidden && !bar.classList.contains("away")) openBar();
 });
 
 // The last line says what the name means: the one who flies beside you. Whoever rests there sees it, once.
@@ -736,7 +758,11 @@ const ending = new IntersectionObserver(([seen]) => {
 ending.observe(besideYou);
 
 // Whoever comes with a link to one answer sees it.
-const linked = /^#q-[\w-]+$/.test(location.hash) && $(location.hash);
-if (linked) { linked.open = true; linked.scrollIntoView({ block: "center" }); }
+const linked = () => {
+  const at = /^#q-[\w-]+$/.test(location.hash) && $(location.hash);
+  if (at) { at.open = true; at.scrollIntoView({ block: "center" }); }
+};
+linked();
+addEventListener("hashchange", linked);
 
 }
